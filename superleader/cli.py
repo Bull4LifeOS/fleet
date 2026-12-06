@@ -7,6 +7,7 @@ the sibling modules (queue, brief_lint, retro, dm_rules), which it imports and n
 
 
 import json
+import os
 import sys
 
 import time
@@ -15,6 +16,8 @@ from superleader import __version__
 from superleader import brief_lint
 from superleader import config as _config
 from superleader import dm_rules
+from superleader import events
+from superleader import meter
 from superleader import queue
 from superleader import retro
 from superleader import status
@@ -207,6 +210,82 @@ def _cmd_status(argv):
     return 0
 
 
+def _cmd_meter(argv):
+    events_path = None
+    now = None
+    hours = 2
+    hours_text = "2"
+    i = 0
+    n = len(argv)
+    while i < n:
+        arg = argv[i]
+        if arg == "--events":
+            if i + 1 >= n:
+                _err("usage: superleader meter [--events PATH] [--now EPOCH] [--hours H]")
+                return 2
+            events_path = argv[i + 1]
+            i += 2
+            continue
+        if arg == "--now":
+            if i + 1 >= n:
+                _err("usage: superleader meter [--events PATH] [--now EPOCH] [--hours H]")
+                return 2
+            try:
+                now = float(argv[i + 1])
+            except (TypeError, ValueError):
+                _err("error: bad now: %s" % argv[i + 1])
+                return 2
+            i += 2
+            continue
+        if arg == "--hours":
+            if i + 1 >= n:
+                _err("usage: superleader meter [--events PATH] [--now EPOCH] [--hours H]")
+                return 2
+            try:
+                hours = float(argv[i + 1])
+            except (TypeError, ValueError):
+                _err("error: bad hours: %s" % argv[i + 1])
+                return 2
+            hours_text = argv[i + 1]
+            i += 2
+            continue
+        _err("error: unknown option: %s" % arg)
+        return 2
+
+    if events_path is None:
+        settings = None
+        try:
+            settings = _config.load()
+        except _config.ConfigError:
+            settings = None
+        if settings is not None:
+            events_path = settings.events_path
+        if not events_path:
+            events_path = os.environ.get("SUPERLEADER_EVENTS")
+
+    if not events_path:
+        _err("usage: superleader meter [--events PATH] [--now EPOCH] [--hours H]")
+        return 2
+
+    if not os.path.exists(events_path):
+        print("no events yet at %s" % events_path)
+        return 0
+
+    if now is None:
+        now = time.time()
+
+    evs = events.read(events_path)
+    for line in meter.summary(evs, now):
+        print(line)
+
+    busy = meter.busy_no_gain(evs, now, hours=hours)
+    if busy:
+        print("busy with no landed row in the last %s h: %s" % (hours_text, ", ".join(str(x) for x in busy)))
+    else:
+        print("every busy agent landed a row in the last %s h" % hours_text)
+    return 0
+
+
 def main(argv=None):
     """Run the command line; return the exit code (never call sys.exit)."""
     if argv is None:
@@ -234,5 +313,7 @@ def main(argv=None):
         return _cmd_dm(rest)
     if cmd == "status":
         return _cmd_status(rest)
+    if cmd == "meter":
+        return _cmd_meter(rest)
     _err("usage: superleader COMMAND [ARGS]")
     return 2
