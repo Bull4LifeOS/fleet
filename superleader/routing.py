@@ -11,11 +11,19 @@ a hard row is never left without a seat a softer row took.
 
 
 def _free(seat):
+    if not isinstance(seat, dict):
+        return False
     return not bool(seat.get('busy'))
 
 
 def _fits(seat, need):
-    return _free(seat) and int(seat.get('rating', 0)) >= int(need)
+    if not isinstance(seat, dict):
+        return False
+    try:
+        need = int(need) if need is not None else 0
+    except (TypeError, ValueError):
+        need = 0
+    return _free(seat) and int(seat.get('rating', 0) or 0) >= need
 
 
 def route(row, seats):
@@ -26,12 +34,21 @@ def route(row, seats):
     strong seats stay free for harder rows), then the name. Returns None if no free
     seat fits.
     """
-    need = int(row.get('need', 0) or 0)
+    if not isinstance(row, dict):
+        row = {} if row is None else {"id": row}
+    if not seats:
+        return None
+    seats = list(seats)
+
+    try:
+        need = int(row.get('need', 0) or 0)
+    except (TypeError, ValueError):
+        need = 0
     pinned = row.get('pinned')
 
     if pinned is not None:
         for seat in seats:
-            if seat.get('name') == pinned and _free(seat):
+            if isinstance(seat, dict) and seat.get('name') == pinned and _free(seat):
                 return pinned
 
     candidates = [s for s in seats if _fits(s, need)]
@@ -47,12 +64,17 @@ def route(row, seats):
 
 def route_all(rows, seats):
     """Map each row id to a seat name (or None), highest need first, one seat per row."""
-    working = [dict(s) for s in seats]
+    if not seats:
+        seats = []
+    if not rows:
+        rows = []
+    working = [dict(s) for s in seats if isinstance(s, dict)]
     result = {}
-    ordered = sorted(rows, key=lambda r: -int(r.get('need', 0) or 0))
+    ordered = sorted(rows, key=lambda r: -int((r.get('need', 0) if isinstance(r, dict) else 0) or 0))
     for row in ordered:
         name = route(row, working)
-        result[row.get('id')] = name
+        rid = row.get('id') if isinstance(row, dict) else row
+        result[rid] = name
         if name is not None:
             for seat in working:
                 if seat.get('name') == name:

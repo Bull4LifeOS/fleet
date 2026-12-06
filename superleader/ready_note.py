@@ -85,8 +85,12 @@ def latest_ready(notes):
     """The ``parse`` of the newest READY note in a list of ``{"note": ...}``, or None."""
     if not notes:
         return None
+    try:
+        iterable = list(notes)
+    except TypeError:
+        return None
     found = None
-    for item in notes:
+    for item in iterable:
         if isinstance(item, dict):
             raw = item.get("note")
             if raw is None:

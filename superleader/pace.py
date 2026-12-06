@@ -8,7 +8,12 @@ TWENTY_MIN = 20 * 60
 def _new_history(readings):
     out = []
     high = None
-    for ts, pct in readings:
+    for reading in (readings or []):
+        if not isinstance(reading, (tuple, list)) or len(reading) < 2:
+            continue
+        ts, pct = reading[0], reading[1]
+        if ts is None or pct is None:
+            continue
         if high is not None and pct <= high - 50:
             out = []
             high = None
@@ -38,8 +43,16 @@ def _actual_rate(history):
 
 
 def pace(used_pct, hours_left, history, stop_pct=97.0, bonus_pct=0.0):
+    if used_pct is None:
+        used_pct = 0.0
+    if stop_pct is None:
+        stop_pct = 0.0
+    if bonus_pct is None:
+        bonus_pct = 0.0
+    if hours_left is None:
+        hours_left = 0
     left = max(0, stop_pct - used_pct) + bonus_pct
-    if hours_left == 0:
+    if not hours_left:
         target = float('inf') if left > 0 else 0.0
     else:
         target = left / hours_left
