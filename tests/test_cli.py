@@ -28,9 +28,11 @@ def test_lint_problems_exit_one(tmp_path, capsys):
 
 def test_lint_ok_exit_zero(tmp_path, capsys):
     text = (
-        "INTENT: build the thing now because users need it\n"
+        "INTENT: build the thing now because users need a working brief lint module today\n"
         "OPEN: SL-KIT-1 is in progress\n"
-        "DONE WHEN: tests pass in tests/test_brief_lint.py\n"
+        "DONE WHEN:\n"
+        "- tests pass in tests/test_brief_lint.py\n"
+        "- review finds nothing wrong\n"
         "FILES: superleader/brief_lint.py\n"
     )
     p = tmp_path / "good.txt"

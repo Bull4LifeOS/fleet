@@ -2,7 +2,7 @@ from superleader import brief_lint, handoff
 
 import pytest
 
-LONG = "x" * 25
+LONG = ("word " * 11 + "`cmd`").strip()
 
 
 def test_build_lints_clean_for_non_empty_fields():

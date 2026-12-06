@@ -53,9 +53,11 @@ every brief a lead sends is well-formed.
 ### Example brief
 
 ```
-INTENT: add a READY note parser to ready_note.py so every tool agrees on spelling
+INTENT: add a READY note parser to ready_note.py so every tool agrees on spelling and behavior
 OPEN: SL-KIT-99 is in progress; land_gate.py already reads READY lines
-DONE WHEN: tests/test_ready_note.py passes and review finds nothing
+DONE WHEN:
+- tests/test_ready_note.py passes
+- review finds nothing
 FILES: superleader/ready_note.py, tests/test_ready_note.py
 CHECK: python3 -m pytest -q
 ```

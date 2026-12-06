@@ -3,9 +3,11 @@ from superleader import brief_lint
 
 def _good():
     return (
-        "INTENT: build the thing now because users need it\n"
+        "INTENT: build the thing now because users need a working brief lint module today\n"
         "OPEN: SL-KIT-1 is in progress\n"
-        "DONE WHEN: tests pass in tests/test_brief_lint.py\n"
+        "DONE WHEN:\n"
+        "- tests pass in tests/test_brief_lint.py\n"
+        "- review finds nothing wrong\n"
         "FILES: superleader/brief_lint.py\n"
     )
 
@@ -40,7 +42,7 @@ def test_too_long():
 
 def test_pasted_quote():
     text = _good().replace(
-        "INTENT: build the thing now because users need it",
+        "INTENT: build the thing now because users need a working brief lint module today",
         "INTENT: see below\n" + "> " + ("quoted " * 60),
     )
     assert "a pasted quote: say the intent in current terms" in brief_lint.lint(text)
@@ -48,9 +50,9 @@ def test_pasted_quote():
 
 def test_case_insensitive_and_headings():
     text = (
-        "# intent: build the thing now because users need it\n"
+        "# intent: build the thing now because users need a working brief lint module today\n"
         "## open: SL-KIT-1 is in progress\n"
-        "done when: tests pass in tests/test_brief_lint.py\n"
+        "done when: `python3 -m pytest -q` passes cleanly\n"
         "files: superleader/brief_lint.py\n"
     )
     assert brief_lint.lint(text) == []
