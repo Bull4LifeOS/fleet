@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "superleader"
+version = "0.1.0"
+description = "Tools a lead agent uses to run a fleet of AI coding agents."
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+superleader = "superleader.cli:main"
+
+[tool.setuptools]
+packages = ["superleader"]
