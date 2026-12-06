@@ -4,9 +4,12 @@ One client, one way for every SuperLeader tool to talk to the board: list rows, 
 The transport is injectable so tests (and callers) never need the network.
 """
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+from . import retry
 
 
 class BoardError(Exception):
@@ -20,6 +23,7 @@ class BoardError(Exception):
         super().__init__(message)
         self.status = status
         self.message = message
+        self.retry_after = None
 
     def __str__(self):
         return self.message
@@ -61,9 +65,18 @@ def _short_message(status, body_bytes):
         if len(text) > 160:
             text = text[:157] + '...'
     if not text:
-        text = 'HTTP %d' % status
+        if status is None:
+            text = 'network error'
+        else:
+            text = 'HTTP %d' % status
     return text
 
+
+
+def _is_retryable(exc):
+    """Whether a BoardError from a read should be retried."""
+    return isinstance(exc, BoardError) and (getattr(exc, 'status', None) in (429, 502, 503, 504)
+            or getattr(exc, 'status', None) is None)
 
 class Board:
     """Client for the task board REST API.
@@ -93,17 +106,85 @@ class Board:
             'Content-Type': 'application/json',
         }
 
+    def _unpack_transport(self, result):
+        """Normalise a transport result into (status, body_bytes, headers)."""
+        if isinstance(result, tuple):
+            if len(result) >= 3:
+                return result[0], (result[1] if result[1] is not None else b''), (result[2] or {})
+            if len(result) == 2:
+                return result[0], (result[1] if result[1] is not None else b''), {}
+            if len(result) == 1:
+                return result[0], b'', {}
+        # Allow transports that return an object with attributes.
+        status = getattr(result, 'status', None)
+        body = getattr(result, 'body', None)
+        headers = getattr(result, 'headers', None)
+        return status, (body if body is not None else b''), (headers or {})
+
+    def _parse_retry_after(self, headers, body_bytes):
+        value = None
+        if headers:
+            try:
+                items = headers.items() if hasattr(headers, 'items') else []
+            except Exception:  # noqa: BLE001
+                items = []
+            for key, val in items:
+                if str(key).lower() == 'retry-after':
+                    value = val
+                    break
+        if value is None and body_bytes:
+            try:
+                obj = json.loads(body_bytes)
+            except (ValueError, TypeError):
+                obj = None
+            if isinstance(obj, dict):
+                for key in ('retry_after', 'retry-after', 'Retry-After', 'retryAfter'):
+                    if key in obj:
+                        value = obj[key]
+                        break
+        if value is None:
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
     def _request(self, method, path, body=None):
         url = self.base_url + path
         body_bytes = None if body is None else json.dumps(body).encode('utf-8')
-        status, resp_bytes = self.transport(method, url, self._headers(), body_bytes)
+        headers = self._headers()
+        try:
+            result = self.transport(method, url, headers, body_bytes)
+        except Exception as exc:  # noqa: BLE001 - network/transport failure
+            status = getattr(exc, 'status', None)
+            if status is None:
+                status = None
+            message = _short_message(status, getattr(exc, 'body', None) or b'')
+            if self.token and message:
+                message = message.replace(self.token, '[redacted]')
+            err = BoardError(status, message)
+            ra = getattr(exc, 'retry_after', None)
+            if ra is None:
+                ra = self._parse_retry_after(getattr(exc, 'headers', None), getattr(exc, 'body', None) or b'')
+            if ra is not None:
+                err.retry_after = ra
+            raise err
+        status, resp_bytes, resp_headers = self._unpack_transport(result)
         if status is None:
-            status = 0
+            message = _short_message(None, resp_bytes or b'')
+            if self.token and message:
+                message = message.replace(self.token, '[redacted]')
+            raise BoardError(None, message)
         if status >= 400:
             message = _short_message(status, resp_bytes or b'')
             if self.token:
                 message = message.replace(self.token, '[redacted]')
-            raise BoardError(status, message)
+            err = BoardError(status, message)
+            if status == 429:
+                ra = self._parse_retry_after(resp_headers, resp_bytes or b'')
+                if ra is not None:
+                    err.retry_after = ra
+            raise err
         if not resp_bytes:
             return {}
         try:
@@ -128,14 +209,18 @@ class Board:
         path = '/api/v2/tasks'
         if query:
             path = path + '?' + query
-        data = self._request('GET', path)
+        data = retry.call(lambda: self._request('GET', path),
+                         retry_if=lambda exc: _is_retryable(exc),
+                         sleep=time.sleep)
         tasks = data.get('tasks') if isinstance(data, dict) else None
         return tasks if tasks is not None else []
 
     def row(self, id):
         """GET one task by id; return its 'task' or the JSON itself."""
         quoted = urllib.parse.quote(str(id), safe='')
-        data = self._request('GET', '/api/v2/tasks/%s' % quoted)
+        data = retry.call(lambda: self._request('GET', '/api/v2/tasks/%s' % quoted),
+                         retry_if=lambda exc: _is_retryable(exc),
+                         sleep=time.sleep)
         if isinstance(data, dict) and 'task' in data:
             return data['task']
         return data
