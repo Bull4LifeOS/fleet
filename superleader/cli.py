@@ -42,7 +42,12 @@ def _cmd_rank(argv):
     except (OSError, ValueError):
         _err("error: cannot read %s" % path)
         return 2
-    for item in queue.rank(items):
+    try:
+        ranked = queue.rank(items)
+    except (TypeError, ValueError, AttributeError):
+        _err("error: cannot read %s" % path)
+        return 2
+    for item in ranked:
         print("%s %s" % (item.get("id"), queue.value(item)))
     return 0
 
@@ -58,7 +63,7 @@ def _cmd_lint(argv):
     except FileNotFoundError:
         _err("error: file not found: %s" % path)
         return 2
-    except OSError:
+    except (OSError, ValueError):
         _err("error: cannot read %s" % path)
         return 2
     problems = brief_lint.lint(text)
@@ -80,7 +85,12 @@ def _cmd_retro(argv):
     except (OSError, ValueError):
         _err("error: cannot read %s" % path)
         return 2
-    for c in retro.top(records, 3):
+    try:
+        chosen = retro.top(records, 3)
+    except (TypeError, ValueError, AttributeError, KeyError):
+        _err("error: cannot read %s" % path)
+        return 2
+    for c in chosen:
         print("%s %s %s" % (c["action"], c["minutes"], c["rule"]))
     return 0
 
@@ -167,6 +177,10 @@ def main(argv=None):
     if cmd == "--version":
         print(__version__)
         return 0
+    if cmd in ("--help", "-h"):
+        for name in ("rank", "lint", "retro", "dm", "status"):
+            print(name)
+        return 0
     if cmd == "rank":
         return _cmd_rank(rest)
     if cmd == "lint":
@@ -177,5 +191,5 @@ def main(argv=None):
         return _cmd_dm(rest)
     if cmd == "status":
         return _cmd_status(rest)
-    _err("error: unknown command: %s" % cmd)
+    _err("usage: superleader COMMAND [ARGS]")
     return 2
