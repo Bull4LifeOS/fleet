@@ -13,6 +13,7 @@ import time
 
 from superleader import __version__
 from superleader import brief_lint
+from superleader import config as _config
 from superleader import dm_rules
 from superleader import queue
 from superleader import retro
@@ -107,6 +108,8 @@ def _cmd_dm(argv):
 
 def _cmd_status(argv):
     rows_path = None
+    board_mode = False
+    config_path = None
     now = None
     agents = []
     i = 0
@@ -115,14 +118,25 @@ def _cmd_status(argv):
         arg = argv[i]
         if arg == "--rows":
             if i + 1 >= n:
-                _err("usage: superleader status --rows FILE [--now EPOCH] [--agents a,b]")
+                _err("usage: superleader status (--rows FILE | --board) [--now EPOCH] [--agents a,b] [--config PATH]")
                 return 2
             rows_path = argv[i + 1]
             i += 2
             continue
+        if arg == "--board":
+            board_mode = True
+            i += 1
+            continue
+        if arg == "--config":
+            if i + 1 >= n:
+                _err("usage: superleader status (--rows FILE | --board) [--now EPOCH] [--agents a,b] [--config PATH]")
+                return 2
+            config_path = argv[i + 1]
+            i += 2
+            continue
         if arg == "--now":
             if i + 1 >= n:
-                _err("usage: superleader status --rows FILE [--now EPOCH] [--agents a,b]")
+                _err("usage: superleader status (--rows FILE | --board) [--now EPOCH] [--agents a,b] [--config PATH]")
                 return 2
             try:
                 now = float(argv[i + 1])
@@ -133,16 +147,45 @@ def _cmd_status(argv):
             continue
         if arg == "--agents":
             if i + 1 >= n:
-                _err("usage: superleader status --rows FILE [--now EPOCH] [--agents a,b]")
+                _err("usage: superleader status (--rows FILE | --board) [--now EPOCH] [--agents a,b] [--config PATH]")
                 return 2
             agents = [a.strip() for a in argv[i + 1].split(",") if a.strip()]
             i += 2
             continue
         _err("error: unknown option: %s" % arg)
         return 2
-    if not rows_path:
-        _err("usage: superleader status --rows FILE [--now EPOCH] [--agents a,b]")
+    if board_mode and rows_path is not None:
+        _err("usage: superleader status (--rows FILE | --board) [--now EPOCH] [--agents a,b] [--config PATH]")
         return 2
+    if not board_mode and not rows_path:
+        _err("usage: superleader status (--rows FILE | --board) [--now EPOCH] [--agents a,b] [--config PATH]")
+        return 2
+
+    if board_mode:
+        try:
+            settings = _config.load(path=config_path)
+        except _config.ConfigError as exc:
+            _err("error: %s" % exc)
+            return 2
+        try:
+            b = _config.board_from(settings)
+        except _config.ConfigError as exc:
+            _err("error: %s" % exc)
+            return 2
+        try:
+            rows = b.rows()
+        except Exception as exc:  # noqa: BLE001 - report any board failure as usage/runtime error
+            _err("error: %s" % exc)
+            return 2
+        if not isinstance(rows, list):
+            if isinstance(rows, dict):
+                rows = rows.get("tasks", rows.get("rows", []))
+            else:
+                rows = []
+        rep = status.report(rows, time.time(), agents=agents)
+        print(status.text(rep))
+        return 0
+
     try:
         rows = _read_json(rows_path)
     except FileNotFoundError:
