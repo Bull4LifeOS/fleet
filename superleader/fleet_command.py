@@ -170,13 +170,13 @@ def _parse_args(argv):
         arg = argv[i]
         if arg in ("--rows",):
             if i + 1 >= n:
-                return None, "usage: %s" % _USAGE
+                return None, _USAGE
             rows_path = argv[i + 1]
             i += 2
             continue
         if arg in ("--events", "--event-log", "--log"):
             if i + 1 >= n:
-                return None, "usage: %s" % _USAGE
+                return None, _USAGE
             events_path = argv[i + 1]
             i += 2
             continue
@@ -186,19 +186,19 @@ def _parse_args(argv):
             continue
         if arg in ("--config",):
             if i + 1 >= n:
-                return None, "usage: %s" % _USAGE
+                return None, _USAGE
             config_path = argv[i + 1]
             i += 2
             continue
         if arg in ("--out", "--output", "--dir", "--outdir", "--output-dir", "--target", "--dest"):
             if i + 1 >= n:
-                return None, "usage: %s" % _USAGE
+                return None, _USAGE
             out_dir = argv[i + 1]
             i += 2
             continue
         if arg == "--now":
             if i + 1 >= n:
-                return None, "usage: %s" % _USAGE
+                return None, _USAGE
             try:
                 now = float(argv[i + 1])
             except (TypeError, ValueError):
@@ -207,7 +207,7 @@ def _parse_args(argv):
             continue
         if arg == "--agents":
             if i + 1 >= n:
-                return None, "usage: %s" % _USAGE
+                return None, _USAGE
             agents = [a.strip() for a in argv[i + 1].split(",") if a.strip()]
             i += 2
             continue
@@ -215,9 +215,9 @@ def _parse_args(argv):
             return {"help": True}, None
         return None, "error: unknown option: %s" % arg
     if board_mode and rows_path is not None:
-        return None, "usage: %s" % _USAGE
+        return None, _USAGE
     if not board_mode and not rows_path:
-        return None, "usage: %s" % _USAGE
+        return None, _USAGE
     return {
         "rows_path": rows_path,
         "board_mode": board_mode,
