@@ -32,11 +32,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: BURST_ON
-        run: test "$(tr -d ' \r\n' < burst/BURST_ON)" = 1 || { echo "burst/BURST_ON is not 1: no burst"; exit 1; }
+        run: |
+          test "$(tr -d ' \r\n' < burst/BURST_ON)" = 1 || { echo "burst/BURST_ON is not 1, so no burst"; exit 1; }
       - id: m
         env:
           RUNNERS: ${{ inputs.runners }}
-        run: python3 -c "import json,os; r=max(1,min(5,int(os.environ['RUNNERS']))); print('matrix='+json.dumps({'runner':list(range(1,r+1))}))" >> "$GITHUB_OUTPUT"
+        run: |
+          python3 -c "import json,os; r=max(1,min(5,int(os.environ['RUNNERS']))); print('matrix='+json.dumps({'runner':list(range(1,r+1))}))" >> "$GITHUB_OUTPUT"
   burst:
     needs: plan
     runs-on: ubuntu-latest
