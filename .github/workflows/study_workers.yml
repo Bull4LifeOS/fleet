@@ -1,0 +1,67 @@
+name: "Engine Study Workers"
+
+# Long-lived study slots (the lead's STUDY-WORKERS row, 2026-12-06). Each runner runs study/worker.py: SLOTS shards at a
+# time for HOURS hours, pulled from the branch 'queue' and run from the lead's ENCRYPTED kit; results go back encrypted to
+# each slot's own branch res/<slot>. Runner 1 starts the next run 15 minutes before this one ends while queue/STUDY_ON
+# is 1, so the slots never all stop. The public log shows counts and times only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runners:
+        description: "runners (jobs) in this run"
+        required: false
+        default: "8"
+      slots:
+        description: "shards one runner runs at a time (a public runner has 4 CPUs)"
+        required: false
+        default: "4"
+      hours:
+        description: "how long each runner keeps pulling shards"
+        required: false
+        default: "5.5"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          RUNNERS: ${{ inputs.runners }}
+        run: |
+          python3 -c "import json, os; n = max(1, min(18, int(os.environ.get('RUNNERS') or 8))); print('matrix=' + json.dumps({'runner': [str(i) for i in range(1, n + 1)]}))" >> "$GITHUB_OUTPUT"
+
+  work:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install --quiet numpy pandas matplotlib scipy ccxt optuna==5.0.0
+
+      - name: Pull and run study shards
+        env:
+          KIT_KEY: ${{ secrets.B4L_KIT_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          STUDY_WORK: ${{ runner.temp }}/study_work
+        run: |
+          git config user.name "B4L Fleet"
+          git config user.email "fleet@b4l.invalid"
+          python3 study/worker.py --runner "${{ matrix.runner }}" --runners "${{ inputs.runners }}" --slots "${{ inputs.slots }}" --hours "${{ inputs.hours }}"
