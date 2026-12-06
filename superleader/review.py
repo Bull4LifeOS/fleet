@@ -8,6 +8,7 @@ offending text, so a human or agent can jump straight to it.
 
 
 import re
+import shlex
 
 _SECRET_PATTERNS = (
     re.compile(r"[0-9a-fA-F]{32,}"),
@@ -51,9 +52,16 @@ def review(diff_text):
     current_file = ""
     new_line = 0
 
-    for raw in (diff_text or "").splitlines():
+    if diff_text is None:
+        diff_text = ""
+    elif not isinstance(diff_text, str):
+        diff_text = str(diff_text)
+    for raw in diff_text.splitlines():
         if raw.startswith("diff --git "):
-            parts = raw.split()
+            try:
+                parts = shlex.split(raw)
+            except ValueError:
+                parts = raw.split()
             if len(parts) >= 4:
                 current_file = _normalize_path(parts[-1])
             new_line = 0

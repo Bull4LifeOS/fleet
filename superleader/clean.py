@@ -42,12 +42,19 @@ def untracked(porcelain_text):
 def _mtime_of(item):
     """Extract (path, epoch) from a tmp_files entry in any supported shape."""
     if isinstance(item, (tuple, list)):
-        path, epoch = item[0], item[1]
+        if len(item) == 0:
+            return None, 0
+        path = item[0]
+        epoch = item[1] if len(item) > 1 else 0
         return path, epoch
     if isinstance(item, dict):
         path = item.get("path", item.get("name", item.get("file")))
         epoch = item.get("mtime", item.get("epoch", item.get("modified")))
+        if epoch is None:
+            epoch = 0
         return path, epoch
+    if item is None:
+        return None, 0
     # Fall back to (path, now?) - a bare string has no mtime; treat as 0.
     return item, 0
 
@@ -63,9 +70,11 @@ def stale(paths_with_mtime, now, max_age_days=3):
     out = []
     for item in (paths_with_mtime or []):
         path, epoch = _mtime_of(item)
+        if path is None:
+            continue
         try:
             age = float(now) - float(epoch)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, IndexError, AttributeError, KeyError):
             continue
         if age > limit:
             out.append(path)

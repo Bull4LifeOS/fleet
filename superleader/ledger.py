@@ -19,7 +19,7 @@ def _words(text):
     """Lowercase words of 3+ letters in text, as a set."""
     if not isinstance(text, str):
         text = "" if text is None else str(text)
-    return {w for w in re.findall(r"[a-z]+", text.lower()) if len(w) >= 3}
+    return {w for w in re.findall(r"[^\W\d_]+", text.lower(), re.UNICODE) if len(w) >= 3}
 
 
 class Ledger:
@@ -57,7 +57,7 @@ class Ledger:
         if not os.path.exists(self.path):
             return []
         out = []
-        with open(self.path, "r", encoding="utf-8") as handle:
+        with open(self.path, "r", encoding="utf-8", errors="replace") as handle:
             for line in handle:
                 line = line.strip()
                 if not line:
