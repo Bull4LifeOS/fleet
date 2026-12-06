@@ -16,7 +16,7 @@ by our landing tool or our engine, and each one ends with a pass or a fail.
 | **Engine Studies** | `study_run.yml` | the Engine's backtest regression and parity checks: the same simulator inputs must give the same results as on our own machines | the engine (`tools/fleet_offload.py study`) | installed 2026-12-06 |
 | **Suite CI** | `suite_ci.yml` | the B4L Suite's tests and Windows build (a clean install walk on `windows-latest`) | the lander | planned |
 | **SuperLeader Tests** | `superleader_tests.yml` | the test suite of the SuperLeader kit (`superleader/`, `tests/`, `burst/`), this repository's own project, on every push | GitHub, on push | installed 2026-12-06 |
-| **SuperLeader Burst** | `superleader_burst.yml` | AI agents build and test the SuperLeader kit itself: each agent takes one board row, works on its own branch `burst/<row>`, runs the kit's tests, and a lead reviews and merges | the engine, by hand, only while the repository variable `BURST_ON` is 1 | installed 2026-12-06 |
+| **SuperLeader Burst** | `superleader_burst.yml` | AI agents build and test the SuperLeader kit itself: each agent takes one board row, works on its own branch `burst/<row>`, runs the kit's tests, and a lead reviews and merges | the engine, by hand, only while the file `burst/BURST_ON` on `main` reads 1 | installed 2026-12-06 |
 
 ## What does NOT run here, and where it runs instead
 

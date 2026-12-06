@@ -1,6 +1,6 @@
 # SuperLeader Burst: AI agents build and test the SuperLeader kit (this repository's own project), each on its own board row,
-# each row a branch burst/<row> that a lead reviews and merges. workflow_dispatch only, and only while the repository variable
-# BURST_ON is 1. Agents run only models on burst/free_models.txt (the money guard). Jobs end before 6 h.
+# each row a branch burst/<row> that a lead reviews and merges. workflow_dispatch only, and only while the file burst/BURST_ON
+# on main reads 1 (a commit turns the burst off). Agents run only models on burst/free_models.txt (the money guard). Jobs end before 6 h.
 name: SuperLeader Burst
 run-name: SuperLeader Burst ${{ inputs.runners }} x ${{ inputs.agents }} (${{ inputs.model }})
 on:
@@ -26,11 +26,13 @@ permissions:
   contents: write
 jobs:
   plan:
-    if: vars.BURST_ON == '1'
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
     steps:
+      - uses: actions/checkout@v4
+      - name: BURST_ON
+        run: test "$(tr -d ' \r\n' < burst/BURST_ON)" = 1 || { echo "burst/BURST_ON is not 1: no burst"; exit 1; }
       - id: m
         env:
           RUNNERS: ${{ inputs.runners }}
