@@ -9,11 +9,14 @@ the sibling modules (queue, brief_lint, retro, dm_rules), which it imports and n
 import json
 import sys
 
+import time
+
 from superleader import __version__
 from superleader import brief_lint
 from superleader import dm_rules
 from superleader import queue
 from superleader import retro
+from superleader import status
 
 
 def _err(message):
@@ -92,13 +95,72 @@ def _cmd_dm(argv):
     return 0 if result.get("ok") else 1
 
 
+def _cmd_status(argv):
+    rows_path = None
+    now = None
+    agents = []
+    i = 0
+    n = len(argv)
+    while i < n:
+        arg = argv[i]
+        if arg == "--rows":
+            if i + 1 >= n:
+                _err("usage: superleader status --rows FILE [--now EPOCH] [--agents a,b]")
+                return 2
+            rows_path = argv[i + 1]
+            i += 2
+            continue
+        if arg == "--now":
+            if i + 1 >= n:
+                _err("usage: superleader status --rows FILE [--now EPOCH] [--agents a,b]")
+                return 2
+            try:
+                now = float(argv[i + 1])
+            except (TypeError, ValueError):
+                _err("error: bad now: %s" % argv[i + 1])
+                return 2
+            i += 2
+            continue
+        if arg == "--agents":
+            if i + 1 >= n:
+                _err("usage: superleader status --rows FILE [--now EPOCH] [--agents a,b]")
+                return 2
+            agents = [a.strip() for a in argv[i + 1].split(",") if a.strip()]
+            i += 2
+            continue
+        _err("error: unknown option: %s" % arg)
+        return 2
+    if not rows_path:
+        _err("usage: superleader status --rows FILE [--now EPOCH] [--agents a,b]")
+        return 2
+    try:
+        rows = _read_json(rows_path)
+    except FileNotFoundError:
+        _err("error: file not found: %s" % rows_path)
+        return 2
+    except (OSError, ValueError):
+        _err("error: cannot read %s" % rows_path)
+        return 2
+    if not isinstance(rows, list):
+        # Accept {"tasks": [...]} style payloads too.
+        if isinstance(rows, dict):
+            rows = rows.get("tasks", rows.get("rows", []))
+        else:
+            rows = []
+    if now is None:
+        now = time.time()
+    rep = status.report(rows, now, agents=agents)
+    print(status.text(rep))
+    return 0
+
+
 def main(argv=None):
     """Run the command line; return the exit code (never call sys.exit)."""
     if argv is None:
         argv = sys.argv[1:]
     argv = list(argv)
     if not argv:
-        _err("usage: superleader COMMAND [ARGS]")
+        _err("usage: superleader COMMAND [ARGS]: rank, lint, retro, dm, status")
         return 2
     cmd = argv[0]
     rest = argv[1:]
@@ -113,5 +175,7 @@ def main(argv=None):
         return _cmd_retro(rest)
     if cmd == "dm":
         return _cmd_dm(rest)
+    if cmd == "status":
+        return _cmd_status(rest)
     _err("error: unknown command: %s" % cmd)
     return 2
