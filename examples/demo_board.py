@@ -174,3 +174,48 @@ def serve(port=0):
     thread.start()
     base_url = "http://127.0.0.1:%d" % server.server_port
     return server, base_url
+
+def _seed_rows(server):
+    """Create the four example rows used by ``--seed``."""
+    rows = [
+        ("demo: high value for a1", "a1", 9, 1),
+        ("demo: mid value for a1", "a1", 4, 2),
+        ("demo: high value for a2", "a2", 8, 1),
+        ("demo: low value for a2", "a2", 2, 1),
+    ]
+    with server.lock:
+        for title, assignee, score, cost in rows:
+            server._next_id += 1
+            new_id = str(server._next_id)
+            server.tasks.append({
+                "id": new_id,
+                "title": title,
+                "assignee": assignee,
+                "score": score,
+                "cost": cost,
+                "status": "open",
+                "notes": [],
+            })
+
+
+if __name__ == "__main__":
+    import argparse
+    import time
+
+    parser = argparse.ArgumentParser(description="Serve the in-memory demo board.")
+    parser.add_argument("--port", type=int, default=8765, help="port to listen on (default: 8765)")
+    parser.add_argument("--seed", action="store_true", help="create four example rows at start")
+    args = parser.parse_args()
+
+    server, base_url = serve(args.port)
+    if args.seed:
+        _seed_rows(server)
+    print("demo board listening on %s" % base_url, flush=True)
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.shutdown()
+        server.server_close()
