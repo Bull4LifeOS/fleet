@@ -87,10 +87,17 @@ class Hub:
         return self.call('/api/artifacts/read?rel=' + urllib.parse.quote(rel)).get('body') or ''
 
 
+def notes_of(row):
+    """the row's notes, oldest first: the board keeps them as events [{'by', 'at', 'data': {'note'}}]"""
+    out = [{'by': e.get('by'), 'note': (e.get('data') or {}).get('note')} for e in row.get('events') or []
+           if (e.get('data') or {}).get('note')]
+    return out or list(row.get('notes') or [])
+
+
 def waiting(row, name):
     """a row this agent should work now: no READY of its own after the newest FIX"""
     state = True
-    for n in row.get('notes') or []:
+    for n in notes_of(row):
         text = str(n.get('note') or n.get('text') or '') if isinstance(n, dict) else str(n)
         who = n.get('by') if isinstance(n, dict) else ''
         if text.startswith('READY ') and who in (name, '', None):
@@ -108,7 +115,7 @@ def sh(cmd, cwd=None, timeout=600, env=None):
 def newest_fix(row):
     """the lead's newest FIX note on the row, or '' (a FIX sends the row back with what to change)"""
     fix = ''
-    for n in row.get('notes') or []:
+    for n in notes_of(row):
         text = str(n.get('note') or n.get('text') or '') if isinstance(n, dict) else str(n)
         if text.startswith('FIX'):
             fix = text
@@ -269,7 +276,10 @@ def selftest():
     assert 'git7' in p and '{name}' not in p and 't_1 T' in p and 'sent it back' not in p
     p = prompt_for('git7', {'id': 't_1', 'title': 'T', 'notes': [{'note': 'READY burst/t_1 abc'}, {'note': 'FIX: red'}]}, 'B')
     assert 'sent it back' in p and 'FIX: red' in p
-    print('burst supervisor selftest: 7 of 7')
+    ev = {'events': [{'by': 'git1', 'data': {'note': 'READY burst/x abc'}}, {'by': 'engine', 'data': {'note': 'FIX: rebuild'}}]}
+    assert waiting(ev, 'git1') and 'FIX: rebuild' in prompt_for('git1', dict(ev, id='t', title='T'), 'B')
+    assert not waiting({'events': [{'by': 'git1', 'data': {'note': 'READY burst/x abc'}}]}, 'git1')
+    print('burst supervisor selftest: 9 of 9')
     return 0
 
 
