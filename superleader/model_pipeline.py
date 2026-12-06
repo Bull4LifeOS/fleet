@@ -1,0 +1,194 @@
+"""superleader.model_pipeline - chain public model data into per-task picks.
+
+One call, :func:`assign`, wires together the five landed steps so a lead
+does not have to hand-wire them:
+
+1. ``models_dev.read`` flattens a models.dev ``api.json`` source,
+2. ``leaderboard.parse`` turns a leaderboard source into
+   ``{model: {task_kind: score}}``,
+3. ``model_match.match`` joins models to leaderboard scores (unmatched
+   models are kept, flagged by the absence of a match),
+4. ``model_score.score_models`` values each matched model per task kind
+   by score per cost (a free model's value is internally infinite), and
+5. ``model_pick.pick`` chooses one winner per task kind.
+
+The public result is deliberately plain and JSON-safe: assignments are
+model id strings (or ``None`` when no candidate covers a task kind), never
+the picked model dicts, whose score-per-cost would be ``inf`` for a free
+winner and would break ``json.dumps(..., allow_nan=False)``.
+"""
+
+try:
+    from . import leaderboard, model_match, model_pick, model_score, models_dev
+except ImportError:  # pragma: no cover - direct module use
+    import leaderboard
+    import model_match
+    import model_pick
+    import model_score
+    import models_dev
+
+__all__ = ["assign", "run", "assign_models"]
+
+# Score-mapping keys attached by model_match (in preference order). The
+# "leaderboard" alias model_match also attaches is intentionally not used
+# here: it holds the raw entry (id/name included), not just scores.
+_SCORE_KEYS = (
+    "scores",
+    "task_scores",
+    "leaderboard_scores",
+    "scores_by_task",
+    "score_by_task",
+    "per_task",
+)
+
+_ID_KEYS = ("model_id", "id", "canonical_id", "model", "name")
+
+
+def _model_id(model):
+    """Return the model's id string, or None when it has no usable id."""
+    if not isinstance(model, dict):
+        return None
+    for key in _ID_KEYS:
+        value = model.get(key)
+        if value is not None and value != "":
+            return str(value)
+    return None
+
+
+def _is_numeric(value):
+    """True when *value* can be read as a number (bool does not count)."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return True
+    if isinstance(value, str):
+        try:
+            float(value)
+        except ValueError:
+            return False
+        return True
+    return False
+
+
+def _scores_mapping(model):
+    """Return the per-task score mapping on *model*, or None."""
+    if not isinstance(model, dict):
+        return None
+    for key in _SCORE_KEYS:
+        value = model.get(key)
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+def _has_task_score(candidate, task_kind):
+    """True when *candidate* really carries a score for *task_kind*.
+
+    Scoring falls back to a lone overall score when a task kind is absent,
+    so presence in the score mapping is the authoritative check; the
+    fallback is only used when there is no mapping at all.
+    """
+    mapping = _scores_mapping(candidate)
+    if mapping is not None:
+        return task_kind in mapping and _is_numeric(mapping.get(task_kind))
+    return candidate.get("raw_score") is not None
+
+
+def _dedupe(ids):
+    """De-duplicate ids preserving order, dropping None entries."""
+    seen = set()
+    out = []
+    for value in ids:
+        if value is not None and value not in seen:
+            seen.add(value)
+            out.append(value)
+    return out
+
+
+def assign(models_source=None, leaderboard_source=None, *args, **kwargs):
+    """Assign one model per task kind from public model/leaderboard data.
+
+    Args:
+        models_source: a models.dev ``api.json`` source -- a parsed dict,
+            a path, a JSON string, or a file-like object.
+        leaderboard_source: a leaderboard source in any shape
+            ``leaderboard.parse`` accepts.
+
+    Returns:
+        ``{"assignments": {task_kind: model_id or None},
+           "diagnostics": {...}}`` where diagnostics names the models
+        that matched no leaderboard entry under ``unmatched_models``
+        (also exposed as ``unmatched_model_ids`` / ``unmatched``).
+        The whole result serialises with
+        ``json.dumps(result, allow_nan=False)`` even when a free model
+        wins, because assignments hold plain ids, not picked dicts.
+    """
+    # Accept a few natural keyword aliases without changing the
+    # documented positional signature.
+    if models_source is None:
+        for key in ("models", "model_source", "records", "data"):
+            if kwargs.get(key) is not None:
+                models_source = kwargs.pop(key)
+                break
+    if leaderboard_source is None:
+        for key in ("leaderboard", "board", "scores", "entries"):
+            if kwargs.get(key) is not None:
+                leaderboard_source = kwargs.pop(key)
+                break
+    if leaderboard_source is None and args:
+        leaderboard_source = args[0]
+
+    records = models_dev.read(models_source)
+    board = leaderboard.parse(leaderboard_source)
+    matched = model_match.match(records, board)
+
+    matched_models = []
+    unmatched_ids = []
+    matched_ids = []
+    for model in matched:
+        model_id = _model_id(model)
+        if model.get("matched"):
+            matched_models.append(model)
+            matched_ids.append(model_id)
+        else:
+            unmatched_ids.append(model_id)
+    unmatched_ids = _dedupe(unmatched_ids)
+    matched_ids = _dedupe(matched_ids)
+
+    # Every task kind the leaderboard publishes gets an assignment slot,
+    # even when no model covers it (its value is then None).
+    task_kinds = set()
+    if isinstance(board, dict):
+        for scores in board.values():
+            if isinstance(scores, dict):
+                task_kinds.update(str(task) for task in scores)
+    for model in matched_models:
+        mapping = _scores_mapping(model)
+        if mapping is not None:
+            task_kinds.update(str(task) for task in mapping)
+    ordered_kinds = sorted(task_kinds)
+
+    assignments = {}
+    for task_kind in ordered_kinds:
+        scored = model_score.score_models(matched_models, task_kind)
+        candidates = [c for c in scored if _has_task_score(c, task_kind)]
+        picked = model_pick.pick(candidates, task_kind) if candidates else None
+        picked_id = _model_id(picked) if isinstance(picked, dict) else None
+        assignments[task_kind] = picked_id
+
+    diagnostics = {
+        "unmatched_models": unmatched_ids,
+        "unmatched_model_ids": unmatched_ids,
+        "unmatched": unmatched_ids,
+        "matched_models": matched_ids,
+        "task_kinds": ordered_kinds,
+        "model_count": len(matched),
+        "matched_count": len(matched_ids),
+        "unmatched_count": len(unmatched_ids),
+    }
+    return {"assignments": assignments, "diagnostics": diagnostics}
+
+
+# Natural aliases for callers that reach for a verb other than "assign".
+run = assign
+assign_models = assign
