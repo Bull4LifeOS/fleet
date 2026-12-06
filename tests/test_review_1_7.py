@@ -97,9 +97,9 @@ def test_brief_lint_very_long_text_is_flagged():
 
 def test_brief_lint_unicode_heading_does_not_crash():
     text = (
-        "# intent: build the thing now because users need it\n"
+        "# intent: build the thing now because users need a working brief lint module today\n"
         "## open: SL-KIT-1 is in progress\n"
-        "done when: tests pass in tests/test_brief_lint.py\n"
+        "done when: `python3 -m pytest -q` passes cleanly\n"
         "files: superleader/brief_lint.py\n"
     )
     assert brief_lint.lint(text) == []
