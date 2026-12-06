@@ -11,6 +11,7 @@ import os
 import sys
 
 import time
+from pathlib import Path
 
 from superleader import __version__
 from superleader import brief_lint
@@ -286,6 +287,119 @@ def _cmd_meter(argv):
     return 0
 
 
+_SQLITE_BACKENDS = {"sqlite", "sqlite3", "local", "file", "db", "database"}
+_GITHUB_BACKENDS = {"github", "gh", "issues", "github_issues", "github-issues"}
+
+
+def _cmd_board(argv):
+    if not argv or argv[0] not in ("init",):
+        _err("usage: superleader board init [--backend BACKEND] [--agent NAME] [--repo OWNER/REPO] [--db-path PATH]")
+        return 2
+    sub = argv[0]
+    rest = argv[1:]
+    if sub != "init":
+        _err("usage: superleader board init [--backend BACKEND] [--agent NAME] [--repo OWNER/REPO] [--db-path PATH]")
+        return 2
+
+    backend = "hosted"
+    agent = "agent-a"
+    repo = None
+    owner = None
+    db_path = None
+    i = 0
+    n = len(rest)
+    while i < n:
+        arg = rest[i]
+        if arg == "--backend":
+            if i + 1 >= n:
+                _err("usage: superleader board init [--backend BACKEND] [--agent NAME] [--repo OWNER/REPO] [--db-path PATH]")
+                return 2
+            backend = rest[i + 1]
+            i += 2
+            continue
+        if arg == "--agent":
+            if i + 1 >= n:
+                _err("usage: superleader board init [--backend BACKEND] [--agent NAME] [--repo OWNER/REPO] [--db-path PATH]")
+                return 2
+            agent = rest[i + 1]
+            i += 2
+            continue
+        if arg == "--repo":
+            if i + 1 >= n:
+                _err("usage: superleader board init [--backend BACKEND] [--agent NAME] [--repo OWNER/REPO] [--db-path PATH]")
+                return 2
+            repo = rest[i + 1]
+            i += 2
+            continue
+        if arg == "--owner":
+            if i + 1 >= n:
+                _err("usage: superleader board init [--backend BACKEND] [--agent NAME] [--repo OWNER/REPO] [--db-path PATH]")
+                return 2
+            owner = rest[i + 1]
+            i += 2
+            continue
+        if arg == "--db-path" or arg == "--db":
+            if i + 1 >= n:
+                _err("usage: superleader board init [--backend BACKEND] [--agent NAME] [--repo OWNER/REPO] [--db-path PATH]")
+                return 2
+            db_path = rest[i + 1]
+            i += 2
+            continue
+        _err("error: unknown option: %s" % arg)
+        return 2
+
+    backend = str(backend).strip().lower()
+    root = Path.cwd()
+    sl_dir = root / ".superleader"
+    try:
+        sl_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        _err("error: cannot create %s: %s" % (sl_dir, exc))
+        return 2
+
+    if backend in _SQLITE_BACKENDS:
+        if db_path is None:
+            db_path = ".superleader/board.db"
+        config = {
+            "backend": "sqlite",
+            "agent": agent,
+            "db_path": db_path,
+        }
+    elif backend in _GITHUB_BACKENDS:
+        config = {
+            "backend": "github",
+            "agent": agent,
+        }
+        if repo is not None:
+            config["repo"] = repo
+        if owner is not None:
+            config["owner"] = owner
+        if repo is not None and "/" in repo and owner is None:
+            o, _, r = repo.partition("/")
+            config.setdefault("owner", o)
+            config["repo"] = r
+    else:
+        # Hosted (or unknown -> hosted) starter config.
+        config = {
+            "backend": "hosted",
+            "board_url": "",
+            "agent": agent,
+            "token_env": "SUPERLEADER_TOKEN",
+        }
+
+    config_path = sl_dir / "config.json"
+    try:
+        with open(config_path, "w", encoding="utf-8") as handle:
+            json.dump(config, handle, indent=2)
+            handle.write("\n")
+    except OSError as exc:
+        _err("error: cannot write %s: %s" % (config_path, exc))
+        return 2
+
+    print("initialized %s" % config_path)
+    return 0
+
+
 def main(argv=None):
     """Run the command line; return the exit code (never call sys.exit)."""
     if argv is None:
@@ -315,5 +429,7 @@ def main(argv=None):
         return _cmd_status(rest)
     if cmd == "meter":
         return _cmd_meter(rest)
+    if cmd == "board":
+        return _cmd_board(rest)
     _err("usage: superleader COMMAND [ARGS]")
     return 2
