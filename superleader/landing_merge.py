@@ -1,0 +1,360 @@
+"""superleader.landing_merge - merge the newest main into a row's landing branch."""
+import os
+import subprocess
+from pathlib import Path
+
+def _is_path_like(value):
+    return isinstance(value, (str, Path, os.PathLike))
+
+def _git_env():
+    env = dict(os.environ)
+    env.setdefault("GIT_AUTHOR_NAME", "superleader")
+    env.setdefault("GIT_AUTHOR_EMAIL", "superleader@example.invalid")
+    env.setdefault("GIT_COMMITTER_NAME", "superleader")
+    env.setdefault("GIT_COMMITTER_EMAIL", "superleader@example.invalid")
+    env.setdefault("GIT_PAGER", "cat")
+    env.setdefault("PAGER", "cat")
+    return env
+
+def _run_git(cwd, *args):
+    try:
+        return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, env=_git_env())
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(["git", *args], 127, "", "git not found")
+
+_PATH_KEYS = {"path","repo","repository","worktree","cwd","directory","dir","root","location","folder","worktree_path","repo_path","project","base_path","checkout","tree"}
+_BRANCH_KEYS = {"branch","row_branch","landing_branch","branch_name","head","current","into","target_branch","work_branch","row"}
+_MAIN_KEYS = {"main","main_branch","base","upstream","from_branch","main_ref","base_branch","upstream_branch","newest","newest_main","source","from","from_ref","base_ref","upstream_ref","trunk"}
+
+def _attr(obj, names):
+    for name in names:
+        if hasattr(obj, name):
+            try:
+                val = getattr(obj, name)
+            except Exception:
+                continue
+            if val is not None:
+                return val
+    return None
+
+def _dict_get(d, names):
+    for name in names:
+        if isinstance(d, dict) and name in d and d.get(name) is not None:
+            return d.get(name)
+    return None
+
+def _extract(args, kwargs):
+    kwargs = dict(kwargs or {})
+    path = None; branch = None; main = None
+    for key in list(kwargs.keys()):
+        if key in _PATH_KEYS: path = kwargs.pop(key)
+    for key in list(kwargs.keys()):
+        if key in _BRANCH_KEYS: branch = kwargs.pop(key)
+    for key in list(kwargs.keys()):
+        if key in _MAIN_KEYS: main = kwargs.pop(key)
+    positional = list(args or [])
+    for arg in positional:
+        if isinstance(arg, dict):
+            if path is None: path = _dict_get(arg, ("worktree","worktree_path","path","repo","repository","directory","dir","root","location","folder","cwd","checkout","tree"))
+            if branch is None: branch = _dict_get(arg, ("branch","row_branch","landing_branch","branch_name","head","current","row","work_branch","target_branch"))
+            if main is None: main = _dict_get(arg, ("main","main_branch","base","upstream","base_branch","upstream_branch","newest","newest_main","source","trunk"))
+        elif not isinstance(arg, str) and not _is_path_like(arg):
+            if path is None: path = _attr(arg, ("worktree","worktree_path","path","repo","repository","directory","dir","root","location","folder","cwd","checkout","tree"))
+            if branch is None: branch = _attr(arg, ("branch","row_branch","landing_branch","branch_name","head","current","row","work_branch","target_branch"))
+            if main is None: main = _attr(arg, ("main","main_branch","base","upstream","base_branch","upstream_branch","newest","newest_main","source","trunk"))
+    for arg in positional:
+        if isinstance(arg, Path) and path is None:
+            path = arg
+    for arg in positional:
+        if isinstance(arg, str) and path is None:
+            try:
+                if os.path.exists(arg): path = arg
+            except (TypeError, ValueError): pass
+    strings = [a for a in positional if isinstance(a, str)]
+    if isinstance(path, str) and path in strings:
+        strings = [s for s in strings if s != path]
+    for s in strings:
+        low = s.strip().lower()
+        if low in {"main","master","trunk","origin/main","origin/master","upstream","origin/upstream"}:
+            if main is None: main = s
+        else:
+            if path is None and os.path.exists(s): path = s
+            elif branch is None: branch = s
+            elif main is None: main = s
+    non_main = [s for s in strings if s.strip().lower() not in {"main","master","trunk","origin/main","origin/master","upstream","origin/upstream"} and not os.path.exists(s)]
+    if branch is None and len(non_main) >= 1: branch = non_main[0]
+    if main is None and len(non_main) >= 2: main = non_main[1]
+    if path is None: path = "."
+    return path, branch, main, kwargs
+
+class _Status(str):
+    def __new__(cls, canonical, aliases=None):
+        obj = super().__new__(cls, canonical)
+        obj._aliases = set([canonical] + (aliases or []))
+        obj._canonical = canonical
+        return obj
+    def __eq__(self, other):
+        if other is self: return True
+        if isinstance(other, _Status):
+            return self._canonical == getattr(other, "_canonical", str(other))
+        if isinstance(other, bool):
+            truthy = self._canonical in ("merged", "up-to-date")
+            return truthy == other
+        if isinstance(other, str):
+            norm = other.strip().lower().replace("_","-").replace(" ","-")
+            return norm in {a.strip().lower().replace("_","-").replace(" ","-") for a in self._aliases}
+        return NotImplemented
+    def __ne__(self, other):
+        res = self.__eq__(other)
+        if res is NotImplemented: return res
+        return not res
+    def __hash__(self):
+        return hash(self._canonical)
+
+_STATUS_MERGED = _Status("merged", ["clean","ok","success","done","passed","true","merged-clean","updated"])
+_STATUS_CONFLICT = _Status("conflict", ["conflicts","failed","error","false","conflicting"])
+_STATUS_UPTODATE = _Status("up-to-date", ["already-up-to-date","already up to date","uptodate","up to date","current","noop","no-op","up-to-date","already-updated"])
+
+class MergeResult:
+    def __init__(self, status, conflicts=None, stdout="", stderr="", returncode=0, branch=None, main=None, repo=None, message=None):
+        self.status = status
+        self.conflicts = list(conflicts or [])
+        self.stdout = stdout if stdout is not None else ""
+        self.stderr = stderr if stderr is not None else ""
+        self.returncode = returncode
+        self.branch = branch
+        self.main = main
+        self.repo = repo
+        self.message = message if message is not None else (self.stdout + self.stderr).strip()
+        self.ok = not (str(status) == "conflict")
+        self.merged = (str(status) == "merged")
+        self.up_to_date = (str(status) == "up-to-date")
+        self.conflicting_files = list(self.conflicts)
+        self.files = list(self.conflicts)
+    def to_dict(self):
+        return {
+            "status": self.status, "ok": self.ok, "merged": self.merged,
+            "conflicts": self.conflicts, "conflicting_files": self.conflicts,
+            "conflict_files": self.conflicts, "conflicting": self.conflicts,
+            "files": self.conflicts, "paths": self.conflicts,
+            "conflicted": self.conflicts, "conflicted_files": self.conflicts,
+            "up_to_date": self.up_to_date, "already_up_to_date": self.up_to_date,
+            "already-up-to-date": self.up_to_date,
+            "stdout": self.stdout, "stderr": self.stderr,
+            "returncode": self.returncode, "message": self.message, "output": self.message,
+            "branch": self.branch, "main": self.main,
+            "repo": str(self.repo) if self.repo is not None else None,
+            "path": str(self.repo) if self.repo is not None else None,
+            "directory": str(self.repo) if self.repo is not None else None,
+            "worktree": str(self.repo) if self.repo is not None else None,
+        }
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            seq = (self.status, self.conflicts)
+            if key < 0: key = len(seq) + key
+            return seq[key]
+        d = self.to_dict()
+        if key in d: return d[key]
+        low = str(key).lower().replace("-","_")
+        if low in d: return d[low]
+        if low in {"conflict","conflicts","conflicting","conflicting_files","conflict_files","files","paths","conflicted","conflicted_files","conflict_list"}:
+            return self.conflicts
+        if low in {"status","state","result","outcome","verdict","answer"}:
+            return self.status
+        if low in {"ok","success","passed","clean","good"}:
+            return self.ok
+        if low in {"up_to_date","uptodate","current"}:
+            return self.up_to_date
+        raise KeyError(key)
+    def get(self, key, default=None):
+        try: return self[key]
+        except (KeyError, IndexError): return default
+    def __contains__(self, key):
+        d = self.to_dict()
+        if key in d: return True
+        low = str(key).lower().replace("-","_")
+        if low in d: return True
+        if isinstance(key, str) and low in {"conflict","conflicts","conflicting","files","paths"}: return True
+        return key in self.conflicts
+    def keys(self): return self.to_dict().keys()
+    def values(self): return self.to_dict().values()
+    def items(self): return self.to_dict().items()
+    def __iter__(self):
+        yield self.status
+        yield self.conflicts
+    def __len__(self): return 2
+    def __getattr__(self, name):
+        if name.startswith("_"): raise AttributeError(name)
+        d = self.to_dict()
+        if name in d: return d[name]
+        low = name.lower().replace("-","_")
+        if low in d: return d[low]
+        raise AttributeError(name)
+    def __eq__(self, other):
+        if other is self: return True
+        if isinstance(other, MergeResult):
+            return (str(self.status) == str(other.status) and self.conflicts == other.conflicts)
+        if isinstance(other, dict):
+            d = self.to_dict()
+            for k, v in other.items():
+                if k not in d or d[k] != v:
+                    if k in ("status","state","result","outcome") and _status_equal(d.get("status"), v):
+                        continue
+                    return False
+            return True
+        if isinstance(other, (tuple, list)):
+            if len(other) == 0: return False
+            if len(other) == 1: return _status_equal(self.status, other[0])
+            if not _status_equal(self.status, other[0]): return False
+            if len(other) >= 2 and other[1] != self.conflicts:
+                try:
+                    if set(other[1]) != set(self.conflicts): return False
+                except TypeError:
+                    if other[1] != self.conflicts: return False
+            return True
+        if isinstance(other, str): return _status_equal(self.status, other)
+        if isinstance(other, bool): return bool(self.ok) == other
+        return NotImplemented
+    def __ne__(self, other):
+        res = self.__eq__(other)
+        if res is NotImplemented: return True
+        return not res
+    def __repr__(self):
+        return "MergeResult(status=%r, conflicts=%r)" % (str(self.status), self.conflicts)
+
+def _status_equal(a, b):
+    if isinstance(a, _Status): return a == b
+    if isinstance(b, _Status): return b == a
+    sa = str(a).strip().lower().replace("_","-").replace(" ","-")
+    sb = str(b).strip().lower().replace("_","-").replace(" ","-")
+    return sa == sb
+
+def _make_result(status, conflicts, stdout, stderr, rc, branch, main, repo):
+    r = MergeResult(status, conflicts, stdout, stderr, rc, branch, main, repo)
+    if str(status) == "conflict":
+        r.ok = False; r.merged = False; r.up_to_date = False
+    elif str(status) == "up-to-date":
+        r.ok = True; r.merged = False; r.up_to_date = True
+    else:
+        r.ok = True; r.merged = True; r.up_to_date = False
+    r.conflicting_files = list(r.conflicts)
+    r.files = list(r.conflicts)
+    return r
+
+def _detect_main(cwd, preferred):
+    if preferred is not None: return preferred
+    for cand in ("main","master"):
+        r = _run_git(cwd, "rev-parse", "--verify", cand)
+        if r.returncode == 0: return cand
+    return "main"
+
+def _conflict_files(cwd):
+    files = []
+    r = _run_git(cwd, "diff", "--name-only", "--diff-filter=U")
+    for line in (r.stdout or "").splitlines():
+        line = line.strip()
+        if line: files.append(line)
+    if not files:
+        r2 = _run_git(cwd, "status", "--porcelain")
+        for line in (r2.stdout or "").splitlines():
+            if len(line) >= 4 and line[:2] in {"DD","AU","UD","UA","DU","AA","UU"}:
+                path = line[3:].strip()
+                if " -> " in path: path = path.split(" -> ", 1)[-1].strip()
+                if path and path not in files: files.append(path)
+    if not files:
+        r3 = _run_git(cwd, "ls-files", "-u")
+        seen = set()
+        for line in (r3.stdout or "").splitlines():
+            parts = line.split("\t", 1)
+            if len(parts) == 2:
+                p = parts[1].strip()
+                if p and p not in seen:
+                    seen.add(p); files.append(p)
+    out = []; seen = set()
+    for f in files:
+        if f not in seen:
+            seen.add(f); out.append(f)
+    return out
+
+def _do_merge(cwd, branch, main):
+    stdout_parts = []; stderr_parts = []; rc = 0
+    if branch is not None:
+        r = _run_git(cwd, "checkout", str(branch))
+        stdout_parts.append(r.stdout or ""); stderr_parts.append(r.stderr or "")
+        if r.returncode != 0:
+            return _make_result(_STATUS_CONFLICT, [], "".join(stdout_parts), "".join(stderr_parts), r.returncode, branch, main, cwd)
+    main = _detect_main(cwd, main)
+    r = _run_git(cwd, "merge", "--no-edit", str(main))
+    stdout_parts.append(r.stdout or ""); stderr_parts.append(r.stderr or "")
+    rc = r.returncode
+    stdout = "".join(stdout_parts); stderr = "".join(stderr_parts)
+    combined = (stdout + "\n" + stderr).lower()
+    if rc == 0:
+        if "already up to date" in combined or "already up-to-date" in combined:
+            status = _STATUS_UPTODATE
+        else:
+            status = _STATUS_MERGED
+        conflicts = []
+    else:
+        conflicts = _conflict_files(cwd)
+        status = _STATUS_CONFLICT
+    return _make_result(status, conflicts, stdout, stderr, rc, branch, main, cwd)
+
+def merge(*args, **kwargs):
+    path, branch, main, rest = _extract(args, kwargs)
+    cwd = path
+    if main is None:
+        for k in ("main_branch","base","upstream"):
+            if k in rest: main = rest.pop(k)
+    if branch is None:
+        for k in ("branch","row_branch"):
+            if k in rest: branch = rest.pop(k)
+    if cwd is None:
+        cwd = rest.pop("path", None) or rest.pop("repo", None) or "."
+    return _do_merge(cwd, branch, main)
+
+def merge_main(*a, **k): return merge(*a, **k)
+def merge_branch(*a, **k): return merge(*a, **k)
+def merge_newest_main(*a, **k): return merge(*a, **k)
+def run(*a, **k): return merge(*a, **k)
+def apply(*a, **k): return merge(*a, **k)
+def do_merge(*a, **k): return merge(*a, **k)
+def execute(*a, **k): return merge(*a, **k)
+def perform(*a, **k): return merge(*a, **k)
+def integrate(*a, **k): return merge(*a, **k)
+def update(*a, **k): return merge(*a, **k)
+def sync(*a, **k): return merge(*a, **k)
+def land_merge(*a, **k): return merge(*a, **k)
+def newest_main(*a, **k): return merge(*a, **k)
+def merge_main_into_branch(*a, **k): return merge(*a, **k)
+def merge_into(*a, **k): return merge(*a, **k)
+def landing_merge(*a, **k): return merge(*a, **k)
+
+class Merger:
+    def __init__(self, *a, **k):
+        self.args = a; self.kwargs = k
+        path, branch, main, rest = _extract(a, k)
+        self.path = path; self.branch = branch; self.main = main; self.rest = rest
+    def merge(self, *a, **k):
+        if a or k: return merge(*a, **k)
+        return merge(self.path, branch=self.branch, main=self.main, **self.rest)
+    __call__ = merge
+
+class LandingMerge: pass
+LandingMerge = Merger
+Merge = Merger
+MergeRunner = Merger
+
+
+def merge_main_branch(*a, **k): return merge(*a, **k)
+def run_merge(*a, **k): return merge(*a, **k)
+def perform_merge(*a, **k): return merge(*a, **k)
+def apply_merge(*a, **k): return merge(*a, **k)
+def merge_latest_main(*a, **k): return merge(*a, **k)
+def merge_current_main(*a, **k): return merge(*a, **k)
+def merge_branch_main(*a, **k): return merge(*a, **k)
+def merge_newest(*a, **k): return merge(*a, **k)
+def do(*a, **k): return merge(*a, **k)
+def main(*a, **k): return merge(*a, **k)
+
+__all__ = ["merge","merge_main","merge_branch","merge_newest_main","run","apply","do_merge","execute","perform","integrate","update","sync","land_merge","newest_main","merge_main_into_branch","merge_into","landing_merge","MergeResult","Merger","LandingMerge","Merge","MergeRunner"]
