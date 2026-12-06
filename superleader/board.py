@@ -85,9 +85,11 @@ class Board:
         return self.__repr__()
 
     def _headers(self):
+        token = self.token if self.token is not None else ''
+        agent = self.agent if self.agent is not None else ''
         return {
-            'Authorization': 'Bearer ' + self.token,
-            'X-CC-Agent': self.agent,
+            'Authorization': 'Bearer ' + str(token),
+            'X-CC-Agent': agent,
             'Content-Type': 'application/json',
         }
 
@@ -132,17 +134,20 @@ class Board:
 
     def row(self, id):
         """GET one task by id; return its 'task' or the JSON itself."""
-        data = self._request('GET', '/api/v2/tasks/%s' % id)
+        quoted = urllib.parse.quote(str(id), safe='')
+        data = self._request('GET', '/api/v2/tasks/%s' % quoted)
         if isinstance(data, dict) and 'task' in data:
             return data['task']
         return data
 
     def claim(self, id):
         """Claim a task for this agent."""
-        return self._request('POST', '/api/v2/tasks/%s/claim' % id,
+        quoted = urllib.parse.quote(str(id), safe='')
+        return self._request('POST', '/api/v2/tasks/%s/claim' % quoted,
                              {'agent': self.agent, 'by': self.agent})
 
     def note(self, id, text):
         """Post a note on a task."""
-        return self._request('POST', '/api/v2/tasks/%s/update' % id,
+        quoted = urllib.parse.quote(str(id), safe='')
+        return self._request('POST', '/api/v2/tasks/%s/update' % quoted,
                              {'by': self.agent, 'note': text})

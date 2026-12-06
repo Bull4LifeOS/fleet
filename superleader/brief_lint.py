@@ -62,6 +62,10 @@ def lint(text):
     6000 characters should be split into rows, and a quoted block over 300
     characters should be restated in current terms instead of pasted.
     """
+    if text is None:
+        text = ""
+    elif not isinstance(text, str):
+        text = str(text)
     problems = []
     found = {part: False for part in PARTS}
     content = {part: [] for part in PARTS}
