@@ -132,10 +132,13 @@ def _read_events_file(path):
     if isinstance(obj, list):
         return [e for e in obj if isinstance(e, dict)]
     if isinstance(obj, dict):
-        for key in ("events", "items", "data", "log"):
-            val = obj.get(key)
+        for field in ("events", "items", "data"):
+            val = obj.get(field)
             if isinstance(val, list):
                 return [e for e in val if isinstance(e, dict)]
+        val = obj.get("log")
+        if isinstance(val, list):
+            return [e for e in val if isinstance(e, dict)]
         if "kind" in obj or "t" in obj or "agent" in obj:
             return [obj]
     # JSONL fallback.
