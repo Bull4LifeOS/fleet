@@ -21,7 +21,11 @@ def _is_seen(note):
 
 
 def _is_fix(note):
-    return _note_text(note).lstrip().startswith('FIX')
+    text = _note_text(note).lstrip()
+    if not text.startswith('FIX'):
+        return False
+    # "FIXED" is not a FIX note: the kind must end at a word boundary.
+    return len(text) == 3 or not text[3].isalnum()
 
 
 def _parse_ready(note):
@@ -87,10 +91,14 @@ def decide(notes, head_sha=None):
     if _had_seen(notes, ris, last_pos):
         return ('land', 'SEEN before READY %s' % sha)
 
-    # A re-post of one sha keeps the SEEN it earned earlier.
+    # A re-post of one sha keeps the SEEN it earned earlier, but only when
+    # no FIX invalidated the work in between.
     for pos in range(last_pos):
         _b, earlier_sha = _parse_ready(notes[ris[pos]])
-        if earlier_sha == sha and _had_seen(notes, ris, pos):
-            return ('land', 'SEEN before READY %s' % sha)
+        if earlier_sha != sha or not _had_seen(notes, ris, pos):
+            continue
+        if any(_is_fix(notes[q]) for q in range(ris[pos] + 1, newest_idx)):
+            continue
+        return ('land', 'SEEN before READY %s' % sha)
 
     return ('hold', 'no SEEN before READY %s' % sha)

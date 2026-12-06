@@ -25,6 +25,8 @@ def _is_empty(value, allow_empty_list=False):
 
 def _render_list(value):
     """Render a list as one '- ' line per item; an empty list becomes 'none'."""
+    if value is None:
+        return "none"
     if isinstance(value, (list, tuple)):
         if not value:
             return "none"
@@ -35,6 +37,8 @@ def _render_list(value):
 
 def _section(label, value):
     """Render one part. Lists become a heading line followed by '- ' items."""
+    if value is None:
+        value = ""
     if isinstance(value, (list, tuple)):
         return "{}:\n{}".format(label, _render_list(value))
     text = str(value).strip()
@@ -54,18 +58,15 @@ def build(intent, open_rows, done_when, files, check, title=""):
     """
     if _is_empty(intent):
         raise ValueError("intent")
-    if isinstance(done_when, (list, tuple)):
-        pass
-    else:
-        if str(done_when).strip() == "":
-            raise ValueError("done_when")
+    if _is_empty(done_when):
+        raise ValueError("done_when")
     if _is_empty(files):
         raise ValueError("files")
     if _is_empty(check):
         raise ValueError("check")
 
     lines = []
-    if str(title).strip():
+    if str(title or "").strip():
         lines.append("# " + str(title).strip())
         lines.append("")
 

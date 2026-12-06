@@ -7,21 +7,41 @@ The groups are ranked by minutes lost (costliest first), so the worst faults are
 """
 
 
+def _coerce_minutes(value):
+    try:
+        return float(value) if value is not None else 0.0
+    except (TypeError, ValueError):
+        try:
+            return float(str(value).strip())
+        except (TypeError, ValueError):
+            return 0.0
+
+
 def _group(records):
     groups = {}
-    for r in records:
+    for r in (records or []):
+        if not isinstance(r, dict):
+            r = {}
         rule = r.get('rule')
         g = groups.setdefault(rule, {'rule': rule, 'minutes': 0.0, 'count': 0, '_records': []})
-        g['minutes'] += float(r.get('minutes_lost') or 0.0)
+        g['minutes'] += _coerce_minutes(r.get('minutes_lost'))
+        # ``or 0.0`` would drop a legitimate zero, but minutes_lost of 0 adds 0 anyway.
         g['count'] += 1
         g['_records'].append(r)
     return groups
 
 
+def _has_check(record):
+    check = record.get('check') if isinstance(record, dict) else None
+    if isinstance(check, str):
+        return bool(check.strip())
+    return bool(check)
+
+
 def _action(records):
-    if any(bool(r.get('ignored')) for r in records):
+    if any(bool(r.get('ignored')) if isinstance(r, dict) else False for r in (records or [])):
         return 'hook'
-    if not any(r.get('check') for r in records):
+    if not any(_has_check(r) for r in (records or [])):
         return 'check'
     return 'pointer'
 
@@ -37,7 +57,8 @@ def candidates(records):
             'count': g['count'],
             'action': _action(g['_records']),
         })
-    return sorted(out, key=lambda c: (-c['minutes'], -c['count'], c['rule']))
+    return sorted(out, key=lambda c: (-c['minutes'], -c['count'],
+                                     (c['rule'] is None, '' if c['rule'] is None else str(c['rule']))))
 
 
 def top(records, n=3):

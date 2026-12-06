@@ -23,6 +23,23 @@ def _kind(dm):
     return parts[0] if parts else ''
 
 
+def _seq(dm):
+    """Coerce a DM's seq to an int for sorting; missing/None become 0."""
+    if not isinstance(dm, dict):
+        return 0
+    value = dm.get('seq', 0)
+    if value is None:
+        return 0
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int):
+        return value
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
 def plan(inbox, rows, me):
     """Plan one wake of the lead ``me``.
 
@@ -39,18 +56,26 @@ def plan(inbox, rows, me):
     rows = list(rows or [])
 
     answer = [dm for dm in inbox if _kind(dm) in _ANSWER_PRIORITY]
-    answer.sort(key=lambda dm: (_ANSWER_PRIORITY[_kind(dm)], dm.get('seq', 0)))
+    answer.sort(key=lambda dm: (_ANSWER_PRIORITY[_kind(dm)], _seq(dm)))
 
-    assigned_to_me = [r for r in rows if r.get('assignee') == me]
+    if me is None:
+        assigned_to_me = []
+    else:
+        assigned_to_me = [r for r in rows if isinstance(r, dict) and r.get('assignee') == me]
     if assigned_to_me:
         take = queue.biggest(assigned_to_me)
     else:
-        fits_me = [r for r in rows if not r.get('assignee') and me in (r.get('fits') or [])]
+        if me is None:
+            fits_me = []
+        else:
+            fits_me = [r for r in rows if isinstance(r, dict) and not r.get('assignee')
+                       and me in (r.get('fits') or [])]
         take = queue.biggest(fits_me)
 
     hand_candidates = [
         r for r in rows
-        if not r.get('assignee') and (r.get('fits') or []) and any(x != me for x in (r.get('fits') or []))
+        if isinstance(r, dict) and not r.get('assignee')
+        and (r.get('fits') or []) and any(x != me for x in (r.get('fits') or []))
     ]
     if take is not None:
         hand_candidates = [r for r in hand_candidates if r is not take]
