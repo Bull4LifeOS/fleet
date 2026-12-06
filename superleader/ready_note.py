@@ -40,15 +40,27 @@ def seen(evidence):
 
 
 def _kind_of(note):
-    """Return the kind string for a (stripped) note, or None when unrecognised."""
+    """Return the kind string for a note, or None when unrecognised.
+
+    A ``None`` or non-string note is coerced to text first so this helper never
+    raises; recognition is based on the first whitespace-delimited token, which
+    also covers tab-separated and extra-spaced lines.
+    """
+    if note is None:
+        note = ""
+    elif not isinstance(note, str):
+        note = str(note)
     text = note.strip()
-    if text.startswith("READY ") or text == "READY":
+    parts = text.split()
+    first = parts[0] if parts else ""
+
+    if first == "READY":
         return "READY"
-    if text.startswith("LANDED ") or text == "LANDED":
+    if first == "LANDED":
         return "LANDED"
-    if text == "SEEN" or text.startswith("SEEN:") or text.startswith("SEEN "):
+    if first == "SEEN" or text.startswith("SEEN:") or text.startswith("SEEN "):
         return "SEEN"
-    if text == "FIX" or text.startswith("FIX:") or text.startswith("FIX "):
+    if first == "FIX" or text.startswith("FIX:") or text.startswith("FIX "):
         return "FIX"
     return None
 
