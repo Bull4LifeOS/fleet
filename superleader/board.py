@@ -33,13 +33,13 @@ class BoardError(Exception):
 
 
 def _default_transport(method, url, headers, body_bytes):
-    """Send one request with urllib, 60 s timeout. Return (status, body_bytes)."""
+    """Send one request with urllib, 60 s timeout. Return (status, body_bytes, headers)."""
     req = urllib.request.Request(url, data=body_bytes, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
-            return resp.status, resp.read()
+            return resp.status, resp.read(), getattr(resp, 'headers', None) or {}
     except urllib.error.HTTPError as e:
-        return e.code, e.read()
+        return e.code, e.read(), getattr(e, 'headers', None) or {}
 
 
 def _short_message(status, body_bytes):
@@ -123,15 +123,42 @@ class Board:
 
     def _parse_retry_after(self, headers, body_bytes):
         value = None
-        if headers:
+        if headers is not None:
             try:
-                items = headers.items() if hasattr(headers, 'items') else []
+                if hasattr(headers, 'get') and not hasattr(headers, 'items'):
+                    for key in ('Retry-After', 'retry-after', 'retry_after', 'retryAfter'):
+                        v = headers.get(key)
+                        if v is not None:
+                            value = v
+                            break
+                elif hasattr(headers, 'items'):
+                    for key, val in headers.items():
+                        if str(key).lower() in ('retry-after', 'retry_after'):
+                            value = val
+                            break
+                elif isinstance(headers, (list, tuple)):
+                    for item in headers:
+                        if isinstance(item, (list, tuple)) and len(item) >= 2 and str(item[0]).lower() in ('retry-after', 'retry_after'):
+                            value = item[1]
+                            break
+                else:
+                    # last resort: attribute access
+                    for attr in ('Retry-After', 'retry_after', 'retry-after'):
+                        v = getattr(headers, attr, None)
+                        if v is not None:
+                            value = v
+                            break
             except Exception:  # noqa: BLE001
-                items = []
-            for key, val in items:
-                if str(key).lower() == 'retry-after':
-                    value = val
-                    break
+                pass
+            if value is None and hasattr(headers, 'get'):
+                try:
+                    for key in ('Retry-After', 'retry-after', 'retry_after', 'retryAfter'):
+                        v = headers.get(key)
+                        if v is not None:
+                            value = v
+                            break
+                except Exception:  # noqa: BLE001
+                    pass
         if value is None and body_bytes:
             try:
                 obj = json.loads(body_bytes)
@@ -174,7 +201,11 @@ class Board:
             message = _short_message(None, resp_bytes or b'')
             if self.token and message:
                 message = message.replace(self.token, '[redacted]')
-            raise BoardError(None, message)
+            err = BoardError(None, message)
+            ra = self._parse_retry_after(resp_headers, resp_bytes or b'')
+            if ra is not None:
+                err.retry_after = ra
+            raise err
         if status >= 400:
             message = _short_message(status, resp_bytes or b'')
             if self.token:
