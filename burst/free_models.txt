@@ -4,3 +4,23 @@ opencode-go/beam-contributor
 opencode-go/subq-savant-1.4-free
 opencode-go/longcat-2.5-free
 opencode-go/hungerg-free
+# The lead router's free routes (12-06 21:51Z build): each is a free-tier, stealth or preview model of its door
+# (model_router class free/stealth/preview/unlimited), reached only with our free keys.
+nous/stealth/tinsel-alpha
+openrouter/stealth/tinsel-alpha
+vercel/stealth/tinsel-alpha
+google/gemini-4-hydrogen
+orca/deepseek/deepseek-v4.1-flash-free
+nvidia/stepfun-ai/step-5-preview
+orca/tencent/hy3-free
+google/gemma-4-31b-it
+openrouter/google/gemma-4-31b-it:free
+nvidia/poolside/laguna-xs-2.1
+openrouter/baidu/ernie-5.5-flash-preview:free
+google/gemini-3.7-flash
+google/gemini-3-flash-preview
+google/gemini-3.5-flash
+google/gemini-3.8-flash
+nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b
+openrouter/nvidia/nemotron-3.5-super-vl:free
+google/gemini-3.6-flash

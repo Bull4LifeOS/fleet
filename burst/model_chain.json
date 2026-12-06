@@ -1,0 +1,27 @@
+{
+ "why": "the burst model chain (the admin 12-06 21:49Z: all our keys as fallbacks; FREE models only, ranked by public score with Tinsel Alpha first). Built from the lead router (engine model_router, routes for code, 2026-12-06T21:51:44Z); each entry is provider/model and must also be on free_models.txt.",
+ "chain": [
+  "nous/stealth/tinsel-alpha",
+  "openrouter/stealth/tinsel-alpha",
+  "vercel/stealth/tinsel-alpha",
+  "google/gemini-4-hydrogen",
+  "orca/deepseek/deepseek-v4.1-flash-free",
+  "nvidia/stepfun-ai/step-5-preview",
+  "orca/tencent/hy3-free",
+  "google/gemma-4-31b-it",
+  "openrouter/google/gemma-4-31b-it:free",
+  "nvidia/poolside/laguna-xs-2.1",
+  "openrouter/baidu/ernie-5.5-flash-preview:free",
+  "google/gemini-3.7-flash",
+  "google/gemini-3-flash-preview",
+  "google/gemini-3.5-flash",
+  "google/gemini-3.8-flash",
+  "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "openrouter/nvidia/nemotron-3.5-super-vl:free",
+  "google/gemini-3.6-flash",
+  "opencode-go/beam-contributor",
+  "opencode-go/subq-savant-1.4-free",
+  "opencode-go/longcat-2.5-free",
+  "opencode-go/hungerg-free"
+ ]
+}

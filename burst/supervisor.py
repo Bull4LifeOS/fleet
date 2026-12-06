@@ -133,7 +133,83 @@ def prompt_for(name, row, brief):
             ('\n## The lead sent it back: do this first\n%s\n' % fix if fix else ''))
 
 
-def run_row(name, hub, row, model, key, until):
+# THE MODEL CHAIN (the admin 12-06 21:49Z: "we always use all our keys as fallbacks!!!!!! all off them!! not just 1"): every
+# agent walks burst/model_chain.json in order (free models only, ranked by public score, Tinsel Alpha first), each model on
+# every key of its provider; a door that refuses (429, quota, 401/403/404, 5xx, or no answer within DOOR_S) cools for
+# COOL_S on this runner and the agent takes the next. Each entry must also be on free_models.txt (the money guard).
+DOORS = {'openrouter': 'https://openrouter.ai/api/v1', 'google': 'https://generativelanguage.googleapis.com/v1beta/openai',
+         'vercel': 'https://ai-gateway.vercel.sh/v1', 'nvidia': 'https://integrate.api.nvidia.com/v1',
+         'nous': 'https://inference-api.nousresearch.com/v1', 'orca': 'https://api.orcarouter.ai/v1',
+         'ifm': 'https://api.ifm.ai/v1'}
+KEY_PREFIX = {'openrouter': 'OPENROUTER_', 'google': 'GEMINI_', 'vercel': 'VERCEL_', 'nvidia': 'NVIDIA_', 'nous': 'NOUS_',
+              'orca': 'ORCA_', 'ifm': 'IFM_', 'opencode-go': 'OC_KEY_A'}
+SECRET_PREFIXES = tuple(KEY_PREFIX.values()) + ('HUB_GIT_',)
+DOOR_S, COOL_S, ATTEMPTS = 150, 900, 6
+REFUSED = ('429', 'rate limit', 'rate_limit', 'quota', 'unauthorized', '401', '403', '404', 'not found', '502', '503',
+           'overloaded', 'insufficient', 'payment required', '402')
+COOL = {}
+
+
+def load_chain(path=os.path.join(HERE, 'model_chain.json')):
+    """the ordered model chain: ['provider/model', ...] (a missing file: [])"""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return [str(x) for x in json.load(f).get('chain') or []]
+    except (OSError, ValueError):
+        return []
+
+
+def chain_for(chain, secrets, allowed):
+    """[(full, provider, model, [key values])] of the chain entries on the free list whose provider has a key here"""
+    out = []
+    for full in chain:
+        prov, _, model = full.partition('/')
+        if full not in allowed or prov not in KEY_PREFIX or not model:
+            continue
+        keys = [secrets[k] for k in sorted(secrets) if k.startswith(KEY_PREFIX[prov]) and secrets[k]]
+        if keys:
+            out.append((full, prov, model, keys))
+    return out
+
+
+def oc_config(prov, model):
+    """(opencode.json, the -m model id) for one door: the Go plan through its own provider, every other door as an
+    OpenAI-compatible provider of its own name (x-<provider>), its key read from OC_KEY"""
+    if prov == 'opencode-go':
+        full = 'opencode-go/' + model
+        return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full,
+                 'provider': {'opencode-go': {'options': {'apiKey': '{env:OC_KEY}'}}}}, full)
+    pid = 'x-' + prov
+    full = pid + '/' + model
+    return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full,
+             'provider': {pid: {'npm': '@ai-sdk/openai-compatible', 'name': pid,   # a built-in's name (openrouter) clashes: no route
+                                'options': {'baseURL': DOORS[prov], 'apiKey': '{env:OC_KEY}'},
+                                'models': {model: {'name': model}}}}}, full)
+
+
+def door_failed(rc, out, took):
+    """True when the door, not the model, failed: a refusal word in the output, or a non-zero exit within DOOR_S"""
+    low = (out or '').lower()
+    return rc != 0 and (took < DOOR_S or any(w in low for w in REFUSED))
+
+
+def attempts(entries, offset, now=None):
+    """the (full, prov, model, key index, key) order for one row: each entry's keys from this agent's offset, cooled pairs
+    left out, at most ATTEMPTS"""
+    now = time.time() if now is None else now
+    out = []
+    for full, prov, model, keys in entries:
+        for j in range(len(keys)):
+            i = (offset + j) % len(keys)
+            if COOL.get((full, i), 0) > now:
+                continue
+            out.append((full, prov, model, i, keys[i]))
+            if len(out) >= ATTEMPTS:
+                return out
+    return out
+
+
+def run_row(name, hub, row, entries, offset, until):
     rid = row['id']
     branch = 'burst/' + rid
     wt = os.path.join(WORK, rid)
@@ -148,33 +224,46 @@ def run_row(name, hub, row, model, key, until):
     os.makedirs(os.path.join(gitdir, 'info'), exist_ok=True)
     with open(os.path.join(gitdir, 'info', 'exclude'), 'a', encoding='utf-8') as f:
         f.write('\nopencode.json\n.opencode/\n')
-    cfg = {'$schema': 'https://opencode.ai/config.json', 'model': model, 'small_model': model,
-           'provider': {model.split('/')[0]: {'options': {'apiKey': '{env:OC_KEY}'}}}}
-    with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
-        json.dump(cfg, f)
-    env = {'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'OC_KEY': key,
-           'LANG': 'C.UTF-8', 'GIT_AUTHOR_NAME': name, 'GIT_AUTHOR_EMAIL': name + '@b4l.invalid',
-           'GIT_COMMITTER_NAME': name, 'GIT_COMMITTER_EMAIL': name + '@b4l.invalid'}
     prompt = prompt_for(name, row, hub.brief(row.get('brief_rel')))
-    t0 = time.time()
-    budget = max(60, min(AGENT_S, until - time.time() - 300))
-    try:
-        rc, out = sh(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
-                     cwd=wt, timeout=budget, env=env)
-    except subprocess.TimeoutExpired:
-        rc, out = 124, ''
-    took = int(time.time() - t0)
+    genv = {'GIT_AUTHOR_NAME': name, 'GIT_AUTHOR_EMAIL': name + '@b4l.invalid', 'GIT_COMMITTER_NAME': name,
+            'GIT_COMMITTER_EMAIL': name + '@b4l.invalid'}
+    env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
+    rc, out, took, model, tried = 1, '', 0, '', []
+    for full, prov, mname, i, key in attempts(entries, offset):
+        cfg, model = oc_config(prov, mname)
+        with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
+            json.dump(cfg, f)
+        budget = max(60, min(AGENT_S, until - time.time() - 300))
+        t0 = time.time()
+        try:
+            rc, out = sh(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
+                         cwd=wt, timeout=budget, env=dict(env, OC_KEY=key))
+        except subprocess.TimeoutExpired:
+            rc, out = 124, ''
+        took = int(time.time() - t0)
+        tried.append('%s#%d rc %s %ds' % (full, i + 1, rc, took))
+        _, n_ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
+        _, dirty = sh(['git', 'status', '--porcelain', '--', '.', ':!opencode.json'], cwd=wt)
+        if (n_ahead.strip() not in ('', '0')) or dirty.strip() or not door_failed(rc, out, took):
+            break
+        with LOCK:
+            COOL[(full, i)] = time.time() + COOL_S                  # this door refused: the next one, and no agent here for COOL_S
+        log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', rc, 'in', took, 's: the next door')
+    else:
+        if not tried:
+            hub.note(rid, 'BURST %s: every door of the chain is cooling on this runner; the row waits' % name)
+            return 'cooling'
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, '%s_%s.jsonl' % (name, rid)), 'w', encoding='utf-8') as f:
         f.write(out)
-    sh(['git', 'add', '-A'], cwd=wt, env=dict(os.environ, **{k: v for k, v in env.items() if k.startswith('GIT_')}))
-    sh(['git', 'commit', '-q', '-m', '%s: the agent left these changes uncommitted' % rid], cwd=wt,
-       env=dict(os.environ, **{k: v for k, v in env.items() if k.startswith('GIT_')}))
+    sh(['git', 'add', '-A', '--', '.', ':!opencode.json'], cwd=wt, env=dict(os.environ, **genv))
+    sh(['git', 'commit', '-q', '-m', '%s: the agent left these changes uncommitted' % rid], cwd=wt, env=dict(os.environ, **genv))
     _, ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
     ahead = int(ahead.strip() or 0) if ahead.strip().isdigit() else 0
     log(name, rid, 'agent rc', rc, 'in', took, 's,', ahead, 'commit(s)')
     if not ahead:
-        hub.note(rid, 'BURST %s: no change after %d s (agent rc %s); the row stays open for the lead' % (name, took, rc))
+        hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s); the row stays open for the lead'
+                 % (name, took, rc, ', '.join(tried)[:400]))
         return 'nothing'
     trc, tout = sh([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider'], cwd=wt, timeout=TEST_S)
     tail = [ln for ln in tout.strip().splitlines() if ln.strip()][-1:] or ['no test output']
@@ -216,7 +305,7 @@ def burst_on(read=None):
     return on
 
 
-def agent_loop(n, model, key, token, until, stats):
+def agent_loop(n, entries, token, until, stats):
     """WORKER LOOP (the admin 12-06 21:30Z: "the runner should stay alive and taking tasks non stop for 5.5hours just like
     the phones do"): claim the next row, work it, post the result, claim the next; an empty queue waits 60 s and asks
     again, never ends. It ends only at the job's time, on BURST_ON 0, or when the board refuses the seat (401/403).
@@ -254,7 +343,7 @@ def agent_loop(n, model, key, token, until, stats):
         try:
             if row.get('status') == 'open':
                 hub.claim(row['id'])
-            verdict = run_row(name, hub, full, model, key, until)   # the full row: its notes carry a FIX
+            verdict = run_row(name, hub, full, entries, n, until)   # the full row: its notes carry a FIX
         except Exception as e:  # noqa: BLE001 - one row's fault never ends the agent
             log(name, row['id'], 'error', type(e).__name__)
             verdict = 'error'
@@ -273,14 +362,17 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    if a.model not in free_models():
-        log('REFUSED: %s is not on burst/free_models.txt (the money guard)' % a.model)
+    allowed = free_models()
+    secrets = {k: v for k, v in os.environ.items() if k.startswith(SECRET_PREFIXES) and v}   # each named in the job
+    chain = load_chain() or [a.model]
+    entries = chain_for(chain, secrets, allowed)
+    skipped = [c for c in chain if c not in allowed]
+    if skipped:
+        log('REFUSED (not on burst/free_models.txt, the money guard): %s' % ', '.join(skipped))
+    if not entries:
+        log('no chain entry is both free-listed and keyed here: nothing to run')
         return 2
-    secrets = {k: v for k, v in os.environ.items() if k.startswith(('OC_KEY_', 'HUB_GIT_')) and v}   # each named in the job
-    keys = [secrets[k] for k in sorted(secrets) if k.startswith('OC_KEY_') and secrets[k]]
-    if not keys:
-        log('no OC_KEY_* secret: nothing to run')
-        return 2
+    log('chain: %s' % ' > '.join('%s (%d keys)' % (e[0], len(e[3])) for e in entries))
     until = time.time() + a.hours * 3600
     stats, threads = {}, []
     for i, n in enumerate(agent_numbers(a.runner, a.agents)):
@@ -288,17 +380,17 @@ def main(argv=None):
         if not tok:
             log('git%d has no HUB_GIT_%d secret: skipped' % (n, n))
             continue
-        t = threading.Thread(target=agent_loop, args=(n, a.model, keys[i % len(keys)], tok, until, stats), daemon=True)
+        t = threading.Thread(target=agent_loop, args=(n, entries, tok, until, stats), daemon=True)
         t.start()
         threads.append(t)
         time.sleep(5)
-    log('runner %d: %d agent(s) on %s until %s' % (a.runner, len(threads), a.model,
+    log('runner %d: %d agent(s) on the chain from %s until %s' % (a.runner, len(threads), entries[0][0],
                                                   time.strftime('%H:%MZ', time.gmtime(until))))
     for t in threads:
         t.join()
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, 'summary.json'), 'w', encoding='utf-8') as f:
-        json.dump({'runner': a.runner, 'model': a.model, 'stats': stats}, f, indent=1)
+        json.dump({'runner': a.runner, 'chain': [e[0] for e in entries], 'stats': stats}, f, indent=1)
     log('summary', json.dumps(stats))
     return 0
 
@@ -325,7 +417,27 @@ def selftest():
     def _boom():
         raise OSError('down')
     assert burst_on(_boom) is True                                                 # unreadable keeps the last answer
-    print('burst supervisor selftest: 12 of 12')
+    # the chain: only free-listed, keyed entries, in order; the Go plan keeps its provider; a door's refusal moves on
+    sec = {'OPENROUTER_1': 'a', 'OPENROUTER_2': 'b', 'OC_KEY_A1': 'c', 'NOUS_1': ''}
+    ents = chain_for(['nous/stealth/tinsel-alpha', 'openrouter/stealth/tinsel-alpha', 'openrouter/paid/model',
+                      'opencode-go/beam-contributor'], sec,
+                     {'nous/stealth/tinsel-alpha', 'openrouter/stealth/tinsel-alpha', 'opencode-go/beam-contributor'})
+    assert [e[0] for e in ents] == ['openrouter/stealth/tinsel-alpha', 'opencode-go/beam-contributor'], ents   # no Nous key, paid out
+    assert ents[0][3] == ['a', 'b']
+    cfg, mid = oc_config('openrouter', 'stealth/tinsel-alpha')
+    assert mid == 'x-openrouter/stealth/tinsel-alpha' and cfg['provider']['x-openrouter']['options']['baseURL'] == DOORS['openrouter']
+    assert 'stealth/tinsel-alpha' in cfg['provider']['x-openrouter']['models'] and '{env:OC_KEY}' in json.dumps(cfg)
+    assert oc_config('opencode-go', 'beam-contributor')[1] == 'opencode-go/beam-contributor'
+    assert door_failed(1, 'Error: 429 Too Many Requests', 400) and door_failed(1, '', 20) and not door_failed(0, '', 20)
+    assert not door_failed(1, 'the tests failed', 900)
+    COOL.clear()
+    order = attempts(ents, 1, now=100.0)
+    assert [(o[0], o[3]) for o in order] == [('openrouter/stealth/tinsel-alpha', 1), ('openrouter/stealth/tinsel-alpha', 0),
+                                             ('opencode-go/beam-contributor', 0)], order
+    COOL[('openrouter/stealth/tinsel-alpha', 1)] = 200.0
+    assert attempts(ents, 1, now=100.0)[0][3] == 0 and attempts(ents, 1, now=300.0)[0][3] == 1
+    COOL.clear()
+    print('burst supervisor selftest: 13 of 13')
     return 0
 
 

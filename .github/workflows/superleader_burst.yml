@@ -4,6 +4,7 @@
 # before 6 h. Each runner job names its own secrets (runner N holds the board seats git(10N-9)..git(10N)): no job reads the
 # whole secrets set. WORKERS (the admin 12-06 21:30Z): each agent is a worker loop for the whole job (claim, work, post, claim
 # the next; an empty queue waits), and the chain job starts the next run with the same inputs while BURST_ON reads 1.
+# MODELS: burst/model_chain.json in order on every key of its door (free models only; free_models.txt is the money guard).
 name: SuperLeader Burst
 run-name: SuperLeader Burst ${{ inputs.runners }} x ${{ inputs.agents }} (${{ inputs.model }})
 on:
@@ -54,6 +55,21 @@ jobs:
           OC_KEY_A1: ${{ secrets.OC_KEY_A1 }}
           OC_KEY_A2: ${{ secrets.OC_KEY_A2 }}
           OC_KEY_A3: ${{ secrets.OC_KEY_A3 }}
+          GEMINI_1: ${{ secrets.GEMINI_1 }}
+          GEMINI_2: ${{ secrets.GEMINI_2 }}
+          GEMINI_3: ${{ secrets.GEMINI_3 }}
+          IFM_1: ${{ secrets.IFM_1 }}
+          NOUS_1: ${{ secrets.NOUS_1 }}
+          NVIDIA_1: ${{ secrets.NVIDIA_1 }}
+          NVIDIA_2: ${{ secrets.NVIDIA_2 }}
+          ORCA_1: ${{ secrets.ORCA_1 }}
+          ORCA_2: ${{ secrets.ORCA_2 }}
+          ORCA_3: ${{ secrets.ORCA_3 }}
+          OPENROUTER_1: ${{ secrets.OPENROUTER_1 }}
+          OPENROUTER_2: ${{ secrets.OPENROUTER_2 }}
+          OPENROUTER_3: ${{ secrets.OPENROUTER_3 }}
+          OPENROUTER_4: ${{ secrets.OPENROUTER_4 }}
+          VERCEL_1: ${{ secrets.VERCEL_1 }}
           HUB_GIT_1: ${{ secrets.HUB_GIT_1 }}
           HUB_GIT_2: ${{ secrets.HUB_GIT_2 }}
           HUB_GIT_3: ${{ secrets.HUB_GIT_3 }}
@@ -93,6 +109,21 @@ jobs:
           OC_KEY_A1: ${{ secrets.OC_KEY_A1 }}
           OC_KEY_A2: ${{ secrets.OC_KEY_A2 }}
           OC_KEY_A3: ${{ secrets.OC_KEY_A3 }}
+          GEMINI_1: ${{ secrets.GEMINI_1 }}
+          GEMINI_2: ${{ secrets.GEMINI_2 }}
+          GEMINI_3: ${{ secrets.GEMINI_3 }}
+          IFM_1: ${{ secrets.IFM_1 }}
+          NOUS_1: ${{ secrets.NOUS_1 }}
+          NVIDIA_1: ${{ secrets.NVIDIA_1 }}
+          NVIDIA_2: ${{ secrets.NVIDIA_2 }}
+          ORCA_1: ${{ secrets.ORCA_1 }}
+          ORCA_2: ${{ secrets.ORCA_2 }}
+          ORCA_3: ${{ secrets.ORCA_3 }}
+          OPENROUTER_1: ${{ secrets.OPENROUTER_1 }}
+          OPENROUTER_2: ${{ secrets.OPENROUTER_2 }}
+          OPENROUTER_3: ${{ secrets.OPENROUTER_3 }}
+          OPENROUTER_4: ${{ secrets.OPENROUTER_4 }}
+          VERCEL_1: ${{ secrets.VERCEL_1 }}
           HUB_GIT_11: ${{ secrets.HUB_GIT_11 }}
           HUB_GIT_12: ${{ secrets.HUB_GIT_12 }}
           HUB_GIT_13: ${{ secrets.HUB_GIT_13 }}
@@ -132,6 +163,21 @@ jobs:
           OC_KEY_A1: ${{ secrets.OC_KEY_A1 }}
           OC_KEY_A2: ${{ secrets.OC_KEY_A2 }}
           OC_KEY_A3: ${{ secrets.OC_KEY_A3 }}
+          GEMINI_1: ${{ secrets.GEMINI_1 }}
+          GEMINI_2: ${{ secrets.GEMINI_2 }}
+          GEMINI_3: ${{ secrets.GEMINI_3 }}
+          IFM_1: ${{ secrets.IFM_1 }}
+          NOUS_1: ${{ secrets.NOUS_1 }}
+          NVIDIA_1: ${{ secrets.NVIDIA_1 }}
+          NVIDIA_2: ${{ secrets.NVIDIA_2 }}
+          ORCA_1: ${{ secrets.ORCA_1 }}
+          ORCA_2: ${{ secrets.ORCA_2 }}
+          ORCA_3: ${{ secrets.ORCA_3 }}
+          OPENROUTER_1: ${{ secrets.OPENROUTER_1 }}
+          OPENROUTER_2: ${{ secrets.OPENROUTER_2 }}
+          OPENROUTER_3: ${{ secrets.OPENROUTER_3 }}
+          OPENROUTER_4: ${{ secrets.OPENROUTER_4 }}
+          VERCEL_1: ${{ secrets.VERCEL_1 }}
           HUB_GIT_21: ${{ secrets.HUB_GIT_21 }}
           HUB_GIT_22: ${{ secrets.HUB_GIT_22 }}
           HUB_GIT_23: ${{ secrets.HUB_GIT_23 }}
@@ -171,6 +217,21 @@ jobs:
           OC_KEY_A1: ${{ secrets.OC_KEY_A1 }}
           OC_KEY_A2: ${{ secrets.OC_KEY_A2 }}
           OC_KEY_A3: ${{ secrets.OC_KEY_A3 }}
+          GEMINI_1: ${{ secrets.GEMINI_1 }}
+          GEMINI_2: ${{ secrets.GEMINI_2 }}
+          GEMINI_3: ${{ secrets.GEMINI_3 }}
+          IFM_1: ${{ secrets.IFM_1 }}
+          NOUS_1: ${{ secrets.NOUS_1 }}
+          NVIDIA_1: ${{ secrets.NVIDIA_1 }}
+          NVIDIA_2: ${{ secrets.NVIDIA_2 }}
+          ORCA_1: ${{ secrets.ORCA_1 }}
+          ORCA_2: ${{ secrets.ORCA_2 }}
+          ORCA_3: ${{ secrets.ORCA_3 }}
+          OPENROUTER_1: ${{ secrets.OPENROUTER_1 }}
+          OPENROUTER_2: ${{ secrets.OPENROUTER_2 }}
+          OPENROUTER_3: ${{ secrets.OPENROUTER_3 }}
+          OPENROUTER_4: ${{ secrets.OPENROUTER_4 }}
+          VERCEL_1: ${{ secrets.VERCEL_1 }}
           HUB_GIT_31: ${{ secrets.HUB_GIT_31 }}
           HUB_GIT_32: ${{ secrets.HUB_GIT_32 }}
           HUB_GIT_33: ${{ secrets.HUB_GIT_33 }}
@@ -210,6 +271,21 @@ jobs:
           OC_KEY_A1: ${{ secrets.OC_KEY_A1 }}
           OC_KEY_A2: ${{ secrets.OC_KEY_A2 }}
           OC_KEY_A3: ${{ secrets.OC_KEY_A3 }}
+          GEMINI_1: ${{ secrets.GEMINI_1 }}
+          GEMINI_2: ${{ secrets.GEMINI_2 }}
+          GEMINI_3: ${{ secrets.GEMINI_3 }}
+          IFM_1: ${{ secrets.IFM_1 }}
+          NOUS_1: ${{ secrets.NOUS_1 }}
+          NVIDIA_1: ${{ secrets.NVIDIA_1 }}
+          NVIDIA_2: ${{ secrets.NVIDIA_2 }}
+          ORCA_1: ${{ secrets.ORCA_1 }}
+          ORCA_2: ${{ secrets.ORCA_2 }}
+          ORCA_3: ${{ secrets.ORCA_3 }}
+          OPENROUTER_1: ${{ secrets.OPENROUTER_1 }}
+          OPENROUTER_2: ${{ secrets.OPENROUTER_2 }}
+          OPENROUTER_3: ${{ secrets.OPENROUTER_3 }}
+          OPENROUTER_4: ${{ secrets.OPENROUTER_4 }}
+          VERCEL_1: ${{ secrets.VERCEL_1 }}
           HUB_GIT_41: ${{ secrets.HUB_GIT_41 }}
           HUB_GIT_42: ${{ secrets.HUB_GIT_42 }}
           HUB_GIT_43: ${{ secrets.HUB_GIT_43 }}
