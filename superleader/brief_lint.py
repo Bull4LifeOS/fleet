@@ -195,7 +195,7 @@ def main(argv=None):
     if not argv:
         sys.stderr.write("usage: python3 -m superleader.brief_lint FILE\n")
         return 2
-    with open(argv[0], "r", encoding="utf-8") as handle:
+    with open(argv[0], "r", encoding="utf-8", newline=None) as handle:
         text = handle.read()
     problems = lint(text)
     for problem in problems:

@@ -1,8 +1,8 @@
 """superleader.events - one shared append-only event log for the kit."""
 
 import json
-import os
 import time
+from pathlib import Path
 
 
 KINDS = ("start", "end", "idle", "row_done", "note")
@@ -27,11 +27,11 @@ def append(path, kind, agent, row=None, t=None, **extra):
     for key, value in (extra or {}).items():
         event[key] = value
 
-    folder = os.path.dirname(os.path.expanduser(str(path)))
-    if folder:
-        os.makedirs(folder, exist_ok=True)
+    folder = Path(path).expanduser().parent
+    if str(folder) not in ("", "."):
+        folder.mkdir(parents=True, exist_ok=True)
 
-    with open(path, "a", encoding="utf-8") as handle:
+    with open(path, "a", encoding="utf-8", newline=None) as handle:
         handle.write(json.dumps(event, ensure_ascii=False))
         handle.write("\n")
 
@@ -42,12 +42,12 @@ def read(path, since=None):
     Returns the events whose ``t`` is greater than or equal to ``since`` (when given).
     A missing file yields ``[]`` and a malformed line is skipped.
     """
-    if not os.path.exists(path):
+    if not Path(path).exists():
         return []
 
     events = []
     try:
-        with open(path, "r", encoding="utf-8") as handle:
+        with open(path, "r", encoding="utf-8", newline=None) as handle:
             lines = handle.readlines()
     except OSError:
         return []
