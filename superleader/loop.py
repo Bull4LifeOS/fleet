@@ -17,10 +17,16 @@ try:
 except ImportError:  # pragma: no cover
     import wake as _wake_mod
 
+try:
+    from . import events as _events_mod
+except ImportError:  # pragma: no cover
+    import events as _events_mod
+
 
 BoardError = _board_mod.BoardError
 board = _board_mod
 wake = _wake_mod
+events = _events_mod
 
 
 def _to_item(row):
@@ -35,7 +41,7 @@ def _to_item(row):
     return item
 
 
-def run_once(board, me, inbox=()):
+def run_once(board, me, inbox=(), events_path=None):
     """Run one wake of lead ``me`` against ``board``.
 
     Reads rows assigned to ``me`` and the open rows, builds a :func:`wake.plan`,
@@ -67,6 +73,8 @@ def run_once(board, me, inbox=()):
     if take_id is not None and not (isinstance(plan, dict) and plan.get('idle')):
         try:
             board.claim(take_id)
+            if events_path is not None:
+                events.append(events_path, 'start', me, row=take_id)
             answers = len(plan.get('answer', []) or [])
             handed = len(plan.get('hand', []) or [])
             board.note(take_id, 'WAKE %s: took %s, answers %d, handed %d'
@@ -74,6 +82,9 @@ def run_once(board, me, inbox=()):
             claimed = take_id
         except BoardError as exc:
             return {'error': str(exc)}
+
+    if events_path is not None and isinstance(plan, dict) and plan.get('idle'):
+        events.append(events_path, 'idle', me)
 
     result = dict(plan) if isinstance(plan, dict) else {'plan': plan}
     result['claimed'] = claimed
