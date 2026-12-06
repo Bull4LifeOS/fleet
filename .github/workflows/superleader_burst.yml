@@ -1,0 +1,67 @@
+# SuperLeader Burst: AI agents build and test the SuperLeader kit (this repository's own project), each on its own board row,
+# each row a branch burst/<row> that a lead reviews and merges. workflow_dispatch only, and only while the repository variable
+# BURST_ON is 1. Agents run only models on burst/free_models.txt (the money guard). Jobs end before 6 h.
+name: SuperLeader Burst
+run-name: SuperLeader Burst ${{ inputs.runners }} x ${{ inputs.agents }} (${{ inputs.model }})
+on:
+  workflow_dispatch:
+    inputs:
+      runners:
+        description: runners (1-5)
+        default: '1'
+        required: true
+      agents:
+        description: agents per runner (1-10)
+        default: '2'
+        required: true
+      model:
+        description: a model on burst/free_models.txt
+        default: opencode-go/beam-contributor
+        required: true
+      hours:
+        description: hours per job (at most 5.5)
+        default: '5.5'
+        required: true
+permissions:
+  contents: write
+jobs:
+  plan:
+    if: vars.BURST_ON == '1'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          RUNNERS: ${{ inputs.runners }}
+        run: python3 -c "import json,os; r=max(1,min(5,int(os.environ['RUNNERS']))); print('matrix='+json.dumps({'runner':list(range(1,r+1))}))" >> "$GITHUB_OUTPUT"
+  burst:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm i -g @opencode/cli@2.2.7 && opencode --version
+      - run: python3 -m pip install -q pytest
+      - name: agents
+        env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          RUNNER_N: ${{ matrix.runner }}
+          AGENTS: ${{ inputs.agents }}
+          MODEL: ${{ inputs.model }}
+          HOURS: ${{ inputs.hours }}
+        run: python3 burst/supervisor.py --runner "$RUNNER_N" --agents "$AGENTS" --model "$MODEL" --hours "$HOURS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: burst-r${{ matrix.runner }}
+          path: burst_out/
+          retention-days: 7

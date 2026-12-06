@@ -1,0 +1,22 @@
+# SuperLeader Tests: the kit's own test suite on every push and pull request (building and testing this repository's software)
+name: SuperLeader Tests
+on:
+  push:
+    paths: ['superleader/**', 'tests/**', 'burst/**', 'pytest.ini']
+  pull_request:
+    paths: ['superleader/**', 'tests/**', 'burst/**', 'pytest.ini']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q pytest
+      - run: python -m pytest -q
+      - run: python burst/supervisor.py --selftest
