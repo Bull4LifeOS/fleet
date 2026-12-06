@@ -25,10 +25,20 @@ class Settings:
     itself is never stored on this object, so its ``repr`` cannot leak it.
     """
 
-    board_url: str
-    agent: str
+    board_url: str = ""
+    agent: Optional[str] = None
     token_env: str = "SUPERLEADER_TOKEN"
     events_path: Optional[str] = None
+    backend: str = "hosted"
+    db_path: Optional[str] = None
+    sqlite_path: Optional[str] = None
+    database: Optional[str] = None
+    path: Optional[str] = None
+    board_path: Optional[str] = None
+    repo: Optional[str] = None
+    repository: Optional[str] = None
+    github_repo: Optional[str] = None
+    owner: Optional[str] = None
 
 
 def _read_file(path):
@@ -87,6 +97,10 @@ def load(environ=None, path=None):
     agent = _pick(data, "agent")
     token_env = _pick(data, "token_env", "tokenEnv")
     events_path = _pick(data, "events_path", "eventsPath", "events")
+    backend = _pick(data, "backend", "board_backend", "boardBackend", "backend_name", "board")
+    db_path = _pick(data, "db_path", "dbPath", "sqlite_path", "sqlitePath", "database", "db", "path", "board_path", "boardPath")
+    repo = _pick(data, "repo", "repository", "github_repo", "githubRepo", "github", "slug")
+    owner = _pick(data, "owner", "github_owner", "githubOwner")
 
     # Environment overrides.
     if "SUPERLEADER_BOARD_URL" in environ:
@@ -97,25 +111,56 @@ def load(environ=None, path=None):
         token_env = environ.get("SUPERLEADER_TOKEN_ENV")
     if "SUPERLEADER_EVENTS" in environ:
         events_path = environ.get("SUPERLEADER_EVENTS")
+    if "SUPERLEADER_BACKEND" in environ:
+        backend = environ.get("SUPERLEADER_BACKEND")
+    if "SUPERLEADER_DB_PATH" in environ or "SUPERLEADER_SQLITE_PATH" in environ or "SUPERLEADER_DB" in environ:
+        db_path = environ.get("SUPERLEADER_DB_PATH", environ.get("SUPERLEADER_SQLITE_PATH", environ.get("SUPERLEADER_DB")))
+    if "SUPERLEADER_REPO" in environ or "SUPERLEADER_GITHUB_REPO" in environ:
+        repo = environ.get("SUPERLEADER_REPO", environ.get("SUPERLEADER_GITHUB_REPO"))
+    if "SUPERLEADER_OWNER" in environ or "SUPERLEADER_GITHUB_OWNER" in environ:
+        owner = environ.get("SUPERLEADER_OWNER", environ.get("SUPERLEADER_GITHUB_OWNER"))
 
-    if not board_url:
-        raise ConfigError(
-            "missing required setting 'board_url': set SUPERLEADER_BOARD_URL "
-            "or add \"board_url\" to the config file"
-        )
-    if not agent:
-        raise ConfigError(
-            "missing required setting 'agent': set SUPERLEADER_AGENT "
-            "or add \"agent\" to the config file"
-        )
-    if not token_env:
-        token_env = "SUPERLEADER_TOKEN"
+    if backend is None:
+        backend = "hosted"
+    backend = str(backend).strip().lower()
+
+    _hosted_aliases = {"", "hosted", "host", "http", "https", "remote", "board", "default", "api"}
+    _sqlite_aliases = {"sqlite", "sqlite3", "local", "file", "db", "database"}
+    _github_aliases = {"github", "gh", "issues", "github_issues", "github-issues"}
+
+    if backend in _sqlite_aliases or backend in _github_aliases:
+        # Backend-specific settings do not need a hosted board_url/agent.
+        if not token_env:
+            token_env = "SUPERLEADER_TOKEN"
+    else:
+        if not board_url:
+            raise ConfigError(
+                "missing required setting 'board_url': set SUPERLEADER_BOARD_URL "
+                "or add \"board_url\" to the config file"
+            )
+        if not agent:
+            raise ConfigError(
+                "missing required setting 'agent': set SUPERLEADER_AGENT "
+                "or add \"agent\" to the config file"
+            )
+        if not token_env:
+            token_env = "SUPERLEADER_TOKEN"
 
     return Settings(
-        board_url=board_url,
+        board_url=board_url if board_url else "",
         agent=agent,
-        token_env=token_env,
+        token_env=token_env if token_env else "SUPERLEADER_TOKEN",
         events_path=events_path,
+        backend=backend,
+        db_path=db_path,
+        sqlite_path=db_path,
+        database=db_path,
+        path=db_path,
+        board_path=db_path,
+        repo=repo,
+        repository=repo,
+        github_repo=repo,
+        owner=owner,
     )
 
 
@@ -141,9 +186,14 @@ def token(settings, environ=None):
 
 
 def board_from(settings, environ=None, transport=None):
-    """Build a :class:`superleader.board.Board` from settings."""
+    """Build a board backend from settings.
+
+    Delegates to :mod:`superleader.board_factory` so the ``backend`` setting selects
+    hosted, SQLite or GitHub. Falls back to the hosted board when an optional
+    backend module is unavailable.
+    """
     if environ is None:
         environ = os.environ
-    return _board.Board(
-        settings.board_url, settings.agent, token(settings, environ=environ), transport=transport
-    )
+    from . import board_factory
+
+    return board_factory.build(settings, environ=environ, transport=transport)
