@@ -191,39 +191,76 @@ def run_row(name, hub, row, model, key, until):
     return 'red'
 
 
+BURST_ON_URL = 'https://raw.githubusercontent.com/%s/main/burst/BURST_ON' % os.environ.get('GITHUB_REPOSITORY',
+                                                                                    'Bull4LifeOS/fleet')
+_ON = {'t': 0.0, 'on': True}
+
+
+def burst_on(read=None):
+    """burst/BURST_ON on main, read at most every 10 min: a commit of 0 ends every worker within ~15 min (raw cache)"""
+    with LOCK:
+        if time.time() - _ON['t'] < 600:
+            return _ON['on']
+        _ON['t'] = time.time()
+    try:
+        if read:
+            text = read()
+        else:
+            with urllib.request.urlopen(BURST_ON_URL + '?t=%d' % int(time.time()), timeout=20) as r:
+                text = r.read().decode('utf-8', 'replace')
+        on = text.strip() == '1'
+    except Exception:  # noqa: BLE001 - an unreadable file keeps the last answer
+        on = _ON['on']
+    with LOCK:
+        _ON['on'] = on
+    return on
+
+
 def agent_loop(n, model, key, token, until, stats):
+    """WORKER LOOP (the admin 12-06 21:30Z: "the runner should stay alive and taking tasks non stop for 5.5hours just like
+    the phones do"): claim the next row, work it, post the result, claim the next; an empty queue waits 60 s and asks
+    again, never ends. It ends only at the job's time, on BURST_ON 0, or when the board refuses the seat (401/403).
+    A row is tried at most twice per FIX the lead sends (a row that keeps failing never eats the seat)."""
     name = 'git%d' % n
     hub = Hub(name, token)
-    idle_since, done = time.time(), set()
+    tries = {}
     while time.time() < until - 600:
-        try:
-            rows = [r for r in hub.rows() if r.get('id') not in done and waiting(hub.row(r['id']), name)]
-        except urllib.error.HTTPError as e:
-            log(name, 'board refused (HTTP %s): the burst is over for this agent' % e.code)
+        if not burst_on():
+            log(name, 'burst/BURST_ON is 0: ends')
             return
+        try:
+            todo = []
+            for r in hub.rows():
+                full = hub.row(r['id'])
+                k = (r['id'], newest_fix(full))
+                if tries.get(k, 0) < 2 and waiting(full, name):
+                    todo.append((r, full, k))
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                log(name, 'board refused the seat (HTTP %s): ends' % e.code)
+                return
+            log(name, 'board answered HTTP %s: waits 60 s' % e.code)
+            time.sleep(60)
+            continue
         except Exception as e:  # noqa: BLE001 - a flaky link: wait and ask again
             log(name, 'board unreachable:', type(e).__name__)
             time.sleep(60)
             continue
-        if not rows:
-            if time.time() - idle_since > IDLE_S:
-                log(name, 'no open row for %d min: ends' % (IDLE_S // 60))
-                return
+        if not todo:
             time.sleep(60)
             continue
-        row = rows[0]
-        done.add(row['id'])
+        row, full, k = todo[0]
+        tries[k] = tries.get(k, 0) + 1
         try:
             if row.get('status') == 'open':
                 hub.claim(row['id'])
-            verdict = run_row(name, hub, hub.row(row['id']), model, key, until)   # the full row: its notes carry a FIX
+            verdict = run_row(name, hub, full, model, key, until)   # the full row: its notes carry a FIX
         except Exception as e:  # noqa: BLE001 - one row's fault never ends the agent
             log(name, row['id'], 'error', type(e).__name__)
             verdict = 'error'
         with LOCK:
             stats.setdefault(name, {}).setdefault(verdict, 0)
             stats[name][verdict] += 1
-        idle_since = time.time()
 
 
 def main(argv=None):
@@ -279,7 +316,16 @@ def selftest():
     ev = {'events': [{'by': 'git1', 'data': {'note': 'READY burst/x abc'}}, {'by': 'engine', 'data': {'note': 'FIX: rebuild'}}]}
     assert waiting(ev, 'git1') and 'FIX: rebuild' in prompt_for('git1', dict(ev, id='t', title='T'), 'B')
     assert not waiting({'events': [{'by': 'git1', 'data': {'note': 'READY burst/x abc'}}]}, 'git1')
-    print('burst supervisor selftest: 9 of 9')
+    _ON['t'] = 0.0
+    assert burst_on(lambda: '0\n') is False and burst_on(lambda: '1') is False   # cached for 10 min
+    _ON['t'] = 0.0
+    assert burst_on(lambda: '1\n') is True
+    _ON['t'] = 0.0
+
+    def _boom():
+        raise OSError('down')
+    assert burst_on(_boom) is True                                                 # unreadable keeps the last answer
+    print('burst supervisor selftest: 12 of 12')
     return 0
 
 

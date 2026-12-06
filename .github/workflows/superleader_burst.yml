@@ -2,7 +2,8 @@
 # each row a branch burst/<row> that a lead reviews and merges. workflow_dispatch only, and only while the file burst/BURST_ON
 # on main reads 1 (a commit turns the burst off). Agents run only models on burst/free_models.txt (the money guard). Jobs end
 # before 6 h. Each runner job names its own secrets (runner N holds the board seats git(10N-9)..git(10N)): no job reads the
-# whole secrets set.
+# whole secrets set. WORKERS (the admin 12-06 21:30Z): each agent is a worker loop for the whole job (claim, work, post, claim
+# the next; an empty queue waits), and the chain job starts the next run with the same inputs while BURST_ON reads 1.
 name: SuperLeader Burst
 run-name: SuperLeader Burst ${{ inputs.runners }} x ${{ inputs.agents }} (${{ inputs.model }})
 on:
@@ -229,3 +230,28 @@ jobs:
           name: burst-r5
           path: burst_out/
           retention-days: 7
+  chain:
+    needs: [gate, runner1, runner2, runner3, runner4, runner5]
+    if: ${{ !cancelled() && needs.gate.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: the next run while BURST_ON is 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNNERS: ${{ inputs.runners }}
+          AGENTS: ${{ inputs.agents }}
+          MODEL: ${{ inputs.model }}
+          HOURS: ${{ inputs.hours }}
+        run: |
+          if [ "$(tr -d ' \r\n' < burst/BURST_ON)" = 1 ]; then
+            gh workflow run superleader_burst.yml -R "$GITHUB_REPOSITORY" --ref main -f runners="$RUNNERS" -f agents="$AGENTS" -f model="$MODEL" -f hours="$HOURS"
+            echo "next run dispatched"
+          else
+            echo "burst/BURST_ON is 0: no next run"
+          fi
