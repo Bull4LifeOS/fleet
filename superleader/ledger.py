@@ -7,9 +7,9 @@ do_not_repeat finds the refuted entries whose approach overlaps a given text, be
 
 
 import json
-import os
 import re
 import time
+from pathlib import Path
 
 
 _VALID_VERDICTS = ("refuted", "kept")
@@ -49,15 +49,18 @@ class Ledger:
             "verdict": verdict,
             "why": why,
         }
-        with open(self.path, "a", encoding="utf-8") as handle:
+        folder = Path(self.path).expanduser().parent
+        if str(folder) not in ("", "."):
+            folder.mkdir(parents=True, exist_ok=True)
+        with open(self.path, "a", encoding="utf-8", newline=None) as handle:
             handle.write(json.dumps(entry) + "\n")
 
     def entries(self):
         """Read all entries back in file order, skipping broken lines."""
-        if not os.path.exists(self.path):
+        if not Path(self.path).exists():
             return []
         out = []
-        with open(self.path, "r", encoding="utf-8", errors="replace") as handle:
+        with open(self.path, "r", encoding="utf-8", errors="replace", newline=None) as handle:
             for line in handle:
                 line = line.strip()
                 if not line:

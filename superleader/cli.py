@@ -26,7 +26,7 @@ def _err(message):
 
 
 def _read_json(path):
-    with open(path, "r", encoding="utf-8") as handle:
+    with open(path, "r", encoding="utf-8", newline=None) as handle:
         return json.load(handle)
 
 
@@ -59,7 +59,7 @@ def _cmd_lint(argv):
         return 2
     path = argv[0]
     try:
-        with open(path, "r", encoding="utf-8") as handle:
+        with open(path, "r", encoding="utf-8", newline=None) as handle:
             text = handle.read()
     except FileNotFoundError:
         _err("error: file not found: %s" % path)

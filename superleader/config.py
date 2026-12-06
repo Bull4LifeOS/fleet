@@ -33,7 +33,7 @@ class Settings:
 
 def _read_file(path):
     try:
-        with open(path, "r", encoding="utf-8") as handle:
+        with open(path, "r", encoding="utf-8", newline=None) as handle:
             raw = handle.read()
     except FileNotFoundError:
         raise ConfigError("config file not found: %s" % path)
