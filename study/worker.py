@@ -40,6 +40,8 @@ BEAT_S = 300                # an idle slot pushes its heartbeat this often
 MARGIN_S = 600              # a slot takes no shard it cannot finish before its own end (timeout + this margin)
 CHAIN_LEAD_S = 900          # runner 1 dispatches the next run this long before the end, so coverage never drops
 CANDLE_CAP = 8e9            # bytes of candles kept across shards; the oldest go first
+IDLE_END_S = 1200           # a slot with no open shard anywhere in the queue this long ends: an idle runner holds a job
+                            # slot the agent burst could use, and the lead's tick starts workers again when work comes
 B4L_ENV = 'B4L_'
 
 
@@ -84,6 +86,11 @@ def mine(runs, slot, finished):
 
 def _label_key(label):
     return (0, int(label), '') if str(label).isdigit() else (1, 0, str(label))
+
+
+def open_work(runs):
+    """True while any run in the queue has a shard not yet acked (whoever holds it)"""
+    return any(set(r['shards']) - set(r.get('acked') or ()) for r in runs)
 
 
 def can_finish(run, now, until):
@@ -288,6 +295,7 @@ class Slot(threading.Thread):
         self.outbox, self.finished = {}, set()
         self.done = self.failed = 0
         self.doing, self.last_push, self.ending = '', 0.0, False
+        self.busy_at = time.time()
 
     def push(self, runs):
         self.outbox = keep_outbox(self.outbox, runs) if runs is not None else self.outbox
@@ -310,7 +318,9 @@ class Slot(threading.Thread):
                 time.sleep(POLL_S)
                 continue
             todo = [(r, lb) for r, lb in mine(runs, self.sid, self.finished) if can_finish(r, now, self.until)]
-            self.ending = now + MARGIN_S >= self.until or (not on and not todo)
+            if todo or open_work(runs):
+                self.busy_at = now
+            self.ending = now + MARGIN_S >= self.until or (not on and not todo) or now - self.busy_at >= IDLE_END_S
             if not todo:
                 if self.ending or now - self.last_push >= BEAT_S:
                     self._safe_push(runs)
@@ -417,7 +427,8 @@ def selftest():
     env = study_env({'env': {'B4L_X': 1, 'PATH': 'bad'}}, '3', 9, '/o', 60)
     assert env['B4L_X'] == '1' and 'B4L_LEAK' not in env and env['B4L_STUDY_SHARD'] == '3' and env['PATH'] != 'bad'
     assert 'KIT_KEY' not in study_env({}, '0', 1, '/o', 1)
-    print('study worker selftest: 9 of 9')
+    assert open_work(runs) and not open_work([dict(runs[0], acked=['0', '1', '2'])]), 'all acked: no open work'
+    print('study worker selftest: 10 of 10')
     return 0
 
 
