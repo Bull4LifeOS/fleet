@@ -83,7 +83,7 @@ the previous READY and the newest one (or an earlier READY of the same sha
 already had one), no FIX came after that READY, and, when the branch head is
 known, the READY's sha matches it (prefix allowed). Otherwise a specific hold
 reason is returned. `superleader/review.py` adds a fast scan of a unified diff
-for secrets, printed tokens, bare excepts, TODOs and debug statements, so a
+for secrets, printed tokens, bare excepts, to-do markers and debug statements, so a
 reviewer never misses them.
 
 ## Waking and ranking work: gain per cost
@@ -141,7 +141,3 @@ token into an error message. A builder can run the tests and post a READY, but a
 human (or the lead acting with human approval) handles money, keys and live
 systems. Keep the kit small, exact and documented, and let the gate and the
 retro do the rest.
-```
-
-Let's count words. Need check. Use shell.<|end|><|start|>-start to=shell<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
-cd /home/runner/work/fleet/burst_work/t_261206200429a95cd1 && wc -w docs/OPERATING_MODEL.md
