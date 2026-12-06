@@ -1,4 +1,4 @@
-name: study_run
+name: "Engine Tests and Studies"
 
 # Engine's generic STUDY lane (SI-48, 2026-09-25). Master's rule: the laptop does no CPU/GPU work, so every
 # measurement, OFF-identity proof and visual-board data job runs here. Same encrypted-kit model as replay_build:
