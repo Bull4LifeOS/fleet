@@ -105,11 +105,25 @@ def sh(cmd, cwd=None, timeout=600, env=None):
     return p.returncode, (p.stdout or '') + (p.stderr or '')
 
 
+def newest_fix(row):
+    """the lead's newest FIX note on the row, or '' (a FIX sends the row back with what to change)"""
+    fix = ''
+    for n in row.get('notes') or []:
+        text = str(n.get('note') or n.get('text') or '') if isinstance(n, dict) else str(n)
+        if text.startswith('FIX'):
+            fix = text
+        elif text.startswith('READY '):
+            fix = ''
+    return fix
+
+
 def prompt_for(name, row, brief):
     with open(os.path.join(HERE, 'AGENT.md'), encoding='utf-8') as f:
         rules = f.read()
+    fix = newest_fix(row)
     return (rules.replace('{name}', name) + '\n\n## Your row\n%s %s\n\n## Its brief\n%s\n' %
-            (row.get('id'), row.get('title'), brief or '(no brief: the title is the whole task)'))
+            (row.get('id'), row.get('title'), brief or '(no brief: the title is the whole task)') +
+            ('\n## The lead sent it back: do this first\n%s\n' % fix if fix else ''))
 
 
 def run_row(name, hub, row, model, key, until):
@@ -195,7 +209,7 @@ def agent_loop(n, model, key, token, until, stats):
         try:
             if row.get('status') == 'open':
                 hub.claim(row['id'])
-            verdict = run_row(name, hub, row, model, key, until)
+            verdict = run_row(name, hub, hub.row(row['id']), model, key, until)   # the full row: its notes carry a FIX
         except Exception as e:  # noqa: BLE001 - one row's fault never ends the agent
             log(name, row['id'], 'error', type(e).__name__)
             verdict = 'error'
@@ -252,8 +266,10 @@ def selftest():
     assert waiting({'notes': [{'by': 'git1', 'note': 'READY burst/x abc'}, {'by': 'lead', 'note': 'FIX: a test'}]}, 'git1')
     assert 'opencode-go/beam-contributor' in free_models()
     p = prompt_for('git7', {'id': 't_1', 'title': 'T'}, 'B')
-    assert 'git7' in p and '{name}' not in p and 't_1 T' in p
-    print('burst supervisor selftest: 6 of 6')
+    assert 'git7' in p and '{name}' not in p and 't_1 T' in p and 'sent it back' not in p
+    p = prompt_for('git7', {'id': 't_1', 'title': 'T', 'notes': [{'note': 'READY burst/t_1 abc'}, {'note': 'FIX: red'}]}, 'B')
+    assert 'sent it back' in p and 'FIX: red' in p
+    print('burst supervisor selftest: 7 of 7')
     return 0
 
 
