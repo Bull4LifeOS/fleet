@@ -218,7 +218,7 @@ def main(argv=None):
     if a.model not in free_models():
         log('REFUSED: %s is not on burst/free_models.txt (the money guard)' % a.model)
         return 2
-    secrets = json.loads(os.environ.get('SECRETS_JSON') or '{}')
+    secrets = {k: v for k, v in os.environ.items() if k.startswith(('OC_KEY_', 'HUB_GIT_')) and v}   # each named in the job
     keys = [secrets[k] for k in sorted(secrets) if k.startswith('OC_KEY_') and secrets[k]]
     if not keys:
         log('no OC_KEY_* secret: nothing to run')

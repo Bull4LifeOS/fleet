@@ -1,6 +1,8 @@
 # SuperLeader Burst: AI agents build and test the SuperLeader kit (this repository's own project), each on its own board row,
 # each row a branch burst/<row> that a lead reviews and merges. workflow_dispatch only, and only while the file burst/BURST_ON
-# on main reads 1 (a commit turns the burst off). Agents run only models on burst/free_models.txt (the money guard). Jobs end before 6 h.
+# on main reads 1 (a commit turns the burst off). Agents run only models on burst/free_models.txt (the money guard). Jobs end
+# before 6 h. Each runner job names its own secrets (runner N holds the board seats git(10N-9)..git(10N)): no job reads the
+# whole secrets set.
 name: SuperLeader Burst
 run-name: SuperLeader Burst ${{ inputs.runners }} x ${{ inputs.agents }} (${{ inputs.model }})
 on:
@@ -25,27 +27,18 @@ on:
 permissions:
   contents: write
 jobs:
-  plan:
+  gate:
     runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.m.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
       - name: BURST_ON
         run: |
           test "$(tr -d ' \r\n' < burst/BURST_ON)" = 1 || { echo "burst/BURST_ON is not 1, so no burst"; exit 1; }
-      - id: m
-        env:
-          RUNNERS: ${{ inputs.runners }}
-        run: |
-          python3 -c "import json,os; r=max(1,min(5,int(os.environ['RUNNERS']))); print('matrix='+json.dumps({'runner':list(range(1,r+1))}))" >> "$GITHUB_OUTPUT"
-  burst:
-    needs: plan
+  runner1:
+    needs: gate
+    if: ${{ fromJSON(inputs.runners) >= 1 }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,15 +50,182 @@ jobs:
       - run: python3 -m pip install -q pytest
       - name: agents
         env:
-          SECRETS_JSON: ${{ toJSON(secrets) }}
-          RUNNER_N: ${{ matrix.runner }}
+          OC_KEY_A1: ${{ secrets.OC_KEY_A1 }}
+          OC_KEY_A2: ${{ secrets.OC_KEY_A2 }}
+          OC_KEY_A3: ${{ secrets.OC_KEY_A3 }}
+          HUB_GIT_1: ${{ secrets.HUB_GIT_1 }}
+          HUB_GIT_2: ${{ secrets.HUB_GIT_2 }}
+          HUB_GIT_3: ${{ secrets.HUB_GIT_3 }}
+          HUB_GIT_4: ${{ secrets.HUB_GIT_4 }}
+          HUB_GIT_5: ${{ secrets.HUB_GIT_5 }}
+          HUB_GIT_6: ${{ secrets.HUB_GIT_6 }}
+          HUB_GIT_7: ${{ secrets.HUB_GIT_7 }}
+          HUB_GIT_8: ${{ secrets.HUB_GIT_8 }}
+          HUB_GIT_9: ${{ secrets.HUB_GIT_9 }}
+          HUB_GIT_10: ${{ secrets.HUB_GIT_10 }}
           AGENTS: ${{ inputs.agents }}
           MODEL: ${{ inputs.model }}
           HOURS: ${{ inputs.hours }}
-        run: python3 burst/supervisor.py --runner "$RUNNER_N" --agents "$AGENTS" --model "$MODEL" --hours "$HOURS"
+        run: python3 burst/supervisor.py --runner 1 --agents "$AGENTS" --model "$MODEL" --hours "$HOURS"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: burst-r${{ matrix.runner }}
+          name: burst-r1
+          path: burst_out/
+          retention-days: 7
+  runner2:
+    needs: gate
+    if: ${{ fromJSON(inputs.runners) >= 2 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm i -g @opencode/cli@2.2.7 && opencode --version
+      - run: python3 -m pip install -q pytest
+      - name: agents
+        env:
+          OC_KEY_A1: ${{ secrets.OC_KEY_A1 }}
+          OC_KEY_A2: ${{ secrets.OC_KEY_A2 }}
+          OC_KEY_A3: ${{ secrets.OC_KEY_A3 }}
+          HUB_GIT_11: ${{ secrets.HUB_GIT_11 }}
+          HUB_GIT_12: ${{ secrets.HUB_GIT_12 }}
+          HUB_GIT_13: ${{ secrets.HUB_GIT_13 }}
+          HUB_GIT_14: ${{ secrets.HUB_GIT_14 }}
+          HUB_GIT_15: ${{ secrets.HUB_GIT_15 }}
+          HUB_GIT_16: ${{ secrets.HUB_GIT_16 }}
+          HUB_GIT_17: ${{ secrets.HUB_GIT_17 }}
+          HUB_GIT_18: ${{ secrets.HUB_GIT_18 }}
+          HUB_GIT_19: ${{ secrets.HUB_GIT_19 }}
+          HUB_GIT_20: ${{ secrets.HUB_GIT_20 }}
+          AGENTS: ${{ inputs.agents }}
+          MODEL: ${{ inputs.model }}
+          HOURS: ${{ inputs.hours }}
+        run: python3 burst/supervisor.py --runner 2 --agents "$AGENTS" --model "$MODEL" --hours "$HOURS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: burst-r2
+          path: burst_out/
+          retention-days: 7
+  runner3:
+    needs: gate
+    if: ${{ fromJSON(inputs.runners) >= 3 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm i -g @opencode/cli@2.2.7 && opencode --version
+      - run: python3 -m pip install -q pytest
+      - name: agents
+        env:
+          OC_KEY_A1: ${{ secrets.OC_KEY_A1 }}
+          OC_KEY_A2: ${{ secrets.OC_KEY_A2 }}
+          OC_KEY_A3: ${{ secrets.OC_KEY_A3 }}
+          HUB_GIT_21: ${{ secrets.HUB_GIT_21 }}
+          HUB_GIT_22: ${{ secrets.HUB_GIT_22 }}
+          HUB_GIT_23: ${{ secrets.HUB_GIT_23 }}
+          HUB_GIT_24: ${{ secrets.HUB_GIT_24 }}
+          HUB_GIT_25: ${{ secrets.HUB_GIT_25 }}
+          HUB_GIT_26: ${{ secrets.HUB_GIT_26 }}
+          HUB_GIT_27: ${{ secrets.HUB_GIT_27 }}
+          HUB_GIT_28: ${{ secrets.HUB_GIT_28 }}
+          HUB_GIT_29: ${{ secrets.HUB_GIT_29 }}
+          HUB_GIT_30: ${{ secrets.HUB_GIT_30 }}
+          AGENTS: ${{ inputs.agents }}
+          MODEL: ${{ inputs.model }}
+          HOURS: ${{ inputs.hours }}
+        run: python3 burst/supervisor.py --runner 3 --agents "$AGENTS" --model "$MODEL" --hours "$HOURS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: burst-r3
+          path: burst_out/
+          retention-days: 7
+  runner4:
+    needs: gate
+    if: ${{ fromJSON(inputs.runners) >= 4 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm i -g @opencode/cli@2.2.7 && opencode --version
+      - run: python3 -m pip install -q pytest
+      - name: agents
+        env:
+          OC_KEY_A1: ${{ secrets.OC_KEY_A1 }}
+          OC_KEY_A2: ${{ secrets.OC_KEY_A2 }}
+          OC_KEY_A3: ${{ secrets.OC_KEY_A3 }}
+          HUB_GIT_31: ${{ secrets.HUB_GIT_31 }}
+          HUB_GIT_32: ${{ secrets.HUB_GIT_32 }}
+          HUB_GIT_33: ${{ secrets.HUB_GIT_33 }}
+          HUB_GIT_34: ${{ secrets.HUB_GIT_34 }}
+          HUB_GIT_35: ${{ secrets.HUB_GIT_35 }}
+          HUB_GIT_36: ${{ secrets.HUB_GIT_36 }}
+          HUB_GIT_37: ${{ secrets.HUB_GIT_37 }}
+          HUB_GIT_38: ${{ secrets.HUB_GIT_38 }}
+          HUB_GIT_39: ${{ secrets.HUB_GIT_39 }}
+          HUB_GIT_40: ${{ secrets.HUB_GIT_40 }}
+          AGENTS: ${{ inputs.agents }}
+          MODEL: ${{ inputs.model }}
+          HOURS: ${{ inputs.hours }}
+        run: python3 burst/supervisor.py --runner 4 --agents "$AGENTS" --model "$MODEL" --hours "$HOURS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: burst-r4
+          path: burst_out/
+          retention-days: 7
+  runner5:
+    needs: gate
+    if: ${{ fromJSON(inputs.runners) >= 5 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm i -g @opencode/cli@2.2.7 && opencode --version
+      - run: python3 -m pip install -q pytest
+      - name: agents
+        env:
+          OC_KEY_A1: ${{ secrets.OC_KEY_A1 }}
+          OC_KEY_A2: ${{ secrets.OC_KEY_A2 }}
+          OC_KEY_A3: ${{ secrets.OC_KEY_A3 }}
+          HUB_GIT_41: ${{ secrets.HUB_GIT_41 }}
+          HUB_GIT_42: ${{ secrets.HUB_GIT_42 }}
+          HUB_GIT_43: ${{ secrets.HUB_GIT_43 }}
+          HUB_GIT_44: ${{ secrets.HUB_GIT_44 }}
+          HUB_GIT_45: ${{ secrets.HUB_GIT_45 }}
+          HUB_GIT_46: ${{ secrets.HUB_GIT_46 }}
+          HUB_GIT_47: ${{ secrets.HUB_GIT_47 }}
+          HUB_GIT_48: ${{ secrets.HUB_GIT_48 }}
+          HUB_GIT_49: ${{ secrets.HUB_GIT_49 }}
+          HUB_GIT_50: ${{ secrets.HUB_GIT_50 }}
+          AGENTS: ${{ inputs.agents }}
+          MODEL: ${{ inputs.model }}
+          HOURS: ${{ inputs.hours }}
+        run: python3 burst/supervisor.py --runner 5 --agents "$AGENTS" --model "$MODEL" --hours "$HOURS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: burst-r5
           path: burst_out/
           retention-days: 7
