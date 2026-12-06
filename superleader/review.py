@@ -14,6 +14,17 @@ _SECRET_PATTERNS = (
     re.compile(r"[0-9a-fA-F]{32,}"),
     re.compile(r"[A-Za-z0-9+/]{32,}"),
     re.compile(r"sk-\S{20,}"),
+    # GitHub personal access tokens.
+    re.compile(r"ghp_\S+"),
+    re.compile(r"github_pat_\S+"),
+    # AWS access key ids: "AKIA" followed by 16 uppercase alphanumerics.
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+    # Slack tokens.
+    re.compile(r"xox[abp]-\S+"),
+    # Private key headers.
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    # Generic secret assignments with a quoted value of 16+ characters.
+    re.compile(r"(?i)\b\w*(?:token|secret|password|api_key)\w*\s*=\s*['\"][^'\"]{16,}['\"]"),
 )
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")

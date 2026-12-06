@@ -96,7 +96,13 @@ class Board:
     def _request(self, method, path, body=None):
         url = self.base_url + path
         body_bytes = None if body is None else json.dumps(body).encode('utf-8')
-        status, resp_bytes = self.transport(method, url, self._headers(), body_bytes)
+        try:
+            status, resp_bytes = self.transport(method, url, self._headers(), body_bytes)
+        except Exception as exc:  # noqa: BLE001 - surface as BoardError, never leak token
+            message = 'network error: %s' % exc
+            if self.token:
+                message = message.replace(str(self.token), '[redacted]')
+            raise BoardError(0, message)
         if status is None:
             status = 0
         if status >= 400:
