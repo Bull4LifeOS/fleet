@@ -1,0 +1,28 @@
+{
+ "slugs": [],
+ "files": 2395,
+ "candles": {},
+ "urls": {},
+ "study_candles": {
+  "ada_1m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ada_1m_2023-06-01_current.csv",
+  "ada_26m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ada_26m_2023-06-01_current.csv",
+  "ada_3m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ada_3m_2023-06-01_current.csv",
+  "ada_6m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ada_6m_2023-06-01_current.csv",
+  "ada_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ada_9m_2023-06-01_current.csv",
+  "doge_1m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/doge_1m_2023-06-01_current.csv",
+  "doge_3m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/doge_3m_2023-06-01_current.csv",
+  "doge_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/doge_9m_2023-06-01_current.csv",
+  "ena_26m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ena_26m_2023-06-01_current.csv",
+  "ena_3m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ena_3m_2023-06-01_current.csv",
+  "ena_6m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ena_6m_2023-06-01_current.csv",
+  "ena_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ena_9m_2023-06-01_current.csv",
+  "near_1m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/near_1m_2023-06-01_current.csv",
+  "near_26m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/near_26m_2023-06-01_current.csv",
+  "near_3m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/near_3m_2023-06-01_current.csv",
+  "xrp_26m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/xrp_26m_2023-06-01_current.csv",
+  "xrp_3m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/xrp_3m_2023-06-01_current.csv",
+  "xrp_6m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/xrp_6m_2023-06-01_current.csv"
+ },
+ "shard_candles": {},
+ "built": "2026-12-07T15:12:03Z"
+}
