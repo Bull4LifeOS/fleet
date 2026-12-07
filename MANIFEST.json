@@ -1,0 +1,719 @@
+{
+ "slugs": [],
+ "files": 2780,
+ "candles": {},
+ "urls": {},
+ "study_candles": {
+  "pty-ada_1m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ada_1m_2023-06-01_current.csv",
+  "pty-ada_1m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ada_1m_bybit_2023-06-01_current.csv",
+  "pty-ada_3m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ada_3m_2023-06-01_current.csv",
+  "pty-ada_3m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ada_3m_bybit_2023-06-01_current.csv",
+  "pty-ada_6m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ada_6m_2023-06-01_current.csv",
+  "pty-ada_6m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ada_6m_bybit_2023-06-01_current.csv",
+  "pty-ada_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ada_9m_2023-06-01_current.csv",
+  "pty-ada_9m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ada_9m_bybit_2023-06-01_current.csv",
+  "pty-doge_1m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-doge_1m_2023-06-01_current.csv",
+  "pty-doge_1m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-doge_1m_bybit_2023-06-01_current.csv",
+  "pty-doge_3m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-doge_3m_2023-06-01_current.csv",
+  "pty-doge_3m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-doge_3m_bybit_2023-06-01_current.csv",
+  "pty-doge_6m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-doge_6m_2023-06-01_current.csv",
+  "pty-doge_6m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-doge_6m_bybit_2023-06-01_current.csv",
+  "pty-doge_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-doge_9m_2023-06-01_current.csv",
+  "pty-doge_9m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-doge_9m_bybit_2023-06-01_current.csv",
+  "pty-ena_1m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ena_1m_2023-06-01_current.csv",
+  "pty-ena_1m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ena_1m_bybit_2023-06-01_current.csv",
+  "pty-ena_3m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ena_3m_2023-06-01_current.csv",
+  "pty-ena_3m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ena_3m_bybit_2023-06-01_current.csv",
+  "pty-ena_6m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ena_6m_2023-06-01_current.csv",
+  "pty-ena_6m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ena_6m_bybit_2023-06-01_current.csv",
+  "pty-ena_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ena_9m_2023-06-01_current.csv",
+  "pty-ena_9m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-ena_9m_bybit_2023-06-01_current.csv",
+  "pty-near_1m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-near_1m_2023-06-01_current.csv",
+  "pty-near_1m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-near_1m_bybit_2023-06-01_current.csv",
+  "pty-near_26m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-near_26m_2023-06-01_current.csv",
+  "pty-near_26m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-near_26m_bybit_2023-06-01_current.csv",
+  "pty-near_3m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-near_3m_2023-06-01_current.csv",
+  "pty-near_3m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-near_3m_bybit_2023-06-01_current.csv",
+  "pty-near_6m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-near_6m_2023-06-01_current.csv",
+  "pty-near_6m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-near_6m_bybit_2023-06-01_current.csv",
+  "pty-near_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-near_9m_2023-06-01_current.csv",
+  "pty-near_9m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-near_9m_bybit_2023-06-01_current.csv",
+  "pty-xrp_1m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-xrp_1m_2023-06-01_current.csv",
+  "pty-xrp_1m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-xrp_1m_bybit_2023-06-01_current.csv",
+  "pty-xrp_3m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-xrp_3m_2023-06-01_current.csv",
+  "pty-xrp_3m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-xrp_3m_bybit_2023-06-01_current.csv",
+  "pty-xrp_6m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-xrp_6m_2023-06-01_current.csv",
+  "pty-xrp_6m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-xrp_6m_bybit_2023-06-01_current.csv",
+  "pty-xrp_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-xrp_9m_2023-06-01_current.csv",
+  "pty-xrp_9m_bybit_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/pty-xrp_9m_bybit_2023-06-01_current.csv"
+ },
+ "shard_candles": {
+  "0": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv"
+  ],
+  "1": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv"
+  ],
+  "2": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv"
+  ],
+  "3": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv"
+  ],
+  "4": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv"
+  ],
+  "5": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv"
+  ],
+  "6": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_3m_2023-06-01_current.csv",
+   "pty-ada_3m_bybit_2023-06-01_current.csv"
+  ],
+  "7": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_3m_2023-06-01_current.csv",
+   "pty-ada_3m_bybit_2023-06-01_current.csv"
+  ],
+  "8": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_3m_2023-06-01_current.csv",
+   "pty-ada_3m_bybit_2023-06-01_current.csv"
+  ],
+  "9": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_3m_2023-06-01_current.csv",
+   "pty-ada_3m_bybit_2023-06-01_current.csv"
+  ],
+  "10": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_3m_2023-06-01_current.csv",
+   "pty-ada_3m_bybit_2023-06-01_current.csv"
+  ],
+  "11": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_3m_2023-06-01_current.csv",
+   "pty-ada_3m_bybit_2023-06-01_current.csv"
+  ],
+  "12": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_6m_2023-06-01_current.csv",
+   "pty-ada_6m_bybit_2023-06-01_current.csv"
+  ],
+  "13": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_6m_2023-06-01_current.csv",
+   "pty-ada_6m_bybit_2023-06-01_current.csv"
+  ],
+  "14": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_6m_2023-06-01_current.csv",
+   "pty-ada_6m_bybit_2023-06-01_current.csv"
+  ],
+  "15": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_6m_2023-06-01_current.csv",
+   "pty-ada_6m_bybit_2023-06-01_current.csv"
+  ],
+  "16": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_6m_2023-06-01_current.csv",
+   "pty-ada_6m_bybit_2023-06-01_current.csv"
+  ],
+  "17": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_6m_2023-06-01_current.csv",
+   "pty-ada_6m_bybit_2023-06-01_current.csv"
+  ],
+  "18": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_9m_2023-06-01_current.csv",
+   "pty-ada_9m_bybit_2023-06-01_current.csv"
+  ],
+  "19": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_9m_2023-06-01_current.csv",
+   "pty-ada_9m_bybit_2023-06-01_current.csv"
+  ],
+  "20": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_9m_2023-06-01_current.csv",
+   "pty-ada_9m_bybit_2023-06-01_current.csv"
+  ],
+  "21": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_9m_2023-06-01_current.csv",
+   "pty-ada_9m_bybit_2023-06-01_current.csv"
+  ],
+  "22": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_9m_2023-06-01_current.csv",
+   "pty-ada_9m_bybit_2023-06-01_current.csv"
+  ],
+  "23": [
+   "pty-ada_1m_2023-06-01_current.csv",
+   "pty-ada_1m_bybit_2023-06-01_current.csv",
+   "pty-ada_9m_2023-06-01_current.csv",
+   "pty-ada_9m_bybit_2023-06-01_current.csv"
+  ],
+  "24": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv"
+  ],
+  "25": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv"
+  ],
+  "26": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv"
+  ],
+  "27": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv"
+  ],
+  "28": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv"
+  ],
+  "29": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv"
+  ],
+  "30": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_3m_2023-06-01_current.csv",
+   "pty-doge_3m_bybit_2023-06-01_current.csv"
+  ],
+  "31": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_3m_2023-06-01_current.csv",
+   "pty-doge_3m_bybit_2023-06-01_current.csv"
+  ],
+  "32": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_3m_2023-06-01_current.csv",
+   "pty-doge_3m_bybit_2023-06-01_current.csv"
+  ],
+  "33": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_3m_2023-06-01_current.csv",
+   "pty-doge_3m_bybit_2023-06-01_current.csv"
+  ],
+  "34": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_3m_2023-06-01_current.csv",
+   "pty-doge_3m_bybit_2023-06-01_current.csv"
+  ],
+  "35": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_3m_2023-06-01_current.csv",
+   "pty-doge_3m_bybit_2023-06-01_current.csv"
+  ],
+  "36": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_6m_2023-06-01_current.csv",
+   "pty-doge_6m_bybit_2023-06-01_current.csv"
+  ],
+  "37": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_6m_2023-06-01_current.csv",
+   "pty-doge_6m_bybit_2023-06-01_current.csv"
+  ],
+  "38": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_6m_2023-06-01_current.csv",
+   "pty-doge_6m_bybit_2023-06-01_current.csv"
+  ],
+  "39": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_6m_2023-06-01_current.csv",
+   "pty-doge_6m_bybit_2023-06-01_current.csv"
+  ],
+  "40": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_6m_2023-06-01_current.csv",
+   "pty-doge_6m_bybit_2023-06-01_current.csv"
+  ],
+  "41": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_6m_2023-06-01_current.csv",
+   "pty-doge_6m_bybit_2023-06-01_current.csv"
+  ],
+  "42": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_9m_2023-06-01_current.csv",
+   "pty-doge_9m_bybit_2023-06-01_current.csv"
+  ],
+  "43": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_9m_2023-06-01_current.csv",
+   "pty-doge_9m_bybit_2023-06-01_current.csv"
+  ],
+  "44": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_9m_2023-06-01_current.csv",
+   "pty-doge_9m_bybit_2023-06-01_current.csv"
+  ],
+  "45": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_9m_2023-06-01_current.csv",
+   "pty-doge_9m_bybit_2023-06-01_current.csv"
+  ],
+  "46": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_9m_2023-06-01_current.csv",
+   "pty-doge_9m_bybit_2023-06-01_current.csv"
+  ],
+  "47": [
+   "pty-doge_1m_2023-06-01_current.csv",
+   "pty-doge_1m_bybit_2023-06-01_current.csv",
+   "pty-doge_9m_2023-06-01_current.csv",
+   "pty-doge_9m_bybit_2023-06-01_current.csv"
+  ],
+  "48": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv"
+  ],
+  "49": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv"
+  ],
+  "50": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv"
+  ],
+  "51": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv"
+  ],
+  "52": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv"
+  ],
+  "53": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv"
+  ],
+  "54": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_3m_2023-06-01_current.csv",
+   "pty-ena_3m_bybit_2023-06-01_current.csv"
+  ],
+  "55": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_3m_2023-06-01_current.csv",
+   "pty-ena_3m_bybit_2023-06-01_current.csv"
+  ],
+  "56": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_3m_2023-06-01_current.csv",
+   "pty-ena_3m_bybit_2023-06-01_current.csv"
+  ],
+  "57": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_3m_2023-06-01_current.csv",
+   "pty-ena_3m_bybit_2023-06-01_current.csv"
+  ],
+  "58": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_3m_2023-06-01_current.csv",
+   "pty-ena_3m_bybit_2023-06-01_current.csv"
+  ],
+  "59": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_3m_2023-06-01_current.csv",
+   "pty-ena_3m_bybit_2023-06-01_current.csv"
+  ],
+  "60": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_6m_2023-06-01_current.csv",
+   "pty-ena_6m_bybit_2023-06-01_current.csv"
+  ],
+  "61": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_6m_2023-06-01_current.csv",
+   "pty-ena_6m_bybit_2023-06-01_current.csv"
+  ],
+  "62": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_6m_2023-06-01_current.csv",
+   "pty-ena_6m_bybit_2023-06-01_current.csv"
+  ],
+  "63": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_6m_2023-06-01_current.csv",
+   "pty-ena_6m_bybit_2023-06-01_current.csv"
+  ],
+  "64": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_6m_2023-06-01_current.csv",
+   "pty-ena_6m_bybit_2023-06-01_current.csv"
+  ],
+  "65": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_6m_2023-06-01_current.csv",
+   "pty-ena_6m_bybit_2023-06-01_current.csv"
+  ],
+  "66": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_9m_2023-06-01_current.csv",
+   "pty-ena_9m_bybit_2023-06-01_current.csv"
+  ],
+  "67": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_9m_2023-06-01_current.csv",
+   "pty-ena_9m_bybit_2023-06-01_current.csv"
+  ],
+  "68": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_9m_2023-06-01_current.csv",
+   "pty-ena_9m_bybit_2023-06-01_current.csv"
+  ],
+  "69": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_9m_2023-06-01_current.csv",
+   "pty-ena_9m_bybit_2023-06-01_current.csv"
+  ],
+  "70": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_9m_2023-06-01_current.csv",
+   "pty-ena_9m_bybit_2023-06-01_current.csv"
+  ],
+  "71": [
+   "pty-ena_1m_2023-06-01_current.csv",
+   "pty-ena_1m_bybit_2023-06-01_current.csv",
+   "pty-ena_9m_2023-06-01_current.csv",
+   "pty-ena_9m_bybit_2023-06-01_current.csv"
+  ],
+  "72": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv"
+  ],
+  "73": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv"
+  ],
+  "74": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv"
+  ],
+  "75": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_26m_2023-06-01_current.csv",
+   "pty-near_26m_bybit_2023-06-01_current.csv"
+  ],
+  "76": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_26m_2023-06-01_current.csv",
+   "pty-near_26m_bybit_2023-06-01_current.csv"
+  ],
+  "77": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_26m_2023-06-01_current.csv",
+   "pty-near_26m_bybit_2023-06-01_current.csv"
+  ],
+  "78": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_3m_2023-06-01_current.csv",
+   "pty-near_3m_bybit_2023-06-01_current.csv"
+  ],
+  "79": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_3m_2023-06-01_current.csv",
+   "pty-near_3m_bybit_2023-06-01_current.csv"
+  ],
+  "80": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_3m_2023-06-01_current.csv",
+   "pty-near_3m_bybit_2023-06-01_current.csv"
+  ],
+  "81": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_3m_2023-06-01_current.csv",
+   "pty-near_3m_bybit_2023-06-01_current.csv"
+  ],
+  "82": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_3m_2023-06-01_current.csv",
+   "pty-near_3m_bybit_2023-06-01_current.csv"
+  ],
+  "83": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_3m_2023-06-01_current.csv",
+   "pty-near_3m_bybit_2023-06-01_current.csv"
+  ],
+  "84": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_6m_2023-06-01_current.csv",
+   "pty-near_6m_bybit_2023-06-01_current.csv"
+  ],
+  "85": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_6m_2023-06-01_current.csv",
+   "pty-near_6m_bybit_2023-06-01_current.csv"
+  ],
+  "86": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_6m_2023-06-01_current.csv",
+   "pty-near_6m_bybit_2023-06-01_current.csv"
+  ],
+  "87": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_6m_2023-06-01_current.csv",
+   "pty-near_6m_bybit_2023-06-01_current.csv"
+  ],
+  "88": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_6m_2023-06-01_current.csv",
+   "pty-near_6m_bybit_2023-06-01_current.csv"
+  ],
+  "89": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_6m_2023-06-01_current.csv",
+   "pty-near_6m_bybit_2023-06-01_current.csv"
+  ],
+  "90": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_9m_2023-06-01_current.csv",
+   "pty-near_9m_bybit_2023-06-01_current.csv"
+  ],
+  "91": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_9m_2023-06-01_current.csv",
+   "pty-near_9m_bybit_2023-06-01_current.csv"
+  ],
+  "92": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_9m_2023-06-01_current.csv",
+   "pty-near_9m_bybit_2023-06-01_current.csv"
+  ],
+  "93": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_9m_2023-06-01_current.csv",
+   "pty-near_9m_bybit_2023-06-01_current.csv"
+  ],
+  "94": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_9m_2023-06-01_current.csv",
+   "pty-near_9m_bybit_2023-06-01_current.csv"
+  ],
+  "95": [
+   "pty-near_1m_2023-06-01_current.csv",
+   "pty-near_1m_bybit_2023-06-01_current.csv",
+   "pty-near_9m_2023-06-01_current.csv",
+   "pty-near_9m_bybit_2023-06-01_current.csv"
+  ],
+  "96": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv"
+  ],
+  "97": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv"
+  ],
+  "98": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv"
+  ],
+  "99": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv"
+  ],
+  "100": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv"
+  ],
+  "101": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv"
+  ],
+  "102": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_3m_2023-06-01_current.csv",
+   "pty-xrp_3m_bybit_2023-06-01_current.csv"
+  ],
+  "103": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_3m_2023-06-01_current.csv",
+   "pty-xrp_3m_bybit_2023-06-01_current.csv"
+  ],
+  "104": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_3m_2023-06-01_current.csv",
+   "pty-xrp_3m_bybit_2023-06-01_current.csv"
+  ],
+  "105": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_3m_2023-06-01_current.csv",
+   "pty-xrp_3m_bybit_2023-06-01_current.csv"
+  ],
+  "106": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_3m_2023-06-01_current.csv",
+   "pty-xrp_3m_bybit_2023-06-01_current.csv"
+  ],
+  "107": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_3m_2023-06-01_current.csv",
+   "pty-xrp_3m_bybit_2023-06-01_current.csv"
+  ],
+  "108": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_6m_2023-06-01_current.csv",
+   "pty-xrp_6m_bybit_2023-06-01_current.csv"
+  ],
+  "109": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_6m_2023-06-01_current.csv",
+   "pty-xrp_6m_bybit_2023-06-01_current.csv"
+  ],
+  "110": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_6m_2023-06-01_current.csv",
+   "pty-xrp_6m_bybit_2023-06-01_current.csv"
+  ],
+  "111": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_6m_2023-06-01_current.csv",
+   "pty-xrp_6m_bybit_2023-06-01_current.csv"
+  ],
+  "112": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_6m_2023-06-01_current.csv",
+   "pty-xrp_6m_bybit_2023-06-01_current.csv"
+  ],
+  "113": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_6m_2023-06-01_current.csv",
+   "pty-xrp_6m_bybit_2023-06-01_current.csv"
+  ],
+  "114": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_9m_2023-06-01_current.csv",
+   "pty-xrp_9m_bybit_2023-06-01_current.csv"
+  ],
+  "115": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_9m_2023-06-01_current.csv",
+   "pty-xrp_9m_bybit_2023-06-01_current.csv"
+  ],
+  "116": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_9m_2023-06-01_current.csv",
+   "pty-xrp_9m_bybit_2023-06-01_current.csv"
+  ],
+  "117": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_9m_2023-06-01_current.csv",
+   "pty-xrp_9m_bybit_2023-06-01_current.csv"
+  ],
+  "118": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_9m_2023-06-01_current.csv",
+   "pty-xrp_9m_bybit_2023-06-01_current.csv"
+  ],
+  "119": [
+   "pty-xrp_1m_2023-06-01_current.csv",
+   "pty-xrp_1m_bybit_2023-06-01_current.csv",
+   "pty-xrp_9m_2023-06-01_current.csv",
+   "pty-xrp_9m_bybit_2023-06-01_current.csv"
+  ]
+ },
+ "built": "2026-12-07T01:35:38Z"
+}
