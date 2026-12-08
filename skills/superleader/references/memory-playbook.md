@@ -62,7 +62,7 @@ What the lead knows must live outside the context, in small edited lines that re
 ## Worked example
 
 A compaction is near. The lead writes the handoff: three open rows, two claims, the decision on row R5 and the next step. After the compaction the first read is that file.
-The admin corrects a habit twice. The lead adds one tagged line to the playbook ("when closing a row -> read the live state, tag: row") and does not touch the other lines.
+A habit is corrected twice. The lead adds one tagged line to the playbook ("when closing a row -> read the live state, tag: row") and does not touch the other lines.
 A proposed rewrite of the playbook is refused; a delta is applied instead.
 
 ## Quick checklist
