@@ -4,3 +4,5 @@ __pycache__/
 burst_out/
 opencode.json
 .opencode/
+# a local board a test or an agent run creates (superleader board init); never committed
+.superleader/
