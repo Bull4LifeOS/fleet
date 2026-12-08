@@ -68,7 +68,12 @@ def _hosted(settings, environ, transport):
             token = None
     if Board is None:
         raise RuntimeError("superleader.board is unavailable")
-    return Board(getattr(settings, "board_url", None), getattr(settings, "agent", None), token, transport=transport)
+    board_url = getattr(settings, "board_url", None)
+    if board_url is not None and not isinstance(board_url, str):
+        # A settings file can hand us a number or a list; the board client
+        # only ever wants text, and str() never raises where .rstrip() would.
+        board_url = str(board_url)
+    return Board(board_url, getattr(settings, "agent", None), token, transport=transport)
 
 
 def _backend_name(settings):
@@ -96,7 +101,9 @@ def _sqlite_path(settings):
         val = getattr(settings, attr, None)
         if not val:
             continue
-        if attr == "board_url" and str(val).startswith("http"):
+        # A URL is never a database file, whatever case its scheme is written
+        # in; the offline check in board_config_check spells it the same way.
+        if attr == "board_url" and str(val).lower().startswith("http"):
             continue
         return val
     return ".superleader/board.db"
@@ -161,12 +168,19 @@ def _token(settings, environ):
 
 
 def _construct(cls, kwargs, positional_attempts):
-    """Try kwargs first, then positional attempts, then no-arg."""
-    # kwargs
-    try:
-        return cls(**kwargs)
-    except Exception:  # noqa: BLE001
-        pass
+    """Try kwargs first, then positional attempts, then no-arg.
+
+    An empty ``kwargs`` call is only made once the positional attempts have
+    failed: a backend class that takes ``*args``/``**kwargs`` exposes no named
+    parameters to match against, so ``cls(**{})`` would quietly build a
+    default instance and drop the path, owner, repo and token we worked out.
+    """
+    # kwargs (only when we actually have named values to hand over)
+    if kwargs:
+        try:
+            return cls(**kwargs)
+        except Exception:  # noqa: BLE001
+            pass
     for args in positional_attempts:
         try:
             return cls(*args)
@@ -325,16 +339,20 @@ def _build_github(settings, environ, transport):
     except (TypeError, ValueError):
         pass
 
-    positional_attempts = []
-    if owner and repo:
-        positional_attempts.append((owner, repo, token))
-        positional_attempts.append((owner, repo, token, transport))
-        positional_attempts.append(("%s/%s" % (owner, repo), token))
-    if repo:
-        positional_attempts.append((repo, token))
-        positional_attempts.append((repo, token, transport))
-    positional_attempts.append((token, repo) if repo else (token,))
-    positional_attempts.append(())
+    positional_attempts = [
+        # A github backend class that takes *args/**kwargs (GithubBoard does)
+        # reads (owner, repo, token) positionally, so lead with the attempt
+        # that also keeps the injected transport, and never hand the token
+        # over where an owner or a repo belongs. An owner or repo we do not
+        # have is handed over as empty text so a token we did find is not
+        # dropped on the floor.
+        (owner or "", repo or "", token, transport),
+        (owner or "", repo or "", token),
+        ("%s/%s" % (owner or "", repo or ""), token, transport),
+        ("%s/%s" % (owner or "", repo or ""), token),
+        (owner or "", repo or ""),
+        (),
+    ]
     return _construct(cls, kwargs, positional_attempts)
 
 
