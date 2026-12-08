@@ -16,15 +16,68 @@ except Exception:  # pragma: no cover - optional helper
     _meter = None
 
 
+def _int_to_decimal(value):
+    """Return the decimal string of ``value`` without int-to-str conversion.
+
+    Python caps int-to-string conversion at a few thousand digits, so a
+    huge int is rendered chunk by chunk (each chunk is small) instead.
+    """
+    if value == 0:
+        return "0"
+    sign = "-" if value < 0 else ""
+    remaining = -value if value < 0 else value
+    chunks = []
+    while remaining:
+        remaining, chunk = divmod(remaining, 1000000000)
+        chunks.append(chunk)
+    parts = [str(chunks[-1])]
+    parts.extend(str(chunk).zfill(9) for chunk in reversed(chunks[:-1]))
+    return sign + "".join(parts)
+
+
+def _safe_str(value):
+    """Return ``str(value)`` for messy values, never raising.
+
+    Bytes are decoded as UTF-8 (replacing undecodable bytes) instead of
+    rendering as ``b'...'``, huge ints use chunked decimal text, and a
+    value whose ``__str__`` raises renders as an empty string.
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        try:
+            return bytes(value).decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001 - undecodable bytes render empty
+            return ""
+    try:
+        return str(value)
+    except Exception:  # noqa: BLE001 - unprintable values render empty
+        if isinstance(value, int) and not isinstance(value, bool):
+            try:
+                return _int_to_decimal(value)
+            except Exception:  # noqa: BLE001 - give up rendering this value
+                return ""
+        return ""
+
+
 def _as_dict(report):
     """Coerce a report object into a plain dict."""
     if isinstance(report, dict):
-        return dict(report)
-    if isinstance(report, (list, tuple)):
-        return {"rows": list(report)}
+        try:
+            return dict(report)
+        except Exception:  # noqa: BLE001 - fall through to attribute scraping
+            pass
+    elif isinstance(report, (list, tuple)):
+        try:
+            return {"rows": list(report)}
+        except Exception:  # noqa: BLE001 - fall through to attribute scraping
+            pass
     if report is None:
         return {}
-    to_dict = getattr(report, "to_dict", None)
+    try:
+        to_dict = getattr(report, "to_dict", None)
+    except Exception:  # noqa: BLE001 - a failing descriptor counts as absent
+        to_dict = None
     if callable(to_dict):
         try:
             value = to_dict()
@@ -32,23 +85,40 @@ def _as_dict(report):
                 return dict(value)
         except Exception:  # noqa: BLE001 - fall through to attribute scraping
             pass
-    attrs = getattr(report, "__dict__", None)
+    try:
+        attrs = getattr(report, "__dict__", None)
+    except Exception:  # noqa: BLE001 - a failing descriptor counts as absent
+        attrs = None
     if isinstance(attrs, dict):
-        return {k: v for k, v in attrs.items() if not str(k).startswith("_")}
+        return {k: v for k, v in attrs.items() if not _safe_str(k).startswith("_")}
     return {}
 
 
-def _find(rep, needles):
-    """Return the first value in ``rep`` whose key contains one of ``needles``."""
-    if not isinstance(rep, dict):
+def _find(rep, needles, _seen=None, _depth=0):
+    """Return the first value in ``rep`` whose key contains one of ``needles``.
+
+    Cyclic dicts (tracked by identity) and nesting deeper than the cap
+    return ``None`` instead of exhausting the call stack, so a messy
+    report still renders its remaining sections.
+    """
+    if not isinstance(rep, dict) or _depth > 100:
         return None
-    for key, value in rep.items():
-        key_norm = str(key).lower().replace(" ", "_").replace("-", "_")
+    if _seen is None:
+        _seen = set()
+    if id(rep) in _seen:
+        return None
+    _seen.add(id(rep))
+    try:
+        items = list(rep.items())
+    except Exception:  # noqa: BLE001 - an un-iterable mapping counts as empty
+        return None
+    for key, value in items:
+        key_norm = _safe_str(key).lower().replace(" ", "_").replace("-", "_")
         if any(n in key_norm for n in needles):
             return value
-    for value in rep.values():
+    for _key, value in items:
         if isinstance(value, dict):
-            found = _find(value, needles)
+            found = _find(value, needles, _seen, _depth + 1)
             if found is not None:
                 return found
     return None
@@ -67,12 +137,29 @@ def _find_rows(rep):
     return []
 
 
-def _work_text(work):
-    """Render one assignment's work as a short string."""
+def _work_text(work, _seen=None, _depth=0):
+    """Render one assignment's work as a short string.
+
+    Cyclic containers (tracked by identity) and nesting deeper than the
+    cap render as empty instead of exhausting the call stack. Sets are
+    rendered in sorted order so equal input renders identically.
+    """
     if work is None:
         return ""
-    if isinstance(work, (list, tuple)):
-        parts = [_work_text(x) for x in work]
+    if isinstance(work, (list, tuple, set, frozenset)):
+        if _depth > 100:
+            return ""
+        if _seen is None:
+            _seen = set()
+        if id(work) in _seen:
+            return ""
+        _seen.add(id(work))
+        if isinstance(work, (set, frozenset)):
+            seq = sorted(work, key=_safe_str)
+        else:
+            seq = work
+        parts = [_work_text(x, _seen, _depth + 1) for x in seq]
+        _seen.discard(id(work))
         return ", ".join(p for p in parts if p)
     if isinstance(work, dict):
         rid = work.get("id")
@@ -87,14 +174,14 @@ def _work_text(work):
             title = work.get("summary")
         if title is None:
             title = work.get("name")
-        if rid is not None and title is not None and str(title) != str(rid):
-            return "%s (%s)" % (rid, title)
+        if rid is not None and title is not None and _safe_str(title) != _safe_str(rid):
+            return _safe_str(rid) + " (" + _safe_str(title) + ")"
         if rid is not None:
-            return str(rid)
+            return _safe_str(rid)
         if title is not None:
-            return str(title)
-        return str(work)
-    return str(work).strip()
+            return _safe_str(title)
+        return _safe_str(work)
+    return _safe_str(work).strip()
 
 
 def _collect_assignments(rep):
@@ -104,9 +191,10 @@ def _collect_assignments(rep):
     if value is not None:
         if isinstance(value, dict):
             for agent, work in value.items():
-                grouped.setdefault(str(agent), []).append(work)
-        elif isinstance(value, (list, tuple)):
-            for item in value:
+                grouped.setdefault(_safe_str(agent), []).append(work)
+        elif isinstance(value, (list, tuple, set, frozenset)):
+            seq = sorted(value, key=_safe_str) if isinstance(value, (set, frozenset)) else value
+            for item in seq:
                 if isinstance(item, dict):
                     agent = (item.get("agent") or item.get("assignee")
                              or item.get("owner") or item.get("worker")
@@ -118,11 +206,11 @@ def _collect_assignments(rep):
                             or item.get("assignment") or item.get("item"))
                     if agent is None and work is None:
                         work = item
-                    grouped.setdefault("unassigned" if agent is None else str(agent),
+                    grouped.setdefault("unassigned" if agent is None else _safe_str(agent),
                                        []).append(work)
                 elif isinstance(item, (list, tuple)):
                     if len(item) >= 2:
-                        grouped.setdefault(str(item[0]), []).append(item[1])
+                        grouped.setdefault(_safe_str(item[0]), []).append(item[1])
                     elif item:
                         grouped.setdefault("unassigned", []).append(item[0])
                 else:
@@ -142,13 +230,13 @@ def _collect_assignments(rep):
             if title is None:
                 title = row.get("summary")
             work = rid
-            if title is not None and rid is not None and str(title) != str(rid):
-                work = "%s (%s)" % (rid, title)
+            if title is not None and rid is not None and _safe_str(title) != _safe_str(rid):
+                work = _safe_str(rid) + " (" + _safe_str(title) + ")"
             elif rid is None and title is not None:
                 work = title
             elif rid is None:
                 work = row
-            grouped.setdefault(str(owner), []).append(work)
+            grouped.setdefault(_safe_str(owner), []).append(work)
     out = {}
     for agent, works in grouped.items():
         texts = []
@@ -175,6 +263,8 @@ def _collect_waits(rep):
                     items.append(key)
     elif isinstance(value, (list, tuple)):
         items.extend(value)
+    elif isinstance(value, (set, frozenset)):
+        items.extend(sorted(value, key=_safe_str))
     else:
         items.append(value)
     out = []
@@ -193,16 +283,20 @@ def _collect_waits(rep):
             if title is None:
                 title = item.get("name")
             status = item.get("status")
-            text = str(rid) if rid is not None else str(item)
-            if title is not None and str(title) != str(rid):
-                text = "%s: %s" % (text, title)
-            if status:
-                text = "%s (%s)" % (text, status)
+            text = _safe_str(rid) if rid is not None else _safe_str(item)
+            if title is not None and _safe_str(title) != _safe_str(rid):
+                text = "%s: %s" % (text, _safe_str(title))
+            try:
+                show_status = bool(status)
+            except Exception:  # noqa: BLE001 - un-truthy status falls back to its text
+                show_status = bool(_safe_str(status))
+            if show_status:
+                text = "%s (%s)" % (text, _safe_str(status))
             out.append(text)
         elif isinstance(item, (list, tuple)):
-            out.append(" ".join(str(x) for x in item))
+            out.append(" ".join(_safe_str(x) for x in item))
         else:
-            out.append(str(item))
+            out.append(_safe_str(item))
     seen = set()
     unique = []
     for text in out:
@@ -247,13 +341,14 @@ def _collect_idle(rep):
                     num = val.get("value")
                 if num is None:
                     num = val.get("total")
-                out[str(agent)] = num if num is not None else val
+                out[_safe_str(agent)] = num if num is not None else val
             elif isinstance(val, (list, tuple)):
-                out[str(agent)] = len(val)
+                out[_safe_str(agent)] = len(val)
             else:
-                out[str(agent)] = val
-    elif isinstance(value, (list, tuple)):
-        for item in value:
+                out[_safe_str(agent)] = val
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        seq = sorted(value, key=_safe_str) if isinstance(value, (set, frozenset)) else value
+        for item in seq:
             if isinstance(item, dict):
                 agent = (item.get("agent") or item.get("name")
                          or item.get("user") or item.get("builder"))
@@ -265,9 +360,9 @@ def _collect_idle(rep):
                 if num is None:
                     num = item.get("value")
                 if agent is not None:
-                    out[str(agent)] = num if num is not None else item
+                    out[_safe_str(agent)] = num if num is not None else item
             elif isinstance(item, (list, tuple)) and len(item) >= 2:
-                out[str(item[0])] = item[1]
+                out[_safe_str(item[0])] = item[1]
     if not out:
         events = _find(rep, ("events", "event_log", "log"))
         if isinstance(events, (list, tuple)):
@@ -287,7 +382,7 @@ def _collect_idle(rep):
                     import superleader.meter as _m
                     idle = _m.idle_minutes(list(events), now)
                     for agent, mins in (idle or {}).items():
-                        out[str(agent)] = mins
+                        out[_safe_str(agent)] = mins
                 except Exception:  # noqa: BLE001 - best effort only
                     pass
     cleaned = {}
@@ -297,11 +392,19 @@ def _collect_idle(rep):
 
 
 def _fmt_num(value):
+    """Format a number, keeping huge ints exact instead of raising.
+
+    ``format(huge_int, "g")`` converts through float and raises
+    OverflowError, so it falls back to the exact decimal text.
+    """
     if isinstance(value, bool):
         return str(value)
     if isinstance(value, (int, float)):
-        return format(value, "g")
-    return str(value)
+        try:
+            return format(value, "g")
+        except Exception:  # noqa: BLE001 - huge int: use exact decimal text
+            return _safe_str(value)
+    return _safe_str(value)
 
 
 def _collect_landed(rep):
@@ -334,7 +437,19 @@ def _esc(value):
     """HTML-escape a dynamic value."""
     if value is None:
         return ""
-    return _html.escape(str(value), quote=True)
+    return _html.escape(_safe_str(value), quote=True)
+
+
+def _collect_safely(collector, rep, empty):
+    """Run one section collector, returning ``empty`` when it fails.
+
+    One section built from a malformed mapping (for example a dict whose
+    ``items`` raises) must not blank the whole report.
+    """
+    try:
+        return collector(rep)
+    except Exception:  # noqa: BLE001 - best effort per section
+        return empty
 
 
 def render(report, title="Fleet report"):
@@ -345,11 +460,15 @@ def render(report, title="Fleet report"):
     deterministic for equal input. All dynamic values are HTML-escaped.
     """
     rep = _as_dict(report)
-    title_text = (title if title is not None else "").strip() or "Fleet report"
-    assignments = _collect_assignments(rep)
-    waits = _collect_waits(rep)
-    idle = _collect_idle(rep)
-    landed = _collect_landed(rep)
+    if title is None:
+        title_text = ""
+    else:
+        title_text = _safe_str(title).strip()
+    title_text = title_text or "Fleet report"
+    assignments = _collect_safely(_collect_assignments, rep, {})
+    waits = _collect_safely(_collect_waits, rep, [])
+    idle = _collect_safely(_collect_idle, rep, {})
+    landed = _collect_safely(_collect_landed, rep, 0)
 
     parts = []
     parts.append("<!DOCTYPE html>")
@@ -378,7 +497,7 @@ def render(report, title="Fleet report"):
     parts.append("<h2>Who works on what</h2>")
     if assignments:
         parts.append("<ul>")
-        for agent in sorted(assignments, key=lambda x: str(x)):
+        for agent in sorted(assignments, key=_safe_str):
             items = ", ".join(_esc(w) for w in assignments[agent])
             parts.append("<li><strong>%s</strong>: %s</li>" % (_esc(agent), items))
         parts.append("</ul>")
@@ -403,7 +522,7 @@ def render(report, title="Fleet report"):
     parts.append("<h2>Idle minutes</h2>")
     if idle:
         parts.append("<ul>")
-        for agent in sorted(idle, key=lambda x: str(x)):
+        for agent in sorted(idle, key=_safe_str):
             parts.append("<li>%s: %s minutes</li>" % (_esc(agent), _esc(_fmt_num(idle[agent]))))
         parts.append("</ul>")
     else:
@@ -416,7 +535,7 @@ def render(report, title="Fleet report"):
     if isinstance(landed, dict):
         if landed:
             parts.append("<ul>")
-            for agent in sorted(landed, key=lambda x: str(x)):
+            for agent in sorted(landed, key=_safe_str):
                 parts.append("<li>%s: %s</li>" % (_esc(agent), _esc(_fmt_num(landed[agent]))))
             parts.append("</ul>")
         else:
