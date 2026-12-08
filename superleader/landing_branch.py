@@ -51,13 +51,33 @@ def _git_env():
 
 
 def _run_git(cwd, *args):
+    cwd_text = os.fsdecode(cwd) if isinstance(cwd, (bytes, bytearray)) else str(cwd)
     try:
-        return subprocess.run(
-            ["git", "-C", str(cwd), *args],
-            capture_output=True, text=True, env=_git_env(),
+        result = subprocess.run(
+            ["git", "-C", cwd_text, *args],
+            capture_output=True, text=True, errors="replace", env=_git_env(),
         )
     except FileNotFoundError:
         return subprocess.CompletedProcess(["git", *args], 127, "", "git not found")
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+        # Bad argv (for example an embedded null byte), a permission error or
+        # a timed-out subprocess must read as a failed git call, not a crash.
+        return subprocess.CompletedProcess(["git", *args], 127, "", str(exc))
+    if result is None:
+        return subprocess.CompletedProcess(["git", *args], 127, "", "git failed")
+    for field in ("stdout", "stderr"):
+        value = getattr(result, field, None)
+        if isinstance(value, (bytes, bytearray)):
+            try:
+                setattr(result, field, bytes(value).decode("utf-8", "replace"))
+            except Exception:
+                pass
+        elif value is None:
+            try:
+                setattr(result, field, "")
+            except Exception:
+                pass
+    return result
 
 
 def _is_path_like(value):
@@ -97,34 +117,97 @@ _BASE_KEYS = {
 _STATUS_KEYS = {"status", "state"}
 
 
-def _coerce_path(value):
+def _to_text(value, default=None):
+    """Best-effort text form of a value; bytes are decoded, failures give default."""
+    if value is None:
+        return default
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            return os.fsdecode(bytes(value))
+        except Exception:
+            return default
+    try:
+        return str(value)
+    except Exception:
+        return default
+
+
+def _coerce_path(value, _seen=None):
+    """Coerce a messy path-like value to a Path, or None when unusable.
+
+    Bytes are decoded, blank strings count as missing, and a dict that
+    (directly or indirectly) contains itself yields None instead of
+    recursing forever.
+    """
     if value is None:
         return None
-    if isinstance(value, Path):
-        return value
-    if isinstance(value, (str, os.PathLike, bytes, bytearray)):
+    if isinstance(value, (bytes, bytearray)):
+        text = _to_text(value)
+        if text is None or not text.strip():
+            return None
+        try:
+            return Path(text)
+        except Exception:
+            return None
+    if isinstance(value, str):
+        if not value.strip():
+            return None
         try:
             return Path(value)
-        except (TypeError, ValueError):
+        except Exception:
             return None
     if isinstance(value, dict):
-        for key in ("path", "file", "filename", "filepath", "destination", "target",
-                    "queue", "queue_path", "repo", "repository", "directory", "dir",
-                    "root", "location", "folder", "worktree", "worktree_path"):
-            if key in value and value.get(key) is not None:
-                p = _coerce_path(value.get(key))
-                if p is not None:
-                    return p
-        for v in value.values():
-            if isinstance(v, (str, Path, os.PathLike)):
-                p = _coerce_path(v)
-                if p is not None:
-                    return p
-    return None
+        seen = set() if _seen is None else _seen
+        marker = id(value)
+        if marker in seen:
+            return None
+        seen.add(marker)
+        try:
+            for key in ("path", "file", "filename", "filepath", "destination", "target",
+                        "queue", "queue_path", "repo", "repository", "directory", "dir",
+                        "root", "location", "folder", "worktree", "worktree_path"):
+                if key in value and value.get(key) is not None:
+                    p = _coerce_path(value.get(key), seen)
+                    if p is not None:
+                        return p
+            for v in value.values():
+                if isinstance(v, (str, Path, os.PathLike, bytes, bytearray)):
+                    p = _coerce_path(v, seen)
+                    if p is not None:
+                        return p
+        finally:
+            seen.discard(marker)
+        return None
+    try:
+        return Path(value)
+    except Exception:
+        try:
+            return Path(os.fsdecode(value))
+        except Exception:
+            return None
+
+
+def _result_path(value):
+    """Path form for a result field; unusable values pass through unchanged."""
+    if value is None:
+        return None
+    coerced = _coerce_path(value)
+    if coerced is not None:
+        try:
+            return _Path(coerced)
+        except Exception:
+            return coerced
+    return value
 
 
 def _safe_slug(value):
-    text = str(value).strip()
+    """A short, filesystem- and git-safe slug for a row title.
+
+    None and blank titles become "row"; doubled dots and a trailing
+    ".lock" (both illegal in a git ref) are removed, and the result is
+    capped at 80 characters so it always fits one path component.
+    """
+    text = (_to_text(value, "") or "").strip()
     if not text:
         return "row"
     # Replace path separators and whitespace.
@@ -135,13 +218,50 @@ def _safe_slug(value):
         else:
             out.append("-")
     slug = "".join(out).strip("-.")
-    if not slug:
-        slug = "row"
-    # Avoid git ref oddities: no leading slash.
+    while ".." in slug:
+        slug = slug.replace("..", "-")
+    slug = slug[:80].strip("-.")
+    while slug.lower().endswith(".lock"):
+        slug = slug[:-5].strip("-.")
     slug = slug.strip("/")
     if not slug:
         slug = "row"
     return slug
+
+
+def _sanitize_branch(value):
+    """Make a branch name usable as a git ref and as a subprocess argument.
+
+    Control characters (including the null byte, which would crash the
+    subprocess call), spaces and git-forbidden punctuation become "-",
+    doubled dots and ".lock" components are dropped, empty components
+    collapse, and the result is capped at 200 characters. Returns ""
+    when nothing usable remains, so the caller can supply a default.
+    """
+    text = _to_text(value, "") or ""
+    out = []
+    for ch in text:
+        if ord(ch) < 32 or ord(ch) == 127 or ch in " ~^:?*[\\":
+            out.append("-")
+        else:
+            out.append(ch)
+    branch = "".join(out)
+    while ".." in branch:
+        branch = branch.replace("..", "-")
+    parts = []
+    for part in branch.split("/"):
+        part = part.strip("-.")
+        while part.lower().endswith(".lock"):
+            part = part[:-5].strip("-.")
+        if part:
+            parts.append(part)
+    branch = "/".join(parts)
+    if len(branch) > 200:
+        branch = branch[:200]
+    branch = branch.strip("-./")
+    while branch.lower().endswith(".lock"):
+        branch = branch[:-5].strip("-./")
+    return branch
 
 
 def _detect_base(repo):
@@ -286,8 +406,35 @@ def _extract(args, kwargs):
             result["row"] = "row"
     if result["branch"] is None:
         result["branch"] = "row/%s" % _safe_slug(result["row"])
-    # sanitize branch? keep as given mostly, but ensure no spaces
-    result["branch"] = str(result["branch"]).replace(" ", "-")
+    # Keep a usable branch as given, but make it safe for git refs and
+    # for subprocess argv (no spaces, control characters or null bytes).
+    result["branch"] = _sanitize_branch(result["branch"])
+    if not result["branch"]:
+        result["branch"] = "row/%s" % _safe_slug(result["row"])
+
+    # Normalise scalar fields that commonly arrive as bytes or blank.
+    if isinstance(result["row"], (bytes, bytearray)):
+        result["row"] = _to_text(result["row"], "row")
+    if isinstance(result["row"], str) and not result["row"].strip():
+        result["row"] = "row"
+    if isinstance(result["base"], (bytes, bytearray)):
+        result["base"] = _to_text(result["base"])
+    if isinstance(result["base"], str) and not result["base"].strip():
+        result["base"] = None
+    if isinstance(result["status"], (bytes, bytearray)):
+        result["status"] = _to_text(result["status"], "queued")
+    if isinstance(result["status"], str) and not result["status"].strip():
+        result["status"] = "queued"
+
+    # Normalise path fields before deriving defaults from them: an
+    # unusable repo falls back to "." and an unusable or blank worktree
+    # or queue path falls back to its computed default below.
+    repo_path = _coerce_path(result["repo"])
+    result["repo"] = repo_path if repo_path is not None else Path(".")
+    if result["worktree"] is not None and _coerce_path(result["worktree"]) is None:
+        result["worktree"] = None
+    if result["queue"] is not None and _coerce_path(result["queue"]) is None:
+        result["queue"] = None
 
     if result["worktree"] is None:
         try:
@@ -333,13 +480,13 @@ class BranchResult(tuple):
         obj.commit = sha
         obj.head_sha = sha
         obj.revision = sha
-        obj.worktree = _Path(worktree) if worktree is not None else None
+        obj.worktree = _result_path(worktree)
         obj.worktree_path = obj.worktree
         obj.path = obj.worktree
         obj.directory = obj.worktree
         obj.cwd = obj.worktree
         _repo = extra.get("repo")
-        obj.repo = _Path(_repo) if _is_path_like(_repo) else _repo
+        obj.repo = _result_path(_repo)
         obj.repository = obj.repo
         obj.row = extra.get("row")
         obj.row_id = obj.row
@@ -355,7 +502,7 @@ class BranchResult(tuple):
         obj.success = obj.ok
         obj.passed = obj.ok
         _queue = extra.get("queue")
-        obj.queue = _Path(_queue) if _is_path_like(_queue) else _queue
+        obj.queue = _result_path(_queue)
         obj.queue_path = obj.queue
         obj.base = extra.get("base")
         obj.base_branch = obj.base
@@ -591,10 +738,19 @@ def create(*args, **kwargs):
     Returns a :class:`BranchResult` with ``branch``, ``sha`` and ``worktree``.
     """
     info = _extract(args, kwargs)
-    repo = Path(info["repo"])
+    try:
+        repo = Path(info["repo"])
+        worktree = Path(info["worktree"])
+    except Exception:
+        # Last line of defence: a path that cannot be formed at all is a
+        # failed result, never an exception escaping to the caller.
+        return BranchResult(info["branch"], "", info["worktree"], repo=info["repo"],
+                            row=info["row"], status=info["status"], created=False,
+                            duplicate=False, ok=False, queue=info["queue"],
+                            base=info["base"], message="path is invalid",
+                            error="EINVAL")
     row = info["row"]
     branch = info["branch"]
-    worktree = Path(info["worktree"])
     base = info["base"]
     queue = info["queue"]
     status = info["status"]
