@@ -12,6 +12,8 @@ so equal inputs always yield equal reports.
 """
 
 import json
+import math
+import os
 import time
 from pathlib import Path
 
@@ -49,31 +51,51 @@ _ROWS_INPUT_KEYS = ("rows", "tasks", "items", "data", "results")
 
 
 def _read_json_path(path):
+    # utf-8-sig decodes plain UTF-8 and also files saved with a BOM (common
+    # from Windows editors). RecursionError: a pathologically nested JSON
+    # document must degrade to "no data", never crash the report.
     try:
-        with open(path, "r", encoding="utf-8", newline=None) as handle:
+        with open(path, "r", encoding="utf-8-sig", newline=None) as handle:
             return json.load(handle)
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, RecursionError):
         return None
+
+
+def _safe_exists(path):
+    """True when ``path`` exists; any I/O error reading it counts as missing."""
+    try:
+        return path.exists()
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def _as_path(value):
+    """Build a Path from a str/bytes/PathLike input (bytes via os.fsdecode)."""
+    if isinstance(value, bytes):
+        value = os.fsdecode(value)
+    return Path(value).expanduser()
 
 
 def _coerce_now(value):
-    if value is None:
-        return None
-    if isinstance(value, bool):
+    # Reject bools, non-finite values (inf/nan, which would poison the
+    # JSON-serializable report), and ints too large for float (OverflowError).
+    if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
         try:
-            return float(value)
-        except (TypeError, ValueError):
+            result = float(value)
+        except (TypeError, ValueError, OverflowError):
             return None
+        return result if math.isfinite(result) else None
     if isinstance(value, str):
         value = value.strip()
         if not value:
             return None
         try:
-            return float(value)
+            result = float(value)
         except ValueError:
             return None
+        return result if math.isfinite(result) else None
     return None
 
 
@@ -81,9 +103,12 @@ def _rows_from(value):
     """Accept a list, a dict wrapper, or a file path and return a list of rows."""
     if value is None:
         return []
-    if isinstance(value, (str, Path)):
-        path = Path(value).expanduser()
-        if path.exists():
+    if isinstance(value, (str, bytes, Path)):
+        try:
+            path = _as_path(value)
+        except Exception:  # noqa: BLE001 - a bad path means no rows, not a crash
+            return []
+        if _safe_exists(path):
             loaded = _read_json_path(path)
             if loaded is not None:
                 value = loaded
@@ -102,16 +127,24 @@ def _rows_from(value):
         return []
     if isinstance(value, (list, tuple)):
         return list(value)
-    return [value]
+    # Any other iterable (generator, set, ...) is materialized; a scalar
+    # stays a single bare row, as before.
+    try:
+        return list(value)
+    except Exception:  # noqa: BLE001 - not iterable: treat as one bare row
+        return [value]
 
 
 def _events_from(value):
     """Accept a list, a dict wrapper, a file path, or None and return events."""
     if value is None:
         return []
-    if isinstance(value, (str, Path)):
-        path = Path(value).expanduser()
-        if not path.exists():
+    if isinstance(value, (str, bytes, Path)):
+        try:
+            path = _as_path(value)
+        except Exception:  # noqa: BLE001 - a bad path means no events, not a crash
+            return []
+        if not _safe_exists(path):
             return []
         loaded = _read_json_path(path)
         if isinstance(loaded, list):
@@ -137,7 +170,10 @@ def _events_from(value):
         return []
     if isinstance(value, (list, tuple)):
         return list(value)
-    return [value]
+    try:
+        return list(value)
+    except Exception:  # noqa: BLE001 - not iterable: treat as one bare event
+        return [value]
 
 
 def _row_id(row):
@@ -167,38 +203,141 @@ def _row_status(row):
     return None
 
 
+def _json_safe_id(value, _depth=0):
+    """Coerce a row id to a JSON-safe value, keeping ordinary ids untouched.
+
+    Bytes decode as UTF-8 (errors replaced), non-finite floats and other
+    exotic objects become their text form, sets become sorted lists, and
+    containers nested past a small depth (including cyclic ones) collapse
+    to a placeholder so the report stays serializable and always terminates.
+    """
+    if value is None or isinstance(value, (str, int, bool)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else str(value)
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    if _depth >= 8:
+        return "..."
+    if isinstance(value, list):
+        return [_json_safe_id(v, _depth + 1) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_json_safe_id(v, _depth + 1) for v in value)
+    if isinstance(value, dict):
+        out = {}
+        for key, val in value.items():
+            if isinstance(key, str):
+                safe_key = key
+            elif key is None or isinstance(key, (int, float, bool, bytes)):
+                safe_key = _json_safe_id(key, _depth + 1)
+            else:
+                safe_key = str(key)
+            out[safe_key] = _json_safe_id(val, _depth + 1)
+        return out
+    if isinstance(value, (set, frozenset)):
+        return sorted((_json_safe_id(v, _depth + 1) for v in value), key=str)
+    return str(value)
+
+
+def _agent_label(value):
+    """Hashable agent name for the derived roster: bytes decode, unhashable
+    values (lists/dicts from messy input) fall back to their text form."""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    try:
+        hash(value)
+    except Exception:  # noqa: BLE001 - unhashable name: use its text form
+        return str(value)
+    return value
+
+
+def _owner_key(owner):
+    """Assignments dict key for an owner (JSON object keys must be text)."""
+    if isinstance(owner, bytes):
+        return owner.decode("utf-8", "replace")
+    return str(owner)
+
+
 def _normalize_row(row):
     if isinstance(row, dict):
         out = dict(row)
-        if "id" not in out:
+        if "id" in out and out["id"] is not None:
+            out["id"] = _json_safe_id(out["id"])
+        elif "id" not in out:
             rid = _row_id(row)
             if rid is not None:
-                out["id"] = rid
+                out["id"] = _json_safe_id(rid)
         if "status" not in out and "state" in out:
             out["status"] = out.get("state")
+        if "status" in out:
+            # Counts are keyed by status, so it must be hashable and
+            # JSON-safe: text-ify bytes, non-finite floats, containers
+            # (unhashable) and any other exotic value. Plain str/int/
+            # float/bool/None statuses pass through unchanged.
+            status = out["status"]
+            if isinstance(status, bytes):
+                out["status"] = status.decode("utf-8", "replace")
+            elif isinstance(status, float) and not math.isfinite(status):
+                out["status"] = str(status)
+            elif status is not None and not isinstance(status, (str, int, float, bool)):
+                out["status"] = str(status)
+        # Shallow field hygiene, same rationale: a bytes/non-finite/set/
+        # exotic top-level field value (e.g. ``assignee=b"a"``) must not
+        # break the JSON-serializable report. Nested structures and all
+        # ordinary values pass through untouched.
+        for key, val in list(out.items()):
+            if isinstance(val, bytes):
+                out[key] = val.decode("utf-8", "replace")
+            elif isinstance(val, float) and not math.isfinite(val):
+                out[key] = str(val)
+            elif isinstance(val, (set, frozenset)):
+                out[key] = _json_safe_id(val)
+            elif val is not None and not isinstance(val, (str, int, float, bool, list, tuple, dict)):
+                out[key] = str(val)
         return out
-    return {"id": row}
+    return {"id": _json_safe_id(row)}
 
 
 def _split_agents(value):
     if value is None:
         return None
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", "replace")
     if isinstance(value, str):
         if "," in value:
             return [a.strip() for a in value.split(",") if a.strip()]
         value = value.strip()
         return [value] if value else []
     if isinstance(value, (list, tuple, set, frozenset)):
-        return [str(x) if not isinstance(x, str) else x for x in value]
-    return [value]
+        out = []
+        for x in value:
+            if x is None:
+                continue
+            if isinstance(x, str):
+                out.append(x)
+            elif isinstance(x, bytes):
+                out.append(x.decode("utf-8", "replace"))
+            else:
+                out.append(str(x))
+        return out
+    # Any other iterable (generator, dict keys, ...) is materialized;
+    # a scalar agent stays a single name, as before.
+    try:
+        return _split_agents(list(value))
+    except Exception:  # noqa: BLE001 - not iterable: one bare agent name
+        return [str(value)]
 
 
 def _coerce_hours(value):
+    # Reject bools (True would silently become 1.0), non-finite values and
+    # ints too large for float; all fall back to the 2-hour default window.
+    if isinstance(value, bool):
+        return 2.0
     try:
         v = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 2.0
-    if v <= 0:
+    if not math.isfinite(v) or v <= 0:
         return 2.0
     return v
 
@@ -226,12 +365,12 @@ def _agents_from_inputs(rows, events, agents):
         if isinstance(e, dict):
             a = e.get("agent")
             if a is not None:
-                names.add(a)
+                names.add(_agent_label(a))
     for row in (rows or []):
         if isinstance(row, dict):
             owner = _row_owner(row)
             if owner is not None:
-                names.add(owner)
+                names.add(_agent_label(owner))
     return sorted(names, key=lambda x: str(x))
 
 
@@ -241,6 +380,42 @@ def _row_done_count(events):
         if isinstance(e, dict) and e.get("kind") == "row_done":
             count += 1
     return count
+
+
+# Above this many events, idle time is computed by _idle_minutes_fast
+# instead of meter.idle_minutes, whose per-idle forward scan is quadratic
+# on a long log (a large real event log would hang the report).
+_IDLE_FAST_THRESHOLD = 1000
+
+
+def _idle_minutes_fast(events, now):
+    """Linear-time equivalent of ``meter.idle_minutes`` for a long log.
+
+    One reverse pass remembers each agent's next ``start`` time, so every
+    ``idle`` event resolves in O(1) instead of scanning forward. Failure
+    behaviour mirrors the meter's: a non-dict event or a non-numeric ``t``
+    raises, and the caller falls back to ``{}``.
+    """
+    totals = {}
+    next_start = {}
+    for e in reversed(events):
+        kind = e.get("kind")
+        if kind == "start":
+            try:
+                next_start[e.get("agent")] = e.get("t")
+            except TypeError:
+                pass  # unhashable agent can never match a hashable idle agent
+        elif kind == "idle":
+            agent = e.get("agent")
+            totals.setdefault(agent, 0.0)
+            end_t = next_start.get(agent) if agent in next_start else None
+            if end_t is None:
+                end_t = now
+            duration = end_t - e.get("t")
+            if duration < 0:
+                duration = 0
+            totals[agent] += duration / 60.0
+    return totals
 
 
 def collect(*args, **kwargs):
@@ -313,9 +488,9 @@ def collect(*args, **kwargs):
         ts = []
         for e in events:
             if isinstance(e, dict):
-                t = e.get("t")
-                if isinstance(t, (int, float)) and not isinstance(t, bool):
-                    ts.append(float(t))
+                t = _coerce_now(e.get("t"))
+                if t is not None:
+                    ts.append(t)
         now = max(ts) if ts else 0.0
 
     agents = _agents_from_inputs(rows, events, agents_arg)
@@ -330,7 +505,7 @@ def collect(*args, **kwargs):
         if owner is None:
             continue
         rid = _row_id(row)
-        assignments.setdefault(str(owner), []).append(rid)
+        assignments.setdefault(_owner_key(owner), []).append(rid)
     for owner in list(assignments):
         # sort by string form for stability
         assignments[owner] = sorted(assignments[owner], key=lambda x: (x is None, "" if x is None else str(x)))
@@ -356,10 +531,13 @@ def collect(*args, **kwargs):
         counts = {}
     no_work = list(rep.get("no_work") or [])
 
-    # Idle minutes from meter.
+    # Idle minutes from meter (linear-time twin on long logs; see above).
     if _meter_mod is not None:
         try:
-            idle = _meter_mod.idle_minutes(events, now)
+            if len(events) > _IDLE_FAST_THRESHOLD:
+                idle = _idle_minutes_fast(events, now)
+            else:
+                idle = _meter_mod.idle_minutes(events, now)
         except Exception:  # noqa: BLE001
             idle = {}
     else:
