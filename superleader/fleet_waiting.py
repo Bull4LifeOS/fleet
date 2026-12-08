@@ -23,16 +23,17 @@ __all__ = ["waiting", "text"]
 def _min_minutes(value):
     """Coerce ``min_minutes`` to a finite float, defaulting to 30 minutes.
 
-    A bad threshold (``None``, a bool, text, NaN/infinity) falls back to the
+    A bad threshold (``None``, a bool, text, NaN/infinity, a negative wait,
+    or a value whose ``float()`` conversion itself raises) falls back to the
     30-minute default rather than raising or silently waiting on nothing.
     """
     if isinstance(value, bool) or value is None:
         return 30.0
     try:
         minutes = float(value)
-    except (TypeError, ValueError, OverflowError):
+    except Exception:  # noqa: BLE001 - any failed conversion means "bad threshold"
         return 30.0
-    return minutes if math.isfinite(minutes) else 30.0
+    return minutes if math.isfinite(minutes) and minutes >= 0 else 30.0
 
 
 def _title(row):
@@ -40,10 +41,16 @@ def _title(row):
     if not isinstance(row, dict):
         return None
     for key in ("title", "summary", "name"):
-        value = row.get(key)
+        try:
+            value = row.get(key)
+        except Exception:  # noqa: BLE001 - a damaged row must not raise here
+            continue
         if value is None:
             continue
-        title = str(value).strip()
+        try:
+            title = str(value).strip()
+        except Exception:  # noqa: BLE001 - unstringifiable title: try the next key
+            continue
         if title:
             return title
     return None
@@ -51,13 +58,20 @@ def _title(row):
 
 def _row_id(row):
     """Return a row's id, reusing ``status`` and accepting the other id keys."""
-    rid = status._row_id(row)
+    try:
+        rid = status._row_id(row)
+    except Exception:  # noqa: BLE001 - fall through to the other id keys
+        rid = None
     if rid is not None:
         return rid
     if isinstance(row, dict):
         for key in ("task_id", "task", "uid", "key", "number", "slug"):
-            if row.get(key) is not None:
-                return row.get(key)
+            try:
+                value = row.get(key)
+            except Exception:  # noqa: BLE001 - a damaged row must not raise here
+                continue
+            if value is not None:
+                return value
     return None
 
 
@@ -80,10 +94,16 @@ def waiting(rows, now, min_minutes=30):
     empty or default-filtered list rather than an exception.
     """
     threshold = _min_minutes(min_minutes)
-    try:
-        row_list = list(rows) if rows is not None else []
-    except TypeError:
+    if rows is None or isinstance(rows, (str, bytes, dict)):
         return []
+    # Read rows one at a time so a source that fails part-way (not just a
+    # non-iterable) keeps the rows already read instead of raising.
+    row_list = []
+    try:
+        for row in rows:
+            row_list.append(row)
+    except Exception:  # noqa: BLE001 - keep what was read before the failure
+        pass
 
     found = []  # (note_time, sequence, entry); sequence keeps ties stable
     for sequence, row in enumerate(row_list):
@@ -131,23 +151,32 @@ def _one_line(value):
     """Coerce a line segment to single-line text, or ``-`` when empty."""
     if value is None:
         return "-"
-    text = " ".join(str(value).replace("\r", " ").replace("\n", " ").split())
+    try:
+        text = " ".join(str(value).replace("\r", " ").replace("\n", " ").split())
+    except Exception:  # noqa: BLE001 - an unstringifiable field renders as '-'
+        return "-"
     return text if text else "-"
 
 
 def _age_text(entry):
     """Format an entry's waiting age as a compact number, or ``?`` if unknown."""
-    value = entry.get("age_minutes")
-    if value is None:
-        value = entry.get("waiting_minutes")
-    if value is None:
-        value = entry.get("minutes")
-    if value is None:
-        value = entry.get("age")
     try:
-        return format(float(value), "g")
-    except (TypeError, ValueError, OverflowError):
+        value = entry.get("age_minutes")
+        if value is None:
+            value = entry.get("waiting_minutes")
+        if value is None:
+            value = entry.get("minutes")
+        if value is None:
+            value = entry.get("age")
+    except Exception:  # noqa: BLE001 - a damaged entry has no readable age
         return "?"
+    if isinstance(value, bool):
+        return "?"
+    try:
+        minutes = float(value)
+    except Exception:  # noqa: BLE001 - any failed conversion means "unknown age"
+        return "?"
+    return format(minutes, "g") if math.isfinite(minutes) else "?"
 
 
 def text(waits):
@@ -158,24 +187,36 @@ def text(waits):
     and how many minutes it has waited. An empty (or ``None``) list renders
     as an empty string: no waits, no lines.
     """
-    if not waits:
+    if waits is None or isinstance(waits, (str, bytes, dict)):
         return ""
+    # Read entries one at a time so a source that fails part-way keeps the
+    # lines already read instead of raising (or losing everything).
+    entries = []
     try:
-        entries = list(waits)
-    except TypeError:
-        return ""
+        for entry in waits:
+            entries.append(entry)
+    except Exception:  # noqa: BLE001 - keep what was read before the failure
+        pass
 
     lines = []
     for entry in entries:
-        if not isinstance(entry, dict):
-            lines.append(_one_line(entry))
-            continue
-        parts = [entry.get("id")]
-        title = entry.get("title")
-        if title is not None and str(title) != str(entry.get("id")):
-            parts.append(title)
-        parts.append("branch=%s" % _one_line(entry.get("branch")))
-        parts.append("sha=%s" % _one_line(entry.get("sha")))
-        parts.append("waiting %sm" % _age_text(entry))
-        lines.append("  ".join(_one_line(part) for part in parts))
+        try:
+            if not isinstance(entry, dict):
+                lines.append(_one_line(entry))
+                continue
+            parts = [entry.get("id")]
+            title = entry.get("title")
+            if title is not None:
+                try:
+                    differs = str(title) != str(entry.get("id"))
+                except Exception:  # noqa: BLE001 - unstringifiable: show both sides
+                    differs = True
+                if differs:
+                    parts.append(title)
+            parts.append("branch=%s" % _one_line(entry.get("branch")))
+            parts.append("sha=%s" % _one_line(entry.get("sha")))
+            parts.append("waiting %sm" % _age_text(entry))
+            lines.append("  ".join(_one_line(part) for part in parts))
+        except Exception:  # noqa: BLE001 - one damaged entry must not lose the rest
+            lines.append("-")
     return "\n".join(lines)
