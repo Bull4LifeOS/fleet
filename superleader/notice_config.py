@@ -17,21 +17,40 @@ __all__ = ["problems"]
 
 
 def _text(value):
-    """Return ``value`` as stripped text, or ``""`` for ``None``."""
+    """Return ``value`` as stripped text, or ``""`` for ``None``.
+
+    Bytes decode as filesystem text (as the notice writer does), and a
+    value that cannot be turned into text -- a ``__str__`` that raises,
+    returns a non-string, or whose ``strip`` raises -- counts as missing
+    instead of crashing the offline check.
+    """
     if value is None:
         return ""
-    return str(value).strip()
+    try:
+        if isinstance(value, (bytes, bytearray)):
+            value = os.fsdecode(bytes(value))
+        # The second str() detaches a str-subclass result, whose methods
+        # (strip and friends) may raise, into a plain str.
+        return str(str(value)).strip()
+    except Exception:  # noqa: BLE001 - unstringifiable counts as missing
+        return ""
 
 
 def _environ_get(environ, name):
-    """Return ``environ[name]`` tolerating mappings without ``.get``."""
+    """Return ``environ[name]`` tolerating hostile mappings.
+
+    A mapping without ``get``, or whose ``get`` / ``__getitem__`` raises
+    anything at all, counts the variable as missing (after falling back
+    from ``get`` to item access) rather than crashing the check.
+    """
     try:
         return environ.get(name)
-    except AttributeError:
-        try:
-            return environ[name]
-        except (KeyError, TypeError):
-            return None
+    except Exception:  # noqa: BLE001 - fall back to item access below
+        pass
+    try:
+        return environ[name]
+    except Exception:  # noqa: BLE001 - broken mapping: treat as missing
+        return None
 
 
 def _resolve(environ, explicit, variable):
@@ -52,14 +71,16 @@ def _webhook_problem(text):
     ``webhook_url`` setting and the ``SUPERLEADER_WEBHOOK_URL`` variable.
     """
     prefix = "webhook_url (SUPERLEADER_WEBHOOK_URL)"
-    if any(char.isspace() for char in text):
+    if any(
+        char.isspace() or ord(char) < 0x20 or ord(char) == 0x7F for char in text
+    ):
         return (
-            "%s contains whitespace; set webhook_url to an http:// or "
-            "https:// webhook URL without spaces" % prefix
+            "%s contains whitespace or control characters; set webhook_url "
+            "to an http:// or https:// webhook URL without spaces" % prefix
         )
     try:
         parsed = urlparse(text)
-    except ValueError:
+    except Exception:  # noqa: BLE001 - any parse failure is an invalid URL
         return "%s is not a valid URL; set webhook_url to an http:// or https:// webhook URL" % prefix
     scheme = parsed.scheme.lower()
     if not scheme:
@@ -99,7 +120,22 @@ def _file_problem(text):
     created under it.
     """
     prefix = "file_path (SUPERLEADER_NOTICE_FILE)"
-    path = Path(text).expanduser()
+    if "\x00" in text:
+        return (
+            "%s %r contains a NUL character, which no file name can "
+            "contain; set file_path to the notice file path" % (prefix, text)
+        )
+    try:
+        path = Path(text).expanduser()
+    except (OSError, RuntimeError, ValueError):
+        # An unexpandable home prefix (for example a ``~name`` with no
+        # such user) can never be created by the notice writer either,
+        # whose own expanduser raises the same way, so name it now.
+        return (
+            "%s %r uses a home directory that cannot be determined; "
+            "set file_path to a path that does not need expanding"
+            % (prefix, text)
+        )
     try:
         if path.is_dir():
             return (
@@ -118,7 +154,7 @@ def _file_problem(text):
                     "directory; set file_path to a path whose parent "
                     "folders can be created" % (prefix, text, ancestor)
                 )
-    except OSError:
+    except (OSError, RuntimeError, ValueError):
         # An un-stat-able path is left for the writer to report; the
         # offline check only names problems it can prove locally.
         return None
