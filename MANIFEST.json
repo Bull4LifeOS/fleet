@@ -1,0 +1,85 @@
+{
+ "slugs": [],
+ "files": 2709,
+ "candles": {},
+ "urls": {},
+ "study_candles": {
+  "ada_1m_2023-06-01_2026-12-07.csv": "https://compute.bull4life.com/candles/ada_1m_2023-06-01_2026-12-07.csv",
+  "ada_26m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ada_26m_2023-06-01_current.csv",
+  "ada_3m_2023-06-01_2026-12-07.csv": "https://compute.bull4life.com/candles/ada_3m_2023-06-01_2026-12-07.csv",
+  "ada_6m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ada_6m_2023-06-01_current.csv",
+  "ada_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ada_9m_2023-06-01_current.csv",
+  "doge_1m_2023-06-01_2026-12-07.csv": "https://compute.bull4life.com/candles/doge_1m_2023-06-01_2026-12-07.csv",
+  "doge_3m_2023-06-01_2026-12-07.csv": "https://compute.bull4life.com/candles/doge_3m_2023-06-01_2026-12-07.csv",
+  "doge_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/doge_9m_2023-06-01_current.csv",
+  "ena_1m_2023-06-01_2026-12-07.csv": "https://compute.bull4life.com/candles/ena_1m_2023-06-01_2026-12-07.csv",
+  "ena_26m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ena_26m_2023-06-01_current.csv",
+  "ena_3m_2023-06-01_2026-12-07.csv": "https://compute.bull4life.com/candles/ena_3m_2023-06-01_2026-12-07.csv",
+  "ena_9m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/ena_9m_2023-06-01_current.csv",
+  "near_1m_2023-06-01_2026-12-07.csv": "https://compute.bull4life.com/candles/near_1m_2023-06-01_2026-12-07.csv",
+  "near_26m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/near_26m_2023-06-01_current.csv",
+  "xrp_1m_2023-06-01_2026-12-07.csv": "https://compute.bull4life.com/candles/xrp_1m_2023-06-01_2026-12-07.csv",
+  "xrp_26m_2023-06-01_current.csv": "https://github.com/Bull4LifeOS/fleet/releases/download/candles/xrp_26m_2023-06-01_current.csv",
+  "xrp_3m_2023-06-01_2026-12-07.csv": "https://compute.bull4life.com/candles/xrp_3m_2023-06-01_2026-12-07.csv"
+ },
+ "shard_candles": {
+  "ada_1m": [
+   "ada_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "ada_26m": [
+   "ada_26m_2023-06-01_current.csv",
+   "ada_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "ada_3m": [
+   "ada_3m_2023-06-01_2026-12-07.csv",
+   "ada_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "ada_6m": [
+   "ada_6m_2023-06-01_current.csv",
+   "ada_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "ada_9m": [
+   "ada_9m_2023-06-01_current.csv",
+   "ada_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "doge_1m": [
+   "doge_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "doge_3m": [
+   "doge_3m_2023-06-01_2026-12-07.csv",
+   "doge_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "doge_9m": [
+   "doge_9m_2023-06-01_current.csv",
+   "doge_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "ena_26m": [
+   "ena_26m_2023-06-01_current.csv",
+   "ena_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "ena_3m": [
+   "ena_3m_2023-06-01_2026-12-07.csv",
+   "ena_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "ena_9m": [
+   "ena_9m_2023-06-01_current.csv",
+   "ena_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "near_1m": [
+   "near_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "near_26m": [
+   "near_26m_2023-06-01_current.csv",
+   "near_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "xrp_26m": [
+   "xrp_26m_2023-06-01_current.csv",
+   "xrp_1m_2023-06-01_2026-12-07.csv"
+  ],
+  "xrp_3m": [
+   "xrp_3m_2023-06-01_2026-12-07.csv",
+   "xrp_1m_2023-06-01_2026-12-07.csv"
+  ]
+ },
+ "built": "2026-12-08T13:32:21Z"
+}
