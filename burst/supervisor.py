@@ -209,6 +209,22 @@ def attempts(entries, offset, now=None):
     return out
 
 
+def skills_loaded(out):
+    """The skills a run really loaded, read from opencode's JSON events: the log's proof that the kit reached it."""
+    names = []
+    for line in out.splitlines():
+        if '"tool":"skill"' not in line:
+            continue
+        try:
+            inp = json.loads(line)['part']['state']['input']
+            name = inp.get('id') or inp.get('name')
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
 def run_row(name, hub, row, entries, offset, until):
     rid = row['id']
     branch = 'burst/' + rid
@@ -261,6 +277,7 @@ def run_row(name, hub, row, entries, offset, until):
     _, ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
     ahead = int(ahead.strip() or 0) if ahead.strip().isdigit() else 0
     log(name, rid, 'agent rc', rc, 'in', took, 's,', ahead, 'commit(s)')
+    log(name, rid, 'skills loaded:', ', '.join(skills_loaded(out)) or 'none')
     if not ahead:
         hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s); the row stays open for the lead'
                  % (name, took, rc, ', '.join(tried)[:400]))
@@ -437,7 +454,9 @@ def selftest():
     COOL[('openrouter/stealth/tinsel-alpha', 1)] = 200.0
     assert attempts(ents, 1, now=100.0)[0][3] == 0 and attempts(ents, 1, now=300.0)[0][3] == 1
     COOL.clear()
-    print('burst supervisor selftest: 13 of 13')
+    ev = '{"type":"tool_use","part":{"type":"tool","tool":"skill","state":{"input":{"id":"ponytail"}}}}'
+    assert skills_loaded(ev + '\n' + ev + '\n{"tool":"skill" cut\ntext') == ['ponytail'] and skills_loaded('') == []
+    print('burst supervisor selftest: 14 of 14')
     return 0
 
 

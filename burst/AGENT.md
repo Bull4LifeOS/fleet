@@ -12,4 +12,5 @@ Rules:
 5. Never print, write or commit a key, a token or a password. No names of people, accounts or companies in code, tests or docs.
 6. Keep what exists: extend the files the brief names; never rewrite or delete another module.
 7. Small and finished beats large and broken: every function you add has a test; every docstring says what and why.
-8. When you are done, end with one line: `RESULT: done <what you built>` or `RESULT: blocked <why>`.
+8. Skills in .agents/skills load by name: ponytail and unlazy always; test-driven-development before you write code; verification-before-completion before you say done.
+9. When you are done, end with one line: `RESULT: done <what you built>` or `RESULT: blocked <why>`.
