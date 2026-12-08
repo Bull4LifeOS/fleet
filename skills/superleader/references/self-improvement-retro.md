@@ -54,7 +54,7 @@ Every correction becomes a change in the environment, a check or a hook or a too
 ## Enforced by
 
 - retro (scripts/superleader/retro.py): ranks repeated faults by minutes lost; `python <skill>/scripts/sl.py retro FILE`.
-- ledger (superleader/ledger.py): the failed-approach ledger. (module not built yet)
+- ledger (superleader/ledger.py): the failed-approach ledger. (built: the kit package superleader/ at the root of the fleet kit repository)
 - Not yet enforced: keep-or-revert by meter with a lineage archive - see docs/next_rows/H-pass-ledger.md.
 - Not yet enforced: the eval runner that scores the lead itself - see docs/next_rows/H-eval-runner.md.
 

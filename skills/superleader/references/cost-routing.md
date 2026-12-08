@@ -56,7 +56,7 @@ Spend tokens where they buy gain: a strong model plans and judges, cheap models 
 
 ## Enforced by
 
-- routing (superleader/routing.py): the route by role and cost. (module not built yet)
+- routing (superleader/routing.py): the route by role and cost. (built: the kit package superleader/ at the root of the fleet kit repository)
 - model_score, model_pick, model_filter, model_match, model_pipeline, models_dev, leaderboard: the model rating and choice modules.
 - queue (scripts/superleader/queue.py): the task order by score.
 - Not yet enforced: effort scaling per task class - see docs/next_rows/H-effort-scale.md.

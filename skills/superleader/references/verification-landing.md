@@ -57,10 +57,10 @@ Done means landed and checked by something the author did not write. Evidence co
 
 ## Enforced by
 
-- land_gate (superleader/land_gate.py): READY needs SEEN and no later FIX; verdict land or hold. (module not built yet)
-- ready_note (superleader/ready_note.py): the READY, SEEN, FIX, LANDED notes. (module not built yet)
+- land_gate (superleader/land_gate.py): READY needs SEEN and no later FIX; verdict land or hold. (built: the kit package superleader/ at the root of the fleet kit repository)
+- ready_note (superleader/ready_note.py): the READY, SEEN, FIX, LANDED notes. (built: the kit package superleader/ at the root of the fleet kit repository)
 - landing_branch, landing_merge, landing_runner, landing_decide, landing_apply, landing_process, landing_queue, landing_recover: one branch per row, merge the base in, test, decide, apply, a whole queue pass, abort a stuck merge.
-- review (superleader/review.py): scans a diff for faults; clean (superleader/clean.py): clean-before-done. (module not built yet)
+- review (superleader/review.py): scans a diff for faults; clean (superleader/clean.py): clean-before-done. (built: the kit package superleader/ at the root of the fleet kit repository)
 - Not yet enforced: the verify gate that blocks a close without a passing check - see docs/next_rows/H-verify-gate.md.
 - Not yet enforced: bisecting a failed batch - see docs/next_rows/H-lander-bisect.md.
 

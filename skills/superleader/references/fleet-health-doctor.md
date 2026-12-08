@@ -60,7 +60,7 @@ Read each agent's true state from its own records, measure the wastes in minutes
 
 ## Enforced by
 
-- meter (superleader/meter.py): idle minutes and busy-without-delivery. (module not built yet)
+- meter (superleader/meter.py): idle minutes and busy-without-delivery. (built: the kit package superleader/ at the root of the fleet kit repository)
 - status (scripts/superleader/status.py): counts, stale READY waits, stale claims.
 - fleet_aging, fleet_orphans, fleet_waiting, fleet_rate, fleet_data, fleet_diff, fleet_command: the fleet report.
 - worktree_clean, worktree_stale, worktree_prune: leftover worktrees.

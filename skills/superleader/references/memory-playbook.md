@@ -55,8 +55,8 @@ What the lead knows must live outside the context, in small edited lines that re
 
 ## Enforced by
 
-- handoff (superleader/handoff.py): renders a handoff that passes the brief lint. (module not built yet)
-- ledger (superleader/ledger.py): failed approaches with a do-not-repeat lookup; verdicts refuted or kept. (module not built yet)
+- handoff (superleader/handoff.py): renders a handoff that passes the brief lint. (built: the kit package superleader/ at the root of the fleet kit repository)
+- ledger (superleader/ledger.py): failed approaches with a do-not-repeat lookup; verdicts refuted or kept. (built: the kit package superleader/ at the root of the fleet kit repository)
 - Not yet enforced: a pre-compaction handoff writer - see docs/next_rows/H-precompact.md.
 - Not yet enforced: a pass-only ledger and a delta-only playbook edit check - see docs/next_rows/H-pass-ledger.md.
 - Not yet enforced: the setup check for the door hook and playbook print (S2, S3) - see docs/next_rows/H-setup-check.md.

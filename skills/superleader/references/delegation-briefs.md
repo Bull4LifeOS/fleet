@@ -58,8 +58,8 @@ A brief is the only thing the receiver knows. It carries the intent, the open wo
 ## Enforced by
 
 - brief_lint (scripts/superleader/brief_lint.py) checks the four parts, thin intent, thin done-when, over-long briefs and pasted quote blocks; `python <skill>/scripts/sl.py lint FILE`.
-- brief and handoff (superleader/brief.py, superleader/handoff.py) render briefs that pass lint. (module not built yet)
-- dm_rules (superleader/dm_rules.py): a message must be an ask; acknowledgements are rejected. (module not built yet)
+- brief and handoff (superleader/brief.py, superleader/handoff.py) render briefs that pass lint. (built: the kit package superleader/ at the root of the fleet kit repository)
+- dm_rules (superleader/dm_rules.py): a message must be an ask; acknowledgements are rejected. (built: the kit package superleader/ at the root of the fleet kit repository)
 - Not yet enforced: the FILES-disjoint check across open rows - see docs/next_rows/H-files-disjoint.md.
 - Not yet enforced: the effort-scaling check on the task count - see docs/next_rows/H-effort-scale.md.
 

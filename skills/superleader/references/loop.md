@@ -62,10 +62,10 @@ One pass of the lead, run at every wake. Ten steps, always in this order. A pass
 
 ## Enforced by
 
-- wake and loop (superleader/wake.py, superleader/loop.py): one wake pass. (module not built yet)
+- wake and loop (superleader/wake.py, superleader/loop.py): one wake pass. (built: the kit package superleader/ at the root of the fleet kit repository)
 - queue (scripts/superleader/queue.py): rank rows by gain per cost; `python <skill>/scripts/sl.py rank FILE`.
 - brief_lint (scripts/superleader/brief_lint.py): `python <skill>/scripts/sl.py lint FILE`.
-- meter, status (superleader/meter.py, scripts/superleader/status.py): the meters of step 2. (module not built yet)
+- meter, status (superleader/meter.py, scripts/superleader/status.py): the meters of step 2. (built: the kit package superleader/ at the root of the fleet kit repository)
 - Not yet enforced: the stall counter that forces a re-plan - see docs/next_rows/H-stall-counter.md.
 - Not yet enforced: effort scaling of the task count - see docs/next_rows/H-effort-scale.md.
 
