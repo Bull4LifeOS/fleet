@@ -45,23 +45,42 @@ __all__ = [
 ]
 
 
+def _fs_text(value):
+    """``value`` as text: bytes paths/roots are decoded, not str()-mangled.
+
+    ``str(b"/some/dir")`` is the literal relative name ``"b'/some/dir'"``,
+    so bytes input must go through ``os.fsdecode`` instead.
+    """
+    if isinstance(value, (bytes, bytearray)):
+        return os.fsdecode(bytes(value))
+    return str(value)
+
+
 def _git_env():
     """Environment for git calls: never page, never prompt for credentials."""
     env = dict(os.environ)
     env.setdefault("GIT_PAGER", "cat")
     env.setdefault("PAGER", "cat")
-    env.setdefault("GIT_TERMINAL_PROMPT", "0")
+    # Forced, not setdefault: a preset "1" would defeat the no-prompt
+    # promise and could hang a caller on a credential prompt.
+    env["GIT_TERMINAL_PROMPT"] = "0"
     return env
 
 
 def _run_git(cwd, *args):
     """Run git in ``cwd`` and return the completed process (never raises)."""
+    cwd_text = _fs_text(cwd) if cwd is not None else ""
+    if not cwd_text.strip():
+        # ``git -C ""`` silently runs in the current directory, so an
+        # empty root must be refused here, not aimed at the cwd repo.
+        return subprocess.CompletedProcess(
+            ["git", *args], 127, "", "empty repository path")
     try:
         return subprocess.run(
-            ["git", "-C", str(cwd), *args],
+            ["git", "-C", cwd_text, *args],
             capture_output=True, text=True, env=_git_env(),
         )
-    except OSError as exc:  # e.g. git not on PATH
+    except (OSError, ValueError) as exc:  # e.g. git not on PATH, NUL in an arg
         return subprocess.CompletedProcess(["git", *args], 127, "", str(exc))
 
 
@@ -74,8 +93,8 @@ def inside_root(root, candidate):
     if root is None or candidate is None:
         return False
     try:
-        root_real = os.path.realpath(str(root))
-        cand_real = os.path.realpath(str(candidate))
+        root_real = os.path.realpath(_fs_text(root))
+        cand_real = os.path.realpath(_fs_text(candidate))
         common = os.path.commonpath([root_real, cand_real])
     except (ValueError, OSError):
         return False
@@ -108,7 +127,7 @@ def _main_root(path):
     if result.returncode == 0 and result.stdout.strip():
         common = Path(result.stdout.strip()).expanduser()
         if not common.is_absolute():
-            common = Path(str(path)).expanduser().absolute() / common
+            common = Path(_fs_text(path)).expanduser().absolute() / common
         common = common.resolve()
         return common.parent if common.name == ".git" else common
     result = _run_git(path, "rev-parse", "--show-toplevel")
@@ -143,7 +162,7 @@ def _short_branch(ref):
     if not ref:
         return None
     if ref.startswith("refs/heads/"):
-        return ref[len("refs/heads/"):]
+        return ref[len("refs/heads/"):] or None
     return ref
 
 
@@ -155,7 +174,7 @@ def _normalise_record(raw):
     where present) so callers never have to guess at empty strings.
     """
     path = raw.get("worktree")
-    if path is None:
+    if not path:
         return None
     ref = raw.get("branch") or None
     short = _short_branch(ref)
@@ -189,6 +208,10 @@ def parse_porcelain(text):
     Blank lines separate records; each line is ``key value`` or a bare flag
     such as ``detached``. Empty or ``None`` text parses to an empty list.
     """
+    if isinstance(text, (bytes, bytearray)):
+        # Raw subprocess output is bytes by default; decode it instead
+        # of str()-mangling it into a literal "b'...'" string.
+        text = bytes(text).decode("utf-8", "surrogateescape")
     if not text:
         return []
     if not isinstance(text, str):
@@ -196,7 +219,7 @@ def parse_porcelain(text):
     raw_records = []
     current = {}
     for line in text.splitlines():
-        if line == "":
+        if not line.strip():
             if current:
                 raw_records.append(current)
                 current = {}
@@ -243,7 +266,7 @@ def list_worktrees(root=".", **kwargs):
 
 def _absolute(path):
     """``path`` as a normalised absolute ``Path`` without resolving links."""
-    absolute = Path(str(path)).expanduser().absolute()
+    absolute = Path(_fs_text(path)).expanduser().absolute()
     return Path(os.path.normpath(str(absolute)))
 
 
@@ -287,20 +310,39 @@ def _check_branch(branch):
     """
     if branch is None:
         return None
-    branch = str(branch).strip()
+    branch = _fs_text(branch).strip()
     if not branch:
         return None
-    if branch.startswith("-") or ".." in branch or any(c.isspace() for c in branch):
+    if (
+        branch.startswith("-")
+        or ".." in branch
+        or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in branch)
+    ):
         raise ValueError("invalid branch name: %r" % (branch,))
     return branch
 
 
 def _check_base(base):
     """Return ``base`` cleaned up, rejecting anything git could misparse."""
-    base = str(base if base is not None else "HEAD").strip() or "HEAD"
-    if base.startswith("-") or any(c.isspace() for c in base):
+    base = _fs_text(base if base is not None else "HEAD").strip() or "HEAD"
+    if base.startswith("-") or any(
+        c.isspace() or ord(c) < 32 or ord(c) == 127 for c in base
+    ):
         raise ValueError("invalid base ref: %r" % (base,))
     return base
+
+
+def _check_path(path):
+    """Reject an empty, whitespace-only or NUL worktree path.
+
+    ``""`` would otherwise silently mean the current directory, aiming
+    creation or removal at whatever directory the caller happens to be
+    in, and a whitespace-only name is never a worktree anyone meant.
+    """
+    text = _fs_text(path) if path is not None else ""
+    if not text.strip() or "\x00" in text:
+        raise ValueError("invalid worktree path: %r" % (path,))
+    return path
 
 
 def _ref_exists(root, ref):
@@ -321,15 +363,17 @@ class WorktreeResult(tuple):
     """
 
     def __new__(cls, path, branch=None, root=None):
-        obj = super().__new__(cls, (str(path), branch))
-        obj.path = Path(path)
+        if isinstance(branch, (bytes, bytearray)):
+            branch = _fs_text(branch)
+        obj = super().__new__(cls, (_fs_text(path), branch))
+        obj.path = Path(_fs_text(path))
         obj.worktree = obj.path
         obj.worktree_path = obj.path
         obj.dir = obj.path
         obj.branch = branch
         obj.branch_name = branch
-        obj.ref = ("refs/heads/" + branch) if branch else None
-        obj.root = Path(root) if root is not None else None
+        obj.ref = ("refs/heads/" + str(branch)) if branch else None
+        obj.root = Path(_fs_text(root)) if root is not None else None
         obj.repo = obj.root
         return obj
 
@@ -395,6 +439,8 @@ class WorktreeResult(tuple):
             except (OSError, RuntimeError):
                 return False
         if isinstance(other, dict):
+            if not other:
+                return False
             mine = self.to_dict()
             return all(
                 key in mine and (mine[key] == value or str(mine[key]) == str(value))
@@ -420,6 +466,7 @@ class WorktreeResult(tuple):
 
 def _do_create(root_given, target, branch, base, force):
     """Validate ``target`` against the repo tree, then ``git worktree add``."""
+    _check_path(target)
     main_root = _main_root(root_given)
     if main_root is None:
         raise ValueError("not a git repository: %s" % (root_given,))
@@ -512,20 +559,28 @@ def create_worktree(root, row_id=None, branch=None, base="HEAD", force=False, **
 
     if path is not None:
         return _do_create(root, path, branch, base, force)
+    text_id = _fs_text(row_id)
     is_path = (
         isinstance(row_id, Path)
-        or "/" in str(row_id)
-        or "\\" in str(row_id)
-        or str(row_id) == ".."
+        or "/" in text_id
+        or "\\" in text_id
+        or text_id == ".."
     )
     if is_path:
         return _do_create(root, row_id, branch, base, force)
-    slug = str(row_id).strip()
-    if not slug or slug in (".", "..") or slug.startswith("-"):
+    slug = text_id.strip()
+    if (
+        not slug
+        or slug in (".", "..")
+        or slug.startswith("-")
+        or ".." in slug
+        or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in slug)
+    ):
         raise ValueError("invalid row id: %r" % (row_id,))
     if branch is None:
         branch = "burst/" + slug
-    return _do_create(root, Path(root) / ".worktrees" / slug, branch, base, force)
+    return _do_create(
+        root, Path(_fs_text(root)) / ".worktrees" / slug, branch, base, force)
 
 
 def _validate_removable(root_given, target):
@@ -536,6 +591,7 @@ def _validate_removable(root_given, target):
     that is a link, and any link component below the trusted roots -- in
     every case before git is asked to delete anything.
     """
+    _check_path(target)
     probe = root_given if root_given is not None else target
     main_root = _main_root(probe)
     if main_root is None:
@@ -564,7 +620,7 @@ def _validate_removable(root_given, target):
             lexical_roots.append(candidate)
     if _has_link_below(lexical_roots, target_abs):
         raise ValueError("refusing to remove a worktree path through a symbolic link")
-    git_cwd = str(root_given) if root_given is not None else str(main_root)
+    git_cwd = _fs_text(root_given) if root_given is not None else str(main_root)
     return git_cwd, target_abs
 
 
