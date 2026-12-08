@@ -18,13 +18,24 @@ _SECRET_PATTERNS = (
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
+# Only the three line endings a diff uses. str.splitlines() would also break on
+# \v \f \x1c \x1d \x1e \x85 \u2028 \u2029, which are not line endings in a diff,
+# and each break hides the rest of that line from every rule.
+_LINE_SPLIT_RE = re.compile(r"\r\n|\r|\n")
+
 
 def _normalize_path(path):
-    """Strip diff prefixes and surrounding quotes from a file path."""
+    """Strip diff prefixes and surrounding quotes from a file path.
+
+    Windows-style "a\\" and "b\\" prefixes and a tab-suffixed timestamp (the
+    headers plain "diff -u" writes) are stripped too, so a finding names a file
+    a lead agent can open and not the header it arrived in.
+    """
     path = (path or "").strip()
     if len(path) >= 2 and path[0] == '"' and path[-1] == '"':
         path = path[1:-1]
-    if path.startswith("a/") or path.startswith("b/"):
+    path = path.split("\t")[0].strip()
+    if path.startswith(("a/", "b/", "a\\", "b\\")):
         path = path[2:]
     return path
 
@@ -37,8 +48,13 @@ def _is_print_token(text):
 
 
 def _is_bare_except(text):
-    """True for an 'except:' with no exception type."""
-    return bool(re.match(r"\s*except\s*:\s*(#.*)?$", text))
+    """True for an 'except:' with no exception type.
+
+    A body on the same line counts as well, because "except: pass" swallows
+    every exception exactly like a bare "except:" does; only a trailing
+    comment is allowed after the colon.
+    """
+    return bool(re.match(r"\s*except\s*:\s*(?:#.*|\S.*)?$", text))
 
 
 def review(diff_text):
@@ -47,6 +63,8 @@ def review(diff_text):
     Each finding is a dict with keys "file", "line", "rule", "text". "line" is the
     new-file line number from the hunk header. Rules: "secret", "print-token",
     "bare-except", "todo", "debug". An empty list means nothing was found.
+    A diff that arrives as bytes (a subprocess or network call hands back
+    bytes) is decoded as UTF-8 with replacement characters.
     """
     findings = []
     current_file = ""
@@ -54,9 +72,13 @@ def review(diff_text):
 
     if diff_text is None:
         diff_text = ""
+    elif isinstance(diff_text, (bytes, bytearray)):
+        # str(bytes) would prefix the whole diff with "b'", so no line would
+        # start with "+" and every rule would fire on nothing.
+        diff_text = diff_text.decode("utf-8", "replace")
     elif not isinstance(diff_text, str):
         diff_text = str(diff_text)
-    for raw in diff_text.splitlines():
+    for raw in _LINE_SPLIT_RE.split(diff_text):
         if raw.startswith("diff --git "):
             try:
                 parts = shlex.split(raw)
