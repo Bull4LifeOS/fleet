@@ -14,6 +14,8 @@ when that constraint is set; unconstrained candidates are always kept.
 
 from __future__ import annotations
 
+import math
+
 try:
     from . import model_score as _model_score
 except Exception:  # noqa: BLE001 - allow running as a top-level module too
@@ -35,26 +37,75 @@ _COST_KEYS = (
     "cost", "costs", "input_cost", "output_cost", "cost_input",
     "cost_output", "input", "output", "price", "total_cost",
 )
+# Attribute names read from record objects whose fields are not in ``__dict__``
+# (slots, namedtuples): every key the accessors below may look up.
+_RECORD_KEYS = tuple(dict.fromkeys(
+    ("id", "name", "title", "task_kind", "task", "score", "scores", "limit",
+     "modalities", "modality", "supported_modalities", "input_modalities",
+     "is_free", "free", "free_model")
+    + _CONTEXT_KEYS + _COST_KEYS + _WRAPPER_KEYS
+))
+# Real records nest a wrapper or two; anything deeper is cyclic or corrupt
+# input, and bounding the walk keeps it from recursing forever.
+_MAX_NESTING = 100
 
 
-def _as_number(value):
-    """Return ``value`` as a float, or None when it is not a usable number."""
+def _safe_get(record, key):
+    """``record.get(key)`` that returns None instead of raising.
+
+    Messy input can be a dict subclass whose accessors raise; reading such a
+    record as "field missing" keeps one bad candidate from aborting the run.
+    """
+    try:
+        return record.get(key)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _safe_has(record, key):
+    """True when ``key in record``, False when that check itself raises."""
+    try:
+        return key in record
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _as_number(value, _depth=0):
+    """Return ``value`` as a float, or None when it is not a usable number.
+
+    NaN is not usable: every comparison with it is False, so keeping it would
+    let a candidate silently pass any limit. Huge integers overflow float
+    conversion; they saturate to infinity with their sign instead of raising,
+    which preserves their ordering against every finite limit.
+    """
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        try:
+            number = float(value)
+        except OverflowError:
+            return float("inf") if value > 0 else float("-inf")
+        except Exception:  # noqa: BLE001
+            return None
+        return None if math.isnan(number) else number
     if isinstance(value, str):
-        text = value.strip()
+        try:
+            text = value.strip()
+        except Exception:  # noqa: BLE001
+            return None
         if not text:
             return None
         try:
-            return float(text)
-        except ValueError:
+            number = float(text)
+        except Exception:  # noqa: BLE001
             return None
+        return None if math.isnan(number) else number
     if isinstance(value, dict):
+        if _depth >= _MAX_NESTING:
+            return None
         for key in ("value", "amount", "number"):
-            if key in value:
-                parsed = _as_number(value[key])
+            if _safe_has(value, key):
+                parsed = _as_number(_safe_get(value, key), _depth + 1)
                 if parsed is not None:
                     return parsed
     return None
@@ -62,7 +113,15 @@ def _as_number(value):
 
 def _fmt(value):
     """Format a number compactly for a rejection reason (8192.0 -> '8192')."""
-    number = float(value)
+    number = _as_number(value)
+    if number is None:
+        try:
+            return "%g" % float(value)
+        except Exception:  # noqa: BLE001
+            try:
+                return str(value)
+            except Exception:  # noqa: BLE001
+                return "?"
     if number.is_integer():
         return str(int(number))
     return "%g" % number
@@ -72,50 +131,89 @@ def _candidate_dicts(candidate):
     """Return the candidate dict plus any nested record dicts it wraps."""
     out = []
     if isinstance(candidate, dict):
-        out.append(candidate)
-        for key in _WRAPPER_KEYS:
-            value = candidate.get(key)
-            if isinstance(value, dict):
-                out.append(value)
+        record = candidate
     else:
         # Best effort for record objects carrying their fields as attributes.
+        # vars() fails for slots/namedtuples and can raise anything for an
+        # object with a broken __dict__; fall back to reading the known
+        # field names directly, skipping any that raise.
         try:
             attrs = vars(candidate)
-        except TypeError:
+        except Exception:  # noqa: BLE001
             attrs = None
         if isinstance(attrs, dict) and attrs:
-            out.append(attrs)
+            record = attrs
+        else:
+            record = {}
+            for key in _RECORD_KEYS:
+                try:
+                    record[key] = getattr(candidate, key)
+                except Exception:  # noqa: BLE001
+                    continue
+    if record:
+        out.append(record)
+        for key in _WRAPPER_KEYS:
+            value = _safe_get(record, key)
+            if isinstance(value, dict):
+                out.append(value)
     return out
 
 
-def _modalities_from(value):
-    """Collect supported modality names (lowercase) from one modalities value."""
+def _modalities_from(value, _depth=0):
+    """Collect supported modality names (lowercase) from one modalities value.
+
+    The walk is depth-bounded: a self-referential ``{"input": ...}`` shape
+    (or any corrupt nesting past the bound) yields no modalities instead of
+    recursing until Python gives up.
+    """
+    if _depth > _MAX_NESTING:
+        return set()
     if value is None:
         return set()
     if isinstance(value, str):
-        text = value.strip().lower()
+        try:
+            text = value.strip().lower()
+        except Exception:  # noqa: BLE001
+            return set()
         return {text} if text else set()
     if isinstance(value, dict):
-        if "input" in value:
+        if _safe_has(value, "input"):
             # models.dev shape: {"input": [...], "output": [...]}. The task
             # needs an input modality, so only the input side counts.
-            return _modalities_from(value.get("input"))
+            return _modalities_from(_safe_get(value, "input"), _depth + 1)
         found = set()
-        for key, item in value.items():
-            if item is True:
-                found.add(str(key).strip().lower())
-            elif isinstance(item, (list, tuple, set)):
-                found |= _modalities_from(item)
-            elif isinstance(item, str) and item.strip():
-                found.add(item.strip().lower())
+        try:
+            items = list(value.items())
+        except Exception:  # noqa: BLE001
+            return set()
+        for key, item in items:
+            try:
+                if item is True:
+                    found.add(str(key).strip().lower())
+                elif isinstance(item, (list, tuple, set)):
+                    found |= _modalities_from(item, _depth + 1)
+                elif isinstance(item, str) and item.strip():
+                    found.add(item.strip().lower())
+            except Exception:  # noqa: BLE001
+                continue
         return found
     if isinstance(value, (list, tuple, set)):
         found = set()
-        for item in value:
-            if isinstance(item, str) and item.strip():
-                found.add(item.strip().lower())
-            elif item is not None and not isinstance(item, dict):
-                found.add(str(item).strip().lower())
+        try:
+            iterator = iter(value)
+        except Exception:  # noqa: BLE001
+            return set()
+        try:
+            for item in iterator:
+                try:
+                    if isinstance(item, str) and item.strip():
+                        found.add(item.strip().lower())
+                    elif item is not None and not isinstance(item, dict):
+                        found.add(str(item).strip().lower())
+                except Exception:  # noqa: BLE001
+                    continue
+        except Exception:  # noqa: BLE001
+            pass
         return found
     return set()
 
@@ -125,42 +223,50 @@ def _modalities_of(candidate):
     found = set()
     for record in _candidate_dicts(candidate):
         for key in ("modalities", "modality", "supported_modalities", "input_modalities"):
-            if key in record:
-                found |= _modalities_from(record.get(key))
+            if _safe_has(record, key):
+                found |= _modalities_from(_safe_get(record, key))
     found.discard("")
     return found
 
 
 def _required_modalities(require_modality):
-    """Normalize ``require_modality`` (a name or names) to a lowercase list."""
-    if require_modality is None:
-        return []
-    if isinstance(require_modality, str):
-        text = require_modality.strip().lower()
+    """Normalize ``require_modality`` (a name or names) to a lowercase list.
+
+    Any failure to read it (a raising ``__str__``, an iterable that raises)
+    means no modality was usable, so the constraint is dropped rather than
+    aborting the filter run.
+    """
+    try:
+        if require_modality is None:
+            return []
+        if isinstance(require_modality, str):
+            text = require_modality.strip().lower()
+            return [text] if text else []
+        if isinstance(require_modality, (list, tuple, set)):
+            required = []
+            for item in require_modality:
+                if isinstance(item, str) and item.strip():
+                    required.append(item.strip().lower())
+            return required
+        text = str(require_modality).strip().lower()
         return [text] if text else []
-    if isinstance(require_modality, (list, tuple, set)):
-        required = []
-        for item in require_modality:
-            if isinstance(item, str) and item.strip():
-                required.append(item.strip().lower())
-        return required
-    text = str(require_modality).strip().lower()
-    return [text] if text else []
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def _context_of(candidate):
     """The candidate's context limit in tokens, or None when not recorded."""
     for record in _candidate_dicts(candidate):
         for key in _CONTEXT_KEYS:
-            if key in record:
-                parsed = _as_number(record.get(key))
+            if _safe_has(record, key):
+                parsed = _as_number(_safe_get(record, key))
                 if parsed is not None:
                     return parsed
-        limit = record.get("limit")
+        limit = _safe_get(record, "limit")
         if isinstance(limit, dict):
             for key in _LIMIT_CONTEXT_KEYS:
-                if key in limit:
-                    parsed = _as_number(limit.get(key))
+                if _safe_has(limit, key):
+                    parsed = _as_number(_safe_get(limit, key))
                     if parsed is not None:
                         return parsed
         elif limit is not None:
@@ -171,21 +277,30 @@ def _context_of(candidate):
 
 
 def _total_cost(candidate):
-    """Combined input-plus-output cost (model_score, with a small fallback)."""
+    """Combined input-plus-output cost (model_score, with a small fallback).
+
+    The delegated result goes through ``_as_number``: a cost source that
+    returns NaN, a non-number or an unconvertible value falls through to the
+    local fallback instead of poisoning the max-cost comparison.
+    """
     if _model_score is not None:
         try:
-            return float(_model_score.cost(candidate))
+            parsed = _as_number(_model_score.cost(candidate))
         except Exception:  # noqa: BLE001
-            pass
+            parsed = None
+        if parsed is not None:
+            return parsed
     for record in _candidate_dicts(candidate):
-        cost = record.get("cost")
+        cost = _safe_get(record, "cost")
         if isinstance(cost, dict):
             total = 0.0
             for key in ("input", "output"):
-                parsed = _as_number(cost.get(key))
+                parsed = _as_number(_safe_get(cost, key))
                 if parsed is not None:
                     total += parsed
-            return total
+            # inf + -inf components sum to NaN; an unreadable cost is
+            # unbounded, not zero, so it cannot slip under a budget.
+            return float("inf") if math.isnan(total) else total
         parsed = _as_number(cost)
         if parsed is not None:
             return parsed
@@ -200,14 +315,14 @@ def _is_free(candidate):
     """
     dicts = _candidate_dicts(candidate)
     has_cost = any(
-        key in record and record.get(key) is not None
+        _safe_has(record, key) and _safe_get(record, key) is not None
         for record in dicts
         for key in _COST_KEYS
     )
     if not has_cost:
         for record in dicts:
             for key in ("is_free", "free", "free_model"):
-                value = record.get(key)
+                value = _safe_get(record, key)
                 if isinstance(value, bool):
                     return value
                 if isinstance(value, int) and value in (0, 1):
@@ -231,33 +346,54 @@ def _raw_score(candidate, task_kind):
         if parsed is not None:
             return parsed
     for record in _candidate_dicts(candidate):
-        parsed = _as_number(record.get("score"))
+        parsed = _as_number(_safe_get(record, "score"))
         if parsed is not None:
             return parsed
     return None
 
 
 def _as_list(candidates):
-    """Normalize the candidates argument to a list without reordering it."""
+    """Normalize the candidates argument to a list without reordering it.
+
+    A generic iterable that raises part-way through yields the items read
+    so far instead of aborting the whole filter run.
+    """
     if candidates is None:
         return []
     if isinstance(candidates, dict):
         looks_like_candidate = any(
-            key in candidates
+            _safe_has(candidates, key)
             for key in ("id", "name", "score", "cost", "modalities",
                         "context_limit", "task_kind")
         )
         if not looks_like_candidate:
             for key in ("candidates", "models", "items", "data", "results",
                         "matched", "scored", "records"):
-                value = candidates.get(key)
+                value = _safe_get(candidates, key)
                 if isinstance(value, (list, tuple)):
-                    return list(value)
+                    try:
+                        return list(value)
+                    except Exception:  # noqa: BLE001
+                        return []
         return [candidates]
     if isinstance(candidates, (list, tuple)):
-        return list(candidates)
-    if not isinstance(candidates, (str, bytes)) and hasattr(candidates, "__iter__"):
-        return list(candidates)
+        try:
+            return list(candidates)
+        except Exception:  # noqa: BLE001
+            return []
+    if not isinstance(candidates, (str, bytes)):
+        try:
+            is_iterable = hasattr(candidates, "__iter__")
+        except Exception:  # noqa: BLE001
+            is_iterable = False
+        if is_iterable:
+            collected = []
+            try:
+                for item in candidates:
+                    collected.append(item)
+            except Exception:  # noqa: BLE001
+                pass
+            return collected
     return [candidates]
 
 
@@ -322,6 +458,22 @@ def _first_failure(candidate, task_kind, required_modalities, min_context,
     return None
 
 
+def _first_active_constraint(required_modalities, min_context, max_cost,
+                             free_only, min_score):
+    """First constraint that is actually set, in ``_first_failure`` order."""
+    if required_modalities:
+        return "modality"
+    if min_context is not None:
+        return "context_limit"
+    if max_cost is not None:
+        return "cost"
+    if free_only:
+        return "free_only"
+    if min_score is not None:
+        return "min_score"
+    return None
+
+
 def filter_candidates(candidates, task_kind=None, require_modality=None,
                       min_context=None, max_cost=None, free_only=False,
                       min_score=None):
@@ -338,19 +490,35 @@ def filter_candidates(candidates, task_kind=None, require_modality=None,
     min_context_value = _as_number(min_context) if min_context is not None else None
     max_cost_value = _as_number(max_cost) if max_cost is not None else None
     min_score_value = _as_number(min_score) if min_score is not None else None
+    try:
+        free_only_value = bool(free_only)
+    except Exception:  # noqa: BLE001 - a raising __bool__ sets no constraint
+        free_only_value = False
 
     kept = []
     rejected = []
     for candidate in _as_list(candidates):
-        failure = _first_failure(
-            candidate,
-            task_kind=task_kind,
-            required_modalities=required,
-            min_context=min_context_value,
-            max_cost=max_cost_value,
-            free_only=bool(free_only),
-            min_score=min_score_value,
-        )
+        try:
+            failure = _first_failure(
+                candidate,
+                task_kind=task_kind,
+                required_modalities=required,
+                min_context=min_context_value,
+                max_cost=max_cost_value,
+                free_only=free_only_value,
+                min_score=min_score_value,
+            )
+        except Exception:  # noqa: BLE001
+            # Last resort for a candidate that defeats every accessor above:
+            # reject it under the first set constraint instead of aborting
+            # the whole run; with no constraint set there is nothing to fail.
+            constraint = _first_active_constraint(
+                required, min_context_value, max_cost_value,
+                free_only_value, min_score_value,
+            )
+            failure = None if constraint is None else (
+                constraint, "%s: candidate could not be checked" % constraint
+            )
         if failure is None:
             kept.append(candidate)
         else:
