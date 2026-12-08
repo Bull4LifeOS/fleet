@@ -18,6 +18,7 @@ The primary entry point is :func:`run_tests`::
 so a queued row can be handed straight to the runner.
 """
 
+import math
 import os
 import re
 import shlex
@@ -59,12 +60,15 @@ def extract_failing_test(output):
     """
     if not output:
         return None
-    text = output if isinstance(output, str) else str(output)
+    text = _decode(output)
     for pattern in (
         r"(?m)^\s*FAILED\s+(\S+)",
         r"(\S+::\S+)\s+FAILED\b",
         r"(?m)^\s*ERROR\s+collecting\s+(\S+)",
         r"(?m)^\s*FAIL(?:ED)?[:\s]+(\S+::\S+)",
+        # Last resort for noisy output (log prefixes, replacement chars
+        # from undecodable bytes) in front of the FAILED marker.
+        r"FAILED\s+(\S+::\S+)",
     ):
         match = re.search(pattern, text)
         if match:
@@ -80,7 +84,7 @@ def _all_failing_tests(output):
     """Return every distinct failing nodeid named in *output*, in order."""
     if not output:
         return []
-    text = output if isinstance(output, str) else str(output)
+    text = _decode(output)
     found = []
     for pattern in (r"(?m)^\s*FAILED\s+(\S+)", r"(\S+::\S+)\s+FAILED\b"):
         for match in re.finditer(pattern, text):
@@ -113,11 +117,43 @@ class TestResult:
 
     def __init__(self, *, passed, returncode, timed_out, stdout, stderr,
                  failing_test, failing_tests, duration, command, cwd):
-        combined = stdout or ""
-        if stderr:
+        stdout_text = _decode(stdout)
+        stderr_text = _decode(stderr)
+        combined = stdout_text
+        if stderr_text:
             if combined and not combined.endswith("\n"):
                 combined += "\n"
-            combined += stderr
+            combined += stderr_text
+        try:
+            duration_value = float(duration)
+            if not math.isfinite(duration_value):
+                duration_value = 0.0
+        except (TypeError, ValueError, OverflowError):
+            duration_value = 0.0
+        coerced_command = _coerce_command(command)
+        if coerced_command is not None:
+            command_value = coerced_command
+        elif isinstance(command, (list, tuple)):
+            command_value = [_decode(part) for part in command]
+        elif command is None:
+            command_value = []
+        elif isinstance(command, (str, bytes, bytearray)):
+            command_value = [_decode(command)] if _decode(command) else []
+        else:
+            command_value = [_decode(command)]
+        if failing_tests is None:
+            failing_value = []
+        elif isinstance(failing_tests, (str, bytes, bytearray)):
+            text = _decode(failing_tests)
+            failing_value = [text] if text else []
+        else:
+            try:
+                failing_value = [_decode(item) for item in failing_tests]
+            except TypeError:
+                text = _decode(failing_tests)
+                failing_value = [text] if text else []
+        if isinstance(failing_test, (bytes, bytearray)):
+            failing_test = _decode(failing_test) or None
         self.passed = bool(passed)
         self.ok = bool(passed)
         self.success = bool(passed)
@@ -128,8 +164,8 @@ class TestResult:
         self.status = "timeout" if timed_out else ("passed" if passed else "failed")
         self.timed_out = bool(timed_out)
         self.timeout = bool(timed_out)
-        self.stdout = stdout or ""
-        self.stderr = stderr or ""
+        self.stdout = stdout_text
+        self.stderr = stderr_text
         self.output = combined
         self.combined = combined
         self.combined_output = combined
@@ -140,14 +176,14 @@ class TestResult:
         self.first_failure = failing_test
         self.failing_test_name = _test_name(failing_test)
         self.test_name = _test_name(failing_test)
-        self.failing_tests = list(failing_tests or [])
-        self.duration = float(duration)
-        self.elapsed = float(duration)
-        self.command = list(command)
-        self.cwd = str(cwd)
-        self.path = str(cwd)
-        self.worktree = str(cwd)
-        self.worktree_path = str(cwd)
+        self.failing_tests = failing_value
+        self.duration = duration_value
+        self.elapsed = duration_value
+        self.command = command_value
+        self.cwd = _decode(cwd)
+        self.path = self.cwd
+        self.worktree = self.cwd
+        self.worktree_path = self.cwd
 
     def to_dict(self):
         """Return the result as a plain dict (the serialisable view)."""
@@ -205,58 +241,133 @@ RunResult = TestResult
 LandingResult = TestResult
 
 
-def _path_from(value):
+def _as_path(value):
+    """Return ``Path(value)`` for a usable path value, else ``None``.
+
+    Bytes paths are decoded instead of being ignored, empty/blank strings
+    count as missing (``Path("")`` would silently mean the current
+    directory), and a ``PathLike`` whose ``__fspath__`` returns a non-string
+    or a string with an embedded NUL is missing rather than an exception.
+    """
+    if isinstance(value, (bytes, bytearray)):
+        value = os.fsdecode(bytes(value))
+    if isinstance(value, str) and not value.strip():
+        return None
+    try:
+        text = os.fspath(value)
+    except (TypeError, ValueError):
+        return None
+    if isinstance(text, bytes):
+        text = os.fsdecode(text)
+    if not isinstance(text, str) or not text.strip() or "\x00" in text:
+        return None
+    try:
+        return Path(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _path_from(value, _depth=0):
     """Return a ``Path`` for a path / queue record / object, else ``None``.
 
     Accepts a path itself, a mapping with a worktree-ish key (the shape
     ``landing_queue`` stores), or an object with such an attribute (the
-    shape ``landing_branch`` returns).
+    shape ``landing_branch`` returns). A record whose first worktree-ish
+    key holds an unusable value (``123``, ``False``, ``""`` ...) falls
+    through to its later keys instead of giving up, and self-referential
+    records stop at a bounded depth instead of recursing forever.
     """
+    if _depth > 5:
+        return None
     if value is None or isinstance(value, bool):
         return None
-    if isinstance(value, (Path, str, os.PathLike)):
-        return Path(value)
+    if isinstance(value, (Path, str, os.PathLike, bytes, bytearray)):
+        return _as_path(value)
     if isinstance(value, dict):
         for key in _PATH_KEYS:
-            if value.get(key) is not None:
-                return _path_from(value.get(key))
+            if key in value:
+                found = _path_from(value.get(key), _depth + 1)
+                if found is not None:
+                    return found
         for key in ("record", "row", "item", "entry"):
             if key in value:
-                found = _path_from(value.get(key))
+                found = _path_from(value.get(key), _depth + 1)
                 if found is not None:
                     return found
         return None
     for key in _PATH_KEYS:
-        attr = getattr(value, key, None)
-        if attr is not None and isinstance(attr, (Path, str, os.PathLike)):
-            return Path(attr)
+        try:
+            attr = getattr(value, key, None)
+        except Exception:
+            continue
+        if attr is not None and isinstance(
+                attr, (Path, str, os.PathLike, bytes, bytearray)):
+            found = _as_path(attr)
+            if found is not None:
+                return found
     return None
 
 
 def _coerce_timeout(value):
-    """Return *value* as a positive float timeout, or ``None``."""
+    """Return *value* as a finite float timeout, or ``None``.
+
+    Non-finite values (``nan``/``inf``, including strings like ``"1e999"``)
+    are rejected: ``subprocess`` raises ``ValueError``/``OverflowError``
+    for them, which would crash a lander instead of falling back to the
+    default timeout. Zero/negative values are returned as-is; the caller
+    (``_parse_call``) replaces those with the default.
+    """
     if value is None or isinstance(value, bool):
         return None
+    if isinstance(value, (bytes, bytearray)):
+        value = _decode(value)
     if isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, str) and value.strip():
+        result = float(value)
+    elif isinstance(value, str) and value.strip():
         try:
-            return float(value.strip())
+            result = float(value.strip())
         except ValueError:
             return None
-    return None
+    else:
+        return None
+    return result if math.isfinite(result) else None
 
 
 def _coerce_command(value):
-    """Return *value* as an argv list, or ``None`` when it is not a command."""
+    """Return *value* as an argv list, or ``None`` when it is not a command.
+
+    An unbalanced quote in a command string yields ``None`` (so the caller
+    falls back to the default test command) instead of the ``ValueError``
+    ``shlex.split`` raises. Windows-style paths keep their backslashes:
+    POSIX ``shlex`` would eat them (``C:\\work\\python.exe`` became
+    ``C:workpython.exe``), so a string containing a backslash before a
+    word character is split with ``posix=False`` and unquoted by hand.
+    """
     if value is None or isinstance(value, bool):
         return None
+    if isinstance(value, (bytes, bytearray)):
+        value = _decode(value)
     if isinstance(value, str):
-        parts = shlex.split(value) if value.strip() else []
+        if not value.strip():
+            return None
+        try:
+            if os.name == "nt" or re.search(r"\\[\w.]", value):
+                parts = []
+                for word in shlex.split(value, posix=False):
+                    if len(word) >= 2 and word[0] == word[-1] \
+                            and word[0] in ("'", '"'):
+                        word = word[1:-1]
+                    parts.append(word)
+            else:
+                parts = shlex.split(value)
+        except ValueError:
+            return None
         return parts or None
     if isinstance(value, (list, tuple)):
-        if value and all(isinstance(part, (str, os.PathLike)) for part in value):
-            return [str(part) for part in value]
+        if value and all(isinstance(part, (str, os.PathLike, bytes, bytearray))
+                         for part in value):
+            return [_decode(part) if isinstance(part, (bytes, bytearray))
+                    else str(part) for part in value]
     return None
 
 
@@ -297,6 +408,15 @@ def _parse_call(positionals, kwargs):
             if timeout is None:
                 timeout = numeric
             continue
+        if isinstance(arg, str) and numeric is not None \
+                and (path is not None or timeout is not None):
+            # A numeric string after the path is a timeout spelled as text
+            # (``run_tests(worktree, "5")``), not a second path; and one
+            # already consumed as the timeout keyword must not be
+            # reinterpreted as a path either.
+            if timeout is None:
+                timeout = numeric
+            continue
         found_command = _coerce_command(arg)
         if isinstance(arg, (list, tuple)) and found_command is not None:
             if command is None:
@@ -308,7 +428,9 @@ def _parse_call(positionals, kwargs):
             continue
         # Anything else (notes, boards, dict rows without a path, a command
         # string when the path is already set) is not ours to interpret.
-        if found_command is not None and command is None and "pytest" in arg:
+        if found_command is not None and command is None \
+                and isinstance(arg, (str, bytes, bytearray)) \
+                and "pytest" in _decode(arg):
             command = found_command
 
     if timeout is None or timeout <= 0:
@@ -321,12 +443,23 @@ def _parse_call(positionals, kwargs):
 
 
 def _decode(value):
-    """Return captured subprocess output as text (``""`` for ``None``)."""
+    """Return captured subprocess output as text (``""`` for ``None``).
+
+    ``bytearray``/``memoryview`` output decodes like ``bytes`` (``str()``
+    on it would produce ``"bytearray(b'...')"`` garbage), invalid UTF-8 is
+    replaced rather than raising, and a value whose ``__str__`` raises
+    decodes to ``""`` so bad input can never crash a lander here.
+    """
     if value is None:
         return ""
-    if isinstance(value, bytes):
-        return value.decode("utf-8", "replace")
-    return str(value)
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return bytes(value).decode("utf-8", "replace")
+    if isinstance(value, str):
+        return value
+    try:
+        return str(value)
+    except Exception:
+        return ""
 
 
 def _kill(proc):
@@ -345,9 +478,13 @@ def _kill(proc):
     except Exception:
         pass
     killpg = getattr(os, "killpg", None)
-    if killpg is not None and os.name == "posix":
+    pid = getattr(proc, "pid", None)
+    if killpg is not None and os.name == "posix" \
+            and isinstance(pid, int) and pid > 0:
+        # pid 0 would mean "the caller's own process group" to killpg;
+        # a real child always has a positive pid, so refuse anything else.
         try:
-            killpg(proc.pid, signal.SIGKILL)
+            killpg(pid, signal.SIGKILL)
             return
         except Exception:
             pass  # fall through to the portable kill below
@@ -385,6 +522,7 @@ def _run_command(command, cwd, timeout, env):
     timed_out = False
     stdout = ""
     stderr = ""
+    comm_error = ""
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired as exc:
@@ -402,8 +540,14 @@ def _run_command(command, cwd, timeout, env):
                 proc.wait(timeout=5)
             except Exception:
                 pass
+    except Exception as exc:  # noqa: BLE001 - a broken pipe is a result, not a crash
+        comm_error = str(exc)
     finally:
-        if proc.poll() is None:
+        try:
+            still_running = proc.poll() is None
+        except Exception:
+            still_running = False
+        if still_running:
             _kill(proc)
             try:
                 proc.wait(timeout=5)
@@ -411,9 +555,16 @@ def _run_command(command, cwd, timeout, env):
                 pass
     stdout = _decode(stdout)
     stderr = _decode(stderr)
-    returncode = proc.returncode if proc.returncode is not None else -1
+    if comm_error:
+        stderr = (stderr + "\n" + comm_error) if stderr else comm_error
+    try:
+        returncode = proc.returncode if proc.returncode is not None else -1
+    except Exception:
+        returncode = -1
     if timed_out and returncode == 0:
         returncode = -1
+    if comm_error and returncode == 0:
+        returncode = 1
     return timed_out, stdout, stderr, returncode
 
 
@@ -428,15 +579,23 @@ def run_tests(worktree=None, *args, timeout=None, command=None, cwd=None,
     of raising when the run exceeds the timeout.
     """
     positionals = []
-    for candidate in (worktree, timeout, command, cwd):
-        if candidate is not None:
-            positionals.append(candidate)
+    if worktree is not None:
+        positionals.append(worktree)
+    if timeout is not None and not isinstance(timeout, str):
+        positionals.append(timeout)
+    if command is not None:
+        positionals.append(command)
+    if cwd is not None:
+        positionals.append(cwd)
     positionals.extend(args)
     if env is not None:
         kwargs["env"] = env
     # An explicit keyword timeout/command wins over a positional one; _parse
-    # only fills gaps from positionals, so pass keywords through as-is.
-    if timeout is not None and not isinstance(timeout, (list, tuple, str)):
+    # only fills gaps from positionals, so pass keywords through as-is. A
+    # string timeout goes only through kwargs: as a positional it would be
+    # mistaken for a path, and was previously dropped entirely (so
+    # ``timeout="1"`` silently meant the 300s default).
+    if timeout is not None and not isinstance(timeout, (list, tuple)):
         kwargs.setdefault("timeout", timeout)
     if command is not None:
         kwargs.setdefault("command", command)
@@ -447,7 +606,13 @@ def run_tests(worktree=None, *args, timeout=None, command=None, cwd=None,
     cwd_str = str(path)
     run_env = os.environ.copy()
     if isinstance(env_override, dict):
-        run_env.update(env_override)
+        # Environment keys/values must be text for exec; coerce stray
+        # types (``{"RETRIES": 3}``) instead of failing the whole run.
+        try:
+            for env_key, env_value in env_override.items():
+                run_env[_decode(env_key)] = _decode(env_value)
+        except Exception:
+            pass
 
     start = time.monotonic()
     timed_out, stdout, stderr, returncode = _run_command(
