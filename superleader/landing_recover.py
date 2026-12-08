@@ -76,28 +76,145 @@ def _git_env():
     return env
 
 
+def _text(value):
+    """Coerce subprocess/result text to str; never raise."""
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    if isinstance(value, str):
+        return value
+    try:
+        return str(value)
+    except Exception:
+        return ""
+
+
+def _safe_str(value):
+    """str() that never raises, even for objects whose __str__ explodes."""
+    if value is None:
+        return None
+    try:
+        return str(value)
+    except Exception:
+        try:
+            return repr(value)
+        except Exception:
+            return None
+
+
+def _safe_path(value, default=".", _seen=None):
+    """Coerce *value* to a path string without ever raising or recursing."""
+    if _seen is None:
+        _seen = set()
+    if value is None or isinstance(value, bool):
+        return default
+    if isinstance(value, bytes) or isinstance(value, bytearray):
+        try:
+            value = bytes(value).decode("utf-8", "replace")
+        except Exception:
+            return default
+    if isinstance(value, str):
+        return value if value.strip() else default
+    if isinstance(value, (Path, os.PathLike)):
+        try:
+            fs = os.fspath(value)
+        except Exception:
+            return default
+        if isinstance(fs, bytes):
+            try:
+                fs = fs.decode("utf-8", "replace")
+            except Exception:
+                return default
+        if isinstance(fs, str):
+            return fs if fs.strip() else default
+        return default
+    if isinstance(value, dict):
+        if id(value) in _seen:
+            return default
+        _seen.add(id(value))
+        for key in _PATH_KEYS:
+            found = None
+            try:
+                if key in value:
+                    found = value.get(key)
+            except Exception:
+                found = None
+            if found is not None:
+                return _safe_path(found, default, _seen)
+        return default
+    # Generic object carrying path-ish attributes.
+    if id(value) in _seen:
+        return default
+    try:
+        _seen.add(id(value))
+    except Exception:
+        pass
+    for key in _PATH_KEYS:
+        try:
+            found = getattr(value, key, None)
+        except Exception:
+            continue
+        if found is not None and not callable(found):
+            return _safe_path(found, default, _seen)
+    return default
+
+
+def _normalize_conflicts(value):
+    """Return *value* as a list of conflict paths; a single value is one entry."""
+    if value is None:
+        return []
+    if isinstance(value, bytes):
+        text = value.decode("utf-8", "replace")
+        return [text] if text else []
+    if isinstance(value, str):
+        return [value] if value != "" else []
+    if isinstance(value, os.PathLike):
+        text = str(value)
+        return [text] if text else []
+    try:
+        return list(value)
+    except TypeError:
+        return [value]
+
+
 def _run_git(cwd, *args):
     """Run ``git -C <cwd> ...`` capturing output; never raise for git."""
     try:
-        return subprocess.run(
+        result = subprocess.run(
             ["git", "-C", str(cwd), *args],
             capture_output=True, text=True, env=_git_env(),
         )
     except FileNotFoundError:
         return subprocess.CompletedProcess(["git", *args], 127, "", "git not found")
+    except Exception as exc:  # report, don't raise to the lead agent
+        return subprocess.CompletedProcess(["git", *args], 127, "", str(exc))
+    if result is None:
+        return subprocess.CompletedProcess(["git", *args], 127, "", "git returned no result")
+    return result
 
 
 def _git_dir(worktree):
     """Return the git dir for *worktree* (absolute), or ``None`` if not a repo."""
-    run = _run_git(worktree, "rev-parse", "--git-dir")
-    if run.returncode != 0:
+    try:
+        run = _run_git(worktree, "rev-parse", "--git-dir")
+    except Exception:
         return None
-    text = (run.stdout or "").strip()
+    rc = getattr(run, "returncode", 1)
+    if rc != 0:
+        return None
+    text = _text(getattr(run, "stdout", None)).strip()
     if not text:
         return None
-    path = Path(text)
+    try:
+        path = Path(text)
+    except (TypeError, ValueError, OSError):
+        return None
     if not path.is_absolute():
-        path = Path(worktree) / path
+        try:
+            path = Path(_safe_path(worktree, ".")) / path
+        except Exception:
+            return None
     return path
 
 
@@ -105,22 +222,32 @@ def _merge_head(git_dir):
     """Return ``(in_progress, merge_head_sha)`` from a git dir's MERGE_HEAD."""
     if git_dir is None:
         return False, None
-    marker = Path(git_dir) / "MERGE_HEAD"
+    try:
+        marker = Path(git_dir) / "MERGE_HEAD"
+    except Exception:
+        return False, None
     try:
         if not marker.exists():
             return False, None
+    except Exception:
+        return False, None
+    try:
         sha = marker.read_text(encoding="utf-8").strip() or None
-    except OSError:
+    except Exception:
         return True, None
     return True, sha
 
 
 def _head_sha(worktree):
     """Return the current HEAD sha in *worktree*, or ``None``."""
-    run = _run_git(worktree, "rev-parse", "HEAD")
-    if run.returncode != 0:
+    try:
+        run = _run_git(worktree, "rev-parse", "HEAD")
+    except Exception:
         return None
-    return (run.stdout or "").strip() or None
+    rc = getattr(run, "returncode", 1)
+    if rc != 0:
+        return None
+    return _text(getattr(run, "stdout", None)).strip() or None
 
 
 _CONFLICT_CODES = {"DD", "AU", "UD", "UA", "DU", "AA", "UU"}
@@ -129,14 +256,20 @@ _CONFLICT_CODES = {"DD", "AU", "UD", "UA", "DU", "AA", "UU"}
 def _conflict_files(worktree):
     """List paths with unresolved conflicts in *worktree*, in git's order."""
     files = []
-    run = _run_git(worktree, "diff", "--name-only", "--diff-filter=U")
-    for line in (run.stdout or "").splitlines():
+    try:
+        run = _run_git(worktree, "diff", "--name-only", "--diff-filter=U")
+    except Exception:
+        run = None
+    for line in _text(getattr(run, "stdout", None)).splitlines():
         line = line.strip()
         if line:
             files.append(line)
     if not files:
-        run = _run_git(worktree, "status", "--porcelain")
-        for line in (run.stdout or "").splitlines():
+        try:
+            run = _run_git(worktree, "status", "--porcelain")
+        except Exception:
+            run = None
+        for line in _text(getattr(run, "stdout", None)).splitlines():
             if len(line) >= 4 and line[:2] in _CONFLICT_CODES:
                 path = line[3:].strip()
                 if " -> " in path:
@@ -144,8 +277,11 @@ def _conflict_files(worktree):
                 if path and path not in files:
                     files.append(path)
     if not files:
-        run = _run_git(worktree, "ls-files", "-u")
-        for line in (run.stdout or "").splitlines():
+        try:
+            run = _run_git(worktree, "ls-files", "-u")
+        except Exception:
+            run = None
+        for line in _text(getattr(run, "stdout", None)).splitlines():
             parts = line.split("\t", 1)
             if len(parts) == 2:
                 path = parts[1].strip()
@@ -160,11 +296,15 @@ def _conflict_files(worktree):
 
 def _dirty_files(worktree):
     """List paths git status reports as changed/untracked in *worktree*."""
-    run = _run_git(worktree, "status", "--porcelain")
-    if run.returncode != 0:
+    try:
+        run = _run_git(worktree, "status", "--porcelain")
+    except Exception:
+        return []
+    rc = getattr(run, "returncode", 1)
+    if rc != 0:
         return []
     files = []
-    for line in (run.stdout or "").splitlines():
+    for line in _text(getattr(run, "stdout", None)).splitlines():
         if len(line) < 4:
             continue
         path = line[3:].strip()
@@ -246,21 +386,24 @@ class RecoverResult:
     no longer reports them.
     """
 
-    def __init__(self, status, *, conflicts=None, dirty_files=None,
+    def __init__(self, status, conflicts=None, *, dirty_files=None,
                  pre_merge_head=None, head_before=None, merge_head=None,
                  head=None, merge_in_progress=False, worktree=None,
                  row=None, branch=None, queue_path=None, recorded=False,
                  queue_record=None, message="", returncode=0):
         self.status = status
-        canonical = str(status)
-        self.conflicts = list(conflicts or [])
+        try:
+            canonical = str(status)
+        except Exception:
+            canonical = ""
+        self.conflicts = _normalize_conflicts(conflicts)
         self.conflicting_files = list(self.conflicts)
         self.conflict_files = list(self.conflicts)
         self.files = list(self.conflicts)
-        self.dirty_files = list(dirty_files or [])
+        self.dirty_files = _normalize_conflicts(dirty_files)
         self.modified_files = list(self.dirty_files)
         self.pre_merge_head = pre_merge_head
-        self.head_before = head_before or pre_merge_head
+        self.head_before = head_before if head_before is not None else pre_merge_head
         self.original_head = self.head_before
         self.merge_head = merge_head
         self.head = head
@@ -277,22 +420,37 @@ class RecoverResult:
             canonical == "aborted" and not self.dirty_files)
         self.dirty = canonical == "dirty" or bool(self.dirty_files)
         self.missing = canonical == "missing"
-        self.error = (message if canonical in ("missing", "error")
-                      else None)
+        self.error = ((_text(message) if message is not None else None)
+                      if canonical in ("missing", "error") else None)
         self.failed = canonical in ("missing", "error")
         self.ok = canonical in ("aborted", "clean") and (
             canonical != "aborted" or self._verified_clean())
-        self.worktree = str(worktree) if worktree is not None else None
+        if isinstance(worktree, (bytes, bytearray)):
+            try:
+                worktree = bytes(worktree).decode("utf-8", "replace")
+            except Exception:
+                pass
+        self.worktree = _safe_str(worktree) if worktree is not None else None
         self.worktree_path = self.worktree
         self.path = self.worktree
         self.row = row
         self.row_id = row
         self.branch = branch
-        self.queue_path = str(queue_path) if queue_path is not None else None
+        if isinstance(queue_path, (bytes, bytearray)):
+            try:
+                queue_path = bytes(queue_path).decode("utf-8", "replace")
+            except Exception:
+                pass
+        try:
+            self.queue_path = (str(queue_path) if queue_path is not None
+                               else None)
+        except Exception:
+            self.queue_path = _safe_str(queue_path)
         self.recorded = bool(recorded)
         self.queue_record = queue_record
         self.record = queue_record
-        self.message = message or str(status)
+        _msg = _text(message)
+        self.message = _msg if _msg != "" else str(status)
         self.output = self.message
         self.returncode = returncode
 
@@ -350,11 +508,20 @@ class RecoverResult:
                 key = len(seq) + key
             return seq[key]
         data = self.to_dict()
-        if key in data:
-            return data[key]
-        low = str(key).lower().replace("-", "_")
-        if low in data:
-            return data[low]
+        try:
+            if key in data:
+                return data[key]
+        except Exception:
+            pass
+        try:
+            low = str(key).lower().replace("-", "_")
+        except Exception:
+            raise KeyError(key)
+        try:
+            if low in data:
+                return data[low]
+        except Exception:
+            pass
         if low in ("state", "outcome", "result"):
             return self.status
         raise KeyError(key)
@@ -362,15 +529,21 @@ class RecoverResult:
     def get(self, key, default=None):
         try:
             return self[key]
-        except (KeyError, IndexError):
+        except (KeyError, IndexError, TypeError):
             return default
 
     def __contains__(self, key):
         if isinstance(key, str):
-            low = key.lower().replace("-", "_")
-            if low in self.to_dict():
-                return True
-        return key in self.conflicts
+            try:
+                low = key.lower().replace("-", "_")
+                if low in self.to_dict():
+                    return True
+            except Exception:
+                pass
+        try:
+            return key in self.conflicts
+        except Exception:
+            return False
 
     def keys(self):
         return self.to_dict().keys()
@@ -396,12 +569,19 @@ class RecoverResult:
         if isinstance(other, dict):
             data = self.to_dict()
             for key, value in other.items():
-                if key not in data:
-                    return False
-                if isinstance(data[key], _Status):
-                    if not (data[key] == value):
+                try:
+                    if key not in data:
                         return False
-                elif data[key] != value:
+                except Exception:
+                    return False
+                try:
+                    dv = data[key]
+                except Exception:
+                    return False
+                if isinstance(dv, _Status):
+                    if not (dv == value):
+                        return False
+                elif dv != value:
                     return False
             return True
         if isinstance(other, str):
@@ -475,9 +655,15 @@ def _field(value, names):
     """First non-None field among *names* on a dict or object, else None."""
     for name in names:
         if isinstance(value, dict):
-            if value.get(name) is not None:
-                return value.get(name)
-        elif value is not None and hasattr(value, name):
+            found = None
+            try:
+                if name in value:
+                    found = value.get(name)
+            except Exception:
+                found = None
+            if found is not None:
+                return found
+        elif value is not None and not isinstance(value, (str, bytes, bytearray)):
             try:
                 found = getattr(value, name)
             except Exception:
@@ -491,10 +677,19 @@ def _looks_like_path(value):
     """True for path-shaped values (contains a separator or a .json suffix)."""
     if isinstance(value, (Path, os.PathLike)):
         return True
+    if isinstance(value, bytes):
+        try:
+            value = value.decode("utf-8", "replace")
+        except Exception:
+            return False
     if isinstance(value, str):
+        try:
+            exists = os.path.exists(value)
+        except (OSError, ValueError, TypeError):
+            exists = False
         return ("/" in value or "\\" in value
                 or value.lower().endswith(".json")
-                or os.path.exists(value))
+                or exists)
     return False
 
 
@@ -502,15 +697,39 @@ def _queue_path_from(value):
     """Coerce a queue argument (path or LandingQueue-like object) to a Path."""
     if value is None or isinstance(value, bool):
         return None
-    # A queue object (landing_queue.LandingQueue) carries its file in .path.
-    carried = _field(value, ("path", "queue_path", "file"))
-    if carried is not None and not isinstance(value, (str, Path, os.PathLike)):
-        return Path(carried)
-    if isinstance(value, (str, Path, os.PathLike)):
-        return Path(value)
-    if isinstance(value, dict):
-        found = _field(value, _QUEUE_KEYS)
-        return Path(found) if found is not None else None
+    try:
+        # A queue object (landing_queue.LandingQueue) carries its file in .path.
+        if not isinstance(value, (str, bytes, bytearray, Path, os.PathLike, dict)):
+            carried = _field(value, ("path", "queue_path", "file"))
+            if carried is not None:
+                try:
+                    return Path(_safe_path(carried, None) or carried)
+                except Exception:
+                    try:
+                        return Path(carried)
+                    except Exception:
+                        return None
+        if isinstance(value, (str, bytes, bytearray, Path, os.PathLike)):
+            try:
+                return Path(_safe_path(value, None) or value)
+            except Exception:
+                try:
+                    return Path(value)
+                except Exception:
+                    return None
+        if isinstance(value, dict):
+            found = _field(value, _QUEUE_KEYS)
+            if found is None:
+                return None
+            try:
+                return Path(_safe_path(found, None) or found)
+            except Exception:
+                try:
+                    return Path(found)
+                except Exception:
+                    return None
+    except Exception:
+        return None
     return None
 
 
@@ -526,23 +745,40 @@ def _parse_call(worktree, args, queue, queue_path, row, record, branch,
     if queue is None:
         queue = queue_path
     for key in _QUEUE_KEYS:
-        if queue is None and kwargs.get(key) is not None:
-            queue = kwargs.pop(key)
-        else:
-            kwargs.pop(key, None)
+        try:
+            if queue is None and kwargs.get(key) is not None:
+                queue = kwargs.pop(key)
+            else:
+                kwargs.pop(key, None)
+        except Exception:
+            try:
+                kwargs.pop(key, None)
+            except Exception:
+                pass
     if record is None:
-        record = kwargs.pop("queue_record", None)
+        try:
+            record = kwargs.pop("queue_record", None)
+        except Exception:
+            record = None
     if row is None:
         row = _field(kwargs, _ROW_KEYS)
     if branch is None:
         branch = _field(kwargs, _BRANCH_KEYS)
-    expected_head = kwargs.pop("expected_head", None) or kwargs.pop(
-        "pre_merge_head", None)
+    expected_head = kwargs.pop("expected_head", None)
+    if expected_head is None:
+        try:
+            expected_head = kwargs.pop("pre_merge_head", None)
+        except Exception:
+            expected_head = None
 
     # The worktree argument itself may be a queue record.
-    if isinstance(worktree, dict) or (
+    try:
+        is_complex = isinstance(worktree, dict) or (
             worktree is not None
-            and not isinstance(worktree, (str, Path, os.PathLike))):
+            and not isinstance(worktree, (str, bytes, bytearray, Path, os.PathLike)))
+    except Exception:
+        is_complex = False
+    if is_complex:
         source = worktree
         if record is None and isinstance(source, dict):
             record = source
@@ -552,7 +788,9 @@ def _parse_call(worktree, args, queue, queue_path, row, record, branch,
             branch = _field(source, _BRANCH_KEYS)
         if queue is None:
             queue = _field(source, _QUEUE_KEYS)
-        worktree = _field(source, _PATH_KEYS)
+        extracted = _field(source, _PATH_KEYS)
+        if extracted is not None:
+            worktree = extracted
     if worktree is None:
         worktree = _field(kwargs, _PATH_KEYS)
     if record is not None:
@@ -576,14 +814,22 @@ def _parse_call(worktree, args, queue, queue_path, row, record, branch,
             if queue is None:
                 queue = _field(arg, _QUEUE_KEYS)
             continue
-        if worktree is None and _looks_like_path(arg):
+        try:
+            looks = _looks_like_path(arg)
+        except Exception:
+            looks = False
+        if worktree is None and looks:
             worktree = arg
             continue
-        if queue is None and _looks_like_path(arg):
+        if queue is None and looks:
             queue = arg
             continue
-        if hasattr(arg, "path") and not isinstance(
-                arg, (str, Path, os.PathLike)):
+        try:
+            has_path = hasattr(arg, "path") and not isinstance(
+                arg, (str, bytes, bytearray, Path, os.PathLike))
+        except Exception:
+            has_path = False
+        if has_path:
             # A LandingQueue object passed positionally.
             if queue is None:
                 queue = arg
@@ -656,19 +902,37 @@ def _outcome_kwargs(recovery_status, conflicts, dirty_files,
 
 def _matches(item, row, branch, worktree):
     """True when a queue item names this row, branch, or worktree."""
-    if row is not None and _field(item, _ROW_KEYS) == row:
-        return True
-    if branch is not None and _field(item, _BRANCH_KEYS) == branch:
-        return True
+    try:
+        if row is not None and _field(item, _ROW_KEYS) == row:
+            return True
+    except Exception:
+        pass
+    try:
+        if branch is not None and _field(item, _BRANCH_KEYS) == branch:
+            return True
+    except Exception:
+        pass
     if worktree is not None:
         for key in ("worktree", "worktree_path", "path", "dir", "directory"):
-            value = item.get(key) if isinstance(item, dict) else None
+            value = None
+            try:
+                if isinstance(item, dict):
+                    value = item.get(key)
+                elif hasattr(item, key):
+                    value = getattr(item, key)
+            except Exception:
+                continue
             if value is None:
                 continue
             try:
-                if str(value) == str(worktree) or Path(value) == Path(worktree):
+                if str(value) == str(worktree):
                     return True
-            except (TypeError, ValueError):
+            except Exception:
+                pass
+            try:
+                if Path(value) == Path(worktree):
+                    return True
+            except Exception:
                 continue
     return False
 
@@ -709,27 +973,27 @@ def _record_outcome(queue, record, *, row, branch, worktree, **outcome):
     container_key = None
     if items is None:
         # Fallback: read the plain JSON list the queue module writes.
-        if not queue_path.exists():
-            items = []
-        else:
-            try:
+        try:
+            if not queue_path.exists():
+                items = []
+            else:
                 data = json.loads(
                     queue_path.read_text(encoding="utf-8") or "[]")
-            except (OSError, ValueError):
-                return recorded, recorded_record
-            if isinstance(data, list):
-                items = [dict(x) if isinstance(x, dict) else x for x in data]
-            elif isinstance(data, dict):
-                for key in ("items", "queue", "entries", "rows", "records"):
-                    if isinstance(data.get(key), list):
-                        container_key = key
-                        items = [dict(x) if isinstance(x, dict) else x
-                                 for x in data[key]]
-                        break
-                if items is None:
+                if isinstance(data, list):
+                    items = [dict(x) if isinstance(x, dict) else x for x in data]
+                elif isinstance(data, dict):
+                    for key in ("items", "queue", "entries", "rows", "records"):
+                        if isinstance(data.get(key), list):
+                            container_key = key
+                            items = [dict(x) if isinstance(x, dict) else x
+                                     for x in data[key]]
+                            break
+                    if items is None:
+                        return recorded, recorded_record
+                else:
                     return recorded, recorded_record
-            else:
-                return recorded, recorded_record
+        except Exception:
+            return recorded, recorded_record
 
     for item in items:
         if isinstance(item, dict) and _matches(item, row, branch, worktree):
@@ -741,7 +1005,7 @@ def _record_outcome(queue, record, *, row, branch, worktree, **outcome):
         if row is None:
             # Nowhere sensible to file the outcome; leave the queue alone.
             return recorded, recorded_record
-        item = {"row": row, "worktree": str(worktree)}
+        item = {"row": row, "worktree": _safe_str(worktree) or "."}
         if branch is not None:
             item["branch"] = branch
         _apply_outcome(item, **outcome)
@@ -823,14 +1087,18 @@ def recover(worktree=None, *args, queue=None, queue_path=None, row=None,
     """
     info = _parse_call(worktree, args, queue, queue_path, row, record,
                        branch, kwargs)
-    wt_path = Path(info["worktree"])
+    wt_path = Path(_safe_path(info["worktree"], "."))
     queue = info["queue"]
     row = info["row"]
     branch = info["branch"]
     record = info["record"]
     expected_head = info["expected_head"]
 
-    if not wt_path.exists():
+    try:
+        exists = wt_path.exists()
+    except Exception:
+        exists = False
+    if not exists:
         message = "worktree does not exist: %s" % wt_path
         return _finish(
             _STATUS_MISSING, queue=queue, record=record, row=row,
@@ -839,7 +1107,11 @@ def recover(worktree=None, *args, queue=None, queue_path=None, row=None,
             merge_head=None, head_after=None, merge_in_progress=False,
             message=message, returncode=1)
 
-    if not wt_path.is_dir():
+    try:
+        is_dir = wt_path.is_dir()
+    except Exception:
+        is_dir = False
+    if not is_dir:
         message = "worktree is not a directory: %s" % wt_path
         return _finish(
             _STATUS_ERROR, queue=queue, record=record, row=row,
@@ -928,13 +1200,19 @@ cleanup_merge = recover
 
 def is_merge_in_progress(worktree=None, *args, **kwargs):
     """Return True when *worktree* has a merge in progress (MERGE_HEAD)."""
-    info = _parse_call(worktree, args, kwargs.pop("queue", None),
-                       None, None, None, None, kwargs)
-    wt_path = Path(info["worktree"])
-    if not wt_path.is_dir():
+    try:
+        info = _parse_call(worktree, args, kwargs.pop("queue", None),
+                           None, None, None, None, kwargs)
+    except Exception:
+        return False
+    wt_path = Path(_safe_path(info.get("worktree") if isinstance(info, dict) else info["worktree"], "."))
+    try:
+        if not wt_path.is_dir():
+            return False
+    except Exception:
         return False
     in_progress, _ = _merge_head(_git_dir(wt_path))
-    return in_progress
+    return bool(in_progress)
 
 
 merge_in_progress = is_merge_in_progress
@@ -942,10 +1220,16 @@ merge_in_progress = is_merge_in_progress
 
 def conflicting_files(worktree=None, *args, **kwargs):
     """Return the paths with unresolved conflicts in *worktree*."""
-    info = _parse_call(worktree, args, kwargs.pop("queue", None),
-                       None, None, None, None, kwargs)
-    wt_path = Path(info["worktree"])
-    if not wt_path.is_dir() or _git_dir(wt_path) is None:
+    try:
+        info = _parse_call(worktree, args, kwargs.pop("queue", None),
+                           None, None, None, None, kwargs)
+    except Exception:
+        return []
+    wt_path = Path(_safe_path(info.get("worktree") if isinstance(info, dict) else info["worktree"], "."))
+    try:
+        if not wt_path.is_dir() or _git_dir(wt_path) is None:
+            return []
+    except Exception:
         return []
     return _conflict_files(wt_path)
 
