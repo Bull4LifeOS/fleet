@@ -13,7 +13,9 @@ when both input and output cost are zero.
 """
 
 
+import codecs
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -27,15 +29,40 @@ except Exception:
         _meter = None
 
 
-_PATH_KEYS = {
+_PATH_KEYS = (
     "path", "file", "filename", "filepath", "file_path", "source", "src",
     "input", "location", "where", "api", "api_path", "json", "json_path",
     "models", "models_path", "models_file", "data_path", "data_file",
-}
-_DATA_KEYS = {
+)
+_DATA_KEYS = (
     "data", "content", "text", "raw", "body", "json", "payload", "value",
     "obj", "object", "records", "result", "results", "api", "api_json",
-}
+)
+
+# Byte-order marks a models.dev file can start with, longest first: the
+# UTF-32 little-endian BOM begins with the UTF-16 one, so order matters.
+_BOM_ENCODINGS = (
+    (codecs.BOM_UTF32_LE, "utf-32-le"),
+    (codecs.BOM_UTF32_BE, "utf-32-be"),
+    (codecs.BOM_UTF8, "utf-8"),
+    (codecs.BOM_UTF16_LE, "utf-16-le"),
+    (codecs.BOM_UTF16_BE, "utf-16-be"),
+)
+
+
+def _decode_bytes(data):
+    """Decode raw file bytes into text, tolerating a BOM and bad bytes.
+
+    Why: a models.dev file saved on Windows routinely starts with a UTF-8
+    BOM and one written by a PowerShell redirect is UTF-16; neither may
+    crash the read, and undecodable bytes are replaced so the JSON parse
+    alone decides whether the content is usable.
+    """
+    raw = bytes(data)
+    for bom, encoding in _BOM_ENCODINGS:
+        if raw.startswith(bom):
+            return raw[len(bom):].decode(encoding, errors="replace")
+    return raw.decode("utf-8", errors="replace")
 
 
 class ModelRecord(dict):
@@ -72,41 +99,79 @@ def _coerce_path(value):
 
 
 def _read_text(source):
+    """Return the text of ``source``, or None when it cannot be read.
+
+    Why: every I/O failure a caller can hand over -- a file-like object
+    that raises mid-read, a path that is a directory, a file with no read
+    permission, bytes that are not UTF-8 -- is answered with None so the
+    caller gets no records instead of a traceback.
+    """
     if hasattr(source, "read"):
-        data = source.read()
-        if isinstance(data, bytes):
-            data = data.decode("utf-8", errors="replace")
+        try:
+            data = source.read()
+        except Exception:
+            # A source that fails mid-read (a closed socket, a disk
+            # error, a path with a null byte, a broken reader) yields
+            # no text rather than crashing the caller.
+            return None
+        if data is None:
+            return None
+        if isinstance(data, (bytes, bytearray)):
+            return _decode_bytes(data)
         return data
     if isinstance(source, (bytes, bytearray)):
-        return bytes(source).decode("utf-8", errors="replace")
+        return _decode_bytes(source)
     if isinstance(source, str):
         # A JSON document passed directly is parsed as data, not as a path.
-        stripped = source.lstrip()
+        text = source.lstrip("\ufeff")
+        stripped = text.lstrip()
         if stripped.startswith("{") or stripped.startswith("["):
-            return source
-        candidate = Path(source)
+            return text
+        candidate = Path(text)
         if candidate.exists():
             try:
-                return candidate.read_text(encoding="utf-8")
+                return _decode_bytes(candidate.read_bytes())
             except OSError:
                 return source
         return source
-    if isinstance(source, Path):
-        if not source.exists():
+    if isinstance(source, (Path, os.PathLike)):
+        path = source if isinstance(source, Path) else Path(source)
+        try:
+            return _decode_bytes(path.read_bytes())
+        except (OSError, ValueError):
+            # Missing, a directory, unreadable, a broken symlink or a
+            # path the filesystem refuses outright.
             return None
-        return source.read_text(encoding="utf-8")
-    if isinstance(source, os.PathLike):
-        p = Path(source)
-        if not p.exists():
-            return None
-        return p.read_text(encoding="utf-8")
     return source
+
+
+def _bundle_path(value):
+    """Return the path a source-bundle dict points at, else None.
+
+    Why: callers naturally hand over ``{"path": ...}`` straight from a
+    config file. A dict that carries a path and no model data of its own
+    is a bundle for that path, not an api.json body -- yet the raw
+    provider keys live at the same level, so a dict holding any dict or
+    list is always read as data.
+    """
+    if not isinstance(value, dict):
+        return None
+    if any(isinstance(item, (dict, list)) for item in value.values()):
+        return None
+    for key in _PATH_KEYS:
+        candidate = value.get(key)
+        if isinstance(candidate, (str, os.PathLike)) and candidate:
+            return candidate
+    return None
 
 
 def _parse_data(source):
     if source is None:
         return None
     if isinstance(source, (dict, list)):
+        bundle = _bundle_path(source)
+        if bundle is not None:
+            return _parse_data(bundle)
         return source
     if isinstance(source, (str, Path, os.PathLike, bytes, bytearray)) or hasattr(source, "read"):
         text = _read_text(source)
@@ -116,12 +181,10 @@ def _parse_data(source):
             return None
         try:
             return json.loads(text)
-        except (ValueError, TypeError):
-            # Maybe it is a path that does not exist; try reading anyway.
-            try:
-                return json.loads(Path(str(source)).read_text(encoding="utf-8"))
-            except Exception:
-                return None
+        except (ValueError, TypeError, RecursionError):
+            # Not JSON: a plain path that does not exist, a truncated
+            # document, or nesting too deep for the parser.
+            return None
     return None
 
 
@@ -193,22 +256,48 @@ def _cost_parts(cost):
     return n, n
 
 
+def _limit_number(value):
+    """Return ``value`` as a usable whole-ish number, else None.
+
+    Why: a JSON file may carry NaN, Infinity, or an integer far too large
+    for a float -- each of those would either poison later comparisons or
+    raise OverflowError, and none of them is a context limit.
+    """
+    n = _as_number(value)
+    if n is None:
+        return None
+    try:
+        if not math.isfinite(n):
+            return None
+        return int(n) if float(n).is_integer() else n
+    except (OverflowError, ValueError):
+        return None
+
+
 def _context_limit(model):
     limit = model.get("limit")
     if isinstance(limit, dict):
         for key in ("context", "context_limit", "max_context", "context_window", "tokens"):
             if key in limit and limit.get(key) is not None:
-                n = _as_number(limit.get(key))
+                n = _limit_number(limit.get(key))
                 if n is not None:
-                    return int(n) if float(n).is_integer() else n
+                    return n
     if isinstance(limit, (int, float)) and not isinstance(limit, bool):
-        return int(limit) if float(limit).is_integer() else limit
+        return _limit_number(limit)
     for key in ("context_limit", "context", "context_window", "max_context", "max_tokens"):
         if key in model and model.get(key) is not None:
-            n = _as_number(model.get(key))
+            n = _limit_number(model.get(key))
             if n is not None:
-                return int(n) if float(n).is_integer() else n
+                return n
     return None
+
+
+def _has_providers(data):
+    """True when ``data`` looks like an api.json body, providers at the top."""
+    return any(
+        isinstance(value, dict) and isinstance(value.get("models"), (dict, list))
+        for value in data.values()
+    )
 
 
 def _flatten(data):
@@ -221,6 +310,10 @@ def _flatten(data):
             if isinstance(item, dict):
                 if "models" in item and isinstance(item.get("models"), (dict, list)):
                     out.extend(_flatten_provider(item.get("id") or item.get("provider") or item.get("slug"), item))
+                elif _has_providers(item):
+                    # An api.json body wrapped in a list, as a JSON Lines
+                    # style export hands over: read the body inside it.
+                    out.extend(_flatten(item))
                 elif "provider" in item and ("id" in item or "model" in item):
                     out.append(_record_from_model(item.get("provider"), item))
                 else:
@@ -249,6 +342,12 @@ def _flatten(data):
             for p in providers:
                 if isinstance(p, dict):
                     out.extend(_flatten_provider(p.get("id") or p.get("provider"), p))
+        return out
+
+    # A file whose top level is just one provider's "models" object, with
+    # no provider id above it: flatten it instead of dropping it silently.
+    if isinstance(data.get("models"), (dict, list)) and not _has_providers(data):
+        out.extend(_flatten_provider(data.get("provider", data.get("id")), data))
         return out
 
     # Standard models.dev shape: top-level provider id -> provider dict.
