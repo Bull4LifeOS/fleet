@@ -28,24 +28,56 @@ BoardError = getattr(_board_mod, "BoardError", Exception)
 _PATH_KEYS = ("path", "db_path", "database", "db", "file", "filename", "sqlite_path")
 
 
+def _is_missing_path(path):
+    """Whether a database path counts as missing (``None`` or empty)."""
+    return path is None or (isinstance(path, (str, bytes, bytearray)) and path in ("", b""))
+
+
 def _resolve_path(path, kwargs):
     """Pick a database path from positional/keyword arguments."""
-    if path is None:
+    if _is_missing_path(path):
         for key in _PATH_KEYS:
-            if key in kwargs and kwargs[key] is not None:
+            if key in kwargs and not _is_missing_path(kwargs[key]):
                 path = kwargs[key]
                 kwargs.pop(key, None)
                 break
-    if path is None:
+    if _is_missing_path(path):
         path = os.path.join(".superleader", "board.db")
     return path
 
 
 def _as_str_path(path):
-    if isinstance(path, Path):
-        return str(path)
+    """Normalise a database path to its public string spelling.
+
+    PathLike values go through ``os.fspath`` and bytes are decoded, so the
+    usual path types all work. The spelling itself is kept exactly as the
+    caller wrote it: ``db_path`` is public, and rewriting it (for example
+    turning a Windows-style backslash into a slash) broke callers that
+    compare it with the path they passed in.
+    """
     if isinstance(path, (bytes, bytearray)):
-        return path.decode("utf-8", "replace")
+        return bytes(path).decode("utf-8", "replace")
+    if isinstance(path, os.PathLike):
+        raw = os.fspath(path)
+        return raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else raw
+    return path
+
+
+def _openable_path(path):
+    """Return the path actually handed to ``mkdir``/SQLite.
+
+    On POSIX a backslash from a Windows-style path is treated as a
+    separator (so a ``sub`` backslash ``dir`` path creates the nested
+    folder), and a leading ``~`` is expanded: the parent folder was
+    already expanded for ``mkdir`` while the path handed to SQLite was
+    not, which made a ``~/board.db`` path fail to open. Only this
+    internal copy is rewritten; the public ``db_path`` keeps the
+    caller's spelling.
+    """
+    if isinstance(path, str):
+        if os.sep != "\\":
+            path = path.replace("\\", os.sep)
+        path = os.path.expanduser(path)
     return path
 
 
@@ -80,9 +112,11 @@ class SqliteBoard(BoardBackend):
 
         self.agent = agent
         self.db_path = _as_str_path(path)
+        # Open the normalised copy; ``self.db_path`` above stays verbatim.
+        open_path = _openable_path(self.db_path)
 
-        if self.db_path not in (None, "", ":memory:"):
-            parent = Path(self.db_path).expanduser().parent
+        if open_path not in (None, "", ":memory:"):
+            parent = Path(open_path).expanduser().parent
             if str(parent) not in ("", "."):
                 try:
                     parent.mkdir(parents=True, exist_ok=True)
@@ -90,11 +124,11 @@ class SqliteBoard(BoardBackend):
                     pass
 
         self._lock = threading.RLock()
-        if self.db_path == ":memory:":
+        if open_path == ":memory:":
             # Keep one shared connection for in-memory databases.
             self._conn = sqlite3.connect(":memory:", check_same_thread=False)
         else:
-            self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+            self._conn = sqlite3.connect(open_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         with self._lock:
             self._conn.execute(
@@ -129,7 +163,10 @@ class SqliteBoard(BoardBackend):
                     obj = {"id": r["id"]}
                 if not isinstance(obj, dict):
                     obj = {"id": r["id"], "value": obj}
-                if "id" not in obj:
+                if "id" not in obj or str(obj["id"]) != str(r["id"]):
+                    # Keep the id the row is stored under; a mismatched id
+                    # inside the payload would make claim/note save a second
+                    # row instead of updating this one.
                     obj["id"] = r["id"]
                 out.append(obj)
             return out
@@ -148,6 +185,8 @@ class SqliteBoard(BoardBackend):
                 obj = {"id": row_id, "value": obj}
             if "id" not in obj:
                 obj["id"] = row_id
+            elif str(obj["id"]) != str(row_id):
+                obj["id"] = str(row_id)
             return obj
 
     def _save(self, row):
@@ -160,6 +199,9 @@ class SqliteBoard(BoardBackend):
                 (rid, payload),
             )
             self._conn.commit()
+        # Return the row as stored (JSON round-tripped) so callers never see
+        # values JSON had to convert, such as sets, bytes or int dict keys.
+        return json.loads(payload)
 
     def _delete(self, row_id):
         with self._lock:
@@ -174,7 +216,8 @@ class SqliteBoard(BoardBackend):
                 nums.append(int(rid))
             except (TypeError, ValueError):
                 pass
-        nxt = (max(nums) if nums else 0) + 1
+        # Auto ids stay positive even if a caller stored only negative ids.
+        nxt = max(max(nums) if nums else 0, 0) + 1
         return str(nxt)
 
     def _wrap(self, row):
@@ -221,9 +264,6 @@ class SqliteBoard(BoardBackend):
             # Any further positional kwargs-like pairs are ignored.
         row.update(kwargs)
 
-        if row.get("id") is None:
-            row["id"] = self._next_id()
-
         if "status" not in row or row.get("status") is None:
             row["status"] = "open"
         if "score" not in row:
@@ -233,9 +273,14 @@ class SqliteBoard(BoardBackend):
         if "notes" not in row or row.get("notes") is None:
             row["notes"] = []
 
-        # Drop None-ish placeholders that would clobber? keep as is.
-        self._save(row)
-        return self._wrap(row)
+        # Allocate the id and save it under one lock: otherwise two threads
+        # can pick the same next id and the second save overwrites the first.
+        with self._lock:
+            rid = row.get("id")
+            if rid is None or (isinstance(rid, str) and rid == ""):
+                row["id"] = self._next_id()
+            saved = self._save(row)
+        return self._wrap(saved)
 
     def rows(self, assignee=None, status=None, **filters):
         """Return rows, optionally filtered by assignee/status (and other fields)."""
@@ -258,32 +303,34 @@ class SqliteBoard(BoardBackend):
 
     def claim(self, row_id, agent=None):
         """Claim a row for ``agent`` (or this board's agent)."""
-        found = self._find(row_id)
-        if found is None:
-            raise BoardError(404, "not found")
-        found["status"] = "claimed"
-        found["claimed_by"] = agent if agent is not None else self.agent
-        self._save(found)
-        return self._wrap(found)
+        with self._lock:
+            found = self._find(row_id)
+            if found is None:
+                raise BoardError(404, "not found")
+            found["status"] = "claimed"
+            found["claimed_by"] = agent if agent is not None else self.agent
+            saved = self._save(found)
+        return self._wrap(saved)
 
     def note(self, row_id, text, by=None, note=None):
         """Post a note on a row."""
         if text is None and note is not None:
             text = note
         # Support note(id, text=...) or note(id, note=...)
-        found = self._find(row_id)
-        if found is None:
-            raise BoardError(404, "not found")
-        notes = found.get("notes")
-        if not isinstance(notes, list):
-            notes = [] if notes is None else [notes]
-        entry = {"by": by if by is not None else self.agent, "note": text,
-                "text": text, "at": time.time()}
-        notes.append(entry)
-        found["notes"] = notes
-        # Also mirror into events-style? no.
-        self._save(found)
-        return self._wrap(found)
+        # Read-modify-write under one lock so concurrent notes are not lost.
+        with self._lock:
+            found = self._find(row_id)
+            if found is None:
+                raise BoardError(404, "not found")
+            notes = found.get("notes")
+            if not isinstance(notes, list):
+                notes = [] if notes is None else [notes]
+            entry = {"by": by if by is not None else self.agent, "note": text,
+                    "text": text, "at": time.time()}
+            notes.append(entry)
+            found["notes"] = notes
+            saved = self._save(found)
+        return self._wrap(saved)
 
 
 # Convenience aliases.
