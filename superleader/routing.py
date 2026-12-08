@@ -7,7 +7,42 @@ The rule keeps strong seats free for hard rows: among the seats that can do a ro
 cheapest, and on a cost tie the weakest that still fits, then the name. A pinned row goes
 to its pinned seat when that seat is free. ``route_all`` assigns rows highest-need first so
 a hard row is never left without a seat a softer row took.
+
+Messy input is treated as absent, never fatal: a lead agent routing a user's repository
+meets empty boards, wrong types, unparseable numbers and collections that cannot be read,
+and must route (or route no one) instead of crashing on them.
 """
+
+
+def _as_int(value, default=0):
+    """``value`` as an int, or ``default`` when it cannot be read: None, junk, a float out of int range."""
+    try:
+        return int(value) if value is not None else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _as_float(value, default=0.0):
+    """``value`` as a float, or ``default`` when it cannot be read: None, junk, a number out of float range."""
+    try:
+        return float(value) if value is not None else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _as_list(value):
+    """``value`` copied into a list, or [] when it is None or cannot be iterated.
+
+    A seats collection that is not iterable at all, or a lazy one that fails while it is
+    read (a board fetch that dies mid-stream), counts as no seats: routing to a half-read
+    board is worse than routing to none, and neither may crash the run.
+    """
+    if value is None:
+        return []
+    try:
+        return list(value)
+    except Exception:
+        return []
 
 
 def _free(seat):
@@ -19,11 +54,22 @@ def _free(seat):
 def _fits(seat, need):
     if not isinstance(seat, dict):
         return False
+    return _free(seat) and _as_int(seat.get('rating', 0)) >= _as_int(need)
+
+
+def _seat_key(seat):
+    """(cost, rating, name) ranking key for one candidate seat.
+
+    A missing or None cost means free (0.0), the cheap-first reading unchanged; a cost
+    that cannot be read as a number is unknown, so the seat sorts last instead of winning
+    by accident or crashing. A seat whose fields cannot be read at all also sorts last.
+    """
     try:
-        need = int(need) if need is not None else 0
-    except (TypeError, ValueError):
-        need = 0
-    return _free(seat) and int(seat.get('rating', 0) or 0) >= need
+        raw = seat.get('cost', 0.0)
+        cost = 0.0 if raw is None else _as_float(raw, default=float('inf'))
+        return (cost, _as_int(seat.get('rating', 0)), str(seat.get('name', '')))
+    except Exception:
+        return (float('inf'), 0, '')
 
 
 def route(row, seats):
@@ -32,49 +78,58 @@ def route(row, seats):
     The pinned seat is used when it is free. Otherwise, among free seats whose rating
     is at least the row's need, pick the lowest cost, then the lowest rating (so the
     strong seats stay free for harder rows), then the name. Returns None if no free
-    seat fits.
+    seat fits, and also when the seats cannot be read at all; a single seat whose fields
+    cannot be read is skipped rather than allowed to fail the routing.
     """
     if not isinstance(row, dict):
         row = {} if row is None else {"id": row}
+    seats = _as_list(seats)
     if not seats:
         return None
-    seats = list(seats)
 
-    try:
-        need = int(row.get('need', 0) or 0)
-    except (TypeError, ValueError):
-        need = 0
+    need = _as_int(row.get('need', 0))
     pinned = row.get('pinned')
 
     if pinned is not None:
         for seat in seats:
-            if isinstance(seat, dict) and seat.get('name') == pinned and _free(seat):
-                return pinned
+            try:
+                if isinstance(seat, dict) and seat.get('name') == pinned and _free(seat):
+                    return pinned
+            except Exception:
+                continue
 
-    candidates = [s for s in seats if _fits(s, need)]
+    candidates = []
+    for seat in seats:
+        try:
+            if _fits(seat, need):
+                candidates.append(seat)
+        except Exception:
+            continue
     if not candidates:
         return None
-    chosen = min(candidates, key=lambda s: (
-        float(s.get('cost', 0.0) or 0.0),
-        int(s.get('rating', 0) or 0),
-        str(s.get('name', '')),
-    ))
+    chosen = min(candidates, key=_seat_key)
     return chosen.get('name')
 
 
 def route_all(rows, seats):
-    """Map each row id to a seat name (or None), highest need first, one seat per row."""
-    if not seats:
-        seats = []
-    if not rows:
-        rows = []
-    working = [dict(s) for s in seats if isinstance(s, dict)]
+    """Map each row id to a seat name (or None), highest need first, one seat per row.
+
+    A row whose need cannot be read counts as need 0, and an id that cannot key a dict is
+    keyed by its text: an odd row is still routed, not fatal.
+    """
+    working = [dict(s) for s in _as_list(seats) if isinstance(s, dict)]
     result = {}
-    ordered = sorted(rows, key=lambda r: -int((r.get('need', 0) if isinstance(r, dict) else 0) or 0))
+    ordered = sorted(
+        _as_list(rows),
+        key=lambda r: -_as_int(r.get('need', 0) if isinstance(r, dict) else 0),
+    )
     for row in ordered:
         name = route(row, working)
         rid = row.get('id') if isinstance(row, dict) else row
-        result[rid] = name
+        try:
+            result[rid] = name
+        except TypeError:  # an id that cannot key a dict (wrong type) is keyed by its text
+            result[str(rid)] = name
         if name is not None:
             for seat in working:
                 if seat.get('name') == name:
