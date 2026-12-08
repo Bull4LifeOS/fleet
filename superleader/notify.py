@@ -9,6 +9,7 @@ without touching the network or the filesystem.
 
 
 import json
+import os
 from pathlib import Path
 
 try:
@@ -44,17 +45,125 @@ except ImportError:  # pragma: no cover
         _notice_file_mod = None
 
 
-def _text_of(value):
+def _text_of(value, _depth=0):
+    """Best-effort text for any input value; never raises.
+
+    Dicts are unwrapped through their text-like keys, bytes are decoded as
+    UTF-8 with replacement, and anything else goes through ``str``. A value
+    whose ``str`` raises, or a self-referential dict, yields ``""`` instead
+    of crashing the caller (a depth guard stops the recursion).
+    """
     if value is None:
         return ""
     if isinstance(value, str):
         return value
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            return bytes(value).decode("utf-8", "replace")
+        except Exception:
+            return ""
     if isinstance(value, dict):
+        if _depth >= 10:
+            return ""
         for key in ("text", "content", "message", "dm", "body", "notice"):
             if key in value and value.get(key) is not None:
-                return _text_of(value.get(key))
+                return _text_of(value.get(key), _depth + 1)
         return ""
-    return str(value)
+    try:
+        return str(value)
+    except Exception:
+        return ""
+
+
+def _as_bool(value):
+    """Coerce a flag value to bool, reading common string spellings.
+
+    ``bool("false")`` is True, which silently turned a caller's
+    ``dry_run="false"`` into a dry run that sent nothing. Strings naming
+    false (``""``, ``"0"``, ``"false"``, ``"no"``, ``"off"`` ...) read as
+    False and strings naming true read as True; other values use ``bool``.
+    """
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in ("", "0", "false", "no", "n", "off", "f"):
+            return False
+        if lowered in ("1", "true", "yes", "y", "on", "t"):
+            return True
+        return bool(lowered)
+    return bool(value)
+
+
+def _clean_url(value):
+    """Return a usable webhook URL string, or None for anything else.
+
+    Only a non-empty string (or decodable bytes) can name a webhook; an
+    int, empty, or whitespace-only value is treated as "no URL" rather
+    than being handed to the transport as if it were an address.
+    """
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            value = bytes(value).decode("utf-8", "replace")
+        except Exception:
+            return None
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    return cleaned or None
+
+
+def _clean_path(value):
+    """Return a usable filesystem path, or None for anything else.
+
+    Strings, ``Path`` objects and other path-likes (bytes are decoded
+    with :func:`os.fsdecode`) are kept as given, except empty or
+    all-whitespace strings, which mean "no path": ``Path("")`` is the
+    current directory and writing to it raised ``IsADirectoryError``.
+    Other types (int, dict, arbitrary objects) are dropped instead of
+    being stringified into a stray file in the working directory.
+    """
+    if value is None:
+        return None
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            value = os.fsdecode(bytes(value))
+        except Exception:
+            return None
+    if isinstance(value, str):
+        return value if value.strip() else None
+    if isinstance(value, os.PathLike):
+        try:
+            raw = os.fspath(value)
+        except Exception:
+            return None
+        if isinstance(raw, (bytes, bytearray)):
+            try:
+                raw = os.fsdecode(bytes(raw))
+            except Exception:
+                return None
+        if isinstance(raw, str) and not raw.strip():
+            return None
+        return value
+    return None
+
+
+def _as_payload_dict(provided_payload):
+    """Return ``provided_payload`` as a dict without ever raising.
+
+    Dicts are copied; any other (JSON-shaped or not) value is wrapped
+    under a ``"payload"`` key so a non-dict payload cannot crash the
+    caller with ``TypeError: ... object is not iterable``.
+    """
+    if isinstance(provided_payload, dict):
+        return dict(provided_payload)
+    return {"payload": provided_payload}
+
+
+def _safe_json_default(value):
+    """JSON fallback for values ``json`` cannot serialize; never raises."""
+    try:
+        return str(value)
+    except Exception:
+        return "<unserializable %s>" % type(value).__name__
 
 
 def _call_notice_render(text):
@@ -100,30 +209,37 @@ def _call_notice_render(text):
 def _render_payload(text, provided_payload=None):
     """Return a payload dict for an allowed DM, or None when disallowed."""
     body = _text_of(text) if text is not None else ""
+    # A string payload with no separate text is the text itself.
+    if isinstance(provided_payload, str) and not body:
+        body = provided_payload
+        provided_payload = None
     # If a payload was provided directly, prefer it but still gate on text.
-    if provided_payload is not None and not isinstance(provided_payload, str):
-        if body:
-            if _dm_rules is not None:
-                try:
-                    decision = _dm_rules.classify(body)
-                except Exception:
-                    decision = {"ok": True}
-                if not (isinstance(decision, dict) and decision.get("ok")):
-                    return None
-            # If notice module available, try to render; fall back to provided.
-            rendered = _call_notice_render(body)
-            if isinstance(rendered, dict):
-                # Merge provided payload keys under rendered? Keep rendered.
-                merged = dict(provided_payload)
-                merged.update(rendered)
-                return merged
-            return dict(provided_payload)
-        return dict(provided_payload)
+    # The text may live inside the payload, so extract it before deciding:
+    # an empty dict or a payload with no ask word is disallowed (None),
+    # never returned ungated as it was before.
+    if provided_payload is not None:
+        if not body:
+            body = _text_of(provided_payload)
+        if not body:
+            return None
+        if _dm_rules is not None:
+            try:
+                decision = _dm_rules.classify(body)
+            except Exception:
+                decision = {"ok": True}
+            if not (isinstance(decision, dict) and decision.get("ok")):
+                return None
+        # If notice module available, try to render; fall back to provided.
+        rendered = _call_notice_render(body)
+        provided = _as_payload_dict(provided_payload)
+        if isinstance(rendered, dict):
+            # Merge provided payload keys under rendered? Keep rendered.
+            merged = dict(provided)
+            merged.update(rendered)
+            return merged
+        return provided
 
     if not body:
-        # No text: if payload provided, use it.
-        if provided_payload is not None and not isinstance(provided_payload, str):
-            return dict(provided_payload)
         return None
 
     # Gate on dm_rules.
@@ -163,10 +279,15 @@ def _normalize_args(args, kwargs):
     path = kwargs.pop("path", kwargs.pop("file", kwargs.pop("filename", kwargs.pop("filepath", kwargs.pop("sink_path", None)))))
     sink = kwargs.pop("sink", kwargs.pop("target", kwargs.pop("destination", None)))
     transport = kwargs.pop("transport", None)
-    dry_run = bool(kwargs.pop("dry_run", kwargs.pop("dryrun", kwargs.pop("dry", False))))
+    dry_run = _as_bool(kwargs.pop("dry_run", kwargs.pop("dryrun", kwargs.pop("dry", False))))
     mode = kwargs.pop("mode", kwargs.pop("format", None))
 
-    positional = list(args or [])
+    # Bytes positionals (a title read as bytes, a bytes path) are decoded
+    # once here so the str/dict handling below sees plain strings.
+    positional = [
+        item.decode("utf-8", "replace") if isinstance(item, (bytes, bytearray)) else item
+        for item in (args or ())
+    ]
     # Flexible positional handling.
     if positional and text is None and payload is None and url is None and path is None:
         first = positional[0]
@@ -238,8 +359,10 @@ def _normalize_args(args, kwargs):
     return {
         "text": text,
         "payload": payload,
-        "url": url,
-        "path": path,
+        # Wrong-typed or empty targets mean "no such sink", not a crash
+        # or a stray file/URL built out of str(value).
+        "url": _clean_url(url),
+        "path": _clean_path(path),
         "sink": sink,
         "transport": transport,
         "dry_run": dry_run,
@@ -248,11 +371,32 @@ def _normalize_args(args, kwargs):
 
 
 def _write_file_fallback(path, payload):
+    """Write ``payload`` as one JSON line, degrading instead of raising.
+
+    Values JSON cannot serialize (sets, arbitrary objects, a payload
+    whose ``__str__`` raises) go through :func:`_safe_json_default`;
+    a payload even that cannot handle (a circular reference) falls
+    back to its ``repr``. Genuine I/O errors (a directory as path, a
+    parent that is a file, an over-long name) still propagate so the
+    caller can decide to swallow them.
+    """
+    if isinstance(path, (bytes, bytearray)):
+        path = os.fsdecode(bytes(path))
     p = Path(path).expanduser()
     parent = p.parent
     if str(parent) not in ("", "."):
         parent.mkdir(parents=True, exist_ok=True)
-    content = json.dumps(payload if payload is not None else {}, ensure_ascii=False) + "\n"
+    try:
+        content = json.dumps(
+            payload if payload is not None else {},
+            ensure_ascii=False,
+            default=_safe_json_default,
+        ) + "\n"
+    except Exception:
+        try:
+            content = repr(payload) + "\n"
+        except Exception:
+            content = "<unserializable payload>\n"
     with open(p, "w", encoding="utf-8", newline="") as handle:
         handle.write(content)
     return str(p)
@@ -321,7 +465,7 @@ def notify(*args, **kwargs):
                 if transport is not None:
                     try:
                         transport("POST", url, {"Content-Type": "application/json"},
-                                  json.dumps(payload).encode("utf-8"))
+                                  json.dumps(payload, default=_safe_json_default).encode("utf-8"))
                     except Exception:
                         pass
                 result = payload
@@ -330,7 +474,7 @@ def notify(*args, **kwargs):
             if transport is not None:
                 try:
                     transport("POST", url, {"Content-Type": "application/json"},
-                              json.dumps(payload).encode("utf-8"))
+                              json.dumps(payload, default=_safe_json_default).encode("utf-8"))
                 except Exception:
                     pass
             result = payload
@@ -357,9 +501,19 @@ def notify(*args, **kwargs):
                     if written:
                         break
             if not written:
-                _write_file_fallback(path, payload)
+                # A failed file sink (path is a directory, a parent is a
+                # file, the name is too long, permission denied) must not
+                # crash the caller: the payload is already the result,
+                # exactly as a failed webhook dispatch is swallowed above.
+                try:
+                    _write_file_fallback(path, payload)
+                except Exception:
+                    pass
         else:
-            _write_file_fallback(path, payload)
+            try:
+                _write_file_fallback(path, payload)
+            except Exception:
+                pass
     return result
 
 
