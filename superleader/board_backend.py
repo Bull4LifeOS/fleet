@@ -36,7 +36,28 @@ class BoardBackend:
         path, a transport, credentials).  The base keeps construction flexible
         so subclasses can define their own ``__init__`` without fighting a
         fixed signature here.
+
+        The arguments are forwarded to the next ``__init__`` defined after
+        this class in the MRO, when there is one, so a cooperative mixin
+        placed after ``BoardBackend`` still receives them.  When there is
+        none (the next ``__init__`` is ``object``'s, which takes no
+        arguments) they are ignored, as before.
         """
+        mro = type(self).__mro__
+        if BoardBackend not in mro:
+            # Not a real instance (unbound misuse): let ``super()`` raise
+            # exactly as it would have before this forwarding existed.
+            super().__init__()
+            return
+        for klass in mro[mro.index(BoardBackend) + 1:]:
+            if klass is object:
+                break
+            if klass.__dict__.get("__init__") is not None:
+                # Dispatch through ``super()`` (not the raw function found
+                # above) so whatever descriptor defines that ``__init__``
+                # binds to this instance in the usual way.
+                super().__init__(*args, **kwargs)
+                return
         super().__init__()
 
     def rows(self, assignee=None, status=None):
