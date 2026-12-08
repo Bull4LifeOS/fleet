@@ -11,11 +11,16 @@ status and the issue-to-row mapping are kept exactly as the parent does them.
 import urllib.parse
 
 try:
-    from .github_board import GithubBoard, _issue_to_row
+    from .github_board import BoardError, GithubBoard, _issue_to_row
 except Exception:  # noqa: BLE001 - allow direct (non-package) imports too
-    from github_board import GithubBoard, _issue_to_row  # type: ignore
+    from github_board import BoardError, GithubBoard, _issue_to_row  # type: ignore
 
 DEFAULT_PER_PAGE = 100
+
+# Safety bound on pages walked by one ``rows()`` call. At the default page
+# size this still covers a million-issue board; past it, the server is not
+# honouring paging (see ``rows()``) and looping would never terminate.
+MAX_PAGES = 10000
 
 
 def _normalize_per_page(value):
@@ -27,13 +32,73 @@ def _normalize_per_page(value):
     """
     if value is None:
         return DEFAULT_PER_PAGE
+    if isinstance(value, bool):
+        # bool is an int subclass, but True/False is never a page size.
+        raise ValueError("per_page must be a positive integer")
+    if isinstance(value, float) and not value.is_integer():
+        # Reject 2.9 instead of truncating it; this also turns inf/nan into
+        # a ValueError instead of the OverflowError int() raises for inf.
+        raise ValueError("per_page must be a positive integer")
     try:
         per_page = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError("per_page must be a positive integer") from None
     if per_page < 1:
         raise ValueError("per_page must be a positive integer")
     return per_page
+
+
+def _sanitize_issue(issue):
+    """Return ``issue`` with ``labels``/``assignees`` in list shape.
+
+    The parent's ``_issue_to_row`` expects both fields to be lists: a
+    non-list ``labels`` (``123``, ``True``) makes it raise ``TypeError``
+    while iterating, a dict ``assignees`` raises ``KeyError``, and a bare
+    string is mangled (labels split into characters, assignee truncated to
+    its first character). Normalising those shapes here -- on a copy, only
+    when something actually changes -- keeps one malformed issue from
+    losing the whole board.
+    """
+    labels = issue.get("labels")
+    clean_labels = labels
+    if isinstance(labels, str):
+        clean_labels = [labels]
+    elif labels is not None and not isinstance(labels, (list, tuple, dict)):
+        clean_labels = []
+    assignees = issue.get("assignees")
+    clean_assignees = assignees
+    if isinstance(assignees, str):
+        clean_assignees = [{"login": assignees}]
+    elif isinstance(assignees, dict):
+        clean_assignees = [assignees]
+    elif assignees is not None and not isinstance(assignees, (list, tuple)):
+        clean_assignees = []
+    if clean_labels is labels and clean_assignees is assignees:
+        return issue
+    cleaned = dict(issue)
+    cleaned["labels"] = clean_labels
+    cleaned["assignees"] = clean_assignees
+    return cleaned
+
+
+def _page_signature(issues):
+    """Identify a page by its issues' numbers and titles.
+
+    Used to spot a server that ignores the ``page`` parameter and returns
+    the same full page again: issue numbers are unique on a real board, so
+    two consecutive identical pages can only mean paging is not advancing.
+    Non-dict junk entries contribute their (truncated) repr. Only called
+    for full pages, the only ones that can keep the caller looping.
+    """
+    signature = []
+    for issue in issues:
+        if isinstance(issue, dict):
+            signature.append(
+                repr((issue.get("number", issue.get("id")), issue.get("title")))
+            )
+        else:
+            signature.append(repr(issue)[:200])
+    return tuple(signature)
 
 
 class PagedGithubBoard(GithubBoard):
@@ -71,6 +136,11 @@ class PagedGithubBoard(GithubBoard):
         ``per_page``/``page_size`` override the board's page size for this
         call only. Assignee and status filtering and the issue-to-row mapping
         are the parent board's, applied to the gathered rows.
+
+        A server that keeps returning the same full page (ignoring
+        ``page``) stops the walk instead of looping forever, and a server
+        that returns a fresh full page every time raises ``BoardError``
+        after ``MAX_PAGES`` pages rather than paging without end.
         """
         if per_page is None:
             per_page = page_size
@@ -80,6 +150,7 @@ class PagedGithubBoard(GithubBoard):
             page_size_value = _normalize_per_page(getattr(self, "per_page", None))
         collected = []
         page = 1
+        previous_signature = None
         while True:
             query = urllib.parse.urlencode(
                 {"per_page": page_size_value, "page": page}
@@ -94,12 +165,30 @@ class PagedGithubBoard(GithubBoard):
                 issues = []
             if not isinstance(issues, (list, tuple)):
                 issues = []
-            collected.extend(
-                _issue_to_row(issue) for issue in issues if isinstance(issue, dict)
-            )
+            if len(issues) >= page_size_value:
+                # A full page that repeats the previous one means the
+                # server ignored ``page``; stop instead of looping forever
+                # appending the same rows.
+                signature = _page_signature(issues)
+                if signature == previous_signature:
+                    break
+                previous_signature = signature
+            for issue in issues:
+                if not isinstance(issue, dict):
+                    continue
+                try:
+                    collected.append(_issue_to_row(_sanitize_issue(issue)))
+                except Exception:  # noqa: BLE001 - one bad issue, not the board
+                    continue
             if len(issues) < page_size_value:
                 break
             page += 1
+            if page > MAX_PAGES:
+                raise BoardError(
+                    None,
+                    "too many pages: board did not end after %d pages; "
+                    "the server may be ignoring paging" % MAX_PAGES,
+                )
         if assignee is not None:
             collected = [
                 row for row in collected
