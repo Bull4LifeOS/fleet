@@ -1,5 +1,6 @@
 """superleader.worktree_clean - remove worktrees only after clean.py says they are clean."""
 
+import math
 import os
 import shutil
 import subprocess
@@ -32,46 +33,69 @@ _MTIME_KEYS = {"mtime", "modified", "modified_at", "timestamp", "time", "epoch",
 _NOW_KEYS = {"now", "current", "current_time", "t", "timestamp_now", "now_epoch"}
 _MAX_AGE_KEYS = {"max_age_days", "max_age", "limit", "age_limit", "stale_days", "days", "max_days", "older_than", "max_age_day"}
 
+# A path that cannot exist and is never inside a root, so garbage input that
+# cannot be coerced to a real path is skipped instead of falling back to "."
+# (the current directory, which a cleanup must never delete by accident).
+_INVALID_PATH = Path("\x00")
 
-def _coerce_path(value):
+
+def _attr_or_none(value, name):
+    """getattr that yields None instead of propagating a raising property.
+
+    hasattr() alone lets a descriptor's RuntimeError (etc.) escape; messy
+    caller objects must not crash a cleanup, so any failure reads as absent.
+    """
+    try:
+        return getattr(value, name)
+    except Exception:
+        return None
+
+
+def _coerce_path(value, _depth=0):
+    if _depth > 10:
+        return _INVALID_PATH
     if isinstance(value, Path):
         return value
+    if isinstance(value, bytes):
+        return Path(os.fsdecode(value))
     if isinstance(value, (str, os.PathLike)):
         return Path(value)
     if isinstance(value, dict):
         for key in _PATH_KEYS:
             if key in value:
-                return _coerce_path(value[key])
+                return _coerce_path(value[key], _depth + 1)
         if value:
             try:
-                return _coerce_path(next(iter(value.values())))
+                return _coerce_path(next(iter(value.values())), _depth + 1)
             except Exception:
                 pass
     for attr in ("path", "worktree", "dir", "directory", "root", "location", "target", "name"):
-        if hasattr(value, attr):
-            try:
-                candidate = getattr(value, attr)
-                if candidate is not None and candidate is not value:
-                    return _coerce_path(candidate)
-            except Exception:
-                pass
+        candidate = _attr_or_none(value, attr)
+        if candidate is not None and candidate is not value:
+            return _coerce_path(candidate, _depth + 1)
     try:
         return Path(str(value))
     except Exception:
-        return Path(".")
+        return _INVALID_PATH
 
 
 def _is_path_like(value):
-    return isinstance(value, (str, Path, os.PathLike))
+    return isinstance(value, (str, bytes, Path, os.PathLike))
 
 
 def _has_symlink(path):
     try:
-        cur = Path("/")
+        p = Path(path)
     except Exception:
-        cur = Path("/")
+        return False
+    # Walk from the path's own anchor ("/" for absolute paths, "." for
+    # relative ones) so a relative symlink is found where it actually is,
+    # not at "/<name>".
+    cur = Path(p.anchor) if p.anchor else Path(".")
     try:
-        for part in Path(path).parts:
+        for part in p.parts:
+            if part == p.anchor:
+                continue
             cur = cur / part
             if cur.is_symlink():
                 return True
@@ -223,6 +247,11 @@ def _extract(args, kwargs):
             worktrees = [worktrees]
         elif worktrees is None:
             worktrees = []
+        elif hasattr(worktrees, "__next__"):
+            try:
+                worktrees = list(worktrees)
+            except Exception:
+                worktrees = [worktrees]
         else:
             worktrees = [worktrees]
 
@@ -231,16 +260,18 @@ def _extract(args, kwargs):
 
     try:
         max_age_days = float(max_age_days)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         max_age_days = 3.0
-    if max_age_days <= 0:
+    if not math.isfinite(max_age_days) or max_age_days <= 0:
         max_age_days = 3.0
 
     if now is None:
         now = time.time()
     try:
         now = float(now)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        now = time.time()
+    if not math.isfinite(now):
         now = time.time()
 
     return root, worktrees, now, max_age_days, bool(dry_run), bool(remove)
@@ -282,54 +313,34 @@ def _worktree_info(item):
 
     path = None
     for attr in _PATH_KEYS:
-        if hasattr(item, attr):
-            try:
-                val = getattr(item, attr)
-                if val is not None:
-                    path = val
-                    break
-            except Exception:
-                pass
+        val = _attr_or_none(item, attr)
+        if val is not None:
+            path = val
+            break
     porcelain = None
     for attr in _PORCELAIN_KEYS:
-        if hasattr(item, attr):
-            try:
-                val = getattr(item, attr)
-                if val is not None:
-                    porcelain = val
-                    break
-            except Exception:
-                pass
+        val = _attr_or_none(item, attr)
+        if val is not None:
+            porcelain = val
+            break
     tmp_files = None
     for attr in _TMP_KEYS:
-        if hasattr(item, attr):
-            try:
-                val = getattr(item, attr)
-                if val is not None:
-                    tmp_files = val
-                    break
-            except Exception:
-                pass
+        val = _attr_or_none(item, attr)
+        if val is not None:
+            tmp_files = val
+            break
     mtime = None
     for attr in _MTIME_KEYS:
-        if hasattr(item, attr):
-            try:
-                val = getattr(item, attr)
-                if val is not None:
-                    mtime = val
-                    break
-            except Exception:
-                pass
+        val = _attr_or_none(item, attr)
+        if val is not None:
+            mtime = val
+            break
     item_now = None
     for attr in _NOW_KEYS:
-        if hasattr(item, attr):
-            try:
-                val = getattr(item, attr)
-                if val is not None:
-                    item_now = val
-                    break
-            except Exception:
-                pass
+        val = _attr_or_none(item, attr)
+        if val is not None:
+            item_now = val
+            break
 
     if path is None and isinstance(item, (tuple, list)):
         if len(item) >= 1:
@@ -366,11 +377,11 @@ def _normalize_tmp_files(tmp_files, path, mtime):
         if mt is None:
             try:
                 mt = Path(path).stat().st_mtime
-            except OSError:
+            except (OSError, ValueError):
                 mt = 0
         try:
             mt = float(mt)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             mt = 0.0
         return [(path, mt)]
     if isinstance(tmp_files, (tuple, list)):
@@ -405,6 +416,12 @@ def _normalize_tmp_files(tmp_files, path, mtime):
 
 
 def _call_clean_verdict(porcelain, tmp_files, now):
+    if isinstance(porcelain, bytes):
+        porcelain = porcelain.decode("utf-8", "surrogateescape")
+    elif porcelain is None:
+        porcelain = ""
+    elif not isinstance(porcelain, str):
+        porcelain = str(porcelain)
     if _clean is not None and hasattr(_clean, "verdict"):
         try:
             return _clean.verdict(porcelain, tmp_files, now)
@@ -415,7 +432,7 @@ def _call_clean_verdict(porcelain, tmp_files, now):
         for line in porcelain.splitlines():
             if line.startswith("?? "):
                 untracked.append(line[3:].strip().strip('"'))
-    untracked = sorted(untracked)
+    untracked = sorted(untracked, key=str)
     stale = []
     limit = 3 * 24 * 60 * 60
     for item in (tmp_files or []):
@@ -432,11 +449,11 @@ def _call_clean_verdict(porcelain, tmp_files, now):
             continue
         try:
             age = float(now) - float(mt)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         if age > limit:
             stale.append(p)
-    stale = sorted(stale)
+    stale = sorted(stale, key=str)
     ok = not untracked and not stale
     why = "clean" if ok else "{} untracked, {} stale".format(len(untracked), len(stale))
     return {"ok": ok, "untracked": untracked, "stale": stale, "why": why}
@@ -473,8 +490,12 @@ def _remove_path(root, path):
     ok, err = _remove_via_worktree(root, path)
     if ok:
         return True, None
+    if isinstance(path, (str, bytes)) and not path.strip():
+        return False, ValueError("empty worktree path")
     try:
-        p = Path(path)
+        # Absolute+normalised, so rmtree never receives "." or "sub/.."
+        # (which would delete the cwd's contents, then fail on the dir).
+        p = Path(os.path.abspath(str(path)))
         if p.is_symlink() or p.is_file():
             p.unlink(missing_ok=True)
         elif p.exists():
@@ -685,6 +706,8 @@ def _cleanup(*args, **kwargs):
         path_raw, porcelain, tmp_files, mtime, item_now, raw = _worktree_info(item)
         if path_raw is None:
             continue
+        if isinstance(path_raw, (str, bytes)) and not path_raw.strip():
+            continue
         path = _coerce_path(path_raw)
         safe = _safe(root, path) if root is not None else False
 
@@ -692,7 +715,9 @@ def _cleanup(*args, **kwargs):
             item_now = now
         try:
             item_now = float(item_now)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
+            item_now = now
+        if not math.isfinite(item_now):
             item_now = now
 
         if porcelain is None:
@@ -700,7 +725,7 @@ def _cleanup(*args, **kwargs):
 
         tmp_files = _normalize_tmp_files(tmp_files, path, mtime)
         v = _call_clean_verdict(
-            porcelain if isinstance(porcelain, str) else str(porcelain or ""),
+            porcelain,
             tmp_files,
             item_now,
         )
