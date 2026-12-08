@@ -10,6 +10,7 @@ functions over plain dicts: no files, no network.
 """
 
 import math
+import sys
 
 __all__ = ["diff", "render"]
 
@@ -25,13 +26,50 @@ _ROW_ID_KEYS = ("id", "row", "task_id", "task", "uid", "key", "number", "slug")
 _STATUS_KEYS = ("status", "state")
 
 
+def _safe_str(value):
+    """Return ``str(value)``, or a placeholder when a value cannot be printed."""
+    try:
+        return str(value)
+    except Exception:  # noqa: BLE001 - a bad value must not crash the wake loop
+        return "<unprintable>"
+
+
+def _items(value):
+    """Return ``value`` as a list of items.
+
+    Any iterable (list, tuple, set, generator, range, ...) is materialised;
+    strings, bytes, bytearrays and dicts stay single items, as does any
+    non-iterable, preserving the single-value shapes callers already use.
+    An iterable that raises while being read is treated as empty.
+    """
+    if isinstance(value, (str, bytes, bytearray, dict)):
+        return [value]
+    try:
+        iterator = iter(value)
+    except TypeError:
+        return [value]
+    except Exception:  # noqa: BLE001 - an unusable iterator is an empty one
+        return []
+    try:
+        return list(iterator)
+    except Exception:  # noqa: BLE001 - see above
+        return []
+
+
 def _report_dict(report):
     """Return ``report`` as a dict, treating anything unusable as empty."""
     if isinstance(report, dict):
         return report
-    if isinstance(report, (list, tuple)):
-        return {"rows": list(report)}
-    return {}
+    if isinstance(report, (str, bytes, bytearray)):
+        return {}
+    try:
+        iterator = iter(report)
+    except Exception:  # noqa: BLE001 - not a rows shorthand: no rows
+        return {}
+    try:
+        return {"rows": list(iterator)}
+    except Exception:  # noqa: BLE001 - an unusable iterable has no rows
+        return {}
 
 
 def _row_id(row):
@@ -53,9 +91,12 @@ def _unique(values):
             if value in seen:
                 continue
             seen.add(value)
-        except TypeError:  # unhashable id: fall back to an equality scan
-            if value in out:
-                continue
+        except Exception:  # noqa: BLE001 - unhashable/uncomparable: equality scan
+            try:
+                if value in out:
+                    continue
+            except Exception:  # noqa: BLE001 - cannot compare: keep the value
+                pass
         out.append(value)
     return out
 
@@ -69,8 +110,11 @@ def _sorted(values):
     """
     try:
         return sorted(values)
-    except TypeError:
-        return sorted(values, key=lambda v: (str(type(v).__name__), str(v)))
+    except Exception:  # noqa: BLE001 - mixed/uncomparable types: text sort
+        return sorted(
+            values,
+            key=lambda v: (_safe_str(type(v).__name__), _safe_str(v)),
+        )
 
 
 def _sorted_unique(values):
@@ -85,12 +129,7 @@ def _rows_by_id(report):
     report supersedes the row it replaces.
     """
     raw = report.get("rows") if isinstance(report, dict) else None
-    if raw is None:
-        rows = []
-    elif isinstance(raw, (list, tuple, set, frozenset)):
-        rows = list(raw)
-    else:
-        rows = [raw]
+    rows = [] if raw is None else _items(raw)
     by_id = {}
     for row in rows:
         rid = _row_id(row)
@@ -98,25 +137,39 @@ def _rows_by_id(report):
             continue
         try:
             hash(rid)
-        except TypeError:
+        except Exception:  # noqa: BLE001 - unhashable id: skip the row
             continue
         by_id[rid] = row
     return by_id
 
 
 def _row_status(row):
-    """Return a row's status lowercased and stripped, or None when absent."""
+    """Return a row's status lowercased and stripped, or None when absent.
+
+    A status key that is present but None, blank, bytes-undecodable in text
+    form, or unprintable does not mask the next alias key, matching how
+    ``_row_id`` falls through a None id to the next id key. Bytes statuses
+    are decoded as UTF-8 (replacement characters on errors).
+    """
     if not isinstance(row, dict):
         return None
     for key in _STATUS_KEYS:
-        if key in row:
-            value = row.get(key)
-            break
-    else:
-        return None
-    if value is None:
-        return None
-    return str(value).strip().lower()
+        if key not in row:
+            continue
+        value = row.get(key)
+        if value is None:
+            continue
+        if isinstance(value, (bytes, bytearray)):
+            text = bytes(value).decode("utf-8", "replace")
+        else:
+            try:
+                text = str(value)
+            except Exception:  # noqa: BLE001 - unprintable status: try next key
+                continue
+        text = text.strip().lower()
+        if text:
+            return text
+    return None
 
 
 def _is_landed(row):
@@ -128,14 +181,8 @@ def _ids_from(value):
     """Extract ids from a wait list whose entries may be rows or bare ids."""
     if value is None:
         return []
-    if isinstance(value, dict):
-        value = [value]
-    elif isinstance(value, (str, bytes)):
-        value = [value]
-    elif not isinstance(value, (list, tuple, set, frozenset)):
-        value = [value]
     ids = []
-    for item in value:
+    for item in _items(value):
         rid = _row_id(item)
         if rid is not None:
             ids.append(rid)
@@ -170,7 +217,7 @@ def _id_set(values):
     for value in values:
         try:
             out.add(value)
-        except TypeError:
+        except Exception:  # noqa: BLE001 - unhashable id: skip it
             continue
     return out
 
@@ -181,7 +228,7 @@ def _number(value):
         return 0.0
     try:
         number = float(value)
-    except (TypeError, ValueError, OverflowError):
+    except Exception:  # noqa: BLE001 - any unconvertible value counts as zero
         return 0.0
     return number if math.isfinite(number) else 0.0
 
@@ -195,7 +242,7 @@ def _idle_minutes(report):
     for agent, value in raw.items():
         try:
             hash(agent)
-        except TypeError:
+        except Exception:  # noqa: BLE001 - unhashable agent name: skip it
             continue
         out[agent] = _number(value)
     return out
@@ -206,15 +253,19 @@ def _idle_delta(before, after):
 
     An agent missing from one report counts as zero minutes there.
     Agents whose idle time did not move are omitted so that equal
-    reports produce an empty delta.
+    reports produce an empty delta. A change too large for a finite
+    float (e.g. 1e308 minus -1e308) is clamped to the largest finite
+    float, keeping its sign, so deltas stay finite like their inputs.
     """
     before_idle = _idle_minutes(before)
     after_idle = _idle_minutes(after)
     delta = {}
     for agent in _sorted(list(set(before_idle) | set(after_idle))):
         change = after_idle.get(agent, 0.0) - before_idle.get(agent, 0.0)
-        if change == 0:
+        if change == 0 or math.isnan(change):
             continue
+        if not math.isfinite(change):
+            change = math.copysign(sys.float_info.max, change)
         delta[agent] = int(change) if float(change).is_integer() else change
     return delta
 
@@ -265,11 +316,23 @@ def _format_delta(value):
         return str(value)
     try:
         number = float(value)
-    except (TypeError, ValueError, OverflowError):
-        return str(value)
+    except Exception:  # noqa: BLE001 - unconvertible values print as themselves
+        return _safe_str(value)
     if not math.isfinite(number):
-        return str(value)
+        return _safe_str(value)
     return "%+g" % number
+
+
+def _display(value):
+    """Return one-line display text for an id or agent in rendered output.
+
+    Control characters (newlines, CR, tab, NUL, DEL, ...) become spaces so
+    a messy id can never split the one-bullet-per-group markdown lines or
+    forge extra bullets; everything else, including unicode and Windows
+    path backslashes, is preserved verbatim.
+    """
+    text = _safe_str(value)
+    return "".join(ch if ch >= " " and ch != "\x7f" else " " for ch in text)
 
 
 def render(diff):
@@ -293,12 +356,13 @@ def render(diff):
     for label, key in groups:
         ids = _sorted_unique(_ids_from(diff.get(key)))
         if ids:
-            lines.append("- %s: %s" % (label, ", ".join(str(rid) for rid in ids)))
+            shown = ", ".join(_display(rid) for rid in ids)
+            lines.append("- %s: %s" % (label, shown))
 
     idle = diff.get("idle_delta")
     if isinstance(idle, dict) and idle:
         parts = [
-            "%s %s minutes" % (agent, _format_delta(idle[agent]))
+            "%s %s minutes" % (_display(agent), _format_delta(idle[agent]))
             for agent in _sorted(list(idle))
         ]
         if parts:
