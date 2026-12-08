@@ -15,6 +15,37 @@ except ImportError:  # pragma: no cover
     import brief_lint
 
 
+def _text(value):
+    """Render ``value`` as text without ever raising on messy input.
+
+    Bytes (a file read in binary mode, a Windows editor's output) are
+    decoded as UTF-8 with replacement, a leading BOM is dropped, ``None``
+    is empty, and anything else goes through ``str`` -- except an object
+    whose ``__str__`` raises, which is treated as empty rather than
+    crashing a lead agent that fed the module a user's repository.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return bytes(value).decode("utf-8", errors="replace").lstrip("\ufeff")
+    if isinstance(value, str):
+        return value.lstrip("\ufeff")
+    try:
+        return str(value).lstrip("\ufeff")
+    except Exception:
+        return ""
+
+
+def _single_line(value):
+    """Render ``value`` on one line, joining wrapped lines with a space.
+
+    The title, CHECK and IF TIME slots, and each list item, occupy exactly
+    one line in the brief format; a newline in them would be read back as
+    a new part (or lost), so line breaks are folded instead.
+    """
+    return " ".join(part.strip() for part in _text(value).splitlines() if part.strip())
+
+
 def _is_empty(value):
     """True when ``value`` carries no content."""
     if value is None:
@@ -22,19 +53,26 @@ def _is_empty(value):
     if isinstance(value, (list, tuple)):
         if not value:
             return True
-        return all(str(item).strip() == "" for item in value)
-    return str(value).strip() == ""
+        return all(_text(item).strip() == "" for item in value)
+    return _text(value).strip() == ""
 
 
 def _render_list(value):
-    """Render a list as one '- ' line per item; an empty list becomes 'none'."""
+    """Render a list as one '- ' line per item; an empty list becomes 'none'.
+
+    Items that carry no content (``None``, ``""``, whitespace, empty
+    bytes) are skipped rather than rendered as ``- None`` / ``- `` lines
+    that parsing cannot read back.
+    """
     if value is None:
         return "none"
     if isinstance(value, (list, tuple)):
-        if not value:
+        items = [_single_line(item) for item in value]
+        items = [item for item in items if item]
+        if not items:
             return "none"
-        return "\n".join("- " + str(item).strip() for item in value)
-    text = str(value).strip()
+        return "\n".join("- " + item for item in items)
+    text = _text(value).strip()
     return text if text else "none"
 
 
@@ -44,7 +82,7 @@ def _section(label, value):
         value = ""
     if isinstance(value, (list, tuple)):
         return "{}:\n{}".format(label, _render_list(value))
-    text = str(value).strip()
+    text = _text(value).strip()
     if text == "":
         text = "none"
     return "{}: {}".format(label, text)
@@ -55,8 +93,14 @@ def _scalar_text(value):
     if value is None:
         return ""
     if isinstance(value, (list, tuple)):
-        return ", ".join(str(item).strip() for item in value if str(item).strip())
-    return str(value).strip()
+        parts = [_text(item).strip() for item in value]
+        return ", ".join(part for part in parts if part)
+    return _text(value).strip()
+
+
+def _one_line(value):
+    """Render ``value`` (scalar or list) as one line for a single-line slot."""
+    return _single_line(_scalar_text(value))
 
 
 def build(title, intent, open_rows, done, files, check, if_time=None):
@@ -78,8 +122,9 @@ def build(title, intent, open_rows, done, files, check, if_time=None):
         raise ValueError("missing part: CHECK (check)")
 
     lines = []
-    if str(title or "").strip():
-        lines.append("# " + str(title).strip())
+    title_text = _one_line(title)
+    if title_text:
+        lines.append("# " + title_text)
         lines.append("")
 
     lines.append(_section("INTENT", intent))
@@ -87,9 +132,10 @@ def build(title, intent, open_rows, done, files, check, if_time=None):
     lines.append(_section("DONE WHEN", done))
 
     files_section = _section("FILES", files)
-    files_section = files_section + "\nCHECK: " + str(check).strip()
-    if if_time is not None and str(if_time).strip():
-        files_section = files_section + "\nIF TIME: " + _scalar_text(if_time)
+    files_section = files_section + "\nCHECK: " + _one_line(check)
+    if_time_text = _one_line(if_time)
+    if if_time_text:
+        files_section = files_section + "\nIF TIME: " + if_time_text
     lines.append(files_section)
 
     return "\n".join(lines) + "\n"
@@ -99,8 +145,10 @@ def _split_parts(text):
     """Split a brief into its parts using brief_lint's matching rules."""
     content = {part: [] for part in brief_lint.PARTS}
     current = None
-    for line in (text or "").splitlines():
-        part, rest = brief_lint._match_part(line)
+    for line in _text(text).splitlines():
+        # A BOM before a label (not only at the very start of the text)
+        # must not stop the label being recognised.
+        part, rest = brief_lint._match_part(line.strip().lstrip("\ufeff"))
         if part is not None:
             current = part
             if part == "OPEN" and rest:
@@ -114,35 +162,64 @@ def _split_parts(text):
     return content
 
 
+def _bullet_text(line):
+    """Text after a '- '/'* ' marker (a bare marker counts), else ``None``.
+
+    Handwritten briefs use ``* `` bullets (brief_lint counts them as
+    checkable items) and sometimes an empty ``-`` bullet; both must parse
+    as items instead of collapsing the whole body into one string.
+    """
+    stripped = _text(line).strip()
+    if stripped in ("-", "*"):
+        return ""
+    if stripped.startswith("- ") or stripped.startswith("* "):
+        return stripped[2:].strip()
+    return None
+
+
+def _bullets(lines):
+    """Item texts when every line is a bullet, else ``None``."""
+    if not lines:
+        return None
+    items = [_bullet_text(ln) for ln in lines]
+    if all(item is not None for item in items):
+        return items
+    return None
+
+
 def _list_if_markers(body):
     """Return a list when ``body`` contains '- ' item lines, else a string.
 
     A body of exactly 'none' becomes an empty list, matching build's rendering
     of an empty list.
     """
+    body = _text(body)
     stripped = body.strip()
     if stripped == "none":
         return []
     lines = [ln.strip() for ln in body.splitlines() if ln.strip() != ""]
-    if lines and all(ln.startswith("- ") for ln in lines):
-        return [ln[2:].strip() for ln in lines]
+    items = _bullets(lines)
+    if items is not None:
+        return items
     return stripped
 
 
 def _list_always(body):
     """Return ``body`` as a list of items (one per '- ' line, or one item)."""
+    body = _text(body)
     stripped = body.strip()
     if stripped == "none" or stripped == "":
         return []
     lines = [ln.strip() for ln in body.splitlines() if ln.strip() != ""]
-    if lines and all(ln.startswith("- ") for ln in lines):
-        return [ln[2:].strip() for ln in lines]
+    items = _bullets(lines)
+    if items is not None:
+        return items
     return [stripped]
 
 
 def _looks_like_file_line(line):
     """True when ``line`` looks like a FILES entry or a known sub-key."""
-    stripped = line.strip()
+    stripped = _text(line).strip()
     if not stripped:
         return True
     upper = stripped.upper()
@@ -157,7 +234,7 @@ def _looks_like_file_line(line):
 
 def _drop_trailing_note(body):
     """Drop a trailing free-form note from a FILES body."""
-    lines = body.splitlines()
+    lines = _text(body).splitlines()
     while lines and not lines[-1].strip():
         lines.pop()
     last_blank = None
@@ -179,11 +256,11 @@ def parse(text):
     Returns a dict with keys ``title``, ``intent``, ``open_rows``, ``done``,
     ``files``, ``check`` and ``if_time``.  ``done`` is always a list.
     """
-    text = "" if text is None else text
+    text = _text(text)
 
     title = ""
     for line in text.splitlines():
-        stripped = line.strip()
+        stripped = line.strip().lstrip("\ufeff")
         if stripped:
             if stripped.startswith("#"):
                 title = stripped.lstrip("#").strip()
@@ -234,8 +311,9 @@ def parse(text):
     done = _list_always(done_body)
 
     files_lines = [ln.strip() for ln in files_body.splitlines() if ln.strip()]
-    if files_lines and all(ln.startswith("- ") for ln in files_lines):
-        files_value = [ln[2:].strip() for ln in files_lines]
+    files_items = _bullets(files_lines)
+    if files_items is not None:
+        files_value = files_items
     else:
         files_value = files_body
 
