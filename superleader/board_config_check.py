@@ -21,10 +21,34 @@ __all__ = ["problems"]
 
 
 def _text(value):
-    """Return ``value`` as stripped text, or ``""`` for ``None``."""
+    """Return ``value`` as stripped text, or ``""`` for ``None``.
+
+    Bytes (as from ``os.environb`` or a hand-built settings object) are
+    decoded with the filesystem encoding instead of keeping their ``b''``
+    repr, and a value whose ``__str__`` raises counts as empty: messy
+    input must name a missing setting, never crash the check.
+    """
     if value is None:
         return ""
-    return str(value).strip()
+    if isinstance(value, (bytes, bytearray)):
+        value = os.fsdecode(bytes(value))
+    try:
+        return str(value).strip()
+    except Exception:  # noqa: BLE001 - un-stringifiable counts as missing
+        return ""
+
+
+def _get(settings, attr):
+    """Return ``settings`` attribute ``attr``, or ``None`` if unavailable.
+
+    ``getattr`` with a default only suppresses ``AttributeError``; a
+    property or ``__getattr__`` raising anything else counts as the
+    attribute being missing rather than crashing the check.
+    """
+    try:
+        return getattr(settings, attr, None)
+    except Exception:  # noqa: BLE001 - broken settings count as missing
+        return None
 
 
 def _first(settings, attrs):
@@ -35,7 +59,7 @@ def _first(settings, attrs):
     spelling the config loader and board factory accept.
     """
     for attr in attrs:
-        text = _text(getattr(settings, attr, None))
+        text = _text(_get(settings, attr))
         if text:
             return text
     return ""
@@ -43,7 +67,7 @@ def _first(settings, attrs):
 
 def _backend_name(settings):
     """Return the settings backend name normalised the way the factory does."""
-    raw = getattr(settings, "backend", None)
+    raw = _get(settings, "backend")
     if raw is None:
         raw = _first(settings, ("board_backend", "boardBackend", "backend_name"))
     return _text(raw).lower()
@@ -67,7 +91,7 @@ def _owner_repo(settings):
         repo = right.strip()
     if owner and repo:
         return owner, repo
-    url = _text(getattr(settings, "board_url", None))
+    url = _text(_get(settings, "board_url"))
     if url:
         pieces = []
         if "github.com" in url:
@@ -90,7 +114,7 @@ def _sqlite_path(settings):
     if path:
         return path
     # Mirror the board factory, which also accepts a non-URL board_url path.
-    url = _text(getattr(settings, "board_url", None))
+    url = _text(_get(settings, "board_url"))
     if url and not url.lower().startswith("http"):
         return url
     return ""
@@ -105,8 +129,16 @@ def _sqlite_problem(path_text):
     """
     if not path_text or path_text == ":memory:":
         return None
-    path = Path(path_text).expanduser()
+    if "\x00" in path_text:
+        # No file can be opened under a name holding a NUL byte, and
+        # pathlib reports such a path as simply missing, so name it here.
+        return (
+            "sqlite backend: db_path %r holds a NUL byte and cannot be "
+            "a file path; set db_path to the sqlite database file path"
+            % path_text
+        )
     try:
+        path = Path(path_text).expanduser()
         if path.is_dir():
             return (
                 "sqlite backend: db_path %r is a directory, not a file; "
@@ -124,7 +156,7 @@ def _sqlite_problem(path_text):
                     "(%s), which is not a directory; set db_path to a path "
                     "whose parent folders can be created" % (path_text, ancestor)
                 )
-    except OSError:
+    except (OSError, RuntimeError, ValueError):
         # An un-stat-able path is left for the backend to report; the
         # offline check only names problems it can prove locally.
         return None
@@ -137,7 +169,7 @@ def _token_problem(settings, environ):
     Only the name of the environment variable (``token_env``) is reported,
     never its value, so a problem string can never leak a token.
     """
-    token_env = _text(getattr(settings, "token_env", None))
+    token_env = _text(_get(settings, "token_env"))
     if not token_env:
         return (
             "github backend: token_env is missing or empty; set token_env "
@@ -145,10 +177,10 @@ def _token_problem(settings, environ):
         )
     try:
         value = environ.get(token_env)
-    except AttributeError:
+    except Exception:  # noqa: BLE001 - fall back to item access below
         try:
             value = environ[token_env]
-        except (KeyError, TypeError):
+        except Exception:  # noqa: BLE001 - unreadable environ counts as missing
             value = None
     if not _text(value):
         return (
@@ -174,12 +206,12 @@ def problems(settings, environ=None):
 
     if backend in _HOSTED_ALIASES:
         found = []
-        if not _text(getattr(settings, "board_url", None)):
+        if not _text(_get(settings, "board_url")):
             found.append(
                 "hosted backend: board_url is missing or empty; "
                 "set board_url (or SUPERLEADER_BOARD_URL)"
             )
-        if not _text(getattr(settings, "agent", None)):
+        if not _text(_get(settings, "agent")):
             found.append(
                 "hosted backend: agent is missing or empty; "
                 "set agent (or SUPERLEADER_AGENT)"
