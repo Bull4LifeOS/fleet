@@ -25,32 +25,80 @@ _FINAL_LINE = (
 
 
 def _text(value):
-    """Return ``value`` as stripped text, because row fields may be non-strings."""
+    """Return ``value`` as stripped text, because row fields may be non-strings.
+
+    Unusable values become ``""`` (missing) instead of raising: callables,
+    which are methods or functions rather than text, and values whose
+    conversion fails -- ``str()`` raising or returning a non-string, a huge
+    int over the int-to-string digit limit, or a broken ``decode``/``strip``
+    on a bytes or str subclass. One bad field must not crash the whole
+    prompt; ``BaseException`` subclasses such as ``KeyboardInterrupt`` are
+    not caught and still propagate.
+    """
     if value is None:
         return ""
-    if isinstance(value, (bytes, bytearray)):
-        return value.decode("utf-8", "replace").strip()
-    if isinstance(value, str):
-        return value.strip()
-    return str(value).strip()
+    try:
+        if callable(value):
+            return ""
+        if isinstance(value, (bytes, bytearray)):
+            return value.decode("utf-8", "replace").strip()
+        if isinstance(value, str):
+            return value.strip()
+        return str(value).strip()
+    except Exception:
+        return ""
 
 
 def _field(row, name):
-    """Read field ``name`` from a mapping row or an attribute row without mutating it."""
-    if row is None:
+    """Read field ``name`` from a mapping row or an attribute row without mutating it.
+
+    A field whose access raises -- a property, ``__getattr__``, or a mapping
+    ``get`` backed by failing I/O, say -- reads as missing, so the caller
+    can fall back to another field instead of crashing. String and bytes
+    rows have no fields (``getattr("x", "title")`` would find the
+    ``str.title`` method), and callable attribute values are methods, not
+    fields, so both read as missing too.
+    """
+    if row is None or isinstance(row, (str, bytes, bytearray)):
         return None
     if isinstance(row, Mapping):
-        return row.get(name)
-    value = getattr(row, name, None)
-    if value is not None:
-        return value
-    getter = getattr(row, "get", None)
-    if callable(getter):
         try:
-            return getter(name, None)
+            return row.get(name)
         except TypeError:
-            return value
-    return value
+            try:
+                return row.get(name, None)
+            except Exception:
+                return None
+        except Exception:
+            return None
+
+    try:
+        value = getattr(row, name, None)
+    except Exception:
+        value = None
+    if value is not None and not callable(value):
+        return value
+
+    try:
+        getter = getattr(row, "get", None)
+    except Exception:
+        return None
+    if not callable(getter):
+        return None
+    try:
+        found = getter(name, None)
+    except TypeError:
+        # A one-argument ``get(key)``: retry with one argument instead of
+        # discarding the data it holds.
+        try:
+            found = getter(name)
+        except Exception:
+            return None
+    except Exception:
+        return None
+    if found is not None and not callable(found):
+        return found
+    return None
 
 
 def build_prompt(row, brief=None):
@@ -63,7 +111,10 @@ def build_prompt(row, brief=None):
     then ``brief`` verbatim (when given), and finally one instruction line
     telling the agent to print exactly one final RESULT line. Raises
     ``ValueError`` when the row yields no id, title, body or prompt-alias
-    text. The input row is never mutated.
+    text. The input row is never mutated. Field values that cannot be read
+    or converted to text count as missing, and an unusable ``brief`` is
+    skipped, so bad input raises ``ValueError`` (or builds from the usable
+    fields) instead of propagating whatever the bad value raised.
     """
     row_id = _text(_field(row, "id"))
     title = _text(_field(row, "title"))
@@ -88,11 +139,20 @@ def build_prompt(row, brief=None):
         parts.append(body)
 
     if brief is not None:
-        brief_text = brief if isinstance(brief, str) else _text(brief)
-        if isinstance(brief, (bytes, bytearray)):
-            brief_text = brief.decode("utf-8", "replace")
-        if brief_text.strip():
-            parts.append(brief_text)
+        # Keep a str/bytes brief verbatim, other values via _text. A brief
+        # whose decode/strip/str raises is skipped, not fatal: the row on
+        # its own already yields a usable prompt.
+        try:
+            if isinstance(brief, str):
+                brief_text = brief
+            elif isinstance(brief, (bytes, bytearray)):
+                brief_text = brief.decode("utf-8", "replace")
+            else:
+                brief_text = _text(brief)
+            if brief_text.strip():
+                parts.append(brief_text)
+        except Exception:
+            pass
 
     parts.append(_FINAL_LINE)
     return "\n\n".join(parts)
