@@ -49,9 +49,14 @@ def _model_id(model):
     if not isinstance(model, dict):
         return None
     for key in _ID_KEYS:
-        value = model.get(key)
-        if value is not None and value != "":
-            return str(value)
+        try:
+            value = model.get(key)
+            if value is not None and value != "":
+                return str(value)
+        except Exception:
+            # A hostile id value (raising __eq__/__str__) is skipped,
+            # not allowed to crash the whole pipeline.
+            continue
     return None
 
 
@@ -60,14 +65,28 @@ def _is_numeric(value):
     if isinstance(value, bool):
         return False
     if isinstance(value, (int, float)):
+        try:
+            float(value)
+        except (OverflowError, TypeError, ValueError):
+            # e.g. 10**400: a number in name, but float() downstream
+            # would raise OverflowError, so it is not usable here.
+            return False
         return True
     if isinstance(value, str):
         try:
             float(value)
-        except ValueError:
+        except (OverflowError, TypeError, ValueError):
             return False
         return True
     return False
+
+
+def _safe_str(value):
+    """Return str(*value*), or None when that conversion itself fails."""
+    try:
+        return str(value)
+    except Exception:
+        return None
 
 
 def _scores_mapping(model):
@@ -88,9 +107,15 @@ def _has_task_score(candidate, task_kind):
     so presence in the score mapping is the authoritative check; the
     fallback is only used when there is no mapping at all.
     """
+    if not isinstance(candidate, dict):
+        return False
     mapping = _scores_mapping(candidate)
     if mapping is not None:
-        return task_kind in mapping and _is_numeric(mapping.get(task_kind))
+        try:
+            return task_kind in mapping and _is_numeric(mapping.get(task_kind))
+        except Exception:
+            # e.g. an unhashable task_kind; no usable score, not a crash.
+            return False
     return candidate.get("raw_score") is not None
 
 
@@ -98,11 +123,45 @@ def _dedupe(ids):
     """De-duplicate ids preserving order, dropping None entries."""
     seen = set()
     out = []
-    for value in ids:
-        if value is not None and value not in seen:
+    for value in ids or []:
+        if value is None:
+            continue
+        try:
+            if value in seen:
+                continue
             seen.add(value)
-            out.append(value)
+        except TypeError:
+            # Unhashable values cannot go in the set; fall back to a
+            # linear scan of what has been kept so far.
+            try:
+                if value in out:
+                    continue
+            except Exception:
+                pass
+        except Exception:
+            continue
+        out.append(value)
     return out
+
+
+def _sanitised_board(board):
+    """Copy *board* without scores ``float()`` cannot handle.
+
+    The matcher converts scores with ``float()``; a huge int such as
+    ``10**400`` would raise OverflowError there and lose every other
+    assignment. Dropping just that score leaves its task unassigned.
+    """
+    cleaned = {}
+    for model_id, scores in board.items():
+        if isinstance(scores, dict):
+            cleaned[model_id] = {
+                task: score
+                for task, score in scores.items()
+                if _is_numeric(score)
+            }
+        else:
+            cleaned[model_id] = scores
+    return cleaned
 
 
 def assign(models_source=None, leaderboard_source=None, *args, **kwargs):
@@ -138,16 +197,54 @@ def assign(models_source=None, leaderboard_source=None, *args, **kwargs):
     if leaderboard_source is None and args:
         leaderboard_source = args[0]
 
-    records = models_dev.read(models_source)
-    board = leaderboard.parse(leaderboard_source)
-    matched = model_match.match(records, board)
+    # Each delegated step is guarded separately: a failing step (a
+    # directory passed as a file, non-UTF-8 bytes, a file-like whose
+    # read() raises, a self-referential board, ...) degrades to "no
+    # data from that step" instead of crashing the whole pipeline.
+    try:
+        records = models_dev.read(models_source)
+    except Exception:
+        records = []
+    if records is None:
+        records = []
+    elif isinstance(records, dict):
+        records = [records]
+    elif isinstance(records, (list, tuple)):
+        records = list(records)
+    else:
+        records = []
+
+    try:
+        board = leaderboard.parse(leaderboard_source)
+    except Exception:
+        board = {}
+    if not isinstance(board, dict):
+        board = {}
+
+    try:
+        matched = model_match.match(records, _sanitised_board(board))
+    except Exception:
+        # Matching failed: keep the models as unmatched so diagnostics
+        # still name them, rather than losing them entirely.
+        matched = []
+        for record in records:
+            if isinstance(record, dict):
+                matched.append(dict(record))
+            elif record is not None:
+                matched.append({"id": record})
+    if isinstance(matched, dict):
+        matched = [matched]
+    elif isinstance(matched, (list, tuple)):
+        matched = list(matched)
+    else:
+        matched = []
 
     matched_models = []
     unmatched_ids = []
     matched_ids = []
     for model in matched:
         model_id = _model_id(model)
-        if model.get("matched"):
+        if isinstance(model, dict) and model.get("matched"):
             matched_models.append(model)
             matched_ids.append(model_id)
         else:
@@ -161,18 +258,39 @@ def assign(models_source=None, leaderboard_source=None, *args, **kwargs):
     if isinstance(board, dict):
         for scores in board.values():
             if isinstance(scores, dict):
-                task_kinds.update(str(task) for task in scores)
+                for task in scores:
+                    text = _safe_str(task)
+                    if text is not None:
+                        task_kinds.add(text)
     for model in matched_models:
         mapping = _scores_mapping(model)
         if mapping is not None:
-            task_kinds.update(str(task) for task in mapping)
+            for task in mapping:
+                text = _safe_str(task)
+                if text is not None:
+                    task_kinds.add(text)
     ordered_kinds = sorted(task_kinds)
 
     assignments = {}
     for task_kind in ordered_kinds:
-        scored = model_score.score_models(matched_models, task_kind)
+        # Scoring/picking are per-task-kind: a failure for one kind
+        # (e.g. a cost float() cannot handle) leaves only that kind
+        # unassigned instead of losing the other assignments.
+        try:
+            scored = model_score.score_models(matched_models, task_kind)
+        except Exception:
+            scored = []
+        if isinstance(scored, dict):
+            scored = [scored]
+        elif isinstance(scored, (list, tuple)):
+            scored = list(scored)
+        else:
+            scored = []
         candidates = [c for c in scored if _has_task_score(c, task_kind)]
-        picked = model_pick.pick(candidates, task_kind) if candidates else None
+        try:
+            picked = model_pick.pick(candidates, task_kind) if candidates else None
+        except Exception:
+            picked = None
         picked_id = _model_id(picked) if isinstance(picked, dict) else None
         assignments[task_kind] = picked_id
 
