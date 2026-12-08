@@ -18,9 +18,14 @@ def _git_env():
 
 def _run_git(cwd, *args):
     try:
-        return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, env=_git_env())
+        result = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, env=_git_env())
     except FileNotFoundError:
         return subprocess.CompletedProcess(["git", *args], 127, "", "git not found")
+    except Exception as exc:  # report, don't raise to the lead agent
+        return subprocess.CompletedProcess(["git", *args], 127, "", str(exc))
+    if result is None:
+        return subprocess.CompletedProcess(["git", *args], 127, "", "git returned no result")
+    return result
 
 _PATH_KEYS = {"path","repo","repository","worktree","cwd","directory","dir","root","location","folder","worktree_path","repo_path","project","base_path","checkout","tree"}
 _BRANCH_KEYS = {"branch","row_branch","landing_branch","branch_name","head","current","into","target_branch","work_branch","row"}
@@ -28,20 +33,96 @@ _MAIN_KEYS = {"main","main_branch","base","upstream","from_branch","main_ref","b
 
 def _attr(obj, names):
     for name in names:
-        if hasattr(obj, name):
-            try:
-                val = getattr(obj, name)
-            except Exception:
-                continue
-            if val is not None:
-                return val
+        try:
+            val = getattr(obj, name, None)
+        except Exception:
+            continue
+        if val is not None:
+            return val
     return None
 
 def _dict_get(d, names):
     for name in names:
-        if isinstance(d, dict) and name in d and d.get(name) is not None:
-            return d.get(name)
+        try:
+            if isinstance(d, dict) and name in d and d.get(name) is not None:
+                return d.get(name)
+        except Exception:
+            continue
     return None
+
+def _text(value):
+    """Coerce subprocess/result text to str so bad types cannot crash a merge."""
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    if isinstance(value, str):
+        return value
+    try:
+        return str(value)
+    except Exception:
+        return ""
+
+def _normalize_conflicts(conflicts):
+    """Return conflicts as a list; a single value counts as one file."""
+    if conflicts is None:
+        return []
+    if isinstance(conflicts, bytes):
+        return [conflicts.decode("utf-8", "replace")]
+    if isinstance(conflicts, (str, os.PathLike)):
+        text = str(conflicts)
+        return [text] if text else []
+    try:
+        return list(conflicts)
+    except TypeError:
+        return [conflicts]
+
+def _clean_ref(value):
+    """Normalize a branch/main ref: bytes and numbers become text, blank becomes None."""
+    if value is None:
+        return None
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", "replace")
+    elif isinstance(value, os.PathLike):
+        value = str(value)
+    elif isinstance(value, (int, float)):
+        value = str(value)
+    elif not isinstance(value, str):
+        return value
+    value = value.strip()
+    return value or None
+
+def _clean_path(value):
+    """Normalize a repo path: bytes become text, blank or exotic types become '.'."""
+    if value is None:
+        return "."
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", "replace")
+    if isinstance(value, str):
+        return value if value.strip() else "."
+    if isinstance(value, os.PathLike):
+        return value
+    return "."
+
+def _looks_like_path(value):
+    """True for strings that, as a path, a branch name cannot plausibly be."""
+    if not isinstance(value, str):
+        return False
+    text = value.strip()
+    if not text:
+        return False
+    if text in (".", ".."):
+        return True
+    if text.startswith(("/", "\\", "./", "../")):
+        return True
+    if "\\" in text:
+        return True
+    if len(text) >= 2 and text[1] == ":" and text[0].isalpha():
+        return True
+    try:
+        return os.path.exists(text)
+    except (OSError, ValueError):
+        return False
 
 def _extract(args, kwargs):
     kwargs = dict(kwargs or {})
@@ -65,12 +146,14 @@ def _extract(args, kwargs):
     for arg in positional:
         if isinstance(arg, Path) and path is None:
             path = arg
+        elif isinstance(arg, bytes) and path is None and _looks_like_path(arg.decode("utf-8", "replace")):
+            path = arg
     for arg in positional:
         if isinstance(arg, str) and path is None:
             try:
                 if os.path.exists(arg): path = arg
             except (TypeError, ValueError): pass
-    strings = [a for a in positional if isinstance(a, str)]
+    strings = [a for a in positional if isinstance(a, str) and a.strip()]
     if isinstance(path, str) and path in strings:
         strings = [s for s in strings if s != path]
     for s in strings:
@@ -78,13 +161,16 @@ def _extract(args, kwargs):
         if low in {"main","master","trunk","origin/main","origin/master","upstream","origin/upstream"}:
             if main is None: main = s
         else:
-            if path is None and os.path.exists(s): path = s
+            if path is None and _looks_like_path(s): path = s
             elif branch is None: branch = s
             elif main is None: main = s
-    non_main = [s for s in strings if s.strip().lower() not in {"main","master","trunk","origin/main","origin/master","upstream","origin/upstream"} and not os.path.exists(s)]
+    used = {v for v in (path, branch, main) if isinstance(v, str)}
+    non_main = [s for s in strings if s not in used and s.strip().lower() not in {"main","master","trunk","origin/main","origin/master","upstream","origin/upstream"} and not os.path.exists(s)]
     if branch is None and len(non_main) >= 1: branch = non_main[0]
     if main is None and len(non_main) >= 2: main = non_main[1]
-    if path is None: path = "."
+    path = _clean_path(path)
+    branch = _clean_ref(branch)
+    main = _clean_ref(main)
     return path, branch, main, kwargs
 
 class _Status(str):
@@ -118,14 +204,14 @@ _STATUS_UPTODATE = _Status("up-to-date", ["already-up-to-date","already up to da
 class MergeResult:
     def __init__(self, status, conflicts=None, stdout="", stderr="", returncode=0, branch=None, main=None, repo=None, message=None):
         self.status = status
-        self.conflicts = list(conflicts or [])
-        self.stdout = stdout if stdout is not None else ""
-        self.stderr = stderr if stderr is not None else ""
+        self.conflicts = _normalize_conflicts(conflicts)
+        self.stdout = _text(stdout)
+        self.stderr = _text(stderr)
         self.returncode = returncode
         self.branch = branch
         self.main = main
         self.repo = repo
-        self.message = message if message is not None else (self.stdout + self.stderr).strip()
+        self.message = _text(message) if message is not None else (self.stdout + self.stderr).strip()
         self.ok = not (str(status) == "conflict")
         self.merged = (str(status) == "merged")
         self.up_to_date = (str(status) == "up-to-date")
@@ -168,14 +254,18 @@ class MergeResult:
         raise KeyError(key)
     def get(self, key, default=None):
         try: return self[key]
-        except (KeyError, IndexError): return default
+        except (KeyError, IndexError, TypeError): return default
     def __contains__(self, key):
         d = self.to_dict()
-        if key in d: return True
-        low = str(key).lower().replace("-","_")
-        if low in d: return True
-        if isinstance(key, str) and low in {"conflict","conflicts","conflicting","files","paths"}: return True
-        return key in self.conflicts
+        try:
+            if key in d: return True
+            low = str(key).lower().replace("-","_")
+            if low in d: return True
+            if isinstance(key, str) and low in {"conflict","conflicts","conflicting","files","paths"}: return True
+        except Exception:
+            pass
+        try: return key in self.conflicts
+        except Exception: return False
     def keys(self): return self.to_dict().keys()
     def values(self): return self.to_dict().values()
     def items(self): return self.to_dict().items()
@@ -245,18 +335,18 @@ def _detect_main(cwd, preferred):
     if preferred is not None: return preferred
     for cand in ("main","master"):
         r = _run_git(cwd, "rev-parse", "--verify", cand)
-        if r.returncode == 0: return cand
+        if getattr(r, "returncode", 1) == 0: return cand
     return "main"
 
 def _conflict_files(cwd):
     files = []
     r = _run_git(cwd, "diff", "--name-only", "--diff-filter=U")
-    for line in (r.stdout or "").splitlines():
+    for line in _text(getattr(r, "stdout", None)).splitlines():
         line = line.strip()
         if line: files.append(line)
     if not files:
         r2 = _run_git(cwd, "status", "--porcelain")
-        for line in (r2.stdout or "").splitlines():
+        for line in _text(getattr(r2, "stdout", None)).splitlines():
             if len(line) >= 4 and line[:2] in {"DD","AU","UD","UA","DU","AA","UU"}:
                 path = line[3:].strip()
                 if " -> " in path: path = path.split(" -> ", 1)[-1].strip()
@@ -264,7 +354,7 @@ def _conflict_files(cwd):
     if not files:
         r3 = _run_git(cwd, "ls-files", "-u")
         seen = set()
-        for line in (r3.stdout or "").splitlines():
+        for line in _text(getattr(r3, "stdout", None)).splitlines():
             parts = line.split("\t", 1)
             if len(parts) == 2:
                 p = parts[1].strip()
@@ -277,16 +367,24 @@ def _conflict_files(cwd):
     return out
 
 def _do_merge(cwd, branch, main):
+    cwd = _clean_path(cwd)
+    branch = _clean_ref(branch)
+    main = _clean_ref(main)
+    def _bad_ref(value):
+        return value is not None and (not isinstance(value, str) or "\x00" in value or value.startswith("-"))
+    if "\x00" in str(cwd) or _bad_ref(branch) or _bad_ref(main):
+        return _make_result(_STATUS_CONFLICT, [], "", "invalid branch, main ref or path", 127, branch, main, cwd)
     stdout_parts = []; stderr_parts = []; rc = 0
     if branch is not None:
         r = _run_git(cwd, "checkout", str(branch))
-        stdout_parts.append(r.stdout or ""); stderr_parts.append(r.stderr or "")
-        if r.returncode != 0:
-            return _make_result(_STATUS_CONFLICT, [], "".join(stdout_parts), "".join(stderr_parts), r.returncode, branch, main, cwd)
+        stdout_parts.append(_text(getattr(r, "stdout", None))); stderr_parts.append(_text(getattr(r, "stderr", None)))
+        rc = getattr(r, "returncode", 127)
+        if rc != 0:
+            return _make_result(_STATUS_CONFLICT, [], "".join(stdout_parts), "".join(stderr_parts), rc, branch, main, cwd)
     main = _detect_main(cwd, main)
     r = _run_git(cwd, "merge", "--no-edit", str(main))
-    stdout_parts.append(r.stdout or ""); stderr_parts.append(r.stderr or "")
-    rc = r.returncode
+    stdout_parts.append(_text(getattr(r, "stdout", None))); stderr_parts.append(_text(getattr(r, "stderr", None)))
+    rc = getattr(r, "returncode", 127)
     stdout = "".join(stdout_parts); stderr = "".join(stderr_parts)
     combined = (stdout + "\n" + stderr).lower()
     if rc == 0:
