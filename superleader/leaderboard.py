@@ -18,6 +18,7 @@ Python data.
 """
 
 import json
+import math
 from pathlib import Path
 
 # Keys that identify a model in a record.
@@ -55,8 +56,50 @@ _SCORE_VALUE_KEYS = (
 
 
 def _is_number(value):
-    """True for a real numeric value (bool is not a number here)."""
+    """True for a real numeric value (bool is not a number here).
+
+    Non-finite floats (inf/nan) still count: they are what the source
+    published, and downstream (``model_pipeline``) relies on the task kind
+    staying present so it can emit an unassigned, JSON-safe slot for it.
+    Dropping such scores here would silently drop the whole task kind.
+    """
     return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _label(value):
+    """Return a record-field label as text, or None when unusable.
+
+    This is for *values* of model/task fields in a record.  Real boards
+    contain nulls, empty strings and occasionally nested objects in those
+    fields; such labels carry no information and are skipped rather than
+    turned into literal strings such as "None" or "['x']", and an explicit
+    null/blank model field must not fall back to an unrelated string such
+    as the task name.  Mapping *keys* are different: see :func:`_key_label`.
+    """
+    if isinstance(value, str):
+        return value if value.strip() else None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float) and math.isfinite(value):
+        return str(value)
+    return None
+
+
+def _key_label(key):
+    """Stringify a mapping key exactly as this parser always has.
+
+    Keys already present in a mapping (model ids, task kinds given as dict
+    keys) keep their historical string form -- ``42`` becomes ``"42"`` and
+    ``None`` becomes ``"None"`` -- because downstream callers (for example
+    ``model_pipeline``) pin that behaviour for the task kinds a board
+    publishes.  Only a key whose ``str()`` itself raises is dropped.
+    """
+    try:
+        return str(key)
+    except Exception:  # noqa: BLE001 - a hostile key must not crash parsing
+        return None
 
 
 def _first_source(args, kwargs):
@@ -77,16 +120,33 @@ def _first_source(args, kwargs):
     return None
 
 
+def _loads_text(text):
+    """Parse JSON *text*; tolerate a UTF-8 BOM and return None on bad input.
+
+    A BOM is common in files saved by Windows editors and would otherwise make
+    valid JSON look corrupt.  Blank or malformed text fails closed so callers
+    never have to catch decode errors.
+    """
+    if not isinstance(text, str):
+        return None
+    text = text.strip().lstrip("\ufeff").strip()
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except (ValueError, TypeError):
+        return None
+
+
 def _read_source(source):
     """Read *source* (path, JSON string, bytes, or loaded data) into Python."""
     if source is None:
         return None
     if isinstance(source, (bytes, bytearray)):
         try:
-            text = bytes(source).decode("utf-8")
+            source = bytes(source).decode("utf-8")
         except Exception:  # noqa: BLE001 - never crash on bad input
             return None
-        source = text
     if isinstance(source, str):
         text = source.strip()
         if not text:
@@ -98,17 +158,11 @@ def _read_source(source):
                 text = path.read_text(encoding="utf-8")
         except (OSError, ValueError, TypeError):
             pass
-        text = text.strip()
-        if not text:
-            return None
-        try:
-            return json.loads(text)
-        except (ValueError, TypeError):
-            return None
+        return _loads_text(text)
     if isinstance(source, Path):
         try:
             if source.exists() and source.is_file():
-                return json.loads(source.read_text(encoding="utf-8"))
+                return _loads_text(source.read_text(encoding="utf-8"))
         except (OSError, ValueError, TypeError):
             return None
         return None
@@ -123,10 +177,7 @@ def _read_source(source):
             if isinstance(content, (bytes, bytearray)):
                 content = bytes(content).decode("utf-8")
             if isinstance(content, str):
-                content = content.strip()
-                if not content:
-                    return None
-                return json.loads(content)
+                return _loads_text(content)
             return content
         except Exception:  # noqa: BLE001
             return None
@@ -137,9 +188,19 @@ def _model_key(obj):
     """Return the model name/id from a record, or None."""
     if not isinstance(obj, dict):
         return None
+    saw_model_key = False
     for key in _MODEL_KEYS:
-        if key in obj and obj[key] is not None:
-            return obj[key]
+        if key in obj:
+            saw_model_key = True
+            if obj[key] is not None:
+                label = _label(obj[key])
+                if label is not None:
+                    return label
+    if saw_model_key:
+        # An explicit model field that is null, blank or composite means the
+        # model is unknown; do not fall back to an unrelated string such as the
+        # task name.
+        return None
     # Fallback: first non-empty string field whose key is not a score container.
     for key, value in obj.items():
         if key in _SCORE_CONTAINER_KEYS:
@@ -154,17 +215,20 @@ def _scores_from_container(value):
     out = {}
     if isinstance(value, dict):
         for key, val in value.items():
+            label = _key_label(key)
+            if label is None:
+                continue
             if _is_number(val):
-                out[str(key)] = val
+                out[label] = val
             elif isinstance(val, dict):
                 # Nested container: recurse one level.
                 nested = _scores_from_container(val)
                 for tk, sc in nested.items():
-                    out.setdefault(str(tk), sc)
+                    out.setdefault(tk, sc)
             elif isinstance(val, list):
                 nested = _scores_from_container(val)
                 for tk, sc in nested.items():
-                    out.setdefault(str(tk), sc)
+                    out.setdefault(tk, sc)
         return out
     if isinstance(value, list):
         for item in value:
@@ -172,20 +236,23 @@ def _scores_from_container(value):
                 task = None
                 for key in _TASK_KEYS:
                     if key in item and item[key] is not None:
-                        task = item[key]
-                        break
+                        task = _label(item[key])
+                        if task is not None:
+                            break
                 score = None
                 for key in _SCORE_VALUE_KEYS:
                     if key in item and _is_number(item[key]):
                         score = item[key]
                         break
                 if task is not None and score is not None:
-                    out[str(task)] = score
+                    out[task] = score
                 else:
                     # Maybe item maps task->score directly.
                     for key, val in item.items():
-                        if _is_number(val) and key not in _MODEL_KEYS:
-                            out.setdefault(str(key), val)
+                        label = _key_label(key)
+                        if (_is_number(val) and key not in _MODEL_KEYS
+                                and label is not None):
+                            out.setdefault(label, val)
             elif _is_number(item):
                 # No task label available; skip unnamed numbers.
                 pass
@@ -219,9 +286,10 @@ def _parse_single_model(obj, result):
     for field, value in obj.items():
         if field in _MODEL_KEYS or field in _SCORE_CONTAINER_KEYS:
             continue
-        if _is_number(value):
-            scores[str(field)] = value
-    merged = result.setdefault(str(key), {})
+        label = _key_label(field)
+        if label is not None and _is_number(value):
+            scores[label] = value
+    merged = result.setdefault(key, {})
     merged.update(scores)
 
 
@@ -242,7 +310,12 @@ def _parse_object(obj, result):
     model_key_present = any(key in obj for key in _MODEL_KEYS)
     if model_key_present and task_key is not None and score_key is not None:
         model = _model_key(obj)
-        result.setdefault(str(model), {})[str(obj[task_key])] = obj[score_key]
+        task = _label(obj[task_key])
+        if model is None or task is None:
+            # Malformed long-format record: skip it instead of inventing
+            # "None"/blank keys from its other fields.
+            return
+        result.setdefault(model, {})[task] = obj[score_key]
         return
     if _is_single_model_dict(obj):
         _parse_single_model(obj, result)
@@ -277,10 +350,16 @@ def _parse_object(obj, result):
     model_key_present = any(key in obj for key in _MODEL_KEYS)
     if model_key_present and task_key is not None and score_key is not None:
         model = _model_key(obj)
-        result.setdefault(str(model), {})[str(obj[task_key])] = obj[score_key]
+        task = _label(obj[task_key])
+        if model is None or task is None:
+            return
+        result.setdefault(model, {})[task] = obj[score_key]
         return
     # Otherwise treat each key/value as model -> scores.
     for key, value in obj.items():
+        model = _key_label(key)
+        if model is None:
+            continue
         if isinstance(value, dict):
             if _is_single_model_dict(value):
                 _parse_single_model(value, result)
@@ -293,16 +372,18 @@ def _parse_object(obj, result):
                 for field, val in value.items():
                     if field in _SCORE_CONTAINER_KEYS:
                         continue
-                    if _is_number(val):
-                        scores[str(field)] = val
-                merged = result.setdefault(str(key), {})
+                    label = _key_label(field)
+                    if label is not None and _is_number(val):
+                        scores[label] = val
+                merged = result.setdefault(model, {})
                 merged.update(scores)
             else:
                 # Could be a flat score dict for this model.
                 scores = {}
                 for field, val in value.items():
-                    if _is_number(val):
-                        scores[str(field)] = val
+                    label = _key_label(field)
+                    if label is not None and _is_number(val):
+                        scores[label] = val
                     elif isinstance(val, (dict, list)):
                         scores.update(_scores_from_container({field: val}) if False else {})
                 # Also unwrap containers nested inside.
@@ -310,7 +391,7 @@ def _parse_object(obj, result):
                     if field in _SCORE_CONTAINER_KEYS and isinstance(val, (dict, list)):
                         scores.update(_scores_from_container(val))
                 if scores:
-                    merged = result.setdefault(str(key), {})
+                    merged = result.setdefault(model, {})
                     merged.update(scores)
                 else:
                     # Recurse in case of deeper wrappers.
@@ -319,7 +400,7 @@ def _parse_object(obj, result):
             # value is a score container or list of models for this model key
             scores = _scores_from_container(value)
             if scores:
-                merged = result.setdefault(str(key), {})
+                merged = result.setdefault(model, {})
                 merged.update(scores)
             else:
                 # Could be a list of model records; recurse with key as? 
@@ -360,7 +441,10 @@ def _parse_list(lst, result):
             other_records.append(item)
     for item, task_key, score_key in long_records:
         model = _model_key(item)
-        result.setdefault(str(model), {})[str(item[task_key])] = item[score_key]
+        task = _label(item[task_key])
+        if model is None or task is None:
+            continue
+        result.setdefault(model, {})[task] = item[score_key]
     for item in other_records:
         _parse_value(item, result)
 
@@ -386,7 +470,13 @@ def parse(source=None, *args, **kwargs):
         src = source
     data = _read_source(src)
     result = {}
-    _parse_value(data, result)
+    try:
+        _parse_value(data, result)
+    except RecursionError:
+        # A self-referential or absurdly deeply nested board recursed until
+        # the stack gave up; fail closed with whatever was parsed so far
+        # instead of crashing the caller on their own repository.
+        pass
     return result
 
 
