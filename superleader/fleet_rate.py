@@ -36,9 +36,22 @@ def _finite_number(value):
         return None
     try:
         number = float(value)
-    except (TypeError, ValueError, OverflowError):
+    except Exception:  # noqa: BLE001 - a broken __float__ is not a number
         return None
     return number if math.isfinite(number) else None
+
+
+def _agent_sort_key(agent):
+    """Return a sortable string for ``agent`` without ever raising.
+
+    Agents are normally names, but per-agent results keep whatever
+    hashable value the log carried; a value whose ``__str__`` raises
+    must not crash a report, so it sorts as an empty name.
+    """
+    try:
+        return str(agent)
+    except Exception:  # noqa: BLE001 - sorting must not crash the report
+        return ""
 
 
 def _load_events(events):
@@ -59,7 +72,7 @@ def _load_events(events):
             return []
     try:
         return list(events)
-    except TypeError:
+    except Exception:  # noqa: BLE001 - a damaged log is an empty log here
         return []
 
 
@@ -68,8 +81,14 @@ def _window_counts(events, now, hours):
 
     Validation is shared by both public functions so they can never
     disagree: a bad ``now`` or a non-positive/bad ``hours`` makes the whole
-    window invalid. Returns ``(counts_by_agent, total)`` where agents with
-    no landed row in the window are absent from the dict.
+    window invalid. Returns ``(counts_by_agent, total, hours)`` where
+    agents with no landed row in the window are absent from the dict, and
+    ``hours`` is the already-validated float window length -- callers
+    must divide by it rather than converting ``hours`` a second time,
+    which a hostile numeric subclass could make inconsistent.
+    Damaged events and agents (accessors, hashing, or equality raising)
+    are skipped rather than crashing the report; a landed row whose
+    agent cannot be used still counts toward ``total``.
     """
     now_f = _finite_number(now)
     hours_f = _finite_number(hours)
@@ -80,21 +99,26 @@ def _window_counts(events, now, hours):
     counts = {}
     total = 0
     for event in _load_events(events):
-        if not isinstance(event, dict) or event.get("kind") != "row_done":
-            continue
-        t = _finite_number(event.get("t"))
-        if t is None or t < start or t > now_f:
+        try:
+            if not isinstance(event, dict) or event.get("kind") != "row_done":
+                continue
+            t = _finite_number(event.get("t"))
+            if t is None or t < start or t > now_f:
+                continue
+        except Exception:  # noqa: BLE001 - a damaged event is skipped
             continue
         total += 1
-        agent = event.get("agent")
+        try:
+            agent = event.get("agent")
+        except Exception:  # noqa: BLE001 - counts in total, no agent entry
+            continue
         if agent is None:
             continue
         try:
-            hash(agent)
-        except TypeError:
+            counts[agent] = counts.get(agent, 0) + 1
+        except Exception:  # noqa: BLE001 - unhashable/evil agent: total only
             continue
-        counts[agent] = counts.get(agent, 0) + 1
-    return counts, total
+    return counts, total, hours_f
 
 
 def landed_per_hour(events, now, hours=2):
@@ -110,9 +134,8 @@ def landed_per_hour(events, now, hours=2):
     result = _window_counts(events, now, hours)
     if result is None:
         return 0.0
-    _, total = result
-    # ``hours`` already validated as a finite positive number above.
-    return total / float(hours)
+    _, total, hours_f = result
+    return total / hours_f
 
 
 def per_agent(events, now, hours=2):
@@ -127,9 +150,8 @@ def per_agent(events, now, hours=2):
     result = _window_counts(events, now, hours)
     if result is None:
         return {}
-    counts, _ = result
-    hours_f = float(hours)
+    counts, _, hours_f = result
     return {
         agent: counts[agent] / hours_f
-        for agent in sorted(counts, key=lambda a: str(a))
+        for agent in sorted(counts, key=_agent_sort_key)
     }
