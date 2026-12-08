@@ -27,7 +27,7 @@ _LABEL = (
 )
 _LABELED_RE = re.compile(
     r"(?P<label>\b" + _LABEL + r")"
-    r"(?P<sep>\s*[\"']?\s*(?:=>|:=|[:=])\s*[\"']?)"
+    r"(?P<sep>\s*[\"']?\s*(?:=>|:=|==|[:=])\s*[\"']?)"
     # Already-redacted values (with or without a Bearer/Basic scheme)
     # must not match again, so redaction is idempotent.
     r"(?!(?:Bearer|Basic)\s+[\"']?\[redacted\]|[\"']?\[redacted\])"
@@ -130,7 +130,7 @@ def _replace_auth_scheme(match):
     )
 
 
-def redact_text(text):
+def redact_text(text=None):
     """Return ``text`` with labelled secrets replaced by ``[redacted]``.
 
     ``None`` becomes an empty string and any other non-string input is
@@ -144,7 +144,12 @@ def redact_text(text):
     if text is None:
         return ""
     if not isinstance(text, str):
-        text = str(text)
+        try:
+            text = str(text)
+        except Exception:
+            # Unstringifiable input cannot be scrubbed, so fail closed
+            # with no text rather than raise or leak it.
+            return ""
     text = _URL_RE.sub(_replace_url, text)
     text = _LABELED_RE.sub(_replace_labeled, text)
     text = _AUTH_SCHEME_RE.sub(_replace_auth_scheme, text)
@@ -153,7 +158,7 @@ def redact_text(text):
     return text
 
 
-def redact_payload(payload):
+def redact_payload(payload=None):
     """Return a new dict with every top-level string value redacted.
 
     Non-string values are left unchanged and the input dict is not
@@ -167,7 +172,11 @@ def redact_payload(payload):
             payload = dict(payload)
         except Exception:
             return {}
-    return {
-        key: (redact_text(value) if isinstance(value, str) else value)
-        for key, value in payload.items()
-    }
+    try:
+        return {
+            key: (redact_text(value) if isinstance(value, str) else value)
+            for key, value in payload.items()
+        }
+    except Exception:
+        # An unreadable mapping cannot be scrubbed, so fail closed.
+        return {}
