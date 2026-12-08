@@ -17,6 +17,79 @@ class ConfigError(Exception):
     """Raised when kit settings cannot be loaded or a required value is missing."""
 
 
+_MISSING = object()
+
+
+def _check_file_path(path):
+    """Return ``path`` if it can name a file, else raise :class:`ConfigError`.
+
+    ``open`` would treat an int (or bool) as a file descriptor, which must
+    never happen for a settings path supplied by a user.
+    """
+    if isinstance(path, (str, bytes, os.PathLike)):
+        return path
+    raise ConfigError(
+        "config file path must be a string or path-like object, got %s"
+        % type(path).__name__
+    )
+
+
+def _env_get(environ, key):
+    """Return ``environ[key]``, or ``_MISSING`` when it cannot be read.
+
+    A wrong-typed or failing environ is treated as empty rather than
+    crashing the caller with AttributeError/TypeError, so the caller can
+    report the real missing setting.
+    """
+    try:
+        get = getattr(environ, "get", None)
+    except Exception:  # noqa: BLE001 - a hostile/broken mapping counts as empty
+        get = None
+    if callable(get):
+        try:
+            return get(key, _MISSING)
+        except TypeError:
+            try:
+                return get(key)
+            except Exception:  # noqa: BLE001
+                return _MISSING
+        except Exception:  # noqa: BLE001
+            return _MISSING
+    try:
+        return environ[key]
+    except Exception:  # noqa: BLE001
+        return _MISSING
+
+
+def _text_value(value, setting):
+    """Return ``value`` if it is None or a string, else raise ConfigError.
+
+    Wrong-typed settings (numbers, lists, booleans from sloppy JSON or a
+    fake environ) are rejected by name instead of being stored and then
+    crashing a downstream board builder.
+    """
+    if value is None or isinstance(value, str):
+        return value
+    raise ConfigError(
+        "setting '%s' must be a string, got %s" % (setting, type(value).__name__)
+    )
+
+
+def _path_value(value, setting):
+    """Return an optional path setting as text, else raise ConfigError.
+
+    Path settings keep their exact spelling (Windows paths included);
+    path-like objects are normalised to text for the Settings fields.
+    """
+    if value is None or isinstance(value, str):
+        return value
+    if isinstance(value, (bytes, os.PathLike)):
+        return os.fsdecode(value)
+    raise ConfigError(
+        "setting '%s' must be a string path, got %s" % (setting, type(value).__name__)
+    )
+
+
 @dataclass
 class Settings:
     """Kit settings.
@@ -42,12 +115,20 @@ class Settings:
 
 
 def _read_file(path):
+    _check_file_path(path)
     try:
-        with open(path, "r", encoding="utf-8", newline=None) as handle:
+        # utf-8-sig reads plain UTF-8 unchanged and also tolerates the BOM
+        # that Windows editors commonly prepend.
+        with open(path, "r", encoding="utf-8-sig", newline=None) as handle:
             raw = handle.read()
     except FileNotFoundError:
         raise ConfigError("config file not found: %s" % path)
+    except UnicodeDecodeError as exc:
+        raise ConfigError("config file %s is not valid UTF-8: %s" % (path, exc))
     except OSError as exc:
+        raise ConfigError("cannot read config file %s: %s" % (path, exc))
+    except (TypeError, ValueError) as exc:
+        # e.g. an embedded null byte in the path.
         raise ConfigError("cannot read config file %s: %s" % (path, exc))
     try:
         parsed = json.loads(raw)
@@ -55,6 +136,8 @@ def _read_file(path):
         raise ConfigError(
             "invalid JSON in %s: %s (line %d)" % (path, exc.msg, exc.lineno)
         )
+    except RecursionError:
+        raise ConfigError("invalid JSON in %s: nesting is too deep" % path)
     except ValueError as exc:
         raise ConfigError("invalid JSON in %s: %s" % (path, exc))
     if parsed is None:
@@ -86,7 +169,10 @@ def load(environ=None, path=None):
 
     file_path = path
     if file_path is None:
-        file_path = environ.get("SUPERLEADER_CONFIG")
+        config_value = _env_get(environ, "SUPERLEADER_CONFIG")
+        file_path = None if config_value is _MISSING else config_value
+    if file_path is not None:
+        _check_file_path(file_path)
 
     data: Dict[str, Any] = {}
     if file_path:
@@ -102,27 +188,64 @@ def load(environ=None, path=None):
     repo = _pick(data, "repo", "repository", "github_repo", "githubRepo", "github", "slug")
     owner = _pick(data, "owner", "github_owner", "githubOwner")
 
-    # Environment overrides.
-    if "SUPERLEADER_BOARD_URL" in environ:
-        board_url = environ.get("SUPERLEADER_BOARD_URL")
-    if "SUPERLEADER_AGENT" in environ:
-        agent = environ.get("SUPERLEADER_AGENT")
-    if "SUPERLEADER_TOKEN_ENV" in environ:
-        token_env = environ.get("SUPERLEADER_TOKEN_ENV")
-    if "SUPERLEADER_EVENTS" in environ:
-        events_path = environ.get("SUPERLEADER_EVENTS")
-    if "SUPERLEADER_BACKEND" in environ:
-        backend = environ.get("SUPERLEADER_BACKEND")
-    if "SUPERLEADER_DB_PATH" in environ or "SUPERLEADER_SQLITE_PATH" in environ or "SUPERLEADER_DB" in environ:
-        db_path = environ.get("SUPERLEADER_DB_PATH", environ.get("SUPERLEADER_SQLITE_PATH", environ.get("SUPERLEADER_DB")))
-    if "SUPERLEADER_REPO" in environ or "SUPERLEADER_GITHUB_REPO" in environ:
-        repo = environ.get("SUPERLEADER_REPO", environ.get("SUPERLEADER_GITHUB_REPO"))
-    if "SUPERLEADER_OWNER" in environ or "SUPERLEADER_GITHUB_OWNER" in environ:
-        owner = environ.get("SUPERLEADER_OWNER", environ.get("SUPERLEADER_GITHUB_OWNER"))
+    # Environment overrides. A present-but-empty/None value still overrides,
+    # as before; a missing or unreadable environ entry does not.
+    value = _env_get(environ, "SUPERLEADER_BOARD_URL")
+    if value is not _MISSING:
+        board_url = value
+    value = _env_get(environ, "SUPERLEADER_AGENT")
+    if value is not _MISSING:
+        agent = value
+    value = _env_get(environ, "SUPERLEADER_TOKEN_ENV")
+    if value is not _MISSING:
+        token_env = value
+    value = _env_get(environ, "SUPERLEADER_EVENTS")
+    if value is not _MISSING:
+        events_path = value
+    value = _env_get(environ, "SUPERLEADER_BACKEND")
+    if value is not _MISSING:
+        backend = value
+    for env_key in ("SUPERLEADER_DB_PATH", "SUPERLEADER_SQLITE_PATH", "SUPERLEADER_DB"):
+        value = _env_get(environ, env_key)
+        if value is not _MISSING:
+            db_path = value
+            break
+    for env_key in ("SUPERLEADER_REPO", "SUPERLEADER_GITHUB_REPO"):
+        value = _env_get(environ, env_key)
+        if value is not _MISSING:
+            repo = value
+            break
+    for env_key in ("SUPERLEADER_OWNER", "SUPERLEADER_GITHUB_OWNER"):
+        value = _env_get(environ, env_key)
+        if value is not _MISSING:
+            owner = value
+            break
+
+    # Validate the final values (after overrides, so a good env value can
+    # rescue a sloppy file value). Surrounding whitespace on scalar names
+    # is not meaningful and is removed; path values are kept verbatim.
+    board_url = _text_value(board_url, "board_url")
+    agent = _text_value(agent, "agent")
+    token_env = _text_value(token_env, "token_env")
+    events_path = _path_value(events_path, "events_path")
+    db_path = _path_value(db_path, "db_path")
+    repo = _text_value(repo, "repo")
+    owner = _text_value(owner, "owner")
+    backend = _text_value(backend, "backend")
+    if board_url is not None:
+        board_url = board_url.strip()
+    if agent is not None:
+        agent = agent.strip()
+    if token_env is not None:
+        token_env = token_env.strip()
+    if repo is not None:
+        repo = repo.strip()
+    if owner is not None:
+        owner = owner.strip()
 
     if backend is None:
         backend = "hosted"
-    backend = str(backend).strip().lower()
+    backend = backend.strip().lower()
 
     _hosted_aliases = {"", "hosted", "host", "http", "https", "remote", "board", "default", "api"}
     _sqlite_aliases = {"sqlite", "sqlite3", "local", "file", "db", "database"}
@@ -172,15 +295,22 @@ def token(settings, environ=None):
     """
     if environ is None:
         environ = os.environ
-    name = settings.token_env
     try:
-        value = environ.get(name)
-    except AttributeError:
-        try:
-            value = environ[name]
-        except (KeyError, TypeError):
-            value = None
-    if not value:
+        name = getattr(settings, "token_env", None)
+    except Exception:  # noqa: BLE001 - fall back to the default name below
+        name = None
+    if name is None or (isinstance(name, str) and not name.strip()):
+        # Matches load(): an unset token_env names the default variable.
+        name = "SUPERLEADER_TOKEN"
+    elif not isinstance(name, str):
+        raise ConfigError(
+            "setting 'token_env' must be a string naming an environment "
+            "variable, got %s" % type(name).__name__
+        )
+    else:
+        name = name.strip()
+    value = _env_get(environ, name)
+    if value is _MISSING or not value:
         raise ConfigError("missing or empty environment variable %s" % name)
     return value
 
