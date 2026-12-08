@@ -79,17 +79,24 @@ def _created_id(created):
     under ``task``; the GitHub board reports the issue ``number``), so the id
     is looked up at the top level first, then inside those wrappers.
     """
-    if isinstance(created, (str, int)):
+    def usable(value):
+        # "" and booleans are not row ids (bool is an int subclass, so
+        # True/False would otherwise slip through the int check); 0 is.
+        return (isinstance(value, str) and value != "") or (
+            isinstance(value, int) and not isinstance(value, bool)
+        )
+
+    if usable(created):
         return created
     if isinstance(created, dict):
         for key in ("id", "number"):
-            if created.get(key) is not None:
+            if usable(created.get(key)):
                 return created[key]
         for wrapper in ("task", "issue", "row"):
             nested = created.get(wrapper)
             if isinstance(nested, dict):
                 for key in ("id", "number"):
-                    if nested.get(key) is not None:
+                    if usable(nested.get(key)):
                         return nested[key]
     raise RuntimeError("board create() did not return a row id: %r" % (created,))
 
@@ -104,19 +111,27 @@ def _import_payload(item):
     """
     payload = dict(item)
     nested = payload.pop("task", None)
-    if isinstance(nested, dict) and "title" not in payload:
+    outer_title = payload.get("title")
+    if isinstance(nested, dict) and not (
+        isinstance(outer_title, str) and outer_title.strip()
+    ):
         merged = dict(nested)
-        merged.update(payload)
+        # An unusable outer title must not clobber the nested one.
+        merged.update({k: v for k, v in payload.items() if k != "title"})
         payload = merged
     note_texts = _note_texts(payload)
     for key in _SOURCE_ONLY_KEYS + _NOTE_KEYS:
         payload.pop(key, None)
     labels = payload.get("labels")
+    if labels is not None and not isinstance(labels, list):
+        labels = [labels]
     if isinstance(labels, list):
         payload["labels"] = [
             label.get("name") if isinstance(label, dict) else label
             for label in labels
-            if label is not None and (not isinstance(label, dict) or label.get("name"))
+            if label is not None
+            and label != ""
+            and (not isinstance(label, dict) or label.get("name"))
         ]
     return payload, note_texts
 
@@ -129,16 +144,26 @@ def export_rows(board, path):
     them, notes included, which is exactly the list :func:`import_rows`
     reads back.
     """
-    rows = board.rows() or []
+    rows = board.rows()
+    if rows is None:
+        rows = []
+    if isinstance(rows, (str, bytes, dict)):
+        # Iterating these would silently export characters/keys instead
+        # of rows, corrupting the backup.
+        raise TypeError(
+            "board.rows() must return a list of rows, not %s" % type(rows).__name__
+        )
     exported = [dict(row) if isinstance(row, dict) else row for row in rows]
     destination = Path(path)
     parent = destination.parent
     if str(parent) not in ("", "."):
         parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(
-        json.dumps(exported, ensure_ascii=False, indent=2, default=str) + "\n",
-        encoding="utf-8",
-    )
+    text = json.dumps(exported, ensure_ascii=False, indent=2, default=str) + "\n"
+    # Encode before opening the destination, so text that cannot be
+    # written as UTF-8 (e.g. a lone surrogate) cannot truncate an
+    # existing export file on its way to raising.
+    text.encode("utf-8")
+    destination.write_text(text, encoding="utf-8")
     return len(exported)
 
 
@@ -152,7 +177,9 @@ def import_rows(board, path):
     note texts are then replayed through ``board.note`` on the new row.
     Returns the new row ids, in file order.
     """
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    # utf-8-sig: identical to utf-8, but also accepts a leading BOM
+    # (common in files saved by Windows editors).
+    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     if not isinstance(data, list):
         raise ValueError("board export must be a JSON list of rows")
 
@@ -161,13 +188,22 @@ def import_rows(board, path):
     for index, item in enumerate(data):
         if not isinstance(item, dict):
             raise ValueError("row %d is not a JSON object" % index)
-        candidate = item
+        title = item.get("title")
         nested = item.get("task")
-        if isinstance(nested, dict) and "title" not in candidate:
-            candidate = nested
-        title = candidate.get("title")
+        if not (isinstance(title, str) and title.strip()) and isinstance(nested, dict):
+            title = nested.get("title")
         if not isinstance(title, str) or not title.strip():
             raise ValueError("row %d has no title" % index)
+        try:
+            # Reject lone surrogates (from \ud800-style escapes) up front
+            # too: no board backend can store text that is not UTF-8, and
+            # failing here keeps the promise that a bad file creates
+            # nothing instead of dying mid-import inside the backend.
+            json.dumps(item, ensure_ascii=False).encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError(
+                "row %d contains text that is not valid UTF-8" % index
+            ) from exc
         prepared.append(_import_payload(item))
 
     new_ids = []
