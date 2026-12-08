@@ -19,6 +19,7 @@ task kind to number (``scores``, ``task_scores``, ...), in which case a
 from __future__ import annotations
 
 import math
+import numbers
 
 # Optional dependencies; never required for the core computation.
 try:
@@ -61,26 +62,53 @@ _WRAPPER_KEYS = ("model", "data", "record", "entry", "candidate", "info", "meta"
 
 
 def _is_number(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    # ``numbers.Number`` covers int/float as well as Decimal/Fraction and
+    # other stdlib numeric types; bool and complex are not scores/costs.
+    return isinstance(value, numbers.Number) and not isinstance(value, (bool, complex))
 
 
-def _as_number(value):
+def _to_float(value, _saturate=True):
+    """``float(value)`` with huge magnitudes saturating to +/-inf, else None."""
+    try:
+        return float(value)
+    except OverflowError:
+        # float() of a huge int/Fraction raises instead of returning inf.
+        # ``_saturate=False`` is used by the batch pre-check to detect it.
+        if not _saturate:
+            raise
+        try:
+            return -math.inf if value < 0 else math.inf
+        except Exception:  # noqa: BLE001 - e.g. Decimal NaN comparisons
+            return math.inf
+    except (TypeError, ValueError):
+        return None
+
+
+def _as_number(value, _depth=0, _saturate=True):
+    # The depth cap stops cyclic wrapper dicts ({"value": itself}) and
+    # absurdly deep wrappers from recursing until RecursionError.
+    if _depth > 100:
+        return None
     if value is None:
         return None
     if _is_number(value):
-        return float(value)
+        return _to_float(value, _saturate)
     if isinstance(value, str):
         text = value.strip()
         if not text:
             return None
         try:
             return float(text)
+        except OverflowError:
+            if not _saturate:
+                raise
+            return -math.inf if text.startswith("-") else math.inf
         except (TypeError, ValueError):
             return None
     if isinstance(value, dict):
         for key in ("value", "score", "cost", "amount", "number"):
             if key in value:
-                parsed = _as_number(value.get(key))
+                parsed = _as_number(value.get(key), _depth + 1, _saturate)
                 if parsed is not None:
                     return parsed
     return None
@@ -97,11 +125,21 @@ def _candidates(model):
                 out.append(value)
         # also nested cost containers handled later
     else:
-        # best-effort for objects
+        # Best-effort for objects, per attribute: one property that raises
+        # must not discard every readable attribute (or crash the caller).
         try:
-            out.append({k: getattr(model, k) for k in dir(model) if not k.startswith("_")})
+            names = dir(model)
         except Exception:  # noqa: BLE001
-            pass
+            names = []
+        attrs = {}
+        for name in names:
+            if name.startswith("_"):
+                continue
+            try:
+                attrs[name] = getattr(model, name)
+            except Exception:  # noqa: BLE001
+                continue
+        out.append(attrs)
     # de-dup by id while keeping order
     seen = set()
     unique = []
@@ -114,8 +152,12 @@ def _candidates(model):
     return unique
 
 
-def _cost_pair(model):
-    """Return (input_cost, output_cost) for ``model``, missing -> 0.0."""
+def _cost_pair(model, _saturate=True):
+    """Return (input_cost, output_cost) for ``model``, missing -> 0.0.
+
+    ``_saturate=False`` lets an overflowing huge integer raise to the
+    caller, which uses that only to decide whether a batch row is usable.
+    """
     candidates = _candidates(model)
     # cost as a dict
     cost_obj = None
@@ -137,7 +179,7 @@ def _cost_pair(model):
             continue
         for key in _INPUT_COST_KEYS:
             if key in src and src.get(key) is not None:
-                parsed = _as_number(src.get(key))
+                parsed = _as_number(src.get(key), _saturate=_saturate)
                 if parsed is not None:
                     in_val = parsed
                     break
@@ -150,7 +192,7 @@ def _cost_pair(model):
             continue
         for key in _OUTPUT_COST_KEYS:
             if key in src and src.get(key) is not None:
-                parsed = _as_number(src.get(key))
+                parsed = _as_number(src.get(key), _saturate=_saturate)
                 if parsed is not None:
                     out_val = parsed
                     break
@@ -163,7 +205,7 @@ def _cost_pair(model):
                 continue
             for key in _SINGLE_COST_KEYS:
                 if key in c and c.get(key) is not None and not isinstance(c.get(key), dict):
-                    parsed = _as_number(c.get(key))
+                    parsed = _as_number(c.get(key), _saturate=_saturate)
                     if parsed is not None:
                         in_val = parsed
                         out_val = 0.0
@@ -214,28 +256,55 @@ def _raw_score(model, task_kind=None):
     # If a task kind is requested, look it up in mappings or as a top-level key.
     if task_kind is not None:
         tk = task_kind
-        tk_str = str(task_kind)
+        # A task kind may be any messy value (list/dict/set, or an object
+        # whose __str__/__hash__/__eq__ raises): never let the lookup crash
+        # or preclude falling back to the single score below.
+        try:
+            tk_str = str(task_kind)
+        except Exception:  # noqa: BLE001
+            tk_str = None
+
+        def _lookup(container, key):
+            try:
+                if key in container:
+                    return True, container.get(key)
+            except Exception:  # noqa: BLE001 - unhashable/evil keys
+                return False, None
+            return False, None
+
+        def _differs_from_str():
+            try:
+                return tk != tk_str
+            except Exception:  # noqa: BLE001
+                return True
+
         for c in candidates:
             if not isinstance(c, dict):
                 continue
             # direct top-level key
-            if tk_str in c and not isinstance(c.get(tk_str), dict):
-                parsed = _as_number(c.get(tk_str))
-                if parsed is not None:
-                    return parsed
-            if tk in c and not isinstance(c.get(tk), dict) and tk != tk_str:
-                parsed = _as_number(c.get(tk))
+            if tk_str is not None:
+                found, value = _lookup(c, tk_str)
+                if found and not isinstance(value, dict):
+                    parsed = _as_number(value)
+                    if parsed is not None:
+                        return parsed
+            found, value = _lookup(c, tk)
+            if found and _differs_from_str() and not isinstance(value, dict):
+                parsed = _as_number(value)
                 if parsed is not None:
                     return parsed
             for field in _SCORE_MAPPING_FIELDS:
                 v = c.get(field)
                 if isinstance(v, dict):
-                    if tk_str in v:
-                        parsed = _as_number(v.get(tk_str))
-                        if parsed is not None:
-                            return parsed
-                    if tk in v and tk != tk_str:
-                        parsed = _as_number(v.get(tk))
+                    if tk_str is not None:
+                        found, value = _lookup(v, tk_str)
+                        if found:
+                            parsed = _as_number(value)
+                            if parsed is not None:
+                                return parsed
+                    found, value = _lookup(v, tk)
+                    if found and _differs_from_str():
+                        parsed = _as_number(value)
                         if parsed is not None:
                             return parsed
         # fall through to single score if only one task
@@ -292,21 +361,27 @@ def _task_kinds_of(model):
     return kinds
 
 
-def score_per_cost(model, task_kind=None):
-    """Score-per-cost for ``model`` (or a list of models); ``inf`` for free models."""
-    if isinstance(model, (list, tuple)):
-        return score_models(model, task_kind)
-    if isinstance(model, dict) and any(k in model for k in ("models", "items", "data", "results", "candidates", "matched")) and not any(k in model for k in _SINGLE_SCORE_KEYS + _SINGLE_COST_KEYS):
-        return score_models(model, task_kind)
+def _single_score_per_cost(model, task_kind=None):
+    """Score-per-cost for one model (never diverting to a list result)."""
     raw = _raw_score(model, task_kind)
     score = 0.0 if raw is None else float(raw)
     if is_free(model):
         return float("inf")
     c = cost(model)
     if c <= 0:
-        # Should not happen unless cost missing both sides -> free already.
+        # Former behaviour kept for callers (model_pick detects a
+        # non-positive cost itself): report infinite value on this side.
         return float("inf") if score >= 0 else float("-inf")
     return score / c
+
+
+def score_per_cost(model, task_kind=None):
+    """Score-per-cost for ``model`` (or a list of models); ``inf`` for free models."""
+    if isinstance(model, (list, tuple)):
+        return score_models(model, task_kind)
+    if isinstance(model, dict) and any(k in model for k in ("models", "items", "data", "results", "candidates", "matched")) and not any(k in model for k in _SINGLE_SCORE_KEYS + _SINGLE_COST_KEYS):
+        return score_models(model, task_kind)
+    return _single_score_per_cost(model, task_kind)
 
 
 # Primary alias: ``score`` means score-per-cost in this module.
@@ -355,7 +430,10 @@ def annotate(model, task_kind=None):
     out["input_cost"], out["output_cost"] = _cost_pair(model)
     out["free"] = is_free(model)
     out["is_free"] = is_free(model)
-    spc_val = score_per_cost(model, task_kind)
+    # Always the single-model number: diverting through score_per_cost on a
+    # list/container model recursed forever on cyclic containers and made
+    # repr() of nested annotated models grow exponentially.
+    spc_val = _single_score_per_cost(model, task_kind)
     out["score_per_cost"] = spc_val
     out["value"] = spc_val
     if task_kind is not None:
@@ -389,10 +467,32 @@ def _normalize_models(models):
     return [models]
 
 
+def _has_usable_cost(model):
+    """Whether ``model`` has a cost that can enter a scored batch.
+
+    A huge integer cost overflows ``float()`` and saturates to ``inf`` in
+    :func:`cost`; one such row must not make a whole batch look like it
+    has a winning score-per-cost, so :func:`score_models` drops it.  An
+    explicit ``inf``/``nan``/negative cost is odd but remains ordinary
+    (existing behaviour), so it is not dropped here.  A single-model
+    caller still sees the legacy saturated value from :func:`cost`.
+    """
+    try:
+        # Unsaturated conversion: raises only for a huge integer overflow.
+        _cost_pair(model, _saturate=False)
+    except Exception:  # noqa: BLE001 - unreadable cost means skip the row
+        return False
+    return True
+
+
 def score_models(models, task_kind=None):
     """Annotate a list (or container) of models."""
     out = []
     for m in _normalize_models(models):
+        # One unscoreable model (overflowing cost, evil property) must not
+        # abort the batch; its task simply has no candidate.
+        if not _has_usable_cost(m):
+            continue
         if task_kind is None and _task_kinds_of(m):
             for tk in _task_kinds_of(m):
                 out.append(annotate(m, tk))
@@ -439,17 +539,44 @@ def rank(models, task_kind=None):
         raw = 0.0 if raw is None else float(raw)
         # free first: use -inf handling via tuple. We want descending spc, so negate.
         # inf -> need finite-ish; use (0 if free else 1) for free-first.
-        free_flag = 0 if is_free(m) else 1
-        name = str(_model_name(m) if _model_name(m) is not None else _model_id(m) if _model_id(m) is not None else "")
-        # descending spc: use negative but inf can't negate; handle with free_flag first
-        # For non-free, spc finite. For free, free_flag 0 already first.
         try:
-            neg_spc = -spc_val
-        except Exception:  # noqa: BLE001
+            free_flag = 0 if is_free(m) else 1
+            total = cost(m)
+        except Exception:  # noqa: BLE001 - unreadable cost is not a winner
+            free_flag = 1
+            total = None
+        # A non-free model whose cost is non-finite or non-positive is not
+        # a real bargain: score_per_cost signals inf for it for legacy
+        # callers, but rank must sink it below every finite paid model.
+        invalid_cost = free_flag != 0 and (
+            total is None
+            or isinstance(total, bool)
+            or not isinstance(total, (int, float))
+            or not math.isfinite(total)
+            or total <= 0
+        )
+        try:
+            name = str(_model_name(m) if _model_name(m) is not None else _model_id(m) if _model_id(m) is not None else "")
+        except Exception:  # noqa: BLE001 - a name whose __str__ raises
+            name = ""
+        # Descending spc via negation, with NaN sunk to the bottom: a NaN
+        # key made tuple comparison arbitrary (a NaN-scored model could
+        # outrank finite positive ones).  A non-numeric spc (a container
+        # item diverted to a list) counts as 0, as before.
+        if invalid_cost:
+            neg_spc = math.inf
+        elif isinstance(spc_val, bool) or not isinstance(spc_val, (int, float)):
             neg_spc = 0.0
-        if spc_val == float("inf"):
-            neg_spc = float("-inf")
-        return (free_flag, neg_spc, -raw, name)
+        elif math.isnan(spc_val):
+            neg_spc = math.inf
+        elif spc_val == math.inf:
+            neg_spc = -math.inf
+        elif spc_val == -math.inf:
+            neg_spc = math.inf
+        else:
+            neg_spc = -float(spc_val)
+        neg_raw = math.inf if math.isnan(raw) else -raw
+        return (free_flag, neg_spc, neg_raw, name)
 
     return sorted(items, key=sort_key)
 
