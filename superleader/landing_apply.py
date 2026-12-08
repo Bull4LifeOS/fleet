@@ -76,8 +76,32 @@ def _run_git(cwd, *args):
             ["git", "-C", str(cwd), *args],
             capture_output=True, text=True, env=_git_env(),
         )
-    except FileNotFoundError:
+    except (OSError, ValueError):
+        # A missing/unexecutable git, or an argument subprocess refuses
+        # (such as one holding a NUL), must read as a failed git call.
         return subprocess.CompletedProcess(["git", *args], 127, "", "git not found")
+
+
+def _repo_path(repo):
+    """Return *repo* as a Path, or ``None`` when it is not path-like.
+
+    Bad types (an int, a list, ...) are not a repository: the caller refuses
+    them instead of letting ``Path()`` raise out of the public function.
+    """
+    if repo is None:
+        return Path(".")
+    try:
+        return Path(os.fsdecode(os.fspath(repo)))
+    except (TypeError, ValueError, OSError):
+        return None
+
+
+def _isdir(path):
+    """True when *path* names an existing directory; never raises on bad input."""
+    try:
+        return os.path.isdir(path)
+    except (OSError, ValueError, TypeError):
+        return False
 
 
 def _git_out(cwd, *args):
@@ -132,6 +156,18 @@ _STATUS_REFUSED = _Status("refused", ["rejected", "blocked", "declined",
 _STATUS_FAILED = _Status("failed", ["error", "failure", "unverified"])
 
 
+def _canonical_status(status):
+    """Map a canonical status name to its ``_Status`` alias, else return as-is.
+
+    Building an ``ApplyResult`` directly with ``"landed"`` must compare equal
+    to ``"land"`` just like one built by ``_make_result`` does.
+    """
+    return {
+        "landed": _STATUS_LANDED, "conflict": _STATUS_CONFLICT,
+        "refused": _STATUS_REFUSED, "failed": _STATUS_FAILED,
+    }.get(str(status), status)
+
+
 class ApplyResult:
     """Outcome of landing one row branch into main.
 
@@ -150,7 +186,7 @@ class ApplyResult:
                  main_before=None, main_sha=None, landed_sha=None,
                  decision=None, queue_item=None, stdout="", stderr="",
                  returncode=0):
-        self.status = status
+        self.status = _canonical_status(status)
         self.ok = bool(ok)
         self.landed = bool(ok)
         self.merged = bool(ok)
@@ -516,7 +552,7 @@ def _parse_call(positionals, kwargs):
         norm = _norm(text)
         if norm in _DECISION_TOKENS and not parsed["decision_seen"]:
             parsed["decision"], parsed["decision_seen"] = text, True
-        elif os.path.isdir(text):
+        elif _isdir(text):
             if parsed["repo"] is None:
                 parsed["repo"] = arg
             elif parsed["worktree"] is None:
@@ -673,7 +709,11 @@ def _apply(repo, branch, decision, decision_seen, row, queue, main_branch,
             branch=branch, row=row, repo=repo, main_branch=main_branch,
             decision=label)
 
-    repo_path = Path(repo) if repo is not None else Path(".")
+    repo_path = _repo_path(repo)
+    if repo_path is None:
+        return _make_result(
+            "refused", False, reason="invalid repo path: %r" % (repo,),
+            branch=branch, row=row, main_branch=main_branch, decision=label)
     if _run_git(repo_path, "rev-parse", "--git-dir").returncode != 0:
         return _make_result(
             "refused", False, reason="not a git repository: %s" % repo_path,
@@ -796,6 +836,10 @@ def apply_land(repo=None, branch=None, decision=None, *args, row=None,
         if value is not None:
             extra.setdefault(key, value)
     parsed = _parse_call(positionals, extra)
+    if parsed["repo"] is None and repo is not None and branch is not None:
+        # A repo and a branch were both supplied: the repo is a path even when
+        # it is missing, so it must not be mistaken for a branch spelling.
+        parsed["repo"] = repo
     if parsed["repo"] is None:
         parsed["repo"] = "."
     return _apply(parsed["repo"], parsed["branch"], parsed["decision"],
