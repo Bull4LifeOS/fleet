@@ -7,6 +7,9 @@ dry-run reports what would be sent without touching any sink.
 """
 
 
+import inspect
+
+
 try:
     from . import dm_rules
 except ImportError:  # pragma: no cover
@@ -21,62 +24,199 @@ except Exception:  # pragma: no cover
         _notify_mod = None
 
 
-def _text_of(item):
-    """Best-effort extraction of the DM text carried by a candidate notice."""
-    if isinstance(item, str):
-        return item
-    if isinstance(item, dict):
-        for key in ("text", "message", "dm", "content", "body", "notice", "payload"):
-            value = item.get(key)
-            if value is not None:
-                if isinstance(value, str):
-                    return value
-                if isinstance(value, dict):
-                    # nested payload carrying text
-                    nested = _text_of(value)
-                    if nested:
-                        return nested
-        # fall back to a stringified value
-        if "text" in item and item.get("text") is None:
-            pass
-    if item is None:
-        return ""
+def _plain_str(value):
+    """Return ``value`` as a plain ``str`` without invoking subclass overrides.
+
+    A ``str`` subclass handed in by a caller may override ``__str__``/``strip``
+    and raise; ``str.__str__`` reads the immutable underlying value directly,
+    so downstream code (``dm_rules``) only ever sees an exact ``str``.
+    """
+    if type(value) is str:
+        return value
     try:
-        return str(item)
+        return str.__str__(value)
+    except Exception:
+        try:
+            return str(value)
+        except Exception:
+            return ""
+
+
+def _decode_bytes(value):
+    """Decode bytes/bytearray as UTF-8, replacing undecodable bytes.
+
+    Bytes are a plausible way for a caller to hand over a notice; they must
+    not be iterated into integers or repr'd into ``"b'...'"`` text.
+    """
+    try:
+        return bytes(value).decode("utf-8", errors="replace")
+    except Exception:
+        return ""
+
+
+def _exc_text(exc):
+    """Return a safe ``str(exc)``, falling back to the exception class name."""
+    try:
+        text = str(exc)
+    except Exception:
+        return type(exc).__name__
+    return text or type(exc).__name__
+
+
+_TEXT_KEYS = ("text", "message", "dm", "content", "body", "notice", "payload")
+
+
+def _text_of(item):
+    """Best-effort extraction of the DM text carried by a candidate notice.
+
+    Walks nested dict payloads iteratively (with a visited set) rather than
+    recursively, so cyclic or very deeply nested dicts from messy input
+    cannot exhaust the recursion limit. Never raises: an unreadable value
+    yields ``""`` (which ``dm_rules`` then rejects) instead of crashing
+    the whole batch.
+    """
+    try:
+        if isinstance(item, str):
+            return _plain_str(item)
+        if isinstance(item, (bytes, bytearray)):
+            return _decode_bytes(item)
+        if item is None:
+            return ""
+        if isinstance(item, dict):
+            seen = set()
+            current = item
+            while isinstance(current, dict):
+                marker = id(current)
+                if marker in seen:
+                    break
+                seen.add(marker)
+                descended = False
+                for key in _TEXT_KEYS:
+                    try:
+                        value = current.get(key)
+                    except Exception:
+                        return ""
+                    if value is None:
+                        continue
+                    if isinstance(value, str):
+                        return _plain_str(value)
+                    if isinstance(value, (bytes, bytearray)):
+                        return _decode_bytes(value)
+                    if isinstance(value, dict):
+                        # nested payload carrying text: descend iteratively
+                        current = value
+                        descended = True
+                        break
+                    # other scalar types: keep looking at the other keys,
+                    # as before, then fall back to the stringified item
+                if not descended:
+                    break
+        try:
+            result = str(item)
+        except Exception:
+            return ""
+        return _plain_str(result) if isinstance(result, str) else ""
     except Exception:
         return ""
 
 
 def _resolve_notifier(notifier):
-    """Return a callable that sends one notice, or None when unavailable."""
-    if notifier is None:
-        notifier = _notify_mod
-    if notifier is None:
-        return None
-    if callable(notifier) and not hasattr(notifier, "notify") and not hasattr(notifier, "send"):
-        # a plain callable
-        try:
-            # distinguish modules (which are callable? no) - modules aren't callable usually
-            if not isinstance(notifier, type) and not hasattr(notifier, "__path__"):
+    """Return a callable that sends one notice, or None when unavailable.
+
+    Probing attributes on an arbitrary object can raise (a hostile
+    ``__getattr__``/property); that must degrade to "no notifier", not
+    crash the batch.
+    """
+    try:
+        if notifier is None:
+            notifier = _notify_mod
+        if notifier is None:
+            return None
+        if callable(notifier) and not hasattr(notifier, "notify") and not hasattr(notifier, "send"):
+            # a plain callable
+            try:
+                # distinguish modules (which are callable? no) - modules aren't callable usually
+                if not isinstance(notifier, type) and not hasattr(notifier, "__path__"):
+                    return notifier
+            except Exception:
                 return notifier
-        except Exception:
+        if hasattr(notifier, "__path__") or hasattr(notifier, "__name__"):
+            # module-like: pick the first available sender
+            for name in ("notify", "send", "dispatch", "run", "deliver", "post", "push",
+                         "send_notice", "notify_one", "notify_all", "send_all", "process",
+                         "handle", "emit", "fire"):
+                fn = getattr(notifier, name, None)
+                if callable(fn):
+                    return fn
+        if callable(notifier):
             return notifier
-    if hasattr(notifier, "__path__") or hasattr(notifier, "__name__"):
-        # module-like: pick the first available sender
-        for name in ("notify", "send", "dispatch", "run", "deliver", "post", "push",
-                    "send_notice", "notify_one", "notify_all", "send_all", "process",
-                    "handle", "emit", "fire"):
-            fn = getattr(notifier, name, None)
-            if callable(fn):
-                return fn
-    if callable(notifier):
-        return notifier
-    return None
+        return None
+    except Exception:
+        return None
 
 
 def _call_notifier(fn, item, text, dry_run, options):
-    """Call the notifier in the most compatible way possible."""
-    # Try passing the original item first, then the text, with dry_run + options.
+    """Call the notifier in the most compatible way possible.
+
+    When the callable's signature is inspectable, pick the one compatible
+    calling convention from it and call exactly once: probing by trial
+    could not tell a signature ``TypeError`` from a ``TypeError`` raised
+    *inside* the notifier, so a buggy notifier was invoked many times
+    (possibly sending repeatedly) before failing. Any exception from
+    that single call -- a network ``OSError``, a bug -- is the error.
+    Only when no signature can be had (some builtins, classes) does the
+    old trial-and-error probing below run.
+    """
+    options = dict(options or {})
+    sig = None
+    try:
+        if not inspect.isclass(fn):
+            sig = inspect.signature(fn)
+    except Exception:
+        sig = None
+    if sig is not None:
+        params = sig.parameters
+        has_var_kw = any(p.kind is inspect.Parameter.VAR_KEYWORD
+                         for p in params.values())
+        has_var_pos = any(p.kind is inspect.Parameter.VAR_POSITIONAL
+                          for p in params.values())
+        positional = [p for p in params.values()
+                      if p.kind in (inspect.Parameter.POSITIONAL_ONLY,
+                                    inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+        args = []
+        filled = set()
+        if positional:
+            args = [item]
+            filled.add(positional[0].name)
+        elif has_var_pos:
+            args = [item]
+        wanted = dict(options)
+        wanted["dry_run"] = dry_run
+        kwargs = {}
+        if has_var_kw:
+            for key, value in wanted.items():
+                if key not in filled:
+                    kwargs[key] = value
+            if not args and "text" not in kwargs:
+                # a **kwargs-only notifier was reached before via text=
+                kwargs["text"] = text
+        else:
+            for key, value in wanted.items():
+                if key in filled:
+                    continue
+                param = params.get(key)
+                if param is not None and param.kind in (
+                        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                        inspect.Parameter.KEYWORD_ONLY):
+                    kwargs[key] = value
+        if not args and "text" in params and "text" not in kwargs and "text" not in filled:
+            kwargs["text"] = text
+        try:
+            return fn(*args, **kwargs), None
+        except Exception as exc:
+            return None, exc
+    # Fallback (no inspectable signature): try passing the original item
+    # first, then the text, with dry_run + options.
     attempts = []
     # positional item
     attempts.append(lambda: fn(item, dry_run=dry_run, **options))
@@ -106,9 +246,26 @@ def _call_notifier(fn, item, text, dry_run, options):
 class BatchResult(list):
     """A list of per-item results that also exposes aggregate counts."""
 
-    def __init__(self, results, sent, skipped, rejected, total, dry_run):
-        super().__init__(results or [])
-        self.results = list(results or [])
+    def __init__(self, results, sent, skipped, rejected, total, dry_run, failed=None):
+        # ``failed`` defaults to ``rejected`` (the historical alias);
+        # ``send`` passes rejected + notifier errors so the counts add up.
+        # None counts/results (messy direct construction) degrade to 0/[].
+        sent = 0 if sent is None else sent
+        skipped = 0 if skipped is None else skipped
+        rejected = 0 if rejected is None else rejected
+        total = 0 if total is None else total
+        if failed is None:
+            failed = rejected
+        dry_run = bool(dry_run)
+        if results is None:
+            materialised = []
+        else:
+            try:
+                materialised = list(results)
+            except TypeError:
+                materialised = [results]
+        super().__init__(materialised)
+        self.results = materialised
         self.items = self.results
         self.per_item = self.results
         self.sent = sent
@@ -121,8 +278,8 @@ class BatchResult(list):
         self.would_be_sent = sent
         self.skipped = skipped
         self.rejected = rejected
-        self.failed = rejected
-        self.blocked = rejected
+        self.failed = failed
+        self.blocked = failed
         self.total = total
         self.count = total
         self.dry_run = dry_run
@@ -140,8 +297,8 @@ class BatchResult(list):
             "would_be_sent": sent,
             "skipped": skipped,
             "rejected": rejected,
-            "failed": rejected,
-            "blocked": rejected,
+            "failed": failed,
+            "blocked": failed,
             "total": total,
             "count": total,
             "dry_run": dry_run,
@@ -177,10 +334,20 @@ class BatchResult(list):
 
 def _send_one(item, notifier_fn, dry_run, options):
     text = _text_of(item)
-    verdict = dm_rules.classify(text)
+    try:
+        verdict = dm_rules.classify(text)
+    except Exception as exc:
+        # An unclassifiable notice is never sent, but must not abort
+        # the rest of the batch.
+        verdict = {"ok": False, "kind": None, "why": _exc_text(exc)}
     if not isinstance(verdict, dict):
         verdict = {"ok": bool(verdict), "kind": None, "why": ""}
-    if not verdict.get("ok"):
+    try:
+        allowed = verdict.get("ok")
+    except Exception:
+        allowed = False
+        verdict = {"ok": False, "kind": None, "why": "unreadable verdict"}
+    if not allowed:
         return {
             "item": item,
             "notice": item,
@@ -238,6 +405,7 @@ def _send_one(item, notifier_fn, dry_run, options):
         }
     result, exc = _call_notifier(notifier_fn, item, text, dry_run, options)
     if exc is not None:
+        exc_text = _exc_text(exc)
         return {
             "item": item,
             "notice": item,
@@ -251,20 +419,60 @@ def _send_one(item, notifier_fn, dry_run, options):
             "dry_run": dry_run,
             "result": None,
             "response": None,
-            "reason": str(exc),
-            "why": str(exc),
+            "reason": exc_text,
+            "why": exc_text,
             "kind": verdict.get("kind"),
-            "error": str(exc),
+            "error": exc_text,
         }
-    # interpret notifier result
+    # Interpret the notifier result. An explicit failure report
+    # (``ok``/``sent`` is False, or a bare ``False`` return) is an
+    # error, not a send -- previously it was counted in the batch
+    # ``sent`` total while its own per-item ``sent`` stayed False.
+    # In a dry run, ``sent: False`` is the normal would-send report.
     sent_flag = True
-    if isinstance(result, dict):
-        if "dry_run" in result and result.get("dry_run"):
+    reported_failure = None
+    try:
+        if isinstance(result, dict):
+            if "dry_run" in result and result.get("dry_run"):
+                sent_flag = False
+            if "sent" in result:
+                sent_flag = bool(result.get("sent"))
+            if result.get("ok") is False:
+                sent_flag = False
+                reported_failure = result.get("why") or result.get("reason") or result.get("error") or ""
+            elif not dry_run and "sent" in result and result.get("sent") is False:
+                reported_failure = result.get("why") or result.get("reason") or result.get("error") or ""
+        elif result is False and not dry_run:
             sent_flag = False
-        if "sent" in result:
-            sent_flag = bool(result.get("sent"))
-        if result.get("ok") is False:
-            sent_flag = False
+            reported_failure = ""
+    except Exception:
+        sent_flag = True
+        reported_failure = None
+    if reported_failure is not None:
+        if isinstance(reported_failure, str) and reported_failure:
+            failure_text = _plain_str(reported_failure)
+        elif reported_failure:
+            failure_text = _exc_text(reported_failure)
+        else:
+            failure_text = "notifier reported failure"
+        return {
+            "item": item,
+            "notice": item,
+            "text": text,
+            "ok": False,
+            "allowed": True,
+            "sent": False,
+            "skipped": False,
+            "rejected": False,
+            "status": "error",
+            "dry_run": dry_run,
+            "result": result,
+            "response": result,
+            "reason": failure_text,
+            "why": failure_text,
+            "kind": verdict.get("kind"),
+            "error": failure_text,
+        }
     if dry_run:
         sent_flag = False
     return {
@@ -286,6 +494,36 @@ def _send_one(item, notifier_fn, dry_run, options):
     }
 
 
+def _materialise(notices):
+    """Return ``notices`` as a list, tolerating single values and bad iterators.
+
+    A single string/bytes/dict is one notice (bytes in particular must
+    not be iterated into ints). A non-iterable is one notice. An
+    iterator that raises part-way yields the items seen so far rather
+    than aborting the batch; an iterator that cannot even be created
+    yields nothing.
+    """
+    if notices is None:
+        return []
+    if isinstance(notices, (str, bytes, bytearray, dict)):
+        return [notices]
+    try:
+        iterator = iter(notices)
+    except TypeError:
+        return [notices]
+    except Exception:
+        return []
+    items = []
+    while True:
+        try:
+            items.append(next(iterator))
+        except StopIteration:
+            break
+        except Exception:
+            break
+    return items
+
+
 def send(notices=None, notifier=None, dry_run=False, **options):
     """Send a list of candidate notices, skipping dm_rules rejections.
 
@@ -303,18 +541,8 @@ def send(notices=None, notifier=None, dry_run=False, **options):
             if key in options:
                 notices = options.pop(key)
                 break
-    if notices is None:
-        notices = []
-
-    # normalize notices
-    if notices is None:
-        notices = []
-    if isinstance(notices, (str, dict)):
-        notices = [notices]
-    try:
-        iterable = list(notices)
-    except TypeError:
-        iterable = [notices]
+    # normalize notices (also handles notices=None from the alias loop)
+    iterable = _materialise(notices)
 
     notifier_fn = _resolve_notifier(notifier)
     if notifier_fn is None:
@@ -325,29 +553,50 @@ def send(notices=None, notifier=None, dry_run=False, **options):
                     break
 
     results = []
-    sent = 0
-    skipped = 0
-    rejected = 0
     for item in iterable:
-        r = _send_one(item, notifier_fn, bool(dry_run), options)
+        try:
+            r = _send_one(item, notifier_fn, bool(dry_run), options)
+        except Exception as exc:
+            # Last-resort guard: one pathological item (an object whose
+            # every dunder raises, say) must not abort the whole batch.
+            # It is recorded as rejected/not sent and the loop continues.
+            try:
+                fallback_text = _text_of(item)
+            except Exception:
+                fallback_text = ""
+            exc_text = _exc_text(exc)
+            r = {
+                "item": item,
+                "notice": item,
+                "text": fallback_text,
+                "ok": False,
+                "allowed": False,
+                "sent": False,
+                "skipped": True,
+                "rejected": True,
+                "status": "error",
+                "dry_run": bool(dry_run),
+                "result": None,
+                "response": None,
+                "reason": exc_text,
+                "why": exc_text,
+                "kind": None,
+                "error": exc_text,
+            }
         results.append(r)
-        if r.get("rejected") or r.get("skipped"):
-            # only count dm_rules rejections as skipped/rejected
-            if r.get("allowed") is False:
-                skipped += 1
-                rejected += 1
-            else:
-                # notifier-level failure not a dm_rules rejection
-                pass
-        else:
-            sent += 1
-    # Recompute rejected based on allowed False
+    # Aggregate counts. ``sent`` counts allowed items that actually
+    # succeeded -- in a dry run those are the would-be-sent items
+    # (their per-item ``ok`` is True, ``sent`` False). Notifier errors
+    # are allowed-but-failed: counted in ``failed``, not in ``sent``
+    # (previously every allowed item was counted as sent).
     rejected = sum(1 for r in results if r.get("allowed") is False)
     skipped = rejected
-    sent = sum(1 for r in results if r.get("allowed") is True)
-    # In dry_run, sent count represents would-be-sent (allowed) already.
+    sent = sum(1 for r in results if r.get("allowed") is True and r.get("ok"))
+    failed = rejected + sum(1 for r in results
+                            if r.get("status") == "error" and r.get("allowed") is True)
     total = len(results)
-    return BatchResult(results, sent, skipped, rejected, total, bool(dry_run))
+    return BatchResult(results, sent, skipped, rejected, total, bool(dry_run),
+                       failed=failed)
 
 
 # aliases
