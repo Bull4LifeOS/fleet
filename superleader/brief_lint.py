@@ -7,6 +7,7 @@ common failure modes: a brief so long it should be split into rows, and a brief
 that pastes a quoted block instead of stating the intent in current terms.
 """
 
+import os
 import re
 from pathlib import Path
 
@@ -92,6 +93,62 @@ def _split_files_entries(body):
     return entries
 
 
+def _coerce_text(text):
+    """Return ``text`` as str without ever raising on messy input.
+
+    A lead agent may hand lint bytes read from a file, or values of the
+    wrong type entirely; bytes decode as UTF-8 (replacement characters
+    for bad bytes) so a real brief still lints, and anything that cannot
+    be stringified becomes empty rather than crashing the caller.
+    """
+    if text is None:
+        return ""
+    if isinstance(text, str):
+        return text
+    if isinstance(text, (bytes, bytearray, memoryview)):
+        return bytes(text).decode("utf-8", errors="replace")
+    try:
+        return str(text)
+    except Exception:
+        return ""
+
+
+def _safe_exists(path):
+    """True if ``path`` exists; False instead of raising on any I/O failure.
+
+    Probing a path named by a brief must never crash lint: permission
+    errors, embedded NUL bytes, and injected I/O failures all degrade
+    to "does not exist" so the rest of the lint still reports.
+    """
+    try:
+        return bool(path.exists())
+    except (OSError, ValueError):
+        return False
+
+
+def _normalise_files_path(path):
+    """Return a FILES entry path with forward slashes.
+
+    A brief written on another platform names files with backslashes;
+    on this platform that is a different (missing) file, so the
+    separator is normalised before the path is probed or reported.
+    """
+    return path.strip().replace("\\", "/")
+
+
+def _is_relative_inside(path):
+    """True if a normalised path stays inside the repo root.
+
+    Absolute, drive-letter, and ".." entries would make the exists
+    probe escape the given root, so they are not probed at all.
+    """
+    if not path or path.startswith("/"):
+        return False
+    if re.match(r"[A-Za-z]:", path):
+        return False
+    return ".." not in path.split("/")
+
+
 def lint(text, repo_root=None):
     """Return the list of problems in a hand-off brief; an empty list means ok.
 
@@ -108,10 +165,7 @@ def lint(text, repo_root=None):
     "no <name> module exists" while superleader/<name>.py exists, is flagged.
     ``repo_root`` is never read when it is None.
     """
-    if text is None:
-        text = ""
-    elif not isinstance(text, str):
-        text = str(text)
+    text = _coerce_text(text)
     problems = []
     found = {part: False for part in PARTS}
     content = {part: [] for part in PARTS}
@@ -153,21 +207,33 @@ def lint(text, repo_root=None):
     if _quoted_blocks_over(text):
         problems.append("a pasted quote: say the intent in current terms")
 
+    root = None
     if repo_root is not None:
-        root = Path(repo_root)
+        try:
+            if isinstance(repo_root, (bytes, bytearray)):
+                root = Path(os.fsdecode(bytes(repo_root)))
+            else:
+                root = Path(repo_root)
+        except Exception:
+            # A repo_root of the wrong type (or a path-like that raises)
+            # simply skips the filesystem checks instead of crashing.
+            root = None
+    if root is not None:
         # FILES entries marked (new) that already exist.
         if found["FILES"]:
             files_body = "\n".join(content["FILES"]).strip()
             seen_paths = set()
             for entry in _split_files_entries(files_body):
                 if "(new)" in entry.lower():
-                    path = re.sub(r"\(new\)", "", entry, flags=re.IGNORECASE).strip()
-                    if not path:
+                    path = _normalise_files_path(
+                        re.sub(r"\(new\)", "", entry, flags=re.IGNORECASE)
+                    )
+                    if not _is_relative_inside(path):
                         continue
                     if path in seen_paths:
                         continue
                     seen_paths.add(path)
-                    if (root / path).exists():
+                    if _safe_exists(root / path):
                         problems.append("claims new but exists: {}".format(path))
         # OPEN or INTENT lines claiming no module exists.
         for part in ("INTENT", "OPEN"):
@@ -182,21 +248,45 @@ def lint(text, repo_root=None):
                     if path in seen_mods:
                         continue
                     seen_mods.add(path)
-                    if (root / path).exists():
+                    if _safe_exists(root / path):
                         problems.append("claims new but exists: {}".format(path))
 
     return problems
 
 
 def main(argv=None):
+    """Lint the brief in the file named by ``argv[0]``; return an exit code.
+
+    Returns 0 when the brief lints clean, 1 when it has problems, and 2
+    for usage errors or a file that cannot be read, so a missing or
+    unreadable file is reported on stderr instead of crashing.
+    """
     import sys
+    usage = "usage: python3 -m superleader.brief_lint FILE\n"
     if argv is None:
         argv = sys.argv[1:]
+    elif isinstance(argv, (str, bytes, os.PathLike)):
+        argv = [argv]
+    else:
+        try:
+            argv = list(argv)
+        except TypeError:
+            sys.stderr.write(usage)
+            return 2
     if not argv:
-        sys.stderr.write("usage: python3 -m superleader.brief_lint FILE\n")
+        sys.stderr.write(usage)
         return 2
-    with open(argv[0], "r", encoding="utf-8", newline=None) as handle:
-        text = handle.read()
+    try:
+        path = os.fspath(argv[0])
+    except TypeError:
+        sys.stderr.write(usage)
+        return 2
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace", newline=None) as handle:
+            text = handle.read()
+    except (OSError, ValueError) as exc:
+        sys.stderr.write("brief_lint: cannot read {}: {}\n".format(path, exc))
+        return 2
     problems = lint(text)
     for problem in problems:
         print(problem)
