@@ -6,14 +6,45 @@ the note list of a row into a ("land" | "hold", why) verdict, so only checked wo
 """
 
 
+def _as_text(value):
+    """Best-effort text for a possibly messy value (a note body or a sha).
+
+    Strings pass through, bytes decode as UTF-8 with replacement (some board
+    backends and file readers hand back bytes), None becomes '' and anything
+    else goes through str(); a value whose str() raises becomes '' instead of
+    crashing the gate. A leading byte-order mark is dropped: notes read from
+    a file saved with one would otherwise hide the note kind.
+    """
+    if value is None:
+        return ''
+    if isinstance(value, str):
+        text = value
+    elif isinstance(value, (bytes, bytearray)):
+        text = bytes(value).decode('utf-8', 'replace')
+    else:
+        try:
+            text = str(value)
+        except Exception:
+            return ''
+    return text.lstrip('﻿')
+
+
 def _note_text(note):
     if isinstance(note, dict):
-        return str(note.get('note') or note.get('text') or '')
-    return str(note)
+        try:
+            value = note.get('note') or note.get('text') or ''
+        except Exception:
+            return ''
+    else:
+        value = note
+    return _as_text(value)
 
 
 def _is_ready(note):
-    return _note_text(note).lstrip().startswith('READY ')
+    text = _note_text(note).lstrip()
+    # "READY <branch> <sha>": the kind must end at a whitespace boundary, so a
+    # tab- or newline-separated READY line counts too, not only a space.
+    return text.startswith('READY') and len(text) > 5 and text[5].isspace()
 
 
 def _is_seen(note):
