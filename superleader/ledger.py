@@ -7,6 +7,8 @@ do_not_repeat finds the refuted entries whose approach overlaps a given text, be
 
 
 import json
+import math
+import os
 import re
 import time
 from pathlib import Path
@@ -17,9 +19,34 @@ _VALID_VERDICTS = ("refuted", "kept")
 
 def _words(text):
     """Lowercase words of 3+ letters in text, as a set."""
-    if not isinstance(text, str):
+    if isinstance(text, (bytes, bytearray)):
+        text = bytes(text).decode("utf-8", "replace")
+    elif not isinstance(text, str):
         text = "" if text is None else str(text)
     return {w for w in re.findall(r"[^\W\d_]+", text.lower(), re.UNICODE) if len(w) >= 3}
+
+
+def _resolved_path(path):
+    """Path to use for all ledger I/O.
+
+    Expands ``~`` and treats backslashes as separators, so a path written
+    the way a Windows user would write it resolves the same way in add()
+    and in entries(). Raises TypeError for a non-string/non-path-like path
+    (or one whose fspath is bytes) and ValueError for an empty path.
+    """
+    if isinstance(path, bytes) or not isinstance(path, (str, os.PathLike)):
+        raise TypeError("path must be a string or path-like object")
+    try:
+        text = os.fspath(path)
+    except TypeError as exc:
+        raise TypeError("path must be a string or path-like object") from exc
+    if isinstance(text, bytes):
+        raise TypeError("path must be a string or path-like object")
+    if not text:
+        raise ValueError("path must be non-empty")
+    if "\\" in text:
+        text = text.replace("\\", "/")
+    return Path(text).expanduser()
 
 
 class Ledger:
@@ -49,29 +76,41 @@ class Ledger:
             "verdict": verdict,
             "why": why,
         }
-        folder = Path(self.path).expanduser().parent
+        path = _resolved_path(self.path)
+        folder = path.parent
         if str(folder) not in ("", "."):
             folder.mkdir(parents=True, exist_ok=True)
-        with open(self.path, "a", encoding="utf-8", newline=None) as handle:
+        with open(path, "a", encoding="utf-8", newline=None) as handle:
             handle.write(json.dumps(entry) + "\n")
 
     def entries(self):
         """Read all entries back in file order, skipping broken lines."""
-        if not Path(self.path).exists():
+        try:
+            path = _resolved_path(self.path)
+        except (TypeError, ValueError, RuntimeError):
             return []
         out = []
-        with open(self.path, "r", encoding="utf-8", errors="replace", newline=None) as handle:
-            for line in handle:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    obj = json.loads(line)
-                except (ValueError, TypeError):
-                    continue
-                if not isinstance(obj, dict):
-                    continue
-                out.append(obj)
+        try:
+            # utf-8-sig reads plain utf-8 unchanged and also drops a BOM,
+            # which Windows editors often prepend to the first entry.
+            with open(path, "r", encoding="utf-8-sig", errors="replace", newline=None) as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                    except (ValueError, TypeError, RecursionError):
+                        continue
+                    if not isinstance(obj, dict):
+                        continue
+                    out.append(obj)
+        except (OSError, ValueError, RuntimeError):
+            # Missing, unreadable or otherwise unopenable ledger (including
+            # a directory, a permission error, or a path with a null byte):
+            # a lead reading history must not crash on it. Whatever was
+            # read before a mid-read failure is still returned.
+            return out
         return out
 
     def do_not_repeat(self, text, min_overlap=0.5):
@@ -80,16 +119,23 @@ class Ledger:
         Overlap is |approach words ∩ text words| / |approach words| (words of 3+ letters,
         lowercased). Results are sorted with the best overlap first.
         """
+        if isinstance(min_overlap, bool) or not isinstance(min_overlap, (int, float)):
+            raise ValueError("min_overlap must be a number between 0 and 1")
+        min_overlap = float(min_overlap)
+        if not math.isfinite(min_overlap) or not 0.0 <= min_overlap <= 1.0:
+            raise ValueError("min_overlap must be a number between 0 and 1")
         text_words = _words(text)
         scored = []
         for index, entry in enumerate(self.entries()):
             if entry.get("verdict") != "refuted":
                 continue
             approach_words = _words(entry.get("approach", ""))
-            if approach_words:
-                overlap = len(approach_words & text_words) / len(approach_words)
-            else:
-                overlap = 0.0
+            if not approach_words:
+                # No comparable words (missing/numeric/punctuation-only
+                # approach): there is nothing to warn against, even at a
+                # zero threshold.
+                continue
+            overlap = len(approach_words & text_words) / len(approach_words)
             if overlap >= min_overlap:
                 scored.append((overlap, index, entry))
         scored.sort(key=lambda item: (-item[0], item[1]))
