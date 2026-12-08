@@ -172,16 +172,19 @@ def chain_for(chain, secrets, allowed):
     return out
 
 
+CONTEXT7 = {'type': 'remote', 'url': 'https://mcp.context7.com/mcp', 'enabled': True}   # current library docs, no key
+
+
 def oc_config(prov, model):
     """(opencode.json, the -m model id) for one door: the Go plan through its own provider, every other door as an
     OpenAI-compatible provider of its own name (x-<provider>), its key read from OC_KEY"""
     if prov == 'opencode-go':
         full = 'opencode-go/' + model
-        return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full,
+        return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full, 'mcp': {'context7': CONTEXT7},
                  'provider': {'opencode-go': {'options': {'apiKey': '{env:OC_KEY}'}}}}, full)
     pid = 'x-' + prov
     full = pid + '/' + model
-    return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full,
+    return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full, 'mcp': {'context7': CONTEXT7},
              'provider': {pid: {'npm': '@ai-sdk/openai-compatible', 'name': pid,   # a built-in's name (openrouter) clashes: no route
                                 'options': {'baseURL': DOORS[prov], 'apiKey': '{env:OC_KEY}'},
                                 'models': {model: {'name': model}}}}}, full)
@@ -455,6 +458,7 @@ def selftest():
     assert attempts(ents, 1, now=100.0)[0][3] == 0 and attempts(ents, 1, now=300.0)[0][3] == 1
     COOL.clear()
     ev = '{"type":"tool_use","part":{"type":"tool","tool":"skill","state":{"input":{"id":"ponytail"}}}}'
+    assert all(oc_config(p, 'm')[0]['mcp']['context7'] == CONTEXT7 for p in ('opencode-go', next(iter(DOORS))))   # library docs, both door kinds
     assert skills_loaded(ev + '\n' + ev + '\n{"tool":"skill" cut\ntext') == ['ponytail'] and skills_loaded('') == []
     print('burst supervisor selftest: 14 of 14')
     return 0
