@@ -8,6 +8,10 @@ landed adapter names (``opencode``, ``claude``, ``codex`` and
 one place is enough to build its command line or run it.
 """
 
+import math
+import os
+import unicodedata
+
 from . import aider_adapter, claude_adapter, codex_adapter, opencode_adapter
 
 __all__ = ["ADAPTERS", "build_command", "get_adapter", "list_names", "run"]
