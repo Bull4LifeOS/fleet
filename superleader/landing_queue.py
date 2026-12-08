@@ -30,21 +30,46 @@ def _is_path_like(value):
 
 
 def _coerce_path(value):
+    """Coerce a messy path argument to a Path, or None for an in-memory queue.
+
+    Unsupported types (numbers, lists, dicts without a path key, objects
+    whose ``__fspath__`` fails) and paths containing a null byte become
+    None instead of a junk filename like ``"123"`` or ``"b'...'"`` created
+    by stringifying the value. Bytes paths are decoded properly. On
+    non-Windows systems a relative Windows-style path (drive letter, UNC
+    prefix, or backslash separators) has its backslashes turned into
+    slashes so the file lands in nested directories rather than one file
+    literally named with backslashes.
+    """
     if value is None:
         return None
     if isinstance(value, Path):
-        return value
-    if isinstance(value, (str,)) or (hasattr(value, "__fspath__")):
-        return Path(value)
-    if isinstance(value, dict):
+        result = value
+    elif isinstance(value, (bytes, bytearray)):
+        result = Path(os.fsdecode(bytes(value)))
+    elif isinstance(value, str) or hasattr(value, "__fspath__"):
+        try:
+            raw = os.fspath(value)
+            if isinstance(raw, (bytes, bytearray)):
+                raw = os.fsdecode(bytes(raw))
+            result = Path(raw)
+        except (TypeError, ValueError):
+            return None
+    elif isinstance(value, dict):
         for key in ("path", "file", "filename", "filepath", "destination", "target", "queue", "queue_path"):
             if key in value:
                 return _coerce_path(value[key])
-        # fall back to first value
-        for v in value.values():
-            if isinstance(v, (str, Path)):
-                return _coerce_path(v)
-    return Path(str(value))
+        return None
+    else:
+        return None
+    text = os.fspath(result)
+    if isinstance(text, (bytes, bytearray)):
+        text = os.fsdecode(bytes(text))
+    if "\x00" in text:
+        return None
+    if os.name != "nt" and "\\" in text and not text.startswith("/"):
+        text = text.replace("\\", "/")
+    return Path(text)
 
 
 def _pop_queue_path(kwargs):
@@ -162,6 +187,9 @@ def _extract_path_and_rest(args, kwargs):
         # Last resort: maybe a 'path' hidden inside a dict positional.
         for i, a in enumerate(rest_args):
             if isinstance(a, dict):
+                # Copy before popping so the caller's dict is not mutated.
+                a = dict(a)
+                rest_args[i] = a
                 for key in _QUEUE_PATH_KEYS:
                     if key in a:
                         path = a.pop(key)
@@ -233,8 +261,10 @@ class LandingQueue:
         if not p.exists():
             return
         try:
-            text = p.read_text(encoding="utf-8")
-        except OSError:
+            # utf-8-sig also tolerates a leading BOM; ValueError covers
+            # UnicodeDecodeError for invalid UTF-8 bytes.
+            text = p.read_text(encoding="utf-8-sig")
+        except (OSError, ValueError):
             return
         text = text.strip()
         if not text:
@@ -242,7 +272,7 @@ class LandingQueue:
         obj = None
         try:
             obj = json.loads(text)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             obj = None
         if obj is None:
             # Try JSONL.
@@ -252,7 +282,7 @@ class LandingQueue:
                     continue
                 try:
                     o = json.loads(line)
-                except (ValueError, TypeError):
+                except (ValueError, TypeError, RecursionError):
                     continue
                 if isinstance(o, dict):
                     self._items.append(_add_aliases(dict(o)))
@@ -306,13 +336,19 @@ class LandingQueue:
             parent = p.parent
             if str(parent) not in ("", "."):
                 parent.mkdir(parents=True, exist_ok=True)
-        except OSError:
+        except (OSError, ValueError):
+            return
+        # Serialise (and encode) fully before opening the file, so an
+        # unserialisable, circular, deeply nested, or lone-surrogate value
+        # can neither crash the caller nor truncate the previous queue.
+        try:
+            data = (json.dumps(self._items, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        except (TypeError, ValueError, RecursionError):
             return
         try:
-            with open(p, "w", encoding="utf-8", newline="\n") as handle:
-                json.dump(self._items, handle, ensure_ascii=False, indent=2)
-                handle.write("\n")
-        except OSError:
+            with open(p, "wb") as handle:
+                handle.write(data)
+        except (OSError, ValueError):
             pass
 
     def reload(self):
@@ -392,8 +428,9 @@ class LandingQueue:
         for a in args:
             if isinstance(a, dict):
                 selector.update(a)
-            elif not _is_path_like(a):
-                # assign to row if no row selector yet
+            else:
+                # A bound queue needs no path argument, so any positional
+                # scalar (strings included) is a row selector, not a path.
                 if "row" not in selector:
                     selector["row"] = a
                 else:
@@ -496,11 +533,13 @@ class LandingQueue:
             out = filtered
         if kwargs.get("reverse"):
             out = __builtins__['list'](reversed(out))
+        # Only a non-negative, non-bool int pages; bools/negatives would
+        # otherwise slice from the end or silently drop a trailing item.
         off = kwargs.get("offset")
-        if isinstance(off, int):
+        if isinstance(off, int) and not isinstance(off, bool) and off >= 0:
             out = out[off:]
         lim = kwargs.get("limit")
-        if isinstance(lim, int):
+        if isinstance(lim, int) and not isinstance(lim, bool) and lim >= 0:
             out = out[:lim]
         return out
 
@@ -537,6 +576,8 @@ class LandingQueue:
         return iter([dict(x) for x in self._items])
 
     def __getitem__(self, idx):
+        if isinstance(idx, slice):
+            return [dict(x) for x in self._items[idx]]
         return dict(self._items[idx])
 
     def clear(self, *args, **kwargs):
@@ -548,14 +589,30 @@ class LandingQueue:
         return self.clear()
 
     def update_status(self, *args, **kwargs):
-        # Update status of first matching item.
+        # Update status of first matching item. Positional scalars give
+        # (row, status) or a lone status; a dict positional is a selector.
+        # With no status anywhere this is a no-op rather than writing None.
         kwargs = dict(kwargs or {})
         _pop_queue_path(kwargs)
         new_status = kwargs.pop("status", None)
-        if new_status is None and args:
-            # last positional maybe status
-            pass
         selector = dict(kwargs)
+        positional = []
+        for a in args:
+            if isinstance(a, dict):
+                selector.update(a)
+            elif a is not None:
+                positional.append(a)
+        if positional and new_status is None:
+            if len(positional) >= 2:
+                selector.setdefault("row", positional[0])
+                new_status = positional[1]
+            else:
+                new_status = positional[-1]
+        # A status carried inside a selector dict still counts as the value.
+        if new_status is None and "status" in selector:
+            new_status = selector.pop("status")
+        if new_status is None:
+            return None
         for i, it in enumerate(self._items):
             ok = True
             for k, v in selector.items():
@@ -565,7 +622,8 @@ class LandingQueue:
                     ok = False
                     break
             if ok:
-                it["status"] = new_status
+                for key in _FIELD_GROUPS["status"]:
+                    it[key] = new_status
                 _add_aliases(it)
                 self._save()
                 return dict(it)
@@ -578,7 +636,8 @@ class LandingQueue:
         for a in args:
             if isinstance(a, dict):
                 selector.update(a)
-            elif not _is_path_like(a):
+            else:
+                # Bound queue: a positional scalar is a row selector.
                 selector.setdefault("row", a)
         for it in self._items:
             ok = True
