@@ -4,12 +4,76 @@ One client, one way for every SuperLeader tool to talk to the board: list rows, 
 The transport is injectable so tests (and callers) never need the network.
 """
 import json
+import math
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from . import retry
+
+
+def _as_text(value):
+    """Coerce a messy value to text: None -> '', bytes-like decoded, else str()."""
+    if value is None:
+        return ''
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        try:
+            return bytes(value).decode('utf-8', 'replace')
+        except Exception:  # noqa: BLE001 - never let coercion crash a caller
+            return ''
+    try:
+        return str(value)
+    except Exception:  # noqa: BLE001
+        return ''
+
+
+def _id_text(value):
+    """Coerce an id/filter value to text, decoding bytes instead of 'b\\'...'."""
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return _as_text(value)
+    try:
+        return str(value)
+    except Exception:  # noqa: BLE001
+        return ''
+
+
+def _coerce_status(status):
+    """Coerce a transport status to int, or None when it is not a number."""
+    if status is None:
+        return None
+    try:
+        return int(status)
+    except Exception:  # noqa: BLE001 - e.g. '404.0' falls through to float below
+        pass
+    try:
+        return int(float(status))
+    except Exception:  # noqa: BLE001 - inf/nan/garbage/list have no status
+        return None
+
+
+def _coerce_retry_after(value):
+    """Coerce a Retry-After value to a finite float, or None when unusable."""
+    if value is None:
+        return None
+    try:
+        parsed = float(value)
+    except Exception:  # noqa: BLE001 - huge ints overflow float()
+        return None
+    return parsed if math.isfinite(parsed) else None
+
+
+def _safe_attr(obj, name, default=None):
+    """getattr that returns ``default`` even if a property raises."""
+    try:
+        return getattr(obj, name, default)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _json_default(obj):
+    """JSON fallback for unserializable values: bytes decode, others become str."""
+    return _as_text(obj)
 
 
 class BoardError(Exception):
@@ -20,8 +84,9 @@ class BoardError(Exception):
     """
 
     def __init__(self, status, message):
+        message = _as_text(message)
         super().__init__(message)
-        self.status = status
+        self.status = _coerce_status(status)
         self.message = message
         self.retry_after = None
 
@@ -32,35 +97,71 @@ class BoardError(Exception):
         return 'BoardError(%r, %r)' % (self.status, self.message)
 
 
+def _response_parts(resp):
+    """Return (status, body_bytes, headers) from a urllib response object."""
+    return _safe_attr(resp, 'status'), resp.read(), (_safe_attr(resp, 'headers') or {})
+
+
 def _default_transport(method, url, headers, body_bytes):
     """Send one request with urllib, 60 s timeout. Return (status, body_bytes, headers)."""
     req = urllib.request.Request(url, data=body_bytes, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            return resp.status, resp.read(), getattr(resp, 'headers', None) or {}
+        resp = urllib.request.urlopen(req, timeout=60)
     except urllib.error.HTTPError as e:
-        return e.code, e.read(), getattr(e, 'headers', None) or {}
+        try:
+            body = e.read()
+        except Exception:  # noqa: BLE001 - keep the HTTP status even if the body is lost
+            body = b''
+        return _safe_attr(e, 'code'), (body if body is not None else b''), (_safe_attr(e, 'headers') or {})
+    if hasattr(resp, '__enter__'):
+        with resp as entered:
+            return _response_parts(entered if entered is not None else resp)
+    try:
+        return _response_parts(resp)
+    finally:
+        close = _safe_attr(resp, 'close', None)
+        if callable(close):
+            try:
+                close()
+            except Exception:  # noqa: BLE001 - closing a fake/real response must not mask the result
+                pass
 
 
 def _short_message(status, body_bytes):
     """A short, token-free message derived from an error response body."""
     text = ''
-    if body_bytes:
-        try:
-            text = body_bytes.decode('utf-8', 'replace').strip()
-        except Exception:  # noqa: BLE001 - never let decoding hide the status
-            text = ''
+    obj = None
+    if isinstance(body_bytes, dict):
+        obj = body_bytes
+    elif body_bytes:
+        if isinstance(body_bytes, str):
+            text = body_bytes.strip()
+        elif isinstance(body_bytes, (bytes, bytearray, memoryview)):
+            try:
+                text = bytes(body_bytes).decode('utf-8', 'replace').strip()
+            except Exception:  # noqa: BLE001 - never let decoding hide the status
+                text = ''
+        else:
+            decode = _safe_attr(body_bytes, 'decode', None)
+            if callable(decode):
+                try:
+                    decoded = decode('utf-8', 'replace')
+                except Exception:  # noqa: BLE001
+                    decoded = ''
+                if isinstance(decoded, str):
+                    text = decoded.strip()
+        if text:
+            try:
+                obj = json.loads(text)
+            except Exception:  # noqa: BLE001 - bad/deeply nested JSON keeps the raw text
+                obj = None
+    if isinstance(obj, dict):
+        for key in ('error', 'message', 'detail', 'msg', 'reason'):
+            val = obj.get(key)
+            if isinstance(val, str) and val.strip():
+                text = val.strip()
+                break
     if text:
-        try:
-            obj = json.loads(text)
-        except (ValueError, TypeError):
-            obj = None
-        if isinstance(obj, dict):
-            for key in ('error', 'message', 'detail', 'msg', 'reason'):
-                val = obj.get(key)
-                if isinstance(val, str) and val.strip():
-                    text = val.strip()
-                    break
         text = text.replace('\n', ' ')
         if len(text) > 160:
             text = text[:157] + '...'
@@ -68,7 +169,10 @@ def _short_message(status, body_bytes):
         if status is None:
             text = 'network error'
         else:
-            text = 'HTTP %d' % status
+            coerced = _coerce_status(status)
+            text = 'HTTP %d' % coerced if coerced is not None else 'HTTP ' + _as_text(status)
+            if len(text) > 160:
+                text = text[:157] + '...'
     return text
 
 
@@ -86,39 +190,44 @@ class Board:
     """
 
     def __init__(self, base_url, agent, token, transport=None):
-        self.base_url = (base_url or '').rstrip('/')
+        self.base_url = _as_text(base_url).strip().rstrip('/\\')
         self.agent = agent
         self.token = token
         self.transport = transport if transport is not None else _default_transport
 
     def __repr__(self):
-        return 'Board(base_url=%r, agent=%r)' % (self.base_url, self.agent)
+        return 'Board(base_url=%r, agent=%r)' % (self.base_url, _as_text(self.agent))
 
     def __str__(self):
         return self.__repr__()
 
     def _headers(self):
-        token = self.token if self.token is not None else ''
-        agent = self.agent if self.agent is not None else ''
         return {
-            'Authorization': 'Bearer ' + str(token),
-            'X-CC-Agent': agent,
+            'Authorization': 'Bearer ' + _as_text(self.token),
+            'X-CC-Agent': _as_text(self.agent),
             'Content-Type': 'application/json',
         }
 
+    def _redact(self, message):
+        """Remove the token (in its text form) from a message, if present."""
+        token = _as_text(self.token)
+        if token and message:
+            return message.replace(token, '[redacted]')
+        return message
+
     def _unpack_transport(self, result):
         """Normalise a transport result into (status, body_bytes, headers)."""
-        if isinstance(result, tuple):
+        if isinstance(result, (tuple, list)):
             if len(result) >= 3:
-                return result[0], (result[1] if result[1] is not None else b''), (result[2] or {})
+                return _coerce_status(result[0]), (result[1] if result[1] is not None else b''), (result[2] or {})
             if len(result) == 2:
-                return result[0], (result[1] if result[1] is not None else b''), {}
+                return _coerce_status(result[0]), (result[1] if result[1] is not None else b''), {}
             if len(result) == 1:
-                return result[0], b'', {}
+                return _coerce_status(result[0]), b'', {}
         # Allow transports that return an object with attributes.
-        status = getattr(result, 'status', None)
-        body = getattr(result, 'body', None)
-        headers = getattr(result, 'headers', None)
+        status = _coerce_status(_safe_attr(result, 'status'))
+        body = _safe_attr(result, 'body')
+        headers = _safe_attr(result, 'headers')
         return status, (body if body is not None else b''), (headers or {})
 
     def _parse_retry_after(self, headers, body_bytes):
@@ -144,7 +253,7 @@ class Board:
                 else:
                     # last resort: attribute access
                     for attr in ('Retry-After', 'retry_after', 'retry-after'):
-                        v = getattr(headers, attr, None)
+                        v = _safe_attr(headers, attr)
                         if v is not None:
                             value = v
                             break
@@ -160,76 +269,75 @@ class Board:
                 except Exception:  # noqa: BLE001
                     pass
         if value is None and body_bytes:
-            try:
-                obj = json.loads(body_bytes)
-            except (ValueError, TypeError):
-                obj = None
+            if isinstance(body_bytes, dict):
+                obj = body_bytes
+            else:
+                try:
+                    obj = json.loads(body_bytes)
+                except Exception:  # noqa: BLE001 - bad/deeply nested JSON has no retry delay
+                    obj = None
             if isinstance(obj, dict):
                 for key in ('retry_after', 'retry-after', 'Retry-After', 'retryAfter'):
                     if key in obj:
                         value = obj[key]
                         break
-        if value is None:
-            return None
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return None
+        return _coerce_retry_after(value)
 
     def _request(self, method, path, body=None):
-        url = self.base_url + path
-        body_bytes = None if body is None else json.dumps(body).encode('utf-8')
+        url = _as_text(self.base_url) + path
+        if body is None:
+            body_bytes = None
+        else:
+            try:
+                body_bytes = json.dumps(body, default=_json_default).encode('utf-8')
+            except Exception:  # noqa: BLE001 - e.g. a circular note cannot be sent
+                raise BoardError(None, 'invalid request body')
         headers = self._headers()
         try:
             result = self.transport(method, url, headers, body_bytes)
         except Exception as exc:  # noqa: BLE001 - network/transport failure
-            status = getattr(exc, 'status', None)
-            if status is None:
-                status = None
-            message = _short_message(status, getattr(exc, 'body', None) or b'')
-            if self.token and message:
-                message = message.replace(self.token, '[redacted]')
+            status = _coerce_status(_safe_attr(exc, 'status'))
+            exc_body = _safe_attr(exc, 'body') or b''
+            message = self._redact(_short_message(status, exc_body))
             err = BoardError(status, message)
-            ra = getattr(exc, 'retry_after', None)
+            ra = _coerce_retry_after(_safe_attr(exc, 'retry_after'))
             if ra is None:
-                ra = self._parse_retry_after(getattr(exc, 'headers', None), getattr(exc, 'body', None) or b'')
+                ra = self._parse_retry_after(_safe_attr(exc, 'headers'), exc_body)
             if ra is not None:
                 err.retry_after = ra
             raise err
         status, resp_bytes, resp_headers = self._unpack_transport(result)
         if status is None:
-            message = _short_message(None, resp_bytes or b'')
-            if self.token and message:
-                message = message.replace(self.token, '[redacted]')
+            message = self._redact(_short_message(None, resp_bytes or b''))
             err = BoardError(None, message)
             ra = self._parse_retry_after(resp_headers, resp_bytes or b'')
             if ra is not None:
                 err.retry_after = ra
             raise err
         if status >= 400:
-            message = _short_message(status, resp_bytes or b'')
-            if self.token:
-                message = message.replace(self.token, '[redacted]')
+            message = self._redact(_short_message(status, resp_bytes or b''))
             err = BoardError(status, message)
             if status == 429:
                 ra = self._parse_retry_after(resp_headers, resp_bytes or b'')
                 if ra is not None:
                     err.retry_after = ra
             raise err
+        if isinstance(resp_bytes, (dict, list)):
+            return resp_bytes
         if not resp_bytes:
             return {}
         try:
             return json.loads(resp_bytes)
-        except (ValueError, TypeError):
+        except Exception:  # noqa: BLE001 - bad/deeply nested JSON is an empty result, not a crash
             return {}
 
     def rows(self, assignee=None, status=None):
         """GET the task list, filtering only by the given assignee/status."""
         params = {}
         if assignee is not None:
-            params['assignee'] = assignee
+            params['assignee'] = _id_text(assignee)
         if status is not None:
-            params['status'] = status
+            params['status'] = _id_text(status)
         # preserve a stable, documented order: assignee then status
         ordered = []
         if 'assignee' in params:
@@ -243,12 +351,14 @@ class Board:
         data = retry.call(lambda: self._request('GET', path),
                          retry_if=lambda exc: _is_retryable(exc),
                          sleep=time.sleep)
+        if isinstance(data, list):
+            return data
         tasks = data.get('tasks') if isinstance(data, dict) else None
         return tasks if tasks is not None else []
 
     def row(self, id):
         """GET one task by id; return its 'task' or the JSON itself."""
-        quoted = urllib.parse.quote(str(id), safe='')
+        quoted = urllib.parse.quote(_id_text(id), safe='')
         data = retry.call(lambda: self._request('GET', '/api/v2/tasks/%s' % quoted),
                          retry_if=lambda exc: _is_retryable(exc),
                          sleep=time.sleep)
@@ -258,12 +368,12 @@ class Board:
 
     def claim(self, id):
         """Claim a task for this agent."""
-        quoted = urllib.parse.quote(str(id), safe='')
+        quoted = urllib.parse.quote(_id_text(id), safe='')
         return self._request('POST', '/api/v2/tasks/%s/claim' % quoted,
                              {'agent': self.agent, 'by': self.agent})
 
     def note(self, id, text):
         """Post a note on a task."""
-        quoted = urllib.parse.quote(str(id), safe='')
+        quoted = urllib.parse.quote(_id_text(id), safe='')
         return self._request('POST', '/api/v2/tasks/%s/update' % quoted,
                              {'by': self.agent, 'note': text})
