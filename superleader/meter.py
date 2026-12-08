@@ -6,9 +6,73 @@ waste signals a lead reads instead of guessing: how long each agent sat idle, wh
 agents were busy without delivering a row, and a one-line summary per agent.
 """
 
+import math
+from collections.abc import Mapping
+from numbers import Number
+
+
+def _finite_number(value):
+    """Return ``float(value)`` for a real number, else ``None``.
+
+    Booleans are rejected even though ``bool`` subclasses ``int``: ``True``
+    is not a timestamp or a ``now``. Non-finite values (NaN, infinities)
+    are rejected too, since arithmetic on them would silently produce
+    nonsense (a NaN idle total, for instance) instead of skipping the
+    malformed event. Strings and other non-numbers are not numbers.
+    """
+    if isinstance(value, bool) or not isinstance(value, Number):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _agent(event):
+    """Return the event's agent, or ``None`` when it has no usable one.
+
+    A missing agent (``None``) or an unhashable one (a list/dict from a
+    damaged log line) cannot be a dict key or set member, so such events
+    are skipped rather than crashing or inventing a ``None`` agent.
+    Other hashable agents are kept as-is, matching existing behaviour.
+    """
+    agent = event.get("agent")
+    if agent is None:
+        return None
+    try:
+        hash(agent)
+    except TypeError:
+        return None
+    return agent
+
 
 def _events(events):
-    return list(events or [])
+    """Return ``events`` as a list of event mappings, skipping junk.
+
+    ``None``, a bare string/bytes/mapping (not a log), and non-iterables
+    yield ``[]``; entries that are not mappings are skipped. Iteration
+    stops (keeping events already collected) if the iterable itself
+    raises: a producer failing mid-stream is a damaged log, not a reason
+    for the meter to crash on a user's repository.
+    """
+    if events is None or isinstance(events, (str, bytes, bytearray, Mapping)):
+        return []
+    try:
+        iterator = iter(events)
+    except TypeError:
+        return []
+    out = []
+    while True:
+        try:
+            event = next(iterator)
+        except StopIteration:
+            break
+        except Exception:  # noqa: BLE001 - a failed producer ends the log here
+            break
+        if isinstance(event, Mapping):
+            out.append(event)
+    return out
 
 
 class _Agents(list):
