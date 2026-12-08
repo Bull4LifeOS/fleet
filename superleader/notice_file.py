@@ -8,7 +8,9 @@ file can be tailed or parsed line by line. It performs no network access.
 """
 
 
+import codecs
 import json
+import locale
 import os
 from pathlib import Path
 
