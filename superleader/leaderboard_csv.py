@@ -23,6 +23,7 @@ import csv
 import io
 import math
 import os
+import sys
 from pathlib import Path
 
 # Header names (compared lower-cased) that identify the model column.
@@ -52,6 +53,28 @@ _SOURCE_KEYS = (
     "source_path", "data", "content", "text", "csv", "input", "src",
 )
 
+# Largest float magnitude converted back to int in _to_number: beyond the
+# exactly-representable integer range a float stays a float, as a JSON
+# parser would return it, instead of becoming a giant rounded int.
+_MAX_SAFE_INT = 9_007_199_254_740_992  # 2 ** 53
+
+
+def _ensure_csv_field_limit():
+    """Raise the csv per-field size cap as high as the platform allows.
+
+    The csv module's default cap makes ``csv.reader`` raise ``csv.Error``
+    on a very long model name or title.  The text is already in memory
+    here, so accepting the whole field cannot allocate more than the
+    caller already holds.
+    """
+    limit = sys.maxsize
+    while limit:
+        try:
+            csv.field_size_limit(limit)
+            return
+        except OverflowError:
+            limit //= 10
+
 
 def _clean_header(cell):
     """Return a header cell stripped of surrounding space and any BOM.
@@ -71,22 +94,35 @@ def _to_number(value):
     Integral values come back as ``int`` so ``90`` and ``90.0`` in a file
     both match the ints a JSON numbers file would produce; other values
     come back as ``float``.  Non-finite values are treated as missing.
+
+    Digit strings are converted with ``int`` first so a large integer
+    keeps every digit instead of rounding through a float; integral
+    floats past the exactly-representable range stay ``float``, matching
+    what a JSON parser returns for ``1e308``.
     """
     if value is None or isinstance(value, bool):
         return None
-    if isinstance(value, (int, float)):
-        number = float(value)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        number = value
     else:
         text = str(value).strip()
         if not text:
             return None
+        try:
+            return int(text)
+        except ValueError:
+            pass
         try:
             number = float(text)
         except ValueError:
             return None
     if not math.isfinite(number):
         return None
-    return int(number) if number.is_integer() else number
+    if number.is_integer() and abs(number) <= _MAX_SAFE_INT:
+        return int(number)
+    return number
 
 
 def _cell(row, index):
@@ -105,12 +141,12 @@ def _read_text(source):
     """
     if source is None:
         return ""
-    if isinstance(source, (bytes, bytearray)):
+    if isinstance(source, (bytes, bytearray, memoryview)):
         return bytes(source).decode("utf-8-sig", errors="replace")
     if isinstance(source, (Path, os.PathLike)):
         try:
             return Path(source).read_text(encoding="utf-8-sig")
-        except (OSError, ValueError, TypeError):
+        except Exception:  # noqa: BLE001 - a bad path reads as empty
             return ""
     if isinstance(source, str):
         if "\n" in source or "\r" in source:
@@ -119,7 +155,7 @@ def _read_text(source):
             candidate = Path(source.strip()).expanduser()
             if candidate.exists() and candidate.is_file():
                 return candidate.read_text(encoding="utf-8-sig")
-        except (OSError, ValueError, TypeError):
+        except Exception:  # noqa: BLE001 - a bad path falls back to text
             pass
         return source
     if hasattr(source, "read"):
@@ -127,21 +163,28 @@ def _read_text(source):
             content = source.read()
         except Exception:  # noqa: BLE001 - a bad stream reads as empty
             return ""
-        if isinstance(content, (bytes, bytearray)):
+        if isinstance(content, (bytes, bytearray, memoryview)):
             return bytes(content).decode("utf-8-sig", errors="replace")
         if content is None:
             return ""
-        return str(content)
+        try:
+            return str(content)
+        except Exception:  # noqa: BLE001 - a bad stream reads as empty
+            return ""
     if isinstance(source, (list, tuple)) and all(
-            isinstance(item, (str, bytes, bytearray)) for item in source):
+            isinstance(item, (str, bytes, bytearray, memoryview))
+            for item in source):
         lines = []
         for item in source:
-            if isinstance(item, (bytes, bytearray)):
+            if isinstance(item, (bytes, bytearray, memoryview)):
                 lines.append(bytes(item).decode("utf-8-sig", errors="replace"))
             else:
                 lines.append(item)
         return "\n".join(lines)
-    return str(source)
+    try:
+        return str(source)
+    except Exception:  # noqa: BLE001 - a bad object reads as empty
+        return ""
 
 
 def _find_header_indexes(headers):
@@ -209,44 +252,52 @@ def parse(source=None, *args, **kwargs):
     if not text.strip():
         return {}
 
-    reader = csv.reader(io.StringIO(text))
+    _ensure_csv_field_limit()
+    # newline="" lets the csv parser itself handle CR, LF and CRLF
+    # endings (and newlines embedded in quoted fields).
+    reader = csv.reader(io.StringIO(text, newline=""))
 
     headers = None
     model_idx = task_idx = score_idx = None
     result = {}
 
-    for row in reader:
-        if headers is None:
-            # Skip blank lines before the header row.
+    try:
+        for row in reader:
+            if headers is None:
+                # Skip blank lines before the header row.
+                if not row or all(not str(cell).strip() for cell in row):
+                    continue
+                headers = [_clean_header(cell) for cell in row]
+                model_idx, task_idx, score_idx = _find_header_indexes(headers)
+                continue
+
             if not row or all(not str(cell).strip() for cell in row):
                 continue
-            headers = [_clean_header(cell) for cell in row]
-            model_idx, task_idx, score_idx = _find_header_indexes(headers)
-            continue
 
-        if not row or all(not str(cell).strip() for cell in row):
-            continue
+            model_cell = _cell(row, model_idx)
+            model = "" if model_cell is None else str(model_cell).strip()
+            if not model:
+                continue
 
-        model_cell = _cell(row, model_idx)
-        model = "" if model_cell is None else str(model_cell).strip()
-        if not model:
-            continue
-
-        if task_idx is not None and score_idx is not None:
-            # Long form: one (model, task kind, score) per row.
-            task_cell = _cell(row, task_idx)
-            task_kind = "" if task_cell is None else str(task_cell).strip()
-            score = _to_number(_cell(row, score_idx))
-            if task_kind and score is not None:
-                result.setdefault(model, {})[task_kind] = score
-        else:
-            # Wide form: the model column plus one column per task kind.
-            for index, task_kind in enumerate(headers):
-                if index == model_idx or not task_kind:
-                    continue
-                score = _to_number(_cell(row, index))
-                if score is not None:
+            if task_idx is not None and score_idx is not None:
+                # Long form: one (model, task kind, score) per row.
+                task_cell = _cell(row, task_idx)
+                task_kind = "" if task_cell is None else str(task_cell).strip()
+                score = _to_number(_cell(row, score_idx))
+                if task_kind and score is not None:
                     result.setdefault(model, {})[task_kind] = score
+            else:
+                # Wide form: the model column plus one column per task kind.
+                for index, task_kind in enumerate(headers):
+                    if index == model_idx or not task_kind:
+                        continue
+                    score = _to_number(_cell(row, index))
+                    if score is not None:
+                        result.setdefault(model, {})[task_kind] = score
+    except csv.Error:
+        # A malformed row stops parsing (for example a stray NUL on some
+        # Python versions); rows already read still count.
+        return result
 
     return result
 
