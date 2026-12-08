@@ -1,6 +1,8 @@
 """superleader.model_pick - pick one model per task kind."""
 from __future__ import annotations
 
+import math
+
 try:
     from . import model_score as _model_score_mod
 except Exception:
@@ -24,23 +26,62 @@ def _is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def _as_number(value):
+def _is_hashable(value):
+    """Whether ``value`` can be a dict key, so it can key a task group."""
+    try:
+        hash(value)
+    except Exception:
+        return False
+    return True
+
+
+def _safe_str(value):
+    """``str(value)`` that returns "" instead of raising.
+
+    Names and task kinds come from user data; one whose ``__str__``
+    raises (or a huge int past Python's int-to-str digit limit) must not
+    abort a pick that only wanted a tie-break string.
+    """
+    try:
+        return str(value)
+    except Exception:
+        return ""
+
+
+def _str_or_none(value):
+    """``str(value)``, or None when conversion raises (see _safe_str)."""
+    try:
+        return str(value)
+    except Exception:
+        return None
+
+
+def _as_number(value, _depth=0):
     if value is None:
         return None
     if _is_number(value):
-        return float(value)
+        try:
+            return float(value)
+        except OverflowError:
+            # Huge ints overflow float(); clamp to +/-inf, which is what
+            # float("1e999") already yields for the same magnitude.
+            return math.inf if value > 0 else -math.inf
     if isinstance(value, str):
         text = value.strip()
         if not text:
             return None
         try:
             return float(text)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
     if isinstance(value, dict):
+        # A cyclic or very deeply nested dict must not recurse forever;
+        # real number wrappers nest a level or two, so 32 is generous.
+        if _depth >= 32:
+            return None
         for key in ("value", "score", "cost", "amount", "number"):
             if key in value:
-                parsed = _as_number(value.get(key))
+                parsed = _as_number(value.get(key), _depth + 1)
                 if parsed is not None:
                     return parsed
     return None
@@ -169,26 +210,27 @@ def _raw_score_fallback(model, task_kind=None):
     candidates = _candidates(model)
     if task_kind is not None:
         tk = task_kind
-        tk_str = str(task_kind)
+        tk_str = _str_or_none(task_kind)
+        tk_hashable = _is_hashable(tk)
         for c in candidates:
             if not isinstance(c, dict):
                 continue
-            if tk_str in c and not isinstance(c.get(tk_str), (dict, list)):
+            if tk_str is not None and tk_str in c and not isinstance(c.get(tk_str), (dict, list)):
                 parsed = _as_number(c.get(tk_str))
                 if parsed is not None:
                     return parsed
-            if tk in c and tk != tk_str and not isinstance(c.get(tk), (dict, list)):
+            if tk_hashable and tk in c and tk != tk_str and not isinstance(c.get(tk), (dict, list)):
                 parsed = _as_number(c.get(tk))
                 if parsed is not None:
                     return parsed
             for field in _SCORE_MAPPING_FIELDS:
                 v = c.get(field)
                 if isinstance(v, dict):
-                    if tk_str in v:
+                    if tk_str is not None and tk_str in v:
                         parsed = _as_number(v.get(tk_str))
                         if parsed is not None:
                             return parsed
-                    if tk in v and tk != tk_str:
+                    if tk_hashable and tk in v and tk != tk_str:
                         parsed = _as_number(v.get(tk))
                         if parsed is not None:
                             return parsed
@@ -290,6 +332,8 @@ def _valid_task_candidate(candidate, task_kind):
         return True
     if task_kind is None:
         return True
+    if not _is_hashable(task_kind):
+        return False
     return task_kind in mapping
 
 
@@ -329,7 +373,7 @@ class _Picked(dict):
         if isinstance(other, str):
             ident = _id_of(self)
             name = _name_of(self)
-            return str(ident) == other or str(name) == other
+            return _safe_str(ident) == other or _safe_str(name) == other
         if isinstance(other, (int, float)) and not isinstance(other, bool):
             return False
         return super().__eq__(other)
@@ -365,16 +409,30 @@ def _pick_one(items, task_kind=None):
     def sort_key(c):
         free_flag = 0 if is_free(c) else 1
         spc_val = score_per_cost(c, tk if tk is not None else _task_of(c))
-        if spc_val == float("inf"):
+        try:
+            spc_num = float(spc_val)
+        except (TypeError, ValueError, OverflowError):
+            spc_num = None
+        if spc_num is None:
             spc_sort = 0.0
-        elif spc_val == float("-inf"):
-            spc_sort = 1.0
-        else:
+        elif math.isnan(spc_num) or spc_num == float("-inf"):
+            # NaN (garbage score/cost) and -inf rank last; without this,
+            # NaN comparisons make the order depend on input order.
+            spc_sort = float("inf")
+        elif spc_num == float("inf"):
+            # +inf ranks first -- unless a paid model got it from a
+            # non-positive (invalid) cost, which must not be rewarded.
             try:
-                spc_sort = -float(spc_val)
-            except (TypeError, ValueError):
-                spc_sort = 0.0
-        name = str(_name_of(c) if _name_of(c) is not None else _id_of(c) if _id_of(c) is not None else "")
+                invalid_cost = free_flag != 0 and cost(c) <= 0
+            except Exception:
+                invalid_cost = False
+            spc_sort = float("inf") if invalid_cost else float("-inf")
+        else:
+            spc_sort = -spc_num
+        name_val = _name_of(c)
+        if name_val is None:
+            name_val = _id_of(c)
+        name = _safe_str(name_val) if name_val is not None else ""
         return (free_flag, spc_sort, name)
 
     ordered = sorted(items, key=sort_key)
@@ -418,7 +476,8 @@ def pick(models=None, task_kind=None, *args, **kwargs):
     candidates = _normalize_candidates(models)
     if task_kind is not None:
         matching = [c for c in candidates
-                    if _task_of(c) is not None and _task_of(c) == task_kind
+                    if _task_of(c) is not None and _is_hashable(_task_of(c))
+                    and _task_of(c) == task_kind
                     and _valid_task_candidate(c, task_kind)]
         if not matching:
             return None
@@ -426,6 +485,8 @@ def pick(models=None, task_kind=None, *args, **kwargs):
     groups = {}
     for c in candidates:
         tk = _task_of(c)
+        if tk is not None and not _is_hashable(tk):
+            continue
         if not _valid_task_candidate(c, tk):
             continue
         groups.setdefault(tk, []).append(c)
