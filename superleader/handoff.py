@@ -19,7 +19,8 @@ def _is_empty(value, allow_empty_list=False):
     if isinstance(value, (list, tuple)):
         if allow_empty_list:
             return False
-        return len(value) == 0
+        # A list of blank strings carries no more content than an empty list.
+        return all(_is_empty(item) for item in value)
     return str(value).strip() == ""
 
 
@@ -28,9 +29,12 @@ def _render_list(value):
     if value is None:
         return "none"
     if isinstance(value, (list, tuple)):
-        if not value:
+        # One item must stay on one line so parse can recover the same list.
+        items = [" ".join(str(item).split()) for item in value]
+        items = [item for item in items if item]
+        if not items:
             return "none"
-        return "\n".join("- " + str(item).strip() for item in value)
+        return "\n".join("- " + item for item in items)
     text = str(value).strip()
     return text if text else "none"
 
@@ -64,6 +68,9 @@ def build(intent, open_rows, done_when, files, check, title=""):
         raise ValueError("files")
     if _is_empty(check):
         raise ValueError("check")
+    # A check names one command line; collapse stray newlines so parse keeps it
+    # with FILES instead of mistaking the rest for file entries.
+    check_text = " ".join(str(check).split())
 
     lines = []
     if str(title or "").strip():
@@ -74,7 +81,7 @@ def build(intent, open_rows, done_when, files, check, title=""):
     lines.append(_section("OPEN", open_rows))
     lines.append(_section("DONE WHEN", done_when))
     files_section = _section("FILES", files)
-    files_section = files_section + "\nCHECK: " + str(check).strip()
+    files_section = files_section + "\nCHECK: " + check_text
     lines.append(files_section)
 
     return "\n".join(lines) + "\n"
@@ -139,6 +146,12 @@ def parse(text):
     and ``check``.
     """
     text = "" if text is None else text
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", "replace")
+    elif not isinstance(text, str):
+        text = str(text)
+    # A BOM is invisible in editors but would hide the first INTENT heading.
+    text = text.lstrip("\ufeff")
     parts = _split_parts(text)
 
     intent_body = "\n".join(parts["INTENT"]).strip()
