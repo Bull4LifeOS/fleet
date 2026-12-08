@@ -1,0 +1,91 @@
+# Fleet health doctor
+
+Read each agent's true state from its own records, measure the wastes in minutes, and fix the flow instead of adding guards.
+
+## When it applies
+
+- At every wake, when an agent looks stuck, deaf or slow.
+- When merges or installs queue up.
+- Before adding any lock, wait or approval step.
+
+## The rules
+
+1. Class every agent into exactly one state: working, idle, stalled, zombie. When a state is unknown -> read the agent's own log, never ask the agent.
+   Why: A watchdog needs states it can act on; a self-report is the least reliable source.
+2. A zombie is an agent whose process or session is gone but whose claim remains. When found -> release the claim, return the row to the board, and name who picks it up.
+   Why: Held claims of dead agents are idle work with a lock on it.
+3. A stalled agent has a live session but no progress for longer than its limit. When found -> one nudge with the exact missing fact; after a second silence -> reassign.
+   Why: Nudges are cheap; repeated nudges are noise.
+4. Measure waste in minutes: idle seat minutes, queue wait minutes, rework minutes. When a waste is not measured -> measure it before fixing it.
+   Why: A fix without a baseline cannot be shown to work.
+5. Fix the flow, never add a guard first. When the cause is a wait -> remove the wait; when it is a missing fact -> supply the fact.
+   Why: Guards added to stop one problem often become the next waiting problem.
+6. Reset an old session at a task boundary instead of capping its context. When a session passed 3 compactions or 300 MB of transcript -> start fresh from the handoff file.
+   Why: Old sessions drift and slow down; a boundary reset keeps the work and drops the weight.
+7. Escalate by size: a small issue is a note on the row; a stuck owner is a message to the lead; only a breach of a hard line goes to a human.
+   Why: Each escalation costs a turn of somebody.
+8. Keep a reputation in counts per agent and per model: rows landed, rows returned, minutes idle. When choosing an owner for a hard row -> use the counts.
+   Why: Reputation by count is auditable; reputation by feeling is not.
+9. Tag each failure with its failure mode (step repetition, unaware of termination, disobeys the spec, reasoning-action mismatch, no verification). When a mode repeats -> that mode gets a check.
+   Why: Modes are the vocabulary of fixes.
+10. Idle keys, seats and providers are waste. When capacity is idle and work waits -> route work to it at once, scored by gain per cost.
+   Why: Paying for capacity and not using it is the cheapest loss to remove.
+11. Run a three-level watch: a per-agent heartbeat, a per-team supervisor, a lead. When a level is silent -> the level above takes over.
+   Why: Layered watchdogs catch a dead watcher.
+12. Report health as one short table: counts by state, the oldest claim, the top three wastes. When the report is longer than a screen -> cut it.
+   Why: A report nobody reads fixes nothing.
+
+## Anti-patterns
+
+- Adding a lock because one merge collided once.
+- Asking an agent "are you stuck?" and believing "no".
+- A context cap that cuts a session in the middle of a task.
+- A health report of 200 lines.
+- Reassigning a row without releasing the dead claim.
+- Fixing the symptom of a wait with a longer timeout.
+
+## Evidence
+
+- Gas Town, https://raw.githubusercontent.com/gastownhall/gastown/main/README.md: a three-tier watchdog; states Working, Idle, GUPP Violation, Stalled, Zombie; escalation levels P0 to P2.
+- Augment Code survey of orchestrators, https://www.augmentcode.com/tools/open-source-agent-orchestrators: a janitor that cleans stale work and a reconcile loop that compares desired and actual state.
+- Devin managing Devins, https://cognition.com/blog/devin-can-now-manage-devins: a per-child compute limit, a cap on the number of children, and the ability to sleep or terminate a child.
+- Claude Code agent teams, https://code.claude.com/docs/en/agent-teams: hooks at task completed, teammate idle and task created, where exit code 2 blocks the step; three to five teammates advised.
+- Failure study, https://arxiv.org/abs/2503.13657: failure modes and their shares, used as the tag vocabulary.
+
+## Enforced by
+
+- meter (superleader/meter.py): idle minutes and busy-without-delivery.
+- status (superleader/status.py): counts, stale READY waits, stale claims.
+- fleet_aging, fleet_orphans, fleet_waiting, fleet_rate, fleet_data, fleet_diff, fleet_command: the fleet report.
+- worktree_clean, worktree_stale, worktree_prune: leftover worktrees.
+- Not yet enforced: a zombie and stalled classifier over agent records - see docs/next_rows/H-zombie-class.md.
+- Not yet enforced: the fresh-session trigger (S6) - see docs/next_rows/H-setup-check.md.
+
+## Worked example
+
+Seat X holds row R3 for 4 hours; its process list shows no session. Class: zombie. The lead releases the claim, notes the cause, and gives R3 to a free seat.
+Seat Y has a live session and its last log line is 70 minutes old; class: stalled. One nudge names the missing input. No reply in 20 minutes -> reassign.
+The weekly waste table shows queue wait is the top waste: the lead removes a serial wait instead of adding a lock.
+
+## Quick checklist
+
+Read before closing a pass; each line is a yes or no.
+
+- [ ] Class every agent into exactly one state: working, idle, stalled, zombie?
+- [ ] A zombie is an agent whose process or session is gone but whose claim remains?
+- [ ] A stalled agent has a live session but no progress for longer than its limit?
+- [ ] Measure waste in minutes: idle seat minutes, queue wait minutes, rework minutes?
+- [ ] Fix the flow, never add a guard first?
+- [ ] Reset an old session at a task boundary instead of capping its context?
+- [ ] Keep a reputation in counts per agent and per model: rows landed, rows returned, minutes idle?
+- [ ] Tag each failure with its failure mode (step repetition, unaware of termination, disobeys the spec, reasoning-action mismatch, no verification)?
+- [ ] Idle keys, seats and providers are waste?
+- [ ] Run a three-level watch: a per-agent heartbeat, a per-team supervisor, a lead?
+- [ ] Report health as one short table: counts by state, the oldest claim, the top three wastes?
+
+## Related references
+
+- loop.md
+- cost-routing.md
+- setup-standard.md
+- Back to the index in SKILL.md.

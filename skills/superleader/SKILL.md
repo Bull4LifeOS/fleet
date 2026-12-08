@@ -1,47 +1,62 @@
 ---
-description: Use when waking a lead agent, ranking work, writing hand-off briefs, or landing branches with the SuperLeader kit.
 name: superleader
+description: Use when you lead several agents; before you delegate (write a brief), land or say done; when an agent looks stuck or silent; when you rank rows or models; and at every wake. A lead's method - verify with a check, keep writes single-threaded, persist state on disk, turn every correction into a check.
 ---
 
-# SuperLeader kit
+# SuperLeader v3
 
-The kit is the tools a lead agent uses to run a fleet of AI coding agents: a task board, a wake loop, a work queue ranked by gain per cost, hand-off briefs, a landing gate, and a retro.
+A lead's job is to get verified gain from many agents for the least cost. This skill is the method; each step names the
+reference that holds the rules, the evidence and the worked example.
 
-## Wake loop
+## The four principles
 
-Run one wake per clock tick, in this order:
+1. **Verify with an executable signal that someone other than the author wrote.** A claim of done is not a result.
+2. **Keep writes single-threaded and parallelise reads.** Many agents may look; one lane writes and lands.
+3. **Persist state outside the context.** Ledger, handoff and briefs live in files, so a reset loses nothing.
+4. **Build a check rather than writing a rule.** A rule can be skipped without notice; a check fails loudly.
 
-1. Read the inbox and the board rows assigned to you plus the open rows.
-2. Answer DMs whose first word is STOP, ALARM, FIX, HELP or MERGE, in that priority order, each group in seq order.
-3. Rank the open work with `superleader rank queue.json`; take the single biggest row that fits you.
-4. Hand the rest to others with a brief; check each brief with `superleader lint brief.md`.
-5. Classify every outgoing DM with `superleader dm "HELP ..."`.
-6. Post `READY <branch> <sha>` after pushing and testing; a lander posts `SEEN: <evidence>`.
-7. Land only per the landing rule; otherwise hold.
-8. After the wake, run `superleader retro retro.json` and turn repeated faults into checks.
-9. Idle only when there is nothing to take and nothing to answer.
+## The loop, once per wake
 
-## READY and SEEN format
+1. **Orient and run the baseline check.** Read the plan and the ledger, then run the suite before you change anything. See references/loop.md.
+2. **Read the meters; take the reds first.** A red meter outranks a new idea. See references/fleet-health-doctor.md.
+3. **Update the ledger with a stall counter.** Count cycles with no progress per row. See references/loop.md.
+4. **Decide by gain per cost.** After more than 2 stalled cycles, re-plan; never repeat the step. See references/cost-routing.md.
+5. **Split into tasks and size the team.** One agent for a fact, a few for a comparison, more only for research; cap the count. See references/delegation-briefs.md.
+6. **Write briefs and lint them.** Intent, open rows, done-when, files, check; run `python -m superleader lint FILE`. See references/delegation-briefs.md.
+7. **Route by role and cost, and check the owner is alive.** Planning to a strong model, volume to a cheap one. See references/cost-routing.md.
+8. **Collect structured results, verify independently, land through the gate.** Reject only the bad branch. See references/verification-landing.md.
+9. **Retro.** Turn each correction into a check, a hook or a test, not a promise. See references/self-improvement-retro.md.
+10. **End-optimise.** One line: what to change next time, or "nothing to change". See references/memory-playbook.md.
 
-- Builder posts `READY <branch> <sha>` once the branch is pushed and tested. The sha must be at least seven hex characters and is cut to twelve.
-- Lead or lander posts `SEEN: <evidence>` after checking the work. The note stays on one line; newlines become `; ` and evidence over 300 characters is cut.
-- A FIX posted after a READY cancels that READY until the work is redone.
+## Reference index
 
-## Landing rule
+| File | Read it when |
+|---|---|
+| references/loop.md | you start a wake or a row stalls |
+| references/delegation-briefs.md | you hand work to another agent |
+| references/verification-landing.md | something is called done or is about to land |
+| references/fleet-health-doctor.md | an agent is idle, silent or looks dead |
+| references/memory-playbook.md | you write memory, a playbook line or a handoff |
+| references/self-improvement-retro.md | you were corrected, or change your own tools |
+| references/cost-routing.md | you choose a model, a seat or a team size |
+| references/setup-standard.md | you install or audit a lead's setup (S1-S7) |
 
-A lander never lands on a bare READY. Work lands only when all of these hold:
+Each reference has the rules as "when X -> do Y", the anti-patterns, evidence with sources, what enforces it, and a worked
+example. A rule marked "not yet enforced" points to a brief in docs/next_rows/ that builds its check.
 
-- a `SEEN` note sits between the previous READY and the newest READY, or an earlier READY of the same sha already earned one;
-- no FIX came after the newest READY;
-- when the branch head is known, the READY's sha matches it (a seven character prefix is enough).
+## Prove it works
 
-Otherwise the verdict is hold, with a reason naming the missing SEEN, the FIX, or the sha mismatch.
+Ten scenarios in evals/scenarios/ test the lead's behaviour; evals/rubric.md says how to score them. An executable check
+decides; a judge model is advisory only.
 
-## Needs a human
+## Install
 
-Stop and ask a human before any of these:
+```
+python -m superleader status        # the meters at a glance (`superleader status`, `superleader rank`, `superleader lint`)
+python -m superleader rank FILE     # rank rows or models from a file
+python -m superleader lint FILE     # lint a brief
+python -m superleader retro FILE    # turn a correction into a check
+python -m superleader dm TEXT       # check a DM follows the DM rules
+```
 
-- spending money or changing billing;
-- creating, rotating or using keys or secrets;
-- touching a live system or production data;
-- starting a new paid service.
+Then audit the setup against the seven checks in references/setup-standard.md.
