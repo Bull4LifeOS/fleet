@@ -21,6 +21,7 @@ mode for its dirty verdict. Either import may be missing; the module then
 falls back to calling ``git`` directly, so it works on its own.
 """
 
+import os
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -85,23 +86,94 @@ class PruneResult:
         }
 
 
+_GIT_TIMEOUT_SECONDS = 30
+
+
+def _as_text(value):
+    """``value`` as text: None becomes "", bytes are decoded lossily."""
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    if isinstance(value, str):
+        return value
+    return str(value)
+
+
+def _git_env():
+    """Environment for git calls: never page, never prompt for credentials."""
+    env = dict(os.environ)
+    env.setdefault("GIT_PAGER", "cat")
+    env.setdefault("PAGER", "cat")
+    env.setdefault("GIT_TERMINAL_PROMPT", "0")
+    return env
+
+
 def _run_git(cwd, *args):
-    """Run git in ``cwd`` and return the completed process (never raises)."""
+    """Run git in ``cwd`` and return the completed process (never raises).
+
+    A timeout (and DEVNULL stdin plus prompt/pager suppression) keeps a
+    hung or credential-prompting git from blocking a prune forever, and
+    output is normalised to text so callers can always ``.strip()`` it.
+    """
     try:
-        return subprocess.run(
+        result = subprocess.run(
             ["git", "-C", str(cwd), *args],
             capture_output=True, text=True, check=False,
+            timeout=_GIT_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL,
+            env=_git_env(),
         )
-    except OSError as exc:  # e.g. git not on PATH
+    except subprocess.SubprocessError as exc:  # includes TimeoutExpired
+        return subprocess.CompletedProcess(["git", *args], 124, "", str(exc))
+    except (OSError, ValueError) as exc:  # git not on PATH, embedded NUL, ...
         return subprocess.CompletedProcess(["git", *args], 127, "", str(exc))
+    result.stdout = _as_text(result.stdout)
+    result.stderr = _as_text(result.stderr)
+    return result
 
 
 def _git_toplevel(path):
     """Repository toplevel containing ``path``, or None if there is none."""
     result = _run_git(path, "rev-parse", "--show-toplevel")
-    if result.returncode == 0 and result.stdout.strip():
-        return Path(result.stdout.strip())
+    text = _as_text(result.stdout).strip()
+    if result.returncode == 0 and text:
+        return Path(text).expanduser().absolute()
     return None
+
+
+def _safe_exists(path):
+    """``path.exists()`` as False instead of a raise for un-stat-able paths.
+
+    Python < 3.13 ``pathlib`` predicates only suppress ENOENT/ENOTDIR, so
+    a name-too-long (ENAMETOOLONG) path raised OSError -- and the test
+    runner's Python 3.12 raised it where a newer interpreter returns
+    False. Messy listing input must never abort a prune that way.
+    """
+    try:
+        return path.exists()
+    except (OSError, ValueError):
+        return False
+
+
+def _safe_is_dir(path):
+    """``path.is_dir()`` as False instead of a raise (see _safe_exists)."""
+    try:
+        return path.is_dir()
+    except (OSError, ValueError):
+        return False
+
+
+def _safe_is_symlink(path):
+    """``path.is_symlink()`` as False instead of a raise (see _safe_exists).
+
+    False on error is safe here: a path that cannot even be stat'ed
+    cannot be an existing worktree, and the existence/inside-root
+    checks that follow still decide whether it is skipped.
+    """
+    try:
+        return path.is_symlink()
+    except (OSError, ValueError):
+        return False
 
 
 def _find_repo(root):
@@ -111,18 +183,34 @@ def _find_repo(root):
     workspace directory holding the repository as an immediate child.
     Raises ValueError when no repository can be found that way.
     """
-    given = Path(root).expanduser().absolute()
-    if not given.exists():
+    try:
+        raw = os.fspath(root)
+    except (TypeError, ValueError, RuntimeError, OSError):
+        raise ValueError(
+            "root must be a path string, not %s" % (type(root).__name__,)
+        ) from None
+    if isinstance(raw, bytes) or not isinstance(raw, str) or not raw.strip():
+        # An empty root must never silently mean the current directory.
+        raise ValueError("root does not exist: %s" % (root,))
+    try:
+        given = Path(raw).expanduser().absolute()
+    except (ValueError, RuntimeError, OSError):
+        raise ValueError("root does not exist: %s" % (root,)) from None
+    if not _safe_exists(given):
         raise ValueError("root does not exist: %s" % (root,))
     toplevel = _git_toplevel(given)
     if toplevel is not None:
         return given, toplevel
-    if given.is_dir():
-        for child in sorted(given.iterdir()):
+    if _safe_is_dir(given):
+        try:
+            children = sorted(given.iterdir())
+        except (OSError, ValueError):  # unreadable workspace: no repo below
+            children = []
+        for child in children:
             # Never look inside a linked directory for the repository.
-            if child.is_symlink() or not child.is_dir():
+            if _safe_is_symlink(child) or not _safe_is_dir(child):
                 continue
-            if (child / ".git").exists():
+            if _safe_exists(child / ".git"):
                 toplevel = _git_toplevel(child)
                 if toplevel is not None:
                     return given, toplevel
@@ -135,35 +223,58 @@ def _branch_name(raw):
     """Short branch name from a porcelain ref such as ``refs/heads/x``."""
     if raw is None:
         return None
-    branch = str(raw).strip()
+    branch = _as_text(raw).strip()
     if branch.startswith("refs/heads/"):
         branch = branch[len("refs/heads/"):]
     return branch or None
 
 
+def _record_path(value):
+    """A record's path as a string, or None when missing or unusable."""
+    if value is None:
+        return None
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    if not isinstance(value, (str, os.PathLike)):
+        return None
+    try:
+        raw = os.fspath(value)
+    except (TypeError, ValueError, RuntimeError, OSError):
+        return None
+    if isinstance(raw, bytes):
+        return raw.decode("utf-8", errors="replace")
+    return raw
+
+
 def _normalise_record(record):
     """One worktree record as ``{path, branch, bare, detached, locked}``."""
-    if isinstance(record, (str, Path)):
-        return {"path": str(record), "branch": None}
+    if isinstance(record, (str, bytes, os.PathLike)):
+        path = _record_path(record)
+        if not path or path == ".":
+            return None
+        return {"path": path, "branch": None}
     if isinstance(record, dict):
-        path = (
+        raw_path = (
             record.get("worktree") or record.get("path")
             or record.get("worktree_path") or record.get("dir")
         )
-        if path is None:
+        path = _record_path(raw_path)
+        if not path or path == ".":
             return None
         return {
-            "path": str(path),
+            "path": path,
             "branch": _branch_name(record.get("branch")),
             "bare": bool(record.get("bare")),
             "detached": bool(record.get("detached")),
             "locked": bool(record.get("locked")),
         }
-    path = getattr(record, "path", None) or getattr(record, "worktree", None)
-    if path is None:
+    path = _record_path(
+        getattr(record, "path", None) or getattr(record, "worktree", None)
+    )
+    if not path or path == ".":
         return None
     return {
-        "path": str(path),
+        "path": path,
         "branch": _branch_name(getattr(record, "branch", None)),
         "bare": bool(getattr(record, "bare", False)),
         "detached": bool(getattr(record, "detached", False)),
@@ -175,7 +286,7 @@ def _parse_porcelain(text):
     """Parse ``git worktree list --porcelain`` output into records."""
     records = []
     current = {}
-    for line in (text or "").splitlines():
+    for line in _as_text(text).splitlines():
         if line == "":
             if current:
                 records.append(current)
@@ -194,11 +305,12 @@ def _list_worktrees(repo_root):
         list_fn = getattr(_worktree, "list_worktrees", None)
         if callable(list_fn):
             try:
+                listed = list_fn(str(repo_root)) or []
+                if isinstance(listed, (str, bytes, dict)):
+                    listed = []
                 records = [
                     rec
-                    for rec in (
-                        _normalise_record(r) for r in (list_fn(str(repo_root)) or [])
-                    )
+                    for rec in (_normalise_record(r) for r in listed)
                     if rec
                 ]
             except Exception:
@@ -230,11 +342,11 @@ def _is_safe_worktree(path, roots_resolved, roots_lexical):
     must not condemn every legitimate worktree below the root, and the
     resolved-path comparison already covers escapes.
     """
-    if path.is_symlink():
+    if _safe_is_symlink(path):
         return False
     try:
         resolved = path.resolve(strict=False)
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, ValueError):
         return False
     if not any(_inside(resolved, root) for root in roots_resolved):
         return False
@@ -248,7 +360,7 @@ def _is_safe_worktree(path, roots_resolved, roots_lexical):
         linked = False
         for part in relative.parts:
             current = current / part
-            if current.is_symlink():
+            if _safe_is_symlink(current):
                 linked = True
                 break
         if linked:
@@ -259,6 +371,8 @@ def _is_safe_worktree(path, roots_resolved, roots_lexical):
 
 def _is_merged(repo_root, branch, main_branch):
     """True when ``branch`` is an ancestor of ``main_branch``."""
+    if not isinstance(branch, str) or not isinstance(main_branch, str):
+        return False
     if not branch or branch.startswith("-") or main_branch.startswith("-"):
         return False
     result = _run_git(repo_root, "merge-base", "--is-ancestor", branch, main_branch)
@@ -273,13 +387,14 @@ def _is_dirty(worktree_path):
     it is available.
     """
     result = _run_git(worktree_path, "status", "--porcelain")
+    stdout = _as_text(result.stdout)
     if result.returncode != 0:
         return True
-    if result.stdout.strip():
+    if stdout.strip():
         return True
     if _clean is not None and hasattr(_clean, "verdict"):
         try:
-            verdict = _clean.verdict(result.stdout, [], time.time())
+            verdict = _clean.verdict(stdout, [], time.time())
         except Exception:
             return False
         if isinstance(verdict, dict):
@@ -332,6 +447,29 @@ def _passes_cleanup_guard(repo_root, worktree_path):
     return True
 
 
+def _validate_main_branch(value):
+    """``value`` as a usable main-branch short name, or raise ValueError.
+
+    Surrounding whitespace and a ``refs/heads/`` prefix are stripped, so
+    the name compared against porcelain branch names is the short one;
+    an empty, non-string, dash-led or whitespace/control-bearing name
+    could otherwise be handed to git or crash the comparison.
+    """
+    if isinstance(value, bytes) or not isinstance(value, str):
+        raise ValueError(
+            "main_branch must be a string, not %s" % (type(value).__name__,)
+        )
+    cleaned = _branch_name(value.strip())
+    if (
+        cleaned is None
+        or cleaned.startswith("-")
+        or ".." in cleaned
+        or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in cleaned)
+    ):
+        raise ValueError("invalid main_branch: %r" % (value,))
+    return cleaned
+
+
 def prune(root, main_branch="main", *, dry_run=False):
     """Remove worktrees under ``root`` whose branch has merged.
 
@@ -342,8 +480,10 @@ def prune(root, main_branch="main", *, dry_run=False):
     their path fails the link/outside-root safety check; those are kept
     or skipped respectively and reported as such. With ``dry_run=True``
     nothing is removed and merged worktrees are only reported in
-    ``removed``. Raises ValueError if ``root`` holds no repository.
+    ``removed``. Raises ValueError if ``root`` holds no repository, or
+    if ``root``/``main_branch`` are not usable path/name values.
     """
+    main_branch = _validate_main_branch(main_branch)
     given, repo_root = _find_repo(root)
     roots_lexical = []
     for candidate in (given, repo_root):
@@ -351,10 +491,16 @@ def prune(root, main_branch="main", *, dry_run=False):
             roots_lexical.append(candidate)
     roots_resolved = []
     for candidate in roots_lexical:
-        resolved = candidate.resolve(strict=False)
+        try:
+            resolved = candidate.resolve(strict=False)
+        except (OSError, RuntimeError, ValueError):
+            resolved = candidate.absolute()
         if resolved not in roots_resolved:
             roots_resolved.append(resolved)
-    repo_resolved = repo_root.resolve(strict=False)
+    try:
+        repo_resolved = repo_root.resolve(strict=False)
+    except (OSError, RuntimeError, ValueError):
+        repo_resolved = repo_root.absolute()
 
     result = PruneResult(
         dry_run=bool(dry_run),
@@ -363,7 +509,10 @@ def prune(root, main_branch="main", *, dry_run=False):
         main_branch=main_branch,
     )
 
-    for entry in _list_worktrees(repo_root):
+    for raw_entry in _list_worktrees(repo_root):
+        entry = _normalise_record(raw_entry)
+        if entry is None:
+            continue
         path = Path(entry["path"])
         path_str = str(path)
 
@@ -374,19 +523,19 @@ def prune(root, main_branch="main", *, dry_run=False):
         # trivially an ancestor of itself. A linked path to it is unsafe
         # rather than the main tree, so the link check comes first there:
         # is_symlink on the listed path decides.
-        if path.is_symlink() or not _is_safe_worktree(
+        if _safe_is_symlink(path) or not _is_safe_worktree(
             path, roots_resolved, roots_lexical
         ):
             result.skipped.append(path_str)
             continue
         try:
             is_main = path.resolve(strict=False) == repo_resolved
-        except (OSError, RuntimeError):
+        except (OSError, RuntimeError, ValueError):
             is_main = False
         if is_main:
             result.kept.append(path_str)
             continue
-        if not path.exists() or not path.is_dir():
+        if not _safe_exists(path) or not _safe_is_dir(path):
             # Missing (or no longer a directory): there is nothing safe
             # to remove; git forgets such entries on its own.
             result.skipped.append(path_str)
@@ -409,7 +558,7 @@ def prune(root, main_branch="main", *, dry_run=False):
 
         # Re-check immediately before removal: the path must still be the
         # safe directory the guards approved, not a swapped-in link.
-        if path.is_symlink() or not _is_safe_worktree(
+        if _safe_is_symlink(path) or not _is_safe_worktree(
             path, roots_resolved, roots_lexical
         ):
             result.skipped.append(path_str)
@@ -418,7 +567,7 @@ def prune(root, main_branch="main", *, dry_run=False):
         if removal.returncode == 0:
             result.removed.append(path_str)
         else:
-            detail = (removal.stderr or removal.stdout or "").strip()
+            detail = (_as_text(removal.stderr) or _as_text(removal.stdout)).strip()
             result.errors.append("%s: %s" % (path_str, detail))
             result.kept.append(path_str)
 
