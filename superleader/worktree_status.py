@@ -11,6 +11,7 @@ imported defensively: when it has not landed yet the porcelain parser falls back
 to calling ``git`` directly, so this module still works on its own.
 """
 
+import ntpath
 import os
 import subprocess
 import time
