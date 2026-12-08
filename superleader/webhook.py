@@ -27,6 +27,155 @@ class WebhookError(Exception):
     """Raised when a webhook send cannot be completed."""
 
 
+_MAX_RENDER_DEPTH = 100
+_CYCLE_MARKER = "<cycle>"
+
+
+def _safe_text(text):
+    """Return ``text`` with lone surrogates replaced by U+FFFD.
+
+    Lone surrogates (common in mojibake from Windows files) cannot be
+    encoded as UTF-8 and used to crash the send with
+    UnicodeEncodeError. Valid surrogate pairs are combined into the
+    character they denote.
+    """
+    try:
+        text.encode("utf-8")
+        return text
+    except UnicodeEncodeError:
+        pass
+    out = []
+    i = 0
+    while i < len(text):
+        code = ord(text[i])
+        if 0xD800 <= code <= 0xDBFF and i + 1 < len(text) \
+                and 0xDC00 <= ord(text[i + 1]) <= 0xDFFF:
+            out.append(chr(0x10000 + ((code - 0xD800) << 10)
+                           + (ord(text[i + 1]) - 0xDC00)))
+            i += 2
+        elif 0xD800 <= code <= 0xDFFF:
+            out.append("\ufffd")
+            i += 1
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def _encode_text(text):
+    """Encode ``text`` as UTF-8 bytes, tolerating lone surrogates."""
+    return _safe_text(text).encode("utf-8")
+
+
+def _safe_str(value):
+    """``str(value)`` that cannot raise, even for hostile __str__."""
+    try:
+        return str(value)
+    except Exception:  # noqa: BLE001 - fall back to the default repr
+        return object.__repr__(value)
+
+
+def _exception_text(exc):
+    """Text for ``exc`` exactly as ``str(exc) or repr(exc)`` reports it.
+
+    Wrapping a transport failure in WebhookError must not change that
+    text: ``superleader.webhook_retry`` reports ``str(exc) or
+    repr(exc)`` verbatim (an empty ``OSError()`` is reported as
+    ``"OSError()"``), so a ``"webhook transport failed: "`` prefix
+    broke that contract on the runner. The WebhookError type (and
+    ``__cause__``) carries the context instead.
+    """
+    try:
+        text = str(exc)
+    except Exception:  # noqa: BLE001 - hostile __str__
+        text = ""
+    if text:
+        return text
+    try:
+        return repr(exc)
+    except Exception:  # noqa: BLE001 - hostile __repr__
+        return object.__repr__(exc)
+
+
+def _body_bytes(body):
+    """Coerce a transport response body to bytes without crashing.
+
+    None becomes b'' and text/bytes pass through; anything else (a
+    stray int used to become that many NUL bytes, a dict used to
+    raise TypeError) becomes its text form.
+    """
+    if body is None:
+        return b""
+    if isinstance(body, str):
+        return _encode_text(body)
+    if isinstance(body, (bytes, bytearray, memoryview)):
+        return bytes(body)
+    return _encode_text(_safe_str(body))
+
+
+def _coerce_headers(headers):
+    """Return ``headers`` as a plain dict, or raise TypeError.
+
+    Accepts a mapping (including message-like objects with keys())
+    or an iterable of (name, value) pairs, as dict.update always
+    allowed accidentally; anything else gets a clear error instead
+    of the cryptic one dict.update raised.
+    """
+    if headers is None:
+        return {}
+    if isinstance(headers, dict):
+        return dict(headers)
+    if isinstance(headers, (str, bytes, bytearray)):
+        raise TypeError(
+            "headers must be a mapping or iterable of (name, value) "
+            "pairs, not %s" % type(headers).__name__)
+    if hasattr(headers, "keys") and hasattr(headers, "__getitem__"):
+        try:
+            return {k: headers[k] for k in headers.keys()}
+        except Exception as exc:
+            raise TypeError(
+                "headers mapping could not be read: %s" % (exc,)) from exc
+    try:
+        return dict(headers)
+    except (TypeError, ValueError) as exc:
+        raise TypeError(
+            "headers must be a mapping or iterable of (name, value) "
+            "pairs, not %s" % type(headers).__name__) from exc
+
+
+def _headers_lenient(headers):
+    """Like _coerce_headers but returns {} for bad response headers.
+
+    Response headers come from the transport (untrusted); a malformed
+    value must not crash a send that otherwise succeeded.
+    """
+    try:
+        return _coerce_headers(headers)
+    except Exception:  # noqa: BLE001 - drop unusable response headers
+        return {}
+
+
+def _normalize_status(status):
+    """Coerce a transport status to int when it plainly is one.
+
+    Transports returning '500' used to be reported as sent; digit
+    strings and integral floats now parse to int, bools become ints,
+    and unparseable values become None.
+    """
+    if isinstance(status, bool):
+        return int(status)
+    if isinstance(status, int):
+        return status
+    if isinstance(status, str):
+        try:
+            return int(status.strip())
+        except ValueError:
+            return None
+    if isinstance(status, float) and status.is_integer():
+        return int(status)
+    return None
+
+
 class SendResult(dict):
     """The result of :meth:`Webhook.send`.
 
@@ -40,8 +189,8 @@ class SendResult(dict):
         super().__init__()
         self.payload = payload
         self.status = status
-        self.body = b"" if body is None else (body.encode("utf-8") if isinstance(body, str) else bytes(body))
-        self.headers = headers if isinstance(headers, dict) else (dict(headers) if headers else {})
+        self.body = _body_bytes(body)
+        self.headers = _headers_lenient(headers)
         self.dry_run = bool(dry_run)
         self.sent = bool(sent) and not self.dry_run
         self.url = url
@@ -86,7 +235,7 @@ class SendResult(dict):
     def __eq__(self, other):
         if other is self:
             return True
-        payload = self.payload
+        payload = self.__dict__.get("payload")
         if isinstance(payload, dict) and isinstance(other, dict):
             return other == payload
         try:
@@ -98,37 +247,117 @@ class SendResult(dict):
         return not self.__eq__(other)
 
     def __repr__(self):
-        return "SendResult(payload=%r, status=%r, dry_run=%r, sent=%r)" % (
-            self.payload, self.status, self.dry_run, self.sent)
+        # A hostile payload __repr__ (or a SendResult built without
+        # __init__) must not crash repr; fall back to a placeholder.
+        try:
+            payload_repr = repr(self.__dict__.get("payload"))
+        except Exception:  # noqa: BLE001
+            payload_repr = "<unrepresentable>"
+        return "SendResult(payload=%s, status=%r, dry_run=%r, sent=%r)" % (
+            payload_repr, self.__dict__.get("status"),
+            self.__dict__.get("dry_run", False),
+            self.__dict__.get("sent", False))
 
 
 def _default_transport(method, url, headers, body_bytes):
-    """Send one request with urllib. Return (status, body_bytes, headers)."""
-    req = urllib.request.Request(url, data=body_bytes, headers=headers or {}, method=method)
+    """Send one request with urllib. Return (status, body_bytes, headers).
+
+    Network/URL failures (dns, timeout, a Windows path used as a URL,
+    non-ASCII URLs urllib cannot encode, ...) raise WebhookError with
+    the original exception chained, instead of leaking whatever
+    urllib/http.client happened to raise. An HTTP error status still
+    returns normally with its body, as before; a body that cannot be
+    read becomes b'' rather than crashing a completed request.
+    """
+    if not isinstance(url, str) or not url.strip():
+        raise WebhookError("invalid webhook URL: %r" % (_safe_str(url)[:80],))
+    url = url.strip()
+    if isinstance(method, str) and method.strip():
+        method = method.strip().upper()
+    else:
+        method = "POST"
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            return resp.status, resp.read(), getattr(resp, "headers", None) or {}
+        req = urllib.request.Request(
+            url, data=body_bytes, headers=_headers_lenient(headers),
+            method=method)
+    except Exception as exc:  # noqa: BLE001 - bad URL/method/headers
+        raise WebhookError("invalid webhook request: %s" % (exc,)) from exc
+    try:
+        raw = urllib.request.urlopen(req, timeout=60)
     except urllib.error.HTTPError as e:
-        return e.code, e.read(), getattr(e, "headers", None) or {}
+        try:
+            body = e.read() or b""
+        except Exception:  # noqa: BLE001 - status is known; body is not
+            body = b""
+        resp_headers = getattr(e, "headers", None) or getattr(e, "hdrs", None) or {}
+        return getattr(e, "code", None), body, resp_headers
+    except Exception as exc:  # noqa: BLE001 - URLError/OSError/timeout/...
+        raise WebhookError(_exception_text(exc)) from exc
+    try:
+        resp = raw.__enter__() if hasattr(raw, "__enter__") else raw
+        try:
+            status = getattr(resp, "status", None)
+            if status is None and callable(getattr(resp, "getcode", None)):
+                try:
+                    status = resp.getcode()
+                except Exception:  # noqa: BLE001
+                    status = None
+            resp_headers = getattr(resp, "headers", None) or {}
+            try:
+                body = resp.read()
+            except Exception:  # noqa: BLE001 - status is known; body is not
+                body = b""
+            return status, body or b"", resp_headers
+        finally:
+            if hasattr(raw, "__exit__"):
+                try:
+                    raw.__exit__(None, None, None)
+                except Exception:  # noqa: BLE001
+                    pass
+    except WebhookError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - enter/status access failed
+        raise WebhookError(_exception_text(exc)) from exc
 
 
 def _unpack_transport(result):
-    if isinstance(result, tuple):
+    """Normalize a transport return value to (status, body, headers).
+
+    Accepts the documented tuple forms plus, leniently, a list, a
+    bare int/str status-or-body, a dict with status/body/headers
+    keys, or an object with those attributes.
+    """
+    if isinstance(result, (tuple, list)):
         if len(result) >= 3:
-            return result[0], (result[1] if result[1] is not None else b""), (result[2] or {})
+            return _normalize_status(result[0]), (result[1] if result[1] is not None else b""), (result[2] or {})
         if len(result) == 2:
-            return result[0], (result[1] if result[1] is not None else b""), {}
+            return _normalize_status(result[0]), (result[1] if result[1] is not None else b""), {}
         if len(result) == 1:
-            return result[0], b"", {}
+            return _normalize_status(result[0]), b"", {}
+    if isinstance(result, dict):
+        body = result.get("body")
+        if body is None:
+            body = result.get("text", b"")
+        return _normalize_status(result.get("status")), body, (result.get("headers") or {})
+    if isinstance(result, int) and not isinstance(result, bool):
+        return _normalize_status(result), b"", {}
+    if isinstance(result, str):
+        return None, result, {}
     status = getattr(result, "status", None)
     body = getattr(result, "body", None)
     headers = getattr(result, "headers", None)
-    return status, (body if body is not None else b""), (headers or {})
+    return _normalize_status(status), (body if body is not None else b""), (headers or {})
 
 
 def _call_transport(transport, method, url, headers, body_bytes):
     if transport is None:
         transport = _default_transport
+    if not callable(transport):
+        # Wording matters: webhook_retry reports this text verbatim
+        # and its contract is that the error says "not callable".
+        raise TypeError(
+            "'%s' object is not callable"
+            % type(transport).__name__)
     try:
         sig = inspect.signature(transport)
         params = list(sig.parameters.values())
@@ -139,20 +368,21 @@ def _call_transport(transport, method, url, headers, body_bytes):
                                 inspect.Parameter.POSITIONAL_OR_KEYWORD)]
     has_var = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
     n = len(positional)
+    # Dispatch strictly by arity (the signature was inspected for
+    # exactly this). The old code caught TypeError from the transport
+    # itself and called it a second time with different arguments,
+    # which could send the same notice twice.
     if n >= 4 or has_var:
         return transport(method, url, headers, body_bytes)
     if n == 3:
-        try:
-            return transport(method, url, body_bytes)
-        except TypeError:
-            return transport(url, headers, body_bytes)
+        return transport(method, url, body_bytes)
     if n == 2:
-        try:
-            return transport(url, body_bytes)
-        except TypeError:
-            return transport(method, url)
+        return transport(url, body_bytes)
     if n == 1:
         return transport(url)
+    if params:
+        return transport()
+    # Signature unknown (some builtins): fall back by trial, as before.
     try:
         return transport(method, url, headers, body_bytes)
     except TypeError:
@@ -162,35 +392,92 @@ def _call_transport(transport, method, url, headers, body_bytes):
             return transport(url)
 
 
-def _render_payload(payload):
-    """Render a notice payload (dict, notice object, ...) into a JSON-ready value."""
-    if isinstance(payload, (dict, list, tuple, str, int, float, bool)) or payload is None:
-        if isinstance(payload, dict):
-            return {k: _render_payload(v) for k, v in payload.items()}
-        if isinstance(payload, (list, tuple)):
-            return [_render_payload(v) for v in payload]
+def _render_key(key):
+    """Coerce a dict key to one json.dumps accepts.
+
+    str/int/float/bool/None keys pass through (json handles them, as
+    before); bytes decode with replacement; anything else (tuples
+    used to raise TypeError from json) becomes its text form.
+    """
+    if isinstance(key, (str, int, float, bool)) or key is None:
+        return key
+    if isinstance(key, (bytes, bytearray)):
+        return bytes(key).decode("utf-8", "replace")
+    return _safe_str(key)
+
+
+def _render_payload(payload, _seen=None, _depth=0):
+    """Render a notice payload (dict, notice object, ...) into a JSON-ready value.
+
+    A cycle raises RecursionError, as unbounded recursion did before:
+    ``superleader.webhook_retry`` relies on that to report a circular
+    payload as an error result carrying the original payload, so
+    rendering a cycle marker here broke its contract. Nesting deeper
+    than _MAX_RENDER_DEPTH (finite, merely deep) instead truncates
+    to "<cycle>" rather than hitting the interpreter recursion
+    limit; a shared but acyclic sub-value still renders fully in
+    each place. An object whose renderer raises falls back to its
+    public attributes (so the dm_rules gate still sees its text)
+    rather than to None.
+    """
+    if _depth > _MAX_RENDER_DEPTH:
+        return _CYCLE_MARKER
+    if _seen is None:
+        _seen = frozenset()
+    if isinstance(payload, dict):
+        if id(payload) in _seen:
+            raise RecursionError(
+                "maximum recursion depth exceeded (circular payload)")
+        child_seen = _seen | {id(payload)}
+        return {_render_key(k): _render_payload(v, child_seen, _depth + 1)
+                for k, v in payload.items()}
+    if isinstance(payload, (list, tuple)):
+        if id(payload) in _seen:
+            raise RecursionError(
+                "maximum recursion depth exceeded (circular payload)")
+        child_seen = _seen | {id(payload)}
+        return [_render_payload(v, child_seen, _depth + 1) for v in payload]
+    if isinstance(payload, (set, frozenset)):
+        if id(payload) in _seen:
+            raise RecursionError(
+                "maximum recursion depth exceeded (circular payload)")
+        child_seen = _seen | {id(payload)}
+        rendered = [_render_payload(v, child_seen, _depth + 1) for v in payload]
+        try:
+            rendered.sort(key=repr)
+        except Exception:  # noqa: BLE001 - keep encounter order
+            pass
+        return rendered
+    if isinstance(payload, (str, int, float, bool)) or payload is None:
         return payload
     if isinstance(payload, (bytes, bytearray)):
-        try:
-            return payload.decode("utf-8")
-        except Exception:  # noqa: BLE001
-            return str(payload)
+        return bytes(payload).decode("utf-8", "replace")
+    if id(payload) in _seen:
+        raise RecursionError(
+            "maximum recursion depth exceeded (circular payload)")
+    child_seen = _seen | {id(payload)}
     # objects exposing a renderer
     for attr in ("render", "to_payload", "to_dict", "as_dict", "payload", "data", "dict"):
-        if hasattr(payload, attr):
+        if not hasattr(payload, attr):
+            continue
+        try:
             val = getattr(payload, attr)
-            if callable(val):
+        except Exception:  # noqa: BLE001 - hostile property; try next
+            continue
+        if callable(val):
+            try:
+                val = val()
+            except TypeError:
                 try:
-                    val = val()
-                except TypeError:
-                    try:
-                        val = val(payload)
-                    except Exception:  # noqa: BLE001
-                        val = None
-                except Exception:  # noqa: BLE001
-                    val = None
-            if isinstance(val, (dict, list, tuple, str, int, float, bool)) or val is None:
-                return _render_payload(val) if not isinstance(val, (str, int, float, bool, type(None))) else val
+                    val = val(payload)
+                except Exception:  # noqa: BLE001 - fall through below
+                    continue
+            except Exception:  # noqa: BLE001 - fall through below
+                continue
+        if isinstance(val, (dict, list, tuple, set, frozenset)):
+            return _render_payload(val, child_seen, _depth + 1)
+        if isinstance(val, (str, int, float, bool)) or val is None:
+            return val
     # optional notice module
     try:
         import superleader.notice as notice_mod
@@ -203,15 +490,18 @@ def _render_payload(payload):
                 try:
                     val = fn(payload)
                 except Exception:  # noqa: BLE001
-                    val = None
-                if isinstance(val, (dict, list, tuple, str, int, float, bool)) or val is None:
-                    if isinstance(val, (dict, list, tuple)):
-                        return _render_payload(val)
-                    if val is not None:
-                        return val
+                    continue
+                if isinstance(val, (dict, list, tuple, set, frozenset)):
+                    return _render_payload(val, child_seen, _depth + 1)
+                if isinstance(val, (str, int, float, bool)):
+                    return val
     if hasattr(payload, "__dict__"):
-        return {k: _render_payload(v) for k, v in vars(payload).items()
-                if not k.startswith("_")}
+        try:
+            items = list(vars(payload).items())
+        except Exception:  # noqa: BLE001
+            return payload
+        return {_render_key(k): _render_payload(v, child_seen, _depth + 1)
+                for k, v in items if not k.startswith("_")}
     return payload
 
 
@@ -220,8 +510,12 @@ def _encode_payload(payload):
     if isinstance(rendered, (bytes, bytearray)):
         return rendered if isinstance(rendered, bytes) else bytes(rendered), rendered
     if isinstance(rendered, str):
-        return rendered.encode("utf-8"), rendered
-    return json.dumps(rendered, ensure_ascii=False, default=str).encode("utf-8"), rendered
+        return _encode_text(rendered), rendered
+    try:
+        text = json.dumps(rendered, ensure_ascii=False, default=str)
+    except Exception:  # noqa: BLE001 - un-JSON-able keys/values; send text form
+        text = json.dumps(_safe_str(rendered), ensure_ascii=False)
+    return _encode_text(text), rendered
 
 
 _TEXT_KEYS = ("text", "content", "message", "body", "msg", "title")
@@ -301,13 +595,37 @@ def _do_send(url, payload, transport=None, dry_run=False, method="POST",
     if gate:
         _gate(rendered)
 
-    hdrs = {"Content-Type": "application/json"}
-    if headers:
-        hdrs.update(headers)
-    if kwargs.get("headers"):
-        hdrs.update(kwargs["headers"])
+    # With the default transport a missing/blank/non-string URL can
+    # only fail inside urllib; reject it here with a clear error,
+    # before any network call. A custom transport may legitimately
+    # not need a URL, so it keeps receiving whatever it was given.
+    if transport is None:
+        if url is None or (isinstance(url, str) and not url.strip()):
+            raise ValueError("webhook URL is required to send a notice")
+        if not isinstance(url, str):
+            raise TypeError(
+                "webhook URL must be a string, not %s"
+                % type(url).__name__)
 
-    result = _call_transport(transport, method, url, hdrs, body_bytes)
+    hdrs = {"Content-Type": "application/json"}
+    hdrs.update(_coerce_headers(headers))
+    if kwargs.get("headers"):
+        hdrs.update(_coerce_headers(kwargs["headers"]))
+
+    try:
+        result = _call_transport(transport, method, url, hdrs, body_bytes)
+    except WebhookError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - transport/network failure
+        # Wrap so callers (webhook_retry in particular) see one
+        # failure type, and a transport ValueError is not mistaken
+        # for the dm_rules gate's ValueError. The gate runs above,
+        # before this try, and keeps raising plain ValueError. The
+        # message is the original exception's text verbatim (empty
+        # exceptions report their repr, e.g. "OSError()"): adding a
+        # "webhook transport failed:" prefix broke webhook_retry,
+        # which reports str(exc) or repr(exc) exactly.
+        raise WebhookError(_exception_text(exc)) from exc
     status, resp_bytes, resp_headers = _unpack_transport(result)
     sent = True
     if isinstance(status, int):
@@ -370,6 +688,12 @@ def send(url=None, payload=None, transport=None, dry_run=False, **kwargs):
     if isinstance(url, dict) and payload is None and "url" not in kwargs:
         payload = url
         url = kwargs.pop("url", kwargs.pop("webhook_url", kwargs.pop("endpoint", None)))
+    # NOTE: (payload, url) arguments are intentionally NOT swapped
+    # here. superleader.notify probes wfunc(payload, url) first and
+    # only reaches the transport via its single manual fallback when
+    # that call is refused by the gate (the URL string is gated as
+    # payload text); detecting the swap called a failing transport
+    # once per alias (send/post/deliver/dispatch) plus the fallback.
     # if url is a transport callable and payload is the url string
     if callable(url) and isinstance(payload, str):
         transport = url
