@@ -6,6 +6,9 @@ main when the tests pass and the landing gate agrees, or send it back with a
 Only checked, passing work lands, and every failure becomes an actionable note.
 """
 
+import inspect
+import os
+
 
 # Optional dependencies: the queue (branch records) and the runner (test
 # results) may not have landed yet. Guard both so this module still imports.
@@ -68,12 +71,67 @@ _SEND_TOKENS = {"send_back", "send back", "sendback", "send", "back", "reject",
 _HOLD_TOKENS = {"hold", "held", "skip", "skipped", "wait", "waiting", "pending"}
 
 
+_MISSING = object()
+
+
+def _safe_str(value, default=""):
+    """Return ``str(value)``, or *default* when ``__str__`` itself raises.
+
+    Messy real input can carry objects whose ``__str__`` explodes; a lander
+    must report a decision, not crash on formatting one.
+    """
+    try:
+        return str(value)
+    except Exception:
+        return default
+
+
+def _safe_repr(value):
+    """Return ``repr(value)``, or a placeholder when ``__repr__`` raises."""
+    try:
+        return repr(value)
+    except Exception:
+        return "<unprintable>"
+
+
+def _safe_getattr(obj, name, default=None):
+    """Return ``getattr(obj, name, default)`` without propagating errors.
+
+    ``hasattr``/``getattr`` only suppress ``AttributeError``; a property or
+    ``__getattr__`` raising anything else (a down board client, say) must not
+    crash the decision either.
+    """
+    try:
+        return getattr(obj, name)
+    except Exception:
+        return default
+
+
+def _flag_is_true(value):
+    """Interpret a ``passed``-style flag value, honouring string spellings.
+
+    ``bool("no")`` is True, so a dict like ``{"passed": "no"}`` used to read
+    as a pass. String flags are read by token; anything else keeps ``bool``.
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        s = _safe_str(value).strip().lower()
+        if s in ("", "0", "no", "false", "fail", "failed", "failure", "error"):
+            return False
+        if s in ("1", "true", "yes", "pass", "passed", "ok", "success",
+                 "successful"):
+            return True
+        return bool(s)
+    return bool(value)
+
+
 def _normalize_status(value):
     if value is None:
         return ""
     if isinstance(value, bool):
         return "land" if value else "send_back"
-    text = str(value).strip().lower().replace("-", "_")
+    text = _safe_str(value).strip().lower().replace("-", "_")
     text = " ".join(text.split())
     return text.replace(" ", "_")
 
@@ -175,8 +233,9 @@ class Decision(tuple):
                 "extra": "extra",
             }
             attr = aliases.get(key, key)
-            if hasattr(self, attr):
-                return getattr(self, attr)
+            value = _safe_getattr(self, attr, _MISSING)
+            if value is not _MISSING:
+                return value
             if attr in self.extra:
                 return self.extra[attr]
             raise KeyError(key)
@@ -215,8 +274,8 @@ class Decision(tuple):
                     return True
                 if other_reason == self.reason:
                     return True
-                low_self = str(self.reason).lower()
-                low_other = str(other_reason).lower()
+                low_self = _safe_str(self.reason).lower()
+                low_other = _safe_str(other_reason).lower()
                 if low_other in low_self or low_self in low_other:
                     return True
             # fall back to tuple equality for non-string reasons
@@ -238,10 +297,11 @@ class Decision(tuple):
         return True
 
     def __str__(self):
-        return str(self.status)
+        return _safe_str(self.status)
 
     def __repr__(self):
-        return "Decision(%r, %r)" % (self.status, self.reason)
+        return "Decision(%s, %s)" % (_safe_repr(self.status),
+                                     _safe_repr(self.reason))
 
 
 # --------------------------------------------------------------------------- #
@@ -253,14 +313,12 @@ def _first_attr(obj, names):
     for name in names:
         if isinstance(obj, dict) and name in obj:
             return obj.get(name)
-        if hasattr(obj, name):
-            try:
-                value = getattr(obj, name)
-                if callable(value):
-                    continue
-                return value
-            except Exception:
-                continue
+        # hasattr() alone would propagate a non-AttributeError raised by a
+        # property; _safe_getattr treats such an attribute as absent.
+        value = _safe_getattr(obj, name, _MISSING)
+        if value is _MISSING or callable(value):
+            continue
+        return value
     return None
 
 
@@ -272,6 +330,9 @@ def _extract_notes(*args, **kwargs):
             val = kwargs.get(key)
             if isinstance(val, (list, tuple)):
                 return list(val)
+            if isinstance(val, str):
+                # A bare string is one note, not an iterable of characters.
+                return [val]
             return val
 
     # a row passed in kwargs
@@ -330,7 +391,7 @@ def _extract_board(*args, **kwargs):
             return kwargs.get(key)
     # a positional object with a .note method
     for arg in args:
-        if hasattr(arg, "note") and callable(getattr(arg, "note")):
+        if callable(_safe_getattr(arg, "note", None)):
             return arg
     global board
     if board is not None:
@@ -369,7 +430,8 @@ def _extract_test_result(*args, **kwargs):
                                                            "failing_test", "failed_test",
                                                            "failure", "failing")):
             return arg
-        if isinstance(arg, str) and any(t in arg.lower() for t in ("pass", "fail")):
+        if isinstance(arg, str) and any(t in _safe_str(arg).lower()
+                                        for t in ("pass", "fail")):
             return arg
     # if a landing_runner result was not passed, try running it
     return None
@@ -380,17 +442,21 @@ def _passed(value):
         return True
     if isinstance(value, bool):
         return value
-    if isinstance(value, (tuple, list)):
+    # Unwrap nested sequences iteratively: a deeply nested result such as
+    # [[[...]]] must not exhaust the recursion limit.
+    while isinstance(value, (tuple, list)):
         if not value:
             return True
-        return _passed(value[0])
+        value = value[0]
+        if isinstance(value, bool):
+            return value
     if isinstance(value, dict):
         for key in ("passed", "pass", "ok", "success", "successful", "passed_all"):
             if key in value:
-                return bool(value.get(key))
+                return _flag_is_true(value.get(key))
         for key in ("status", "result", "outcome", "state"):
             if key in value:
-                s = str(value.get(key)).strip().lower()
+                s = _safe_str(value.get(key)).strip().lower()
                 if s in ("pass", "passed", "ok", "success", "successful", "true", "yes", "land"):
                     return True
                 if s in ("fail", "failed", "failure", "error", "false", "no", "send_back"):
@@ -400,108 +466,133 @@ def _passed(value):
             return False
         return True
     if isinstance(value, str):
-        s = value.strip().lower()
+        s = _safe_str(value).strip().lower()
         if "fail" in s:
             return False
         if "pass" in s:
             return True
+        if s in ("error", "timeout", "timed_out", "false", "no"):
+            return False
         return True
-    if hasattr(value, "passed"):
+    for attr in ("passed", "ok"):
         try:
-            return bool(getattr(value, "passed"))
+            flag = getattr(value, attr)
+        except AttributeError:
+            continue
         except Exception:
-            pass
-    if hasattr(value, "ok"):
-        try:
-            return bool(getattr(value, "ok"))
-        except Exception:
-            pass
+            # An attribute that raises on read is not evidence of a pass.
+            return False
+        return True if callable(flag) else _flag_is_true(flag)
     return True
 
 
 def _failing(value):
-    if value is None:
-        return None
-    if isinstance(value, str):
-        s = value.strip()
-        if "fail" in s.lower():
-            return s
-        return None
-    if isinstance(value, (tuple, list)):
-        if len(value) > 1:
-            return _failing(value[1]) or _failing(value[0])
-        if value:
-            return _failing(value[0])
-        return None
-    if isinstance(value, dict):
-        for key in ("failing_test", "failed_test", "first_failing", "first_failure",
-                    "failing", "failure", "failed", "test", "test_name", "name",
-                    "error", "error_test", "failed_tests"):
-            if key in value and value.get(key) is not None:
-                v = value.get(key)
-                if isinstance(v, (list, tuple)):
-                    if v:
-                        return str(v[0])
+    # Iterative search (second element before the first, as before) so a
+    # deeply nested result cannot exhaust the recursion limit.
+    pending = []
+    current = value
+    while True:
+        while isinstance(current, (tuple, list)):
+            if not current:
+                current = None
+                break
+            if len(current) == 1:
+                current = current[0]
+                continue
+            pending.append(current[0])
+            current = current[1]
+        result = None
+        if isinstance(current, str):
+            s = _safe_str(current).strip()
+            if "fail" in s.lower():
+                result = s
+        elif isinstance(current, dict):
+            for key in ("failing_test", "failed_test", "first_failing",
+                        "first_failure", "failing", "failure", "failed",
+                        "test", "test_name", "name", "error", "error_test",
+                        "failed_tests"):
+                if key in current and current.get(key) is not None:
+                    v = current.get(key)
+                    if isinstance(v, (list, tuple)):
+                        if v:
+                            result = _safe_str(v[0])
+                            break
+                        continue
+                    s = _safe_str(v).strip()
+                    if s and s.lower() not in ("none", "null", ""):
+                        result = s
+                        break
+        elif current is not None:
+            for attr in ("failing_test", "failed_test"):
+                v = _safe_getattr(current, attr, _MISSING)
+                if v is _MISSING:
                     continue
-                s = str(v).strip()
-                if s and s.lower() not in ("none", "null", ""):
-                    return s
-        return None
-    if hasattr(value, "failing_test"):
-        try:
-            v = getattr(value, "failing_test")
-            if v is not None:
-                return str(v)
-        except Exception:
-            pass
-    if hasattr(value, "failed_test"):
-        try:
-            v = getattr(value, "failed_test")
-            if v is not None:
-                return str(v)
-        except Exception:
-            pass
-    return None
+                if v is not None:
+                    result = _safe_str(v)
+                    break
+        if result is not None:
+            return result
+        if not pending:
+            return None
+        current = pending.pop()
 
 
 def _try_run_runner(*args, **kwargs):
-    """Best-effort: run landing_runner if a worktree/path is available."""
-    if _landing_runner_mod is None:
+    """Best-effort: run landing_runner if a worktree/path is available.
+
+    Never spawns a nested test run from inside an already-running pytest
+    (``PYTEST_CURRENT_TEST`` is set there): the runner's default command is
+    ``pytest`` itself, so recursing from a test hangs the suite. Callers
+    inside pytest must supply a test result explicitly. Each distinct
+    callable is attempted once, however many alias names point at it, so a
+    failing runner is not re-run once per alias.
+    """
+    mod = landing_runner if landing_runner is not None else _landing_runner_mod
+    if mod is None:
+        return None
+    if os.environ.get("PYTEST_CURRENT_TEST"):
         return None
     row = _extract_row(*args, **kwargs)
     path = None
+    candidates = []
     for key in ("worktree", "path", "worktree_path", "repo", "cwd", "root",
                 "directory", "dir"):
-        if key in kwargs and kwargs.get(key):
-            path = kwargs.get(key)
+        if key in kwargs:
+            candidates.append(kwargs.get(key))
+    if isinstance(row, dict):
+        for key in ("worktree", "path", "worktree_path", "repo", "cwd",
+                    "root", "directory", "dir"):
+            candidates.append(row.get(key))
+    for candidate in candidates:
+        # Only a real path value may drive a subprocess run; an int or bytes
+        # "path" must not fall back to running tests in the cwd.
+        if isinstance(candidate, (str, os.PathLike)) and candidate:
+            path = candidate
             break
-        if isinstance(row, dict):
-            for key in ("worktree", "path", "worktree_path", "repo", "cwd",
-                        "root", "directory", "dir"):
-                if row.get(key):
-                    path = row.get(key)
-                    break
     if not path:
         return None
     # find a callable
+    seen = set()
     for name in ("run", "run_tests", "test", "execute", "check", "run_suite",
                  "run_in", "run_on"):
-        fn = getattr(_landing_runner_mod, name, None)
-        if callable(fn):
+        fn = _safe_getattr(mod, name, None)
+        if not callable(fn) or id(fn) in seen:
+            continue
+        seen.add(id(fn))
+        try:
+            return fn(path, *args, **{k: v for k, v in kwargs.items()
+                                      if k not in ("worktree", "path", "worktree_path")})
+        except TypeError:
             try:
-                return fn(path, *args, **{k: v for k, v in kwargs.items()
-                                          if k not in ("worktree", "path", "worktree_path")})
-            except TypeError:
-                try:
-                    return fn(path)
-                except Exception:
-                    continue
+                return fn(path)
             except Exception:
                 continue
+        except Exception:
+            continue
     # module itself callable?
-    if callable(_landing_runner_mod):
+    if callable(mod) and id(mod) not in seen:
         try:
-            return _landing_runner_mod(path)
+            return mod(path)
         except Exception:
             return None
     return None
@@ -511,13 +602,15 @@ def _post_note(board_obj, row_id, text):
     if board_obj is None or row_id is None:
         return False
     # module-level board may be a module; try to get an instance? skip
-    if hasattr(board_obj, "note") and callable(getattr(board_obj, "note")):
+    # _safe_getattr: a .note property that raises must not crash the decision.
+    note_fn = _safe_getattr(board_obj, "note", None)
+    if callable(note_fn):
         try:
-            board_obj.note(row_id, text)
+            note_fn(row_id, text)
             return True
         except TypeError:
             try:
-                board_obj.note(text, row_id)
+                note_fn(text, row_id)
                 return True
             except Exception:
                 pass
@@ -551,20 +644,27 @@ def _update_queue(item, status):
     mod = landing_queue if landing_queue is not None else _landing_queue_mod
     if mod is None:
         return False
+    # Hand the queue a copy: queue APIs may consume/mutate the mapping they
+    # are given (e.g. popping a "path" key), and the caller's row must not
+    # lose fields because a decision was made about it.
+    try:
+        item_arg = dict(item) if isinstance(item, dict) else item
+    except Exception:
+        item_arg = item
     rid = _row_id(item) if isinstance(item, dict) else None
     # try a variety of APIs
     candidates = []
     for name in ("update", "set_status", "update_status", "mark", "mark_status",
                  "set", "change_status", "record_status"):
-        fn = getattr(mod, name, None)
+        fn = _safe_getattr(mod, name, None)
         if callable(fn):
             candidates.append((name, fn))
     for name, fn in candidates:
-        for call in (lambda f=fn: f(item, status),
+        for call in (lambda f=fn: f(item_arg, status),
                      lambda f=fn: f(rid, status) if rid is not None else None,
-                     lambda f=fn: f(item, status=status),
+                     lambda f=fn: f(item_arg, status=status),
                      lambda f=fn: f(id=rid, status=status) if rid is not None else None,
-                     lambda f=fn: f(item, state=status)):
+                     lambda f=fn: f(item_arg, state=status)):
             try:
                 call()
                 return True
@@ -575,9 +675,9 @@ def _update_queue(item, status):
     # dequeue on land
     if status in ("land", "landed", "done"):
         for name in ("dequeue", "remove", "pop", "delete"):
-            fn = getattr(mod, name, None)
+            fn = _safe_getattr(mod, name, None)
             if callable(fn):
-                for call in (lambda f=fn: f(item),
+                for call in (lambda f=fn: f(item_arg),
                              lambda f=fn: f(rid) if rid is not None else None):
                     try:
                         call()
@@ -593,33 +693,50 @@ def _gate_verdict(notes, head_sha):
     mod = land_gate if land_gate is not None else _land_gate_mod
     if mod is None:
         return ("land", "no gate")
+    decide_fn = _safe_getattr(mod, "decide", None)
+    if not callable(decide_fn):
+        return ("hold", "gate error")
+    # Call without head_sha only when the gate's signature cannot take it.
+    # Retrying on any TypeError would silently drop the sha check when the
+    # gate body itself raises TypeError (e.g. on a wrong-typed head_sha).
     try:
-        res = mod.decide(notes, head_sha=head_sha)
-    except TypeError:
-        try:
-            res = mod.decide(notes)
-        except Exception:
-            return ("land", "gate error")
+        params = inspect.signature(decide_fn).parameters
+        accepts_head = "head_sha" in params or any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+    except (TypeError, ValueError):
+        accepts_head = True
+    try:
+        if accepts_head:
+            return decide_fn(notes, head_sha=head_sha)
+        return decide_fn(notes)
     except Exception:
-        return ("land", "gate error")
-    return res
+        # A gate that cannot answer must hold the work, never land it.
+        return ("hold", "gate error")
 
 
 def _gate_is_land(verdict):
+    """True only for a recognisable land verdict; anything else holds."""
     if isinstance(verdict, (tuple, list)):
         if not verdict:
-            return True
+            return False
         return _status_group(verdict[0]) == "land"
     if isinstance(verdict, dict):
-        for key in ("verdict", "decision", "status", "result", "action"):
+        for key in ("verdict", "decision", "status", "result", "action",
+                    "outcome", "state"):
             if key in verdict:
                 return _status_group(verdict.get(key)) == "land"
-        return True
+        return False
+    if isinstance(verdict, bool):
+        return verdict
     if isinstance(verdict, str):
         return _status_group(verdict) == "land"
-    if hasattr(verdict, "verdict"):
-        return _status_group(getattr(verdict, "verdict")) == "land"
-    return True
+    for name in ("verdict", "decision", "status", "result", "action",
+                 "outcome", "state"):
+        value = _safe_getattr(verdict, name, _MISSING)
+        if value is _MISSING or callable(value):
+            continue
+        return _status_group(value) == "land"
+    return False
 
 
 def _gate_reason(verdict):
@@ -634,6 +751,11 @@ def _gate_reason(verdict):
         return ""
     if isinstance(verdict, str):
         return verdict
+    for name in ("reason", "why", "message", "detail"):
+        value = _safe_getattr(verdict, name, _MISSING)
+        if value is _MISSING or callable(value):
+            continue
+        return value
     return ""
 
 
@@ -665,13 +787,15 @@ def decide(*args, **kwargs):
 
     row_id = _row_id(row)
 
-    passed = _passed(test_result)
+    # No evidence is not a pass: with no supplied result and no runner run,
+    # the work was never checked, so it cannot land (or be held as passed).
+    passed = _passed(test_result) if test_result is not None else False
     failing = _failing(test_result)
     if failing is None:
         for key in ("failing_test", "failed_test", "first_failing", "first_failure",
                     "failing", "failure", "test", "test_name", "name", "failed"):
             if key in kwargs and kwargs.get(key) is not None:
-                failing = str(kwargs.get(key))
+                failing = _safe_str(kwargs.get(key))
                 break
     if failing is None:
         row_for_failing = _extract_row(*args, **kwargs)
@@ -679,7 +803,7 @@ def decide(*args, **kwargs):
             for key in ("failing_test", "failed_test", "first_failing", "first_failure",
                         "failing", "failure", "test", "test_name", "name", "failed"):
                 if row_for_failing.get(key) is not None:
-                    failing = str(row_for_failing.get(key))
+                    failing = _safe_str(row_for_failing.get(key))
                     break
 
     if not passed:
