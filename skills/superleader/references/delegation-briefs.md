@@ -37,6 +37,8 @@ A brief is the only thing the receiver knows. It carries the intent, the open wo
 13. A child never assumes the parent's state. Say what the child can see, and what it cannot.
    Why: Children that assume shared state report wrong facts.
 
+14. When the owner's words are the source of a row -> translate them: the goal now, why, what is already done; quote nothing. When the owner asks you to add work to the plan -> you add the rows the same turn; the owner is never asked to do it.
+
 ## Anti-patterns
 
 - "Fix the page" with no list of what part of the page.
@@ -55,9 +57,9 @@ A brief is the only thing the receiver knows. It carries the intent, the open wo
 
 ## Enforced by
 
-- brief_lint (superleader/brief_lint.py) checks the four parts, thin intent, thin done-when, over-long briefs and pasted quote blocks; `python -m superleader lint FILE`.
-- brief and handoff (superleader/brief.py, superleader/handoff.py) render briefs that pass lint.
-- dm_rules (superleader/dm_rules.py): a message must be an ask; acknowledgements are rejected.
+- brief_lint (scripts/superleader/brief_lint.py) checks the four parts, thin intent, thin done-when, over-long briefs and pasted quote blocks; `python <skill>/scripts/sl.py lint FILE`.
+- brief and handoff (superleader/brief.py, superleader/handoff.py) render briefs that pass lint. (module not built yet)
+- dm_rules (superleader/dm_rules.py): a message must be an ask; acknowledgements are rejected. (module not built yet)
 - Not yet enforced: the FILES-disjoint check across open rows - see docs/next_rows/H-files-disjoint.md.
 - Not yet enforced: the effort-scaling check on the task count - see docs/next_rows/H-effort-scale.md.
 
@@ -79,6 +81,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Run the brief lint before sending?
 - [ ] A tool description is part of the brief?
 - [ ] Ask for a structured result: status, evidence, files changed, what is left?
+- [ ] When the owner's words are the source of a row?
 
 ## Related references
 

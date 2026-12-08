@@ -35,6 +35,8 @@ Done means landed and checked by something the author did not write. Evidence co
 12. On a failed verification, record the failed approach in the ledger with the cause. When the same approach comes up again -> the ledger answers first.
    Why: Do not repeat what was refuted.
 
+13. Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle) -> read the instrument (boot time, uptime, process list, log), put the fact and its source in the first line, then the rest.
+
 ## Anti-patterns
 
 - "Tests pass" with no output pasted.
@@ -55,10 +57,10 @@ Done means landed and checked by something the author did not write. Evidence co
 
 ## Enforced by
 
-- land_gate (superleader/land_gate.py): READY needs SEEN and no later FIX; verdict land or hold.
-- ready_note (superleader/ready_note.py): the READY, SEEN, FIX, LANDED notes.
+- land_gate (superleader/land_gate.py): READY needs SEEN and no later FIX; verdict land or hold. (module not built yet)
+- ready_note (superleader/ready_note.py): the READY, SEEN, FIX, LANDED notes. (module not built yet)
 - landing_branch, landing_merge, landing_runner, landing_decide, landing_apply, landing_process, landing_queue, landing_recover: one branch per row, merge the base in, test, decide, apply, a whole queue pass, abort a stuck merge.
-- review (superleader/review.py): scans a diff for faults; clean (superleader/clean.py): clean-before-done.
+- review (superleader/review.py): scans a diff for faults; clean (superleader/clean.py): clean-before-done. (module not built yet)
 - Not yet enforced: the verify gate that blocks a close without a passing check - see docs/next_rows/H-verify-gate.md.
 - Not yet enforced: bisecting a failed batch - see docs/next_rows/H-lander-bisect.md.
 
@@ -83,6 +85,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A role with final say on termination exists: one seat decides when a row is closed?
 - [ ] Close the row only after the landing is confirmed on the main line?
 - [ ] On a failed verification, record the failed approach in the ledger with the cause?
+- [ ] Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle)?
 
 ## Related references
 

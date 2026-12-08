@@ -35,6 +35,12 @@ Read each agent's true state from its own records, measure the wastes in minutes
 12. Report health as one short table: counts by state, the oldest claim, the top three wastes. When the report is longer than a screen -> cut it.
    Why: A report nobody reads fixes nothing.
 
+13. A timeout is a symptom. When a job passes its time limit -> find why it is slow (its log, its inputs, what else runs on the machine) and fix that cause; a longer limit is allowed only after the cause is named and shown to be a fixed size.
+
+14. A guard that blocks the work in hand is yours to change. When a hook, rule or check blocks a task -> find what it protects, change it so it keeps that and lets the work through, prove it with its own test (red first, then green), tell its owner in one line; never wait on it and never stop at it.
+
+15. A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf -> read its log, name the cause, fix it and add a check; opening a fresh session is only the recovery step and is written on the row as that.
+
 ## Anti-patterns
 
 - Adding a lock because one merge collided once.
@@ -54,8 +60,8 @@ Read each agent's true state from its own records, measure the wastes in minutes
 
 ## Enforced by
 
-- meter (superleader/meter.py): idle minutes and busy-without-delivery.
-- status (superleader/status.py): counts, stale READY waits, stale claims.
+- meter (superleader/meter.py): idle minutes and busy-without-delivery. (module not built yet)
+- status (scripts/superleader/status.py): counts, stale READY waits, stale claims.
 - fleet_aging, fleet_orphans, fleet_waiting, fleet_rate, fleet_data, fleet_diff, fleet_command: the fleet report.
 - worktree_clean, worktree_stale, worktree_prune: leftover worktrees.
 - Not yet enforced: a zombie and stalled classifier over agent records - see docs/next_rows/H-zombie-class.md.
@@ -82,6 +88,9 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Idle keys, seats and providers are waste?
 - [ ] Run a three-level watch: a per-agent heartbeat, a per-team supervisor, a lead?
 - [ ] Report health as one short table: counts by state, the oldest claim, the top three wastes?
+- [ ] A timeout is a symptom. When a job passes its time limit?
+- [ ] A guard that blocks the work in hand is yours to change. When a hook, rule or check blocks a task?
+- [ ] A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf?
 
 ## Related references
 

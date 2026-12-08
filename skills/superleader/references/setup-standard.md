@@ -30,7 +30,7 @@ A lead is only as good as its setup. Seven checks, each a yes or no read from fi
    Why: One green read can be luck.
 10. Hard limits stay few. When a hook refuses work -> its refusal text says how to change the hook and how to prove the change.
    Why: Rules that block improvements stop the loop.
-11. Install the skill by copying the folder into the lead's skills path. When the install is done -> run `python -m superleader status` to confirm the package imports.
+11. Install the skill by copying the folder into the lead's skills path. When the install is done -> run `python <skill>/scripts/sl.py status` to confirm the package imports.
    Why: The installed copy must run.
 12. Re-run the checks after every skill update. When a check regresses -> revert the update.
    Why: Updates are changes; changes need a meter.
@@ -55,7 +55,7 @@ A lead is only as good as its setup. Seven checks, each a yes or no read from fi
 
 - Not yet enforced: a seven-check setup command in the package - see docs/next_rows/H-setup-check.md.
 - Not yet enforced: the pre-compaction writer - see docs/next_rows/H-precompact.md.
-- status (superleader/status.py): the package check used by install step 11.
+- status (scripts/superleader/status.py): the package check used by install step 11.
 
 ## Worked example
 

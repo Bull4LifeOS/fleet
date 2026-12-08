@@ -35,6 +35,8 @@ What the lead knows must live outside the context, in small edited lines that re
 12. Record the ONE fact the next agent needs when a row closes: the cause, or the trap.
    Why: A closing note is the cheapest handoff.
 
+13. A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept -> write it in the plan or ledger file the same turn and read it at the next wake; never rebuild it from memory.
+
 ## Anti-patterns
 
 - Rewriting the whole memory file "for clarity".
@@ -53,8 +55,8 @@ What the lead knows must live outside the context, in small edited lines that re
 
 ## Enforced by
 
-- handoff (superleader/handoff.py): renders a handoff that passes the brief lint.
-- ledger (superleader/ledger.py): failed approaches with a do-not-repeat lookup; verdicts refuted or kept.
+- handoff (superleader/handoff.py): renders a handoff that passes the brief lint. (module not built yet)
+- ledger (superleader/ledger.py): failed approaches with a do-not-repeat lookup; verdicts refuted or kept. (module not built yet)
 - Not yet enforced: a pre-compaction handoff writer - see docs/next_rows/H-precompact.md.
 - Not yet enforced: a pass-only ledger and a delta-only playbook edit check - see docs/next_rows/H-pass-ledger.md.
 - Not yet enforced: the setup check for the door hook and playbook print (S2, S3) - see docs/next_rows/H-setup-check.md.
@@ -80,6 +82,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Write a sub-agent's result as a short summary of one to two thousand tokens, not the full trace?
 - [ ] Keep memory small and live: only facts that are still true?
 - [ ] Before building, look up what is already known: the ledger of failed approaches, the memory, the artifacts?
+- [ ] A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept?
 
 ## Related references
 

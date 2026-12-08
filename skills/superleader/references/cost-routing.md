@@ -35,6 +35,8 @@ Spend tokens where they buy gain: a strong model plans and judges, cheap models 
 12. Report cost per landed row, not per call. When a lane costs more per landed row than another -> move work away from it.
    Why: Per-row cost shows real gain.
 
+13. A limit is a fact about one provider and one model id. When a cap or quota is about to be applied -> read the provider's own rule for that exact id (docs or response headers) and the meter; never carry a cap over from another model or from memory.
+
 ## Anti-patterns
 
 - "Use the best model for everything."
@@ -54,9 +56,9 @@ Spend tokens where they buy gain: a strong model plans and judges, cheap models 
 
 ## Enforced by
 
-- routing (superleader/routing.py): the route by role and cost.
+- routing (superleader/routing.py): the route by role and cost. (module not built yet)
 - model_score, model_pick, model_filter, model_match, model_pipeline, models_dev, leaderboard: the model rating and choice modules.
-- queue (superleader/queue.py): the task order by score.
+- queue (scripts/superleader/queue.py): the task order by score.
 - Not yet enforced: effort scaling per task class - see docs/next_rows/H-effort-scale.md.
 
 ## Worked example
@@ -81,6 +83,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Merge conflicts go to a neutral third agent, not to either author?
 - [ ] Check the owner is alive before routing (state is working or idle, not zombie)?
 - [ ] Report cost per landed row, not per call?
+- [ ] A limit is a fact about one provider and one model id. When a cap or quota is about to be applied?
 
 ## Related references
 

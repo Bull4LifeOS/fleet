@@ -22,7 +22,7 @@ reference that holds the rules, the evidence and the worked example.
 3. **Update the ledger with a stall counter.** Count cycles with no progress per row. See references/loop.md.
 4. **Decide by gain per cost.** After more than 2 stalled cycles, re-plan; never repeat the step. See references/cost-routing.md.
 5. **Split into tasks and size the team.** One agent for a fact, a few for a comparison, more only for research; cap the count. See references/delegation-briefs.md.
-6. **Write briefs and lint them.** Intent, open rows, done-when, files, check; run `python -m superleader lint FILE`. See references/delegation-briefs.md.
+6. **Write briefs and lint them.** Intent, open rows, done-when, files, check; run `python <skill>/scripts/sl.py lint FILE`. See references/delegation-briefs.md.
 7. **Route by role and cost, and check the owner is alive.** Planning to a strong model, volume to a cheap one. See references/cost-routing.md.
 8. **Collect structured results, verify independently, land through the gate.** Reject only the bad branch. See references/verification-landing.md.
 9. **Retro.** Turn each correction into a check, a hook or a test, not a promise. See references/self-improvement-retro.md.
@@ -46,17 +46,17 @@ example. A rule marked "not yet enforced" points to a brief in docs/next_rows/ t
 
 ## Prove it works
 
-Ten scenarios in evals/scenarios/ test the lead's behaviour; evals/rubric.md says how to score them. An executable check
+Ten scenarios in evals/scenarios/ and ten harder ones in evals/scenarios_hard/ (each drawn from a real correction) test the lead's behaviour; evals/rubric.md says how to score them. An executable check
 decides; a judge model is advisory only.
 
 ## Install
 
 ```
-python -m superleader status        # the meters at a glance (`superleader status`, `superleader rank`, `superleader lint`)
-python -m superleader rank FILE     # rank rows or models from a file
-python -m superleader lint FILE     # lint a brief
-python -m superleader retro FILE    # turn a correction into a check
-python -m superleader dm TEXT       # check a DM follows the DM rules
+python <skill>/scripts/sl.py status        # version, scripts, and whether every file named here exists
+python <skill>/scripts/sl.py rank FILE     # rows by gain per cost (JSON lines or markdown table)
+python <skill>/scripts/sl.py lint FILE     # lint a brief
+python <skill>/scripts/sl.py retro FILE    # corrections ranked by count and repeat
 ```
+(`python -m superleader <verb>` also works with cwd = <skill>/scripts.)
 
 Then audit the setup against the seven checks in references/setup-standard.md.

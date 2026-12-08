@@ -37,6 +37,12 @@ One pass of the lead, run at every wake. Ten steps, always in this order. A pass
 13. Record the ledger outside the context (a file in git or on the board). When the session compacts -> the next session resumes from the file.
    Why: Notes outside the window survive compaction; notes inside do not.
 
+14. An absence is not a stop. When the owner is asleep or away -> the lead's clock keeps running: before the owner leaves, queue enough scored rows to fill the whole absence, and at every wake route idle capacity at once; "waiting for the owner" is never a reason for work a lead can decide.
+
+15. A step you can take yourself is never a reason to wait. When you meet a fork or a rule of your own that blocks the work -> decide, write "DECIDED: choice - why" on the row and go on; only a hard line (money, a key's value, the live production system, a new paid service) goes to the owner.
+
+16. A loop's effort is not its gain. When a loop has run several cycles -> read its gain metric against the baseline; when the metric did not move -> change the approach or stop the loop; never report hours spent as progress.
+
 ## Anti-patterns
 
 - Starting new work before the baseline check ran.
@@ -56,10 +62,10 @@ One pass of the lead, run at every wake. Ten steps, always in this order. A pass
 
 ## Enforced by
 
-- wake and loop (superleader/wake.py, superleader/loop.py): one wake pass.
-- queue (superleader/queue.py): rank rows by gain per cost; `python -m superleader rank FILE`.
-- brief_lint (superleader/brief_lint.py): `python -m superleader lint FILE`.
-- meter, status (superleader/meter.py, superleader/status.py): the meters of step 2.
+- wake and loop (superleader/wake.py, superleader/loop.py): one wake pass. (module not built yet)
+- queue (scripts/superleader/queue.py): rank rows by gain per cost; `python <skill>/scripts/sl.py rank FILE`.
+- brief_lint (scripts/superleader/brief_lint.py): `python <skill>/scripts/sl.py lint FILE`.
+- meter, status (superleader/meter.py, scripts/superleader/status.py): the meters of step 2. (module not built yet)
 - Not yet enforced: the stall counter that forces a re-plan - see docs/next_rows/H-stall-counter.md.
 - Not yet enforced: effort scaling of the task count - see docs/next_rows/H-effort-scale.md.
 
@@ -84,6 +90,9 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Collect results in a fixed shape, verify with a check someone other than the author wrote, then land through the gate?
 - [ ] Keep writes single-threaded: one agent edits one file at a time; reads may fan out freely?
 - [ ] Record the ledger outside the context (a file in git or on the board)?
+- [ ] An absence is not a stop. When the owner is asleep or away?
+- [ ] A step you can take yourself is never a reason to wait. When you meet a fork or a rule of your own that blocks the work?
+- [ ] A loop's effort is not its gain. When a loop has run several cycles?
 
 ## Related references
 
