@@ -17,12 +17,60 @@ can see coverage and decide what to do with gaps.
 import json
 import os
 import re
+import unicodedata
 
 _IDENT_KEYS = ("id", "canonical_id", "canonical", "model_id", "model",
                "model_name", "name", "slug", "title")
 _SCORE_KEYS = ("score", "value", "rating", "points", "overall", "quality")
 _WRAPPER_KEYS = ("models", "entries", "data", "results", "leaderboard",
                  "items", "records", "rows")
+_PATH_TYPES = (str, bytes, bytearray, os.PathLike)
+
+
+def _as_text(value):
+    """Best-effort text for ``value``; bytes decode instead of ``repr``-ing."""
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value).decode("utf-8", "replace")
+    return str(value)
+
+
+def _load_if_path(value):
+    """Replace a path-like ``value`` with the JSON it points at, if readable."""
+    if isinstance(value, _PATH_TYPES):
+        loaded = _read_json_path(value)
+        if loaded is not None:
+            return loaded
+    return value
+
+
+def _materialize_iterable(value):
+    """Return ``list(value)`` for generic iterables, else ``None``.
+
+    Strings/bytes/dicts are excluded: a string is a path or a single id,
+    never an iterable of models, and a dict is handled by callers.
+    """
+    if isinstance(value, (str, bytes, bytearray, dict)):
+        return None
+    try:
+        return list(value)
+    except TypeError:
+        return None
+
+
+def _is_single_entry_dict(value):
+    """True if ``value`` looks like one entry, not an id -> entry mapping.
+
+    An identifier key holding a scalar (``{"id": "a", "score": 9}``) marks a
+    single entry; a mapping such as ``{"a": {"coding": 9}}`` has no such key,
+    and ``{"name": {"coding": 9}}`` holds a dict, so it stays a mapping.
+    """
+    if not isinstance(value, dict):
+        return False
+    for key in _IDENT_KEYS:
+        if key in value and isinstance(value[key], (str, int, float, bytes)) \
+                and not isinstance(value[key], bool):
+            return True
+    return False
 
 
 def normalize_slug(value):
@@ -34,7 +82,7 @@ def normalize_slug(value):
     """
     if value is None:
         return ""
-    text = str(value).strip().lower()
+    text = unicodedata.normalize("NFC", _as_text(value)).strip().lower()
     text = re.sub(r"[^a-z0-9]+", "-", text)
     text = re.sub(r"-+", "-", text).strip("-")
     return text
@@ -44,11 +92,16 @@ def _slug_variants(value):
     variants = set()
     if value is None:
         return variants
-    variants.add(normalize_slug(value))
-    text = str(value)
-    for sep in ("/", ":", "."):
+    slug = normalize_slug(value)
+    if slug:
+        variants.add(slug)
+    text = _as_text(value)
+    # "\\" is a path separator too (Windows-style ids/paths), like "/".
+    for sep in ("/", "\\", ":", "."):
         if sep in text:
-            variants.add(normalize_slug(text.rsplit(sep, 1)[-1]))
+            segment = normalize_slug(text.rsplit(sep, 1)[-1])
+            if segment:
+                variants.add(segment)
     return variants
 
 
@@ -56,29 +109,49 @@ def normalize_name(value):
     """Lowercase, trimmed name used for exact name matching."""
     if value is None:
         return ""
-    return " ".join(str(value).strip().lower().split())
+    # NFC first so composed and decomposed spellings of a unicode name
+    # (e.g. "café" vs "cafe\u0301") compare equal.
+    text = unicodedata.normalize("NFC", _as_text(value))
+    return " ".join(text.strip().lower().split())
 
 
 def _read_json_path(path):
+    # Any failure to read/parse (missing file, bad JSON, bad encoding, a
+    # path of the wrong type, a deeply nested document) means "not a
+    # readable JSON path", never a crash on a user's repository.
     try:
         with open(path, "r", encoding="utf-8") as fh:
             return json.load(fh)
-    except (OSError, ValueError, TypeError):
+    except Exception:  # noqa: BLE001 - bad input must not crash matching
         return None
 
 
 def _coerce_container(value):
-    if isinstance(value, str):
-        loaded = _read_json_path(value)
-        if loaded is not None:
-            value = loaded
-    if isinstance(value, dict):
+    value = _load_if_path(value)
+    # Unwrap wrapper dicts iteratively: recursion crashed (RecursionError)
+    # on cyclic wrappers ({"models": itself}) and on very deep nesting.
+    seen = set()
+    while isinstance(value, dict):
+        if id(value) in seen:
+            return []
+        seen.add(id(value))
+        unwrapped = None
+        found = False
         for key in _WRAPPER_KEYS:
             if key in value and isinstance(value[key], (list, dict)):
-                return _coerce_container(value[key])
+                unwrapped = value[key]
+                found = True
+                break
+        if not found:
+            break
+        value = unwrapped
+        # A wrapper may itself point at a path-like only via a fresh string
+        # load above; list/dict wrappers need no reload here.
     if isinstance(value, (list, tuple)):
         return list(value)
     if isinstance(value, dict):
+        if _is_single_entry_dict(value):
+            return [dict(value)]
         # mapping of identifier -> score/entry
         out = []
         for key, val in value.items():
@@ -86,8 +159,9 @@ def _coerce_container(value):
             if "id" not in entry and "name" not in entry and "model" not in entry:
                 entry.setdefault("id", key)
                 entry.setdefault("name", key)
-            # carry a scalar value as a score
-            if not isinstance(val, dict) and val is not None:
+            # carry a scalar value as a score (bool is not a score)
+            if not isinstance(val, dict) and val is not None \
+                    and not isinstance(val, bool):
                 if "score" not in entry:
                     try:
                         float(val)
@@ -99,40 +173,52 @@ def _coerce_container(value):
         return out
     if value is None:
         return []
-    # single model/entry dict
-    if isinstance(value, dict):
-        return [dict(value)]
+    materialized = _materialize_iterable(value)
+    if materialized is not None:
+        return materialized
     return [value]
 
 
 def _coerce_models(value):
-    if isinstance(value, str):
-        loaded = _read_json_path(value)
-        if loaded is not None:
-            value = loaded
-    if isinstance(value, dict):
+    value = _load_if_path(value)
+    # Unwrap wrappers iteratively (the old code unwrapped only one level,
+    # so {"models": {"models": [...]}} was treated as one opaque model),
+    # and stop on a cyclic wrapper instead of looping forever.
+    seen = set()
+    while isinstance(value, dict):
+        if id(value) in seen:
+            return []
+        seen.add(id(value))
+        unwrapped = None
+        found = False
         for key in _WRAPPER_KEYS + ("rows",):
             if key in value and isinstance(value[key], (list, dict)):
-                value = value[key]
+                unwrapped = value[key]
+                found = True
                 break
-        else:
-            # single model dict
-            if any(k in value for k in _IDENT_KEYS):
-                return [dict(value)]
-            # mapping of id -> model
-            if all(isinstance(v, dict) for v in value.values()) and value:
-                out = []
-                for key, val in value.items():
-                    entry = dict(val)
-                    entry.setdefault("id", key)
-                    out.append(entry)
-                return out
+        if not found:
+            break
+        value = unwrapped
+    if isinstance(value, dict):
+        # single model dict
+        if any(k in value for k in _IDENT_KEYS):
+            return [dict(value)]
+        # mapping of id -> model
+        if all(isinstance(v, dict) for v in value.values()) and value:
+            out = []
+            for key, val in value.items():
+                entry = dict(val)
+                entry.setdefault("id", key)
+                out.append(entry)
+            return out
+        return [dict(value)]
     if isinstance(value, (list, tuple)):
         return [dict(x) if isinstance(x, dict) else x for x in value]
     if value is None:
         return []
-    if isinstance(value, dict):
-        return [dict(value)]
+    materialized = _materialize_iterable(value)
+    if materialized is not None:
+        return [dict(x) if isinstance(x, dict) else x for x in materialized]
     return [value]
 
 
@@ -147,10 +233,15 @@ def _raw_ids(obj):
     for key in ("id", "canonical_id", "canonical", "model_id", "model", "model_name"):
         val = obj.get(key)
         if val is not None:
-            out.add(str(val).strip().lower())
+            # Skip blank ids: "" matched "" and attached a bogus score.
+            text = unicodedata.normalize("NFC", _as_text(val)).strip().lower()
+            if text:
+                out.add(text)
     key = obj.get("_key")
     if key is not None:
-        out.add(str(key).strip().lower())
+        text = unicodedata.normalize("NFC", _as_text(key)).strip().lower()
+        if text:
+            out.add(text)
     return out
 
 
@@ -161,7 +252,9 @@ def _names(obj):
     for key in ("name", "title", "model_name", "display_name"):
         val = obj.get(key)
         if val is not None:
-            out.add(normalize_name(val))
+            name = normalize_name(val)
+            if name:
+                out.add(name)
     return out
 
 
@@ -181,15 +274,18 @@ def _slugs(obj):
 
 def _score_from_entry(entry):
     if not isinstance(entry, dict):
+        if isinstance(entry, bool):
+            return None, None
         try:
             f = float(entry)
             return f, None
         except (TypeError, ValueError):
             return None, None
-    # direct score
+    # direct score (bool is not a score: float(True) == 1.0 misled callers)
     score = None
     for key in _SCORE_KEYS:
-        if key in entry and entry[key] is not None:
+        if key in entry and entry[key] is not None \
+                and not isinstance(entry[key], bool):
             try:
                 score = float(entry[key])
                 break
@@ -226,16 +322,27 @@ def _score_from_entry(entry):
     # if entry value was a number stored as score already handled
     # if scores has single value, set score if missing
     if score is None and isinstance(scores, dict) and len(scores) == 1:
-        try:
-            score = float(next(iter(scores.values())))
-        except (TypeError, ValueError):
-            pass
+        only = next(iter(scores.values()))
+        if not isinstance(only, bool):
+            try:
+                score = float(only)
+            except (TypeError, ValueError):
+                pass
     return score, scores
 
 
 def _match_one(model, entries):
     if not isinstance(model, dict):
         model = {"id": model} if model is not None else {}
+    # Materialize/coerce entries up front: the three priority passes below
+    # would exhaust a generator after the first pass, and None / a single
+    # entry dict used to crash or silently iterate dict keys.
+    if entries is None:
+        entries = []
+    elif isinstance(entries, (list, tuple)):
+        entries = list(entries)
+    else:
+        entries = _coerce_leaderboard(entries)
     model_high = _raw_ids(model)
     model_names = _names(model)
     model_slugs = _slugs(model)
@@ -244,25 +351,21 @@ def _match_one(model, entries):
     for entry in entries:
         if not isinstance(entry, dict):
             entry = {"id": entry}
-        if _raw_ids(entry) & model_high:
+        if (_raw_ids(entry) & model_high) - {""}:
             return entry, "id"
-    # Priority 2: exact name.
+    # Priority 2: exact name.  An empty name in the intersection must not
+    # mask a real shared name (the old `"" not in inter` check rejected it).
     for entry in entries:
         if not isinstance(entry, dict):
             entry = {"id": entry}
-        if _names(entry) & model_names and model_names:
-            # ensure non-empty intersection
-            inter = _names(entry) & model_names
-            if inter and "" not in inter:
-                return entry, "name"
+        if (_names(entry) & model_names) - {""}:
+            return entry, "name"
     # Priority 3: normalized slug.
     for entry in entries:
         if not isinstance(entry, dict):
             entry = {"id": entry}
-        if _slugs(entry) & model_slugs and model_slugs:
-            inter = _slugs(entry) & model_slugs
-            if inter and "" not in inter:
-                return entry, "slug"
+        if (_slugs(entry) & model_slugs) - {""}:
+            return entry, "slug"
     return None, None
 
 
