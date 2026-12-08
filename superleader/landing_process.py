@@ -25,6 +25,7 @@ Only the standard library is used.
 """
 
 import json
+import math
 import os
 import subprocess
 from pathlib import Path
@@ -80,15 +81,65 @@ def _git_env():
     return env
 
 
+def _to_path(value):
+    """Return *value* as a Path when it is path-like, else ``None``."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, Path):
+        return value
+    if isinstance(value, (str, bytes, bytearray, os.PathLike)):
+        try:
+            return Path(os.fsdecode(os.fspath(value)))
+        except (TypeError, ValueError, OSError):
+            return None
+    return None
+
+
+def _safe_getattr(obj, name, default=None):
+    """getattr that swallows non-AttributeError failures."""
+    try:
+        return getattr(obj, name, default)
+    except Exception:  # noqa: BLE001 - bad objects must not escape
+        return default
+
+
 def _run_git(cwd, *args):
     """Run git in *cwd*, returning the CompletedProcess (127 if git is missing)."""
+    path = _to_path(cwd)
+    target = path if path is not None else cwd
     try:
-        return subprocess.run(
-            ["git", "-C", str(cwd), *args],
+        result = subprocess.run(
+            ["git", "-C", str(target), *args],
             capture_output=True, text=True, env=_git_env(),
         )
-    except FileNotFoundError:
+    except (OSError, ValueError, subprocess.SubprocessError, TimeoutError):
         return subprocess.CompletedProcess(["git", *args], 127, "", "git not found")
+    if result is None:
+        return subprocess.CompletedProcess(["git", *args], 127, "", "git returned no result")
+    try:
+        if result.stdout is None:
+            result.stdout = ""
+        elif isinstance(result.stdout, (bytes, bytearray, memoryview)):
+            result.stdout = bytes(result.stdout).decode("utf-8", "replace")
+        else:
+            result.stdout = str(result.stdout)
+    except Exception:  # noqa: BLE001 - keep going with whatever we have
+        pass
+    try:
+        if result.stderr is None:
+            result.stderr = ""
+        elif isinstance(result.stderr, (bytes, bytearray, memoryview)):
+            result.stderr = bytes(result.stderr).decode("utf-8", "replace")
+        else:
+            result.stderr = str(result.stderr)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        if not isinstance(result.returncode, int):
+            result.returncode = int(result.returncode)
+    except (TypeError, ValueError):
+        result.returncode = 127
+    return result
 
 
 def _head(cwd, ref="HEAD"):
@@ -158,24 +209,46 @@ def _resolve_main_branch(cwd, preferred):
 
 def _repo_for_worktree(worktree):
     """Return the main checkout owning *worktree* (parent of the common git dir)."""
-    result = _run_git(worktree, "rev-parse", "--git-common-dir")
-    if result.returncode != 0:
-        return Path(worktree)
-    common = Path((result.stdout or "").strip())
+    path = _to_path(worktree)
+    if path is None:
+        return Path(".") if worktree is None else Path(str(worktree))
+    try:
+        result = _run_git(path, "rev-parse", "--git-common-dir")
+    except Exception:  # noqa: BLE001
+        return path
+    if getattr(result, "returncode", 1) != 0:
+        return path
+    try:
+        common = Path((getattr(result, "stdout", "") or "").strip())
+    except (TypeError, ValueError, OSError):
+        return path
+    if str(common) in ("", "."):
+        return path
     if not common.is_absolute():
-        common = Path(worktree) / common
+        common = path / common
     try:
         return common.resolve().parent
-    except OSError:
-        return Path(worktree)
+    except (OSError, RuntimeError, ValueError):
+        return path
 
 
 def _first(mapping, keys):
     """Return the first present, non-None value among *keys* in a dict record."""
     if isinstance(mapping, dict):
         for key in keys:
-            if mapping.get(key) is not None:
-                return mapping.get(key)
+            try:
+                if mapping.get(key) is not None:
+                    return mapping.get(key)
+            except Exception:  # noqa: BLE001 - a bad mapping must not raise
+                continue
+    else:
+        for key in keys:
+            try:
+                value = getattr(mapping, key, None)
+            except Exception:  # noqa: BLE001
+                value = None
+            if value is not None and not callable(value):
+                return value
     return None
 
 
