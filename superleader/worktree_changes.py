@@ -13,6 +13,8 @@ other callers rely on them. The path guard is reused from
 ``superleader.clean``, so those answers stay consistent with this one.
 """
 
+import ntpath
+import os
 import subprocess
 
 try:
