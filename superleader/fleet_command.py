@@ -9,6 +9,7 @@ using a small built-in fallback so the fleet view can always be generated.
 
 
 import json
+import math
 import os
 import sys
 import time
@@ -84,16 +85,19 @@ _USAGE = (
 
 
 def _read_json(path):
-    with open(path, "r", encoding="utf-8", newline=None) as handle:
+    # utf-8-sig also reads plain utf-8, and tolerates a BOM from Windows editors.
+    with open(path, "r", encoding="utf-8-sig", newline=None) as handle:
         return json.load(handle)
 
 
 def _read_rows_file(path):
+    if not isinstance(path, (str, bytes, os.PathLike)):
+        raise ValueError("cannot read %s" % (path,))
     try:
         data = _read_json(path)
     except FileNotFoundError:
         raise ValueError("file not found: %s" % path)
-    except (OSError, ValueError):
+    except (OSError, ValueError, TypeError):
         raise ValueError("cannot read %s" % path)
     if isinstance(data, list):
         return list(data)
@@ -111,15 +115,15 @@ def _read_rows_file(path):
 def _read_events_file(path):
     if path is None:
         return []
-    p = Path(path)
-    if not p.exists():
-        # Missing events file is not fatal: treat as empty log.
+    if not isinstance(path, (str, bytes, os.PathLike)):
+        # A wrong-typed path is treated like a missing log, not a crash.
         return []
-    # Try JSON first.
+    # Try JSON first. Missing/unreadable/non-utf8 logs degrade to empty:
+    # open() covers the missing-file case, so no exists() pre-check is needed.
     try:
-        with open(p, "r", encoding="utf-8", newline=None) as handle:
+        with open(path, "r", encoding="utf-8-sig", newline=None) as handle:
             raw = handle.read()
-    except OSError:
+    except (OSError, ValueError, TypeError):
         return []
     text = raw.strip()
     if not text:
@@ -157,6 +161,14 @@ def _read_events_file(path):
 
 
 def _parse_args(argv):
+    if argv is None:
+        argv = []
+    if isinstance(argv, (str, bytes)):
+        return None, _USAGE
+    try:
+        argv = list(argv)
+    except TypeError:
+        return None, _USAGE
     rows_path = None
     board_mode = False
     events_path = None
@@ -203,11 +215,15 @@ def _parse_args(argv):
                 now = float(argv[i + 1])
             except (TypeError, ValueError):
                 return None, "error: bad now: %s" % argv[i + 1]
+            if not math.isfinite(now):
+                return None, "error: bad now: %s" % argv[i + 1]
             i += 2
             continue
         if arg == "--agents":
             if i + 1 >= n:
                 return None, _USAGE
+            if not isinstance(argv[i + 1], str):
+                return None, "error: bad agents: %s" % (argv[i + 1],)
             agents = [a.strip() for a in argv[i + 1].split(",") if a.strip()]
             i += 2
             continue
@@ -230,27 +246,43 @@ def _parse_args(argv):
     }, None
 
 
+def _safe_getattr(obj, name):
+    """Return getattr(obj, name, None), treating a raising attribute as absent."""
+    try:
+        return getattr(obj, name, None)
+    except Exception:
+        return None
+
+
+def _safe_dir(obj):
+    """Return dir(obj), treating a raising __dir__ as no attributes."""
+    try:
+        return dir(obj)
+    except Exception:
+        return []
+
+
 def _call_first_callable(module, preferred_names):
     """Return the first callable attribute among preferred names, else any."""
     if module is None:
         return None
     for name in preferred_names:
-        fn = getattr(module, name, None)
+        fn = _safe_getattr(module, name)
         if callable(fn):
             return fn
     # Fall back to a name that looks like the intended operation.
-    for name in dir(module):
-        if name.startswith("_"):
+    for name in _safe_dir(module):
+        if not isinstance(name, str) or name.startswith("_"):
             continue
         low = name.lower()
         if any(tok in low for tok in ("collect", "build", "report", "render", "write", "save", "data")):
-            obj = getattr(module, name, None)
+            obj = _safe_getattr(module, name)
             if callable(obj):
                 return obj
-    for name in dir(module):
-        if name.startswith("_"):
+    for name in _safe_dir(module):
+        if not isinstance(name, str) or name.startswith("_"):
             continue
-        obj = getattr(module, name, None)
+        obj = _safe_getattr(module, name)
         if callable(obj):
             return obj
     return None
@@ -274,19 +306,23 @@ def _build_report(rows, events, now, agents):
             for kwargs in kw_variants:
                 try:
                     return collector(**kwargs)
-                except TypeError:
+                except Exception:
                     continue
             for args in ((rows, events, now, agents), (rows, events, now), (rows, events)):
                 try:
                     return collector(*args)
-                except TypeError:
+                except Exception:
                     continue
     # Fallback: a plain, JSON-serializable dict.
+    def _as_list(value):
+        """Copy a list/tuple input; treat any other type as empty."""
+        return list(value) if isinstance(value, (list, tuple)) else []
+
     return {
-        "rows": list(rows or []),
-        "events": list(events or []),
+        "rows": _as_list(rows),
+        "events": _as_list(events),
         "now": now,
-        "agents": list(agents or []),
+        "agents": _as_list(agents),
         "idle_minutes": {},
         "rows_landed_per_hour": 0,
         "assignments": [],
@@ -340,12 +376,39 @@ def _escape_html(value):
     return html.escape(str(value), quote=True)
 
 
+def _as_text(value):
+    """Coerce output text to str: None is empty, bytes decode leniently."""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value).decode("utf-8", "replace")
+    return str(value)
+
+
+def _dump_report(report):
+    """Serialize a report for fallback output, never raising on odd reports.
+
+    Sorted serialization keeps the usual output stable; unsorted output and
+    then a fixed placeholder cover mixed-type keys and circular references.
+    """
+    try:
+        return json.dumps(report, default=str, indent=2, sort_keys=True)
+    except (TypeError, ValueError):
+        pass
+    try:
+        return json.dumps(report, default=str, indent=2)
+    except (TypeError, ValueError):
+        return "<unserializable report>"
+
+
 def _fallback_markdown(report):
-    return "# Fleet report\n\n```\n%s\n```\n" % json.dumps(report, default=str, indent=2, sort_keys=True)
+    return "# Fleet report\n\n```\n%s\n```\n" % _dump_report(report)
 
 
 def _fallback_html(report):
-    body = _escape_html(json.dumps(report, default=str, indent=2, sort_keys=True))
+    body = _escape_html(_dump_report(report))
     return (
         "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
         "<title>Fleet report</title><style>body{font-family:sans-serif;}</style>"
@@ -354,6 +417,10 @@ def _fallback_html(report):
 
 
 def _write_outputs(out_dir, report, md_text, html_text):
+    if not isinstance(out_dir, (str, os.PathLike)):
+        raise ValueError("bad output directory: %r" % (out_dir,))
+    md_text = _as_text(md_text)
+    html_text = _as_text(html_text)
     out = Path(out_dir).expanduser()
     out.mkdir(parents=True, exist_ok=True)
     md_path = out / "fleet.md"
@@ -405,27 +472,45 @@ def _write_outputs(out_dir, report, md_text, html_text):
     # Manual (atomic enough) write.
     tmp_md = md_path.with_suffix(".md.tmp")
     tmp_html = html_path.with_suffix(".html.tmp")
-    tmp_md.write_text(md_text if md_text is not None else "", encoding="utf-8")
-    tmp_html.write_text(html_text if html_text is not None else "", encoding="utf-8")
-    try:
-        os.replace(tmp_md, md_path)
-        os.replace(tmp_html, html_path)
-    except Exception:
-        # Best effort direct write.
-        md_path.write_text(md_text if md_text is not None else "", encoding="utf-8")
-        html_path.write_text(html_text if html_text is not None else "", encoding="utf-8")
+
+    def _cleanup_tmps():
+        """Best-effort removal of temp outputs after a failed write."""
         for t in (tmp_md, tmp_html):
             try:
                 t.unlink(missing_ok=True)
             except Exception:
                 pass
+
+    try:
+        tmp_md.write_text(md_text, encoding="utf-8")
+        tmp_html.write_text(html_text, encoding="utf-8")
+    except Exception:
+        _cleanup_tmps()
+        raise
+    try:
+        os.replace(tmp_md, md_path)
+        os.replace(tmp_html, html_path)
+    except Exception:
+        # Best effort direct write.
+        try:
+            md_path.write_text(md_text, encoding="utf-8")
+            html_path.write_text(html_text, encoding="utf-8")
+        finally:
+            _cleanup_tmps()
     return md_path, html_path
 
 
 def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
-    argv = list(argv or [])
+    if isinstance(argv, (str, bytes)):
+        _err(_USAGE)
+        return 2
+    try:
+        argv = list(argv)
+    except TypeError:
+        _err(_USAGE)
+        return 2
     parsed, err = _parse_args(argv)
     if err:
         _err(err if not err.startswith("usage:") else err)
