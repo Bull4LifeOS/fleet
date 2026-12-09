@@ -15,6 +15,11 @@ The canonical check note is ``CHECK exit=0 <command>``; see :func:`check_note`.
 The ``author`` is the actor who posted the latest ``READY`` note before the
 check, or the earliest actor on the row when there is no ``READY``. It can
 also be given explicitly: ``verdict(notes, author="builder")``.
+
+The gate answers ``refuse`` with a reason for every shape it cannot read
+instead of raising: a note (or one of its fields) that cannot be read at all
+is skipped, and a notes iterable that fails part-way is read as far as it
+goes, so a broken board read degrades instead of sinking the verdict.
 """
 
 import re
@@ -60,9 +65,38 @@ _PASS_WORDS = re.compile(r"\b(pass|passed|passes|ok|okay|success|succeeded)\b",
                          re.I)
 
 
+def _to_text(value, default=""):
+    """Best-effort text form of a value; a value whose ``str()`` raises gives
+    ``default``.
+
+    A note (or one of its fields) that cannot be stringified is unreadable,
+    not fatal: it degrades to ``default`` so the note is skipped rather than
+    crash the verdict.
+    """
+    if value is None:
+        return default
+    try:
+        return str(value)
+    except Exception:
+        return default
+
+
+def _get(src, key, default=None):
+    """``src.get(key)``, or ``default`` when that read itself fails.
+
+    One unreadable field of a half-read note (a mapping whose lookup raises,
+    as a failed board read would produce) must not crash the verdict; it
+    simply counts as missing.
+    """
+    try:
+        return src.get(key, default)
+    except Exception:
+        return default
+
+
 def _status_group(word):
     """Map a status word to ``allow``/``refuse`` (or its normalised self)."""
-    text = str(word).strip().lower().replace("-", "_")
+    text = _to_text(word).strip().lower().replace("-", "_")
     text = " ".join(text.split()).replace(" ", "_")
     if text in _ALLOW_WORDS:
         return ALLOW
@@ -159,16 +193,18 @@ def check_note(exit_code, command=""):
     """Format the canonical check note: ``CHECK exit=<code> <command>``.
 
     ``exit_code`` must be an integer (booleans are rejected so ``True``
-    can never masquerade as a run result). Newlines in ``command`` become
-    ``"; "`` so the note stays on one line.
+    can never masquerade as a run result, and an unrepresentable code such
+    as infinity is rejected the same way). Newlines in ``command`` become
+    ``"; "`` so the note stays on one line; a command that cannot be
+    stringified at all is dropped.
     """
     if isinstance(exit_code, bool):
         raise TypeError("exit_code must be an integer, not a bool")
     try:
         code = int(exit_code)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise TypeError("exit_code must be an integer")
-    cmd = "" if command is None else str(command).strip()
+    cmd = _to_text(command).strip()
     cmd = cmd.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "; ")
     if cmd:
         return "CHECK exit=%d %s" % (code, cmd)
@@ -184,7 +220,7 @@ def _sources(note):
     if isinstance(note, dict):
         yield note
         for key in ("data", "payload", "detail"):
-            nested = note.get(key)
+            nested = _get(note, key)
             if isinstance(nested, dict):
                 yield nested
     else:
@@ -195,13 +231,16 @@ def _field(note, names):
     """Return ``(found, value)`` for the first of ``names`` present on a note."""
     for src in _sources(note):
         for name in names:
-            if isinstance(src, dict):
-                if name in src:
-                    return True, src.get(name)
-            elif hasattr(src, name):
-                value = getattr(src, name)
-                if not callable(value):
-                    return True, value
+            try:
+                if isinstance(src, dict):
+                    if name in src:
+                        return True, _get(src, name)
+                elif hasattr(src, name):
+                    value = getattr(src, name)
+                    if not callable(value):
+                        return True, value
+            except Exception:
+                continue
     return False, None
 
 
@@ -215,21 +254,21 @@ def _note_text(note):
         return max(strings, key=len) if strings else ""
     found, value = _field(note, _TEXT_KEYS)
     if found and value is not None:
-        return str(value)
+        return _to_text(value)
     if isinstance(note, dict):
         for key in ("data", "payload"):
-            nested = note.get(key)
+            nested = _get(note, key)
             if isinstance(nested, str):
                 return nested
         return ""
-    return "" if note is None else str(note)
+    return _to_text(note)
 
 
 def _clean_actor(value):
     """Normalise an actor name for display/comparison, or None."""
     if value is None:
         return None
-    text = str(value).strip().strip(",;:.")
+    text = _to_text(value).strip().strip(",;:.")
     if not text or text.lower() in _STOP_ACTORS:
         return None
     return text
@@ -284,7 +323,7 @@ def _note_kind(note, text):
     """A note's kind: its structured kind/type field, else its text marker."""
     found, value = _field(note, ("kind", "type", "event", "note_type"))
     if found and value is not None:
-        word = str(value).strip().strip(":").upper()
+        word = _to_text(value).strip().strip(":").upper()
         if word in _CHECK_WORDS:
             return "CHECK"
         if word in _KNOWN_MARKERS:
@@ -299,7 +338,7 @@ def _structured_passing(note):
         if isinstance(value, bool):
             return value, 0 if value else 1
         try:
-            code = int(str(value).strip())
+            code = int(_to_text(value).strip())
         except (TypeError, ValueError):
             pass
         else:
@@ -358,14 +397,20 @@ def _row_author(row):
         return None
     for key in ("author", "author_actor", "row_author", "created_by", "owner",
                 "builder", "assignee", "by"):
-        actor = _clean_actor(row.get(key))
+        actor = _clean_actor(_get(row, key))
         if actor:
             return actor
     return None
 
 
 def _normalise_notes(notes, kwargs):
-    """Return ``(raw_notes, container_author)`` for the many shapes callers use."""
+    """Return ``(raw_notes, container_author)`` for the many shapes callers use.
+
+    An iterable that fails part-way through is read as far as it goes (the
+    notes already read still decide), and a value that cannot be iterated at
+    all is treated as the single note it looks like, so a broken board read
+    degrades instead of raising.
+    """
     raw = []
     container_author = None
     if notes is None:
@@ -373,8 +418,9 @@ def _normalise_notes(notes, kwargs):
     elif isinstance(notes, dict):
         listed = None
         for key in ("notes", "note_list", "events"):
-            if isinstance(notes.get(key), (list, tuple)):
-                listed = list(notes.get(key))
+            value = _get(notes, key)
+            if isinstance(value, (list, tuple)):
+                listed = list(value)
                 break
         if listed is not None:
             raw = listed
@@ -389,9 +435,17 @@ def _normalise_notes(notes, kwargs):
         raw = [notes]
     else:
         try:
-            raw = list(notes)
-        except TypeError:
+            iterator = iter(notes)
+        except Exception:
             raw = [notes]
+        else:
+            while True:
+                try:
+                    raw.append(next(iterator))
+                except StopIteration:
+                    break
+                except Exception:
+                    break
     if not raw and isinstance(kwargs.get("row"), dict):
         row = kwargs["row"]
         for key in ("notes", "note_list", "events"):
