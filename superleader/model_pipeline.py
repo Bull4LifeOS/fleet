@@ -9,8 +9,10 @@ does not have to hand-wire them:
 3. ``model_match.match`` joins models to leaderboard scores (unmatched
    models are kept, flagged by the absence of a match),
 4. ``model_score.score_models`` values each matched model per task kind
-   by score per cost (a free model's value is internally infinite), and
-5. ``model_pick.pick`` chooses one winner per task kind.
+   by score per cost (a free model's value is internally infinite),
+5. ``model_pick.pick`` chooses one winner per task kind, and
+6. when a task kind has a constraint, ``model_filter.filter_candidates``
+   drops the candidates that fail it before step 5 picks.
 
 The public result is deliberately plain and JSON-safe: assignments are
 model id strings (or ``None`` when no candidate covers a task kind), never
@@ -18,16 +20,35 @@ the picked model dicts, whose score-per-cost would be ``inf`` for a free
 winner and would break ``json.dumps(..., allow_nan=False)``.
 """
 
+from collections.abc import Mapping
+
 try:
-    from . import leaderboard, model_match, model_pick, model_score, models_dev
+    from . import (
+        leaderboard,
+        model_filter,
+        model_match,
+        model_pick,
+        model_score,
+        models_dev,
+    )
 except ImportError:  # pragma: no cover - direct module use
     import leaderboard
+    import model_filter
     import model_match
     import model_pick
     import model_score
     import models_dev
 
 __all__ = ["assign", "run", "assign_models"]
+
+# The only per-task-kind constraint keys assign forwards to model_filter.
+_CONSTRAINT_KEYS = (
+    "require_modality",
+    "min_context",
+    "max_cost",
+    "free_only",
+    "min_score",
+)
 
 # Score-mapping keys attached by model_match (in preference order). The
 # "leaderboard" alias model_match also attaches is intentionally not used
@@ -164,7 +185,39 @@ def _sanitised_board(board):
     return cleaned
 
 
-def assign(models_source=None, leaderboard_source=None, *args, **kwargs):
+def _constraints_by_kind(constraints):
+    """Validate *constraints* and key it by task kind.
+
+    An unknown constraint key or a per-kind value that is not a mapping is a
+    caller error, so it raises ``ValueError`` naming the task kind and the
+    bad key before the pipeline reads or picks anything.
+    """
+    if constraints is None:
+        return {}
+    if not isinstance(constraints, Mapping):
+        raise ValueError("constraints must map task kinds to constraint mappings")
+    table = {}
+    for task_kind, rule in constraints.items():
+        task_key = _safe_str(task_kind)
+        if not isinstance(rule, Mapping):
+            raise ValueError(
+                "constraints[%r]: task kind must map to a constraint mapping"
+                % (task_key,)
+            )
+        checked = {}
+        for key, value in rule.items():
+            if key not in _CONSTRAINT_KEYS:
+                raise ValueError(
+                    "constraints[%r]: unknown constraint key %r"
+                    % (task_key, key)
+                )
+            checked[key] = value
+        table[task_key] = checked
+    return table
+
+
+def assign(models_source=None, leaderboard_source=None, *args, constraints=None,
+           **kwargs):
     """Assign one model per task kind from public model/leaderboard data.
 
     Args:
@@ -172,16 +225,22 @@ def assign(models_source=None, leaderboard_source=None, *args, **kwargs):
             a path, a JSON string, or a file-like object.
         leaderboard_source: a leaderboard source in any shape
             ``leaderboard.parse`` accepts.
+        constraints: an optional mapping of task kind to a mapping with any
+            of ``require_modality``, ``min_context``, ``max_cost``,
+            ``free_only`` and ``min_score``. A constrained task kind drops
+            the scored candidates that fail it before ``model_pick.pick``.
 
     Returns:
         ``{"assignments": {task_kind: model_id or None},
            "diagnostics": {...}}`` where diagnostics names the models
         that matched no leaderboard entry under ``unmatched_models``
-        (also exposed as ``unmatched_model_ids`` / ``unmatched``).
-        The whole result serialises with
-        ``json.dumps(result, allow_nan=False)`` even when a free model
+        (also exposed as ``unmatched_model_ids`` / ``unmatched``) and each
+        dropped candidate under ``rejected``. The whole result serialises
+        with ``json.dumps(result, allow_nan=False)`` even when a free model
         wins, because assignments hold plain ids, not picked dicts.
     """
+    constraint_table = _constraints_by_kind(constraints)
+
     # Accept a few natural keyword aliases without changing the
     # documented positional signature.
     if models_source is None:
@@ -272,6 +331,7 @@ def assign(models_source=None, leaderboard_source=None, *args, **kwargs):
     ordered_kinds = sorted(task_kinds)
 
     assignments = {}
+    rejected_candidates = []
     for task_kind in ordered_kinds:
         # Scoring/picking are per-task-kind: a failure for one kind
         # (e.g. a cost float() cannot handle) leaves only that kind
@@ -287,6 +347,21 @@ def assign(models_source=None, leaderboard_source=None, *args, **kwargs):
         else:
             scored = []
         candidates = [c for c in scored if _has_task_score(c, task_kind)]
+
+        rule = constraint_table.get(task_kind)
+        if rule:
+            kept, rejected = model_filter.filter_candidates(
+                candidates, task_kind=task_kind, **rule
+            )
+            candidates = kept
+            for entry in rejected:
+                rejected_candidates.append({
+                    "model_id": _model_id(entry.get("candidate")),
+                    "task_kind": task_kind,
+                    "constraint": _safe_str(entry.get("constraint")),
+                    "reason": _safe_str(entry.get("reason")),
+                })
+
         try:
             picked = model_pick.pick(candidates, task_kind) if candidates else None
         except Exception:
@@ -303,6 +378,7 @@ def assign(models_source=None, leaderboard_source=None, *args, **kwargs):
         "model_count": len(matched),
         "matched_count": len(matched_ids),
         "unmatched_count": len(unmatched_ids),
+        "rejected": rejected_candidates,
     }
     return {"assignments": assignments, "diagnostics": diagnostics}
 
