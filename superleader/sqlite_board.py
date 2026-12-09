@@ -279,6 +279,16 @@ class SqliteBoard(BoardBackend):
             rid = row.get("id")
             if rid is None or (isinstance(rid, str) and rid == ""):
                 row["id"] = self._next_id()
+            else:
+                # An explicit id that is already stored is a collision, not an
+                # update: refuse it before saving so the other agent's row is
+                # left byte for byte unchanged.
+                rid_str = str(rid)
+                cur = self._conn.execute(
+                    "SELECT 1 FROM rows WHERE id = ?", (rid_str,)
+                )
+                if cur.fetchone() is not None:
+                    raise BoardError(409, "id %s already exists" % rid_str)
             saved = self._save(row)
         return self._wrap(saved)
 
