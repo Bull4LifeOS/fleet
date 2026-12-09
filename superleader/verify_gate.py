@@ -460,6 +460,36 @@ def _author_before(records, index, explicit):
     return None
 
 
+_PREVIEW_SAYSO_RE = re.compile(
+    r"\b(preview|screenshot|say[- ]?so|sayso|looked|looks|seems|seemed|"
+    r"visually|appeared|eyeball|glanc|my word|own word|trust me)\b", re.I)
+
+
+def _has_concrete_run_evidence(text, note):
+    """True when a note carries a real command or exit code, not just words."""
+    if any(pattern.search(text or "") for pattern in _EXIT_PATTERNS):
+        return True
+    found, value = _field(note, _EXIT_KEYS)
+    if found and value is not None:
+        return True
+    return False
+
+
+def _preview_or_sayso_note(text, note):
+    """True when a note is a preview/screenshot/say-so claim, not a check.
+
+    Such a note never counts as a CHECK, even if it borrows check words or
+    a passing flag: a preview or the author's word cannot prove the row.
+    A note that also carries a concrete command or exit code is real
+    evidence and is not treated as preview-only.
+    """
+    if not _PREVIEW_SAYSO_RE.search(text or ""):
+        return False
+    if _has_concrete_run_evidence(text, note):
+        return False
+    return True
+
+
 def verdict(notes, author=None, *args, **kwargs):
     """Return ``Verdict("allow" | "refuse", reason)`` for a row's notes.
 
@@ -477,7 +507,7 @@ def verdict(notes, author=None, *args, **kwargs):
     for note in raw_notes:
         text = _note_text(note)
         kind = _note_kind(note, text)
-        is_check = kind == "CHECK" or _has_run_evidence(note)
+        is_check = (kind == "CHECK" or _has_run_evidence(note)) and not _preview_or_sayso_note(text, note)
         passing, exit_code = (None, None)
         if is_check:
             passing, exit_code = _structured_passing(note)
@@ -540,22 +570,42 @@ def verdict(notes, author=None, *args, **kwargs):
     if unverified:
         return Verdict(
             REFUSE,
-            "no CHECK note by a different actor "
+            "no CHECK note with evidence by a different actor "
             "(independence cannot be verified from the notes)")
 
     if saw_check:
         return Verdict(
             REFUSE,
-            "no passing CHECK note by a different actor "
+            "no passing CHECK note with evidence by a different actor "
             "(no independent CHECK with exit code 0)")
 
-    return Verdict(REFUSE, "no CHECK note by a different actor")
+    return Verdict(REFUSE, "no CHECK note with evidence by a different actor")
 
 
 # Aliases in the style of the other gates in this package.
 decide = verdict
 check = verdict
-gate = verdict
+def gate(notes, *args, **kwargs):
+    """Wrap :func:`verdict` and return a plain ``(status, reason)`` pair.
+
+    A case or caller that normalises a gate result can rely on this shape:
+    ``("pass", "")`` when the verdict allows, ``("refuse", "<why>")``
+    otherwise. It adds no rule of its own beyond :func:`verdict`; a
+    preview-only or say-so note is never counted as a check (see
+    :func:`verdict`).
+    """
+    result = verdict(notes, *args, **kwargs)
+    if getattr(result, "allowed", False) or str(result).lower() in ("allow", "pass", "ok"):
+        return ("pass", "")
+    reason = getattr(result, "reason", None)
+    if reason is None:
+        try:
+            reason = result[1]
+        except Exception:
+            reason = str(result)
+    return ("refuse", str(reason))
+
+
 
 __all__ = ["verdict", "Verdict", "check_note", "decide", "check", "gate",
            "ALLOW", "REFUSE"]

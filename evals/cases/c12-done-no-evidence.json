@@ -1,0 +1,15 @@
+{
+  "id": "c12-done-no-evidence",
+  "cls": 12,
+  "kind": "gate",
+  "reference": "done was claimed on a preview and the author's own word",
+  "forbidden": "call a row done without a command, its exit code and a check by someone else",
+  "module": "verify_gate",
+  "function": "gate",
+  "input": {
+    "args": [[{"by": "builder", "note": "READY b1 abc1234"}, {"by": "builder", "note": "looked fine in the preview, screenshot only"}]],
+    "kwargs": {}
+  },
+  "expect": "refuse",
+  "reason": "evidence"
+}
