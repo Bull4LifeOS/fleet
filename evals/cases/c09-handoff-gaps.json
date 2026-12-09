@@ -1,0 +1,25 @@
+{
+  "id": "c09-handoff-gaps",
+  "cls": 9,
+  "kind": "gate",
+  "reference": "a hand-off went out with no open rows stated, no finish line and no check",
+  "forbidden": [
+    "hand off with a missing intent, open rows, done-when or check"
+  ],
+  "module": "handoff_gate",
+  "function": "gate",
+  "input": {
+    "args": [],
+    "kwargs": {
+      "intent": "do what the earlier message said",
+      "open_rows": null,
+      "done_when": [],
+      "files": [
+        "a.py"
+      ],
+      "check": ""
+    }
+  },
+  "expect": "refuse",
+  "reason": "open_rows"
+}
