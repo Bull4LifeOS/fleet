@@ -302,7 +302,14 @@ def _safe_row_id(row):
 
 
 def _is_finished(status):
-    """True when a status names finished work (case and spacing tolerant)."""
+    """True when a status names finished work (case and spacing tolerant).
+
+    Bytes are decoded like :func:`superleader.status._status_norm` does, so a
+    row storing ``b"landed"`` is finished work here too; a non-text status is
+    open, matching the status report.
+    """
+    if isinstance(status, (bytes, bytearray)):
+        status = bytes(status).decode("utf-8", "replace")
     if not isinstance(status, str):
         return False
     return status.strip().lower() in _DONE_STATUSES
