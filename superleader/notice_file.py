@@ -234,6 +234,7 @@ def _write_core(*args, **kwargs):
     encoding = options.pop("encoding", "utf-8")
     errors = options.pop("errors", None)
     newline = options.pop("newline", "\n")
+    dry_run = options.pop("dry_run", False)
     open_mode = _resolve_open_mode(options, append_default=True)
 
     if fmt == "json":
@@ -242,6 +243,9 @@ def _write_core(*args, **kwargs):
         rendered = _render_text(payload)
 
     rendered = rendered.rstrip("\r\n")
+
+    if dry_run:
+        return rendered
 
     parent = path.parent
     if str(parent) not in ("", "."):
