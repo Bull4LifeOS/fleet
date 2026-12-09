@@ -5,6 +5,7 @@ import os
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Mapping
 from types import SimpleNamespace
 
 from . import board as _board
@@ -605,17 +606,38 @@ class GithubBoard(BoardBackend):
         return data if isinstance(data, (dict, list)) else {"id": number}
 
     def create(self, *args, **kwargs):
-        title = kwargs.get("title", kwargs.get("name"))
-        if title is None and args:
-            title = args[0]
-        body = kwargs.get("body", kwargs.get("description", kwargs.get("note")))
-        status = kwargs.get("status", "open")
+        # Build one row dict from any supported shape: a row mapping, a title
+        # string (with optional positional assignee/status), or keyword args.
+        row = {}
+        if args:
+            first = args[0]
+            if isinstance(first, Mapping):
+                row.update(first)
+            elif isinstance(first, str):
+                row["title"] = first
+                if len(args) > 1 and isinstance(args[1], str):
+                    row["assignee"] = args[1]
+                if len(args) > 2 and args[2] is not None:
+                    row.setdefault("status", args[2])
+            else:
+                raise BoardError(400, "create requires a title (mapping, string, or keyword arguments)")
+
+        row.update(kwargs)
+
+        title = row.get("title", row.get("name"))
+        if title is None:
+            raise BoardError(400, "create requires a title")
+
+        body = row.get("body", row.get("description", row.get("note")))
+        status = row.get("status", "open")
+        if status is None:
+            status = "open"
         fallback_labels = [_as_text(status)] if _as_text(status) else ["open"]
         if status and not isinstance(status, (str, bytes, bytearray)):
             fallback_labels = [str(status)]
-        labels = _normalize_labels_arg(kwargs.get("labels"), fallback_labels)
+        labels = _normalize_labels_arg(row.get("labels"), fallback_labels)
         payload = {"title": title, "body": body, "labels": labels}
-        assignee = kwargs.get("assignee", kwargs.get("claimed_by"))
+        assignee = row.get("assignee", row.get("claimed_by"))
         if assignee is not None:
             payload["assignees"] = _normalize_assignees_arg(assignee)
         path = self._api_path("/issues")
