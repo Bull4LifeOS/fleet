@@ -543,7 +543,13 @@ class GithubBoard(BoardBackend):
         return {}
 
     def rows(self, assignee=None, status=None):
-        path = self._api_path("/issues")
+        # Ask for every issue state: the issues API defaults to open-only, so
+        # a row closed as done would vanish from the board and the fleet
+        # report. The status filter below still keeps the open/done split.
+        path = "%s?%s" % (
+            self._api_path("/issues"),
+            urllib.parse.urlencode({"state": "all"}),
+        )
         data = self._request("GET", path)
         if isinstance(data, list):
             issues = data

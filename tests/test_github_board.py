@@ -39,7 +39,9 @@ def test_list_issues():
     b = make_board(transport)
     rows = b.rows()
     assert calls[0][0] == "GET"
-    assert calls[0][1] == "https://api.github.com/repos/owner/repo/issues"
+    # state=all: the issues API defaults to open-only, which would drop rows
+    # closed as done from the board (see tests/test_github_board_closed.py).
+    assert calls[0][1] == "https://api.github.com/repos/owner/repo/issues?state=all"
     assert rows[0]["id"] == 2
     assert rows[0]["title"] == "x"
 
