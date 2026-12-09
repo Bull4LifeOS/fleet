@@ -280,9 +280,11 @@ def test_empty_brief_variants_are_omitted(brief):
 
 def test_unicode_long_and_control_text_survives():
     """Pins existing behaviour (no bug found): unicode titles (accents,
-    CJK, emoji, combining marks), very long bodies, null bytes and lone
-    surrogates pass through unchanged instead of crashing or being
-    mangled, and unicode whitespace is stripped from the ends."""
+    CJK, emoji, combining marks) and very long bodies survive intact, and
+    unicode whitespace is stripped from the ends. NUL bytes and lone
+    surrogates no longer pass through unchanged: since the prompt goes to a
+    child process as one argv, the builder now drops NUL bytes and replaces
+    lone surrogates with U+FFFD (see test_agent_prompt_safe_text.py)."""
     body = "é" * 50_000 + "漢字" * 25_000 + "tail"
     prompt = build_prompt(
         {"id": "r5", "title": "Café — 日本語 🎉 e\u0301", "body": body},
@@ -295,7 +297,9 @@ def test_unicode_long_and_control_text_survives():
     assert prompt.splitlines()[-1] == _final_lines(prompt)[0]
 
     odd = build_prompt({"id": "r6", "title": "a\x00b \ud800 c"})
-    assert "a\x00b \ud800 c" in odd
+    assert "\x00" not in odd
+    assert "\ud800" not in odd
+    assert "ab \ufffd c" in odd
 
     padded = build_prompt({"title": "\xa0Padded\xa0"})
     assert padded.split("\n\n")[0] == "Padded"

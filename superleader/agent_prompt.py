@@ -5,12 +5,19 @@ title, its body, and the brief (with its CHECK command) - instead of each
 adapter improvising from title and body alone and dropping the brief. This
 module is that shared builder: it reads a row given as a mapping or as an
 attribute object, never mutates it, and appends one final instruction telling
-the agent to print exactly one RESULT line.
+the agent to print exactly one RESULT line. Every row field and the brief are
+scrubbed once here, so the prompt an adapter passes as one argv is encodable
+UTF-8 and the agent receives the prompt the lead built.
 """
 
+import re
 from collections.abc import Mapping
 
 __all__ = ["build_prompt"]
+
+# Lone surrogates are the only characters a str holds that UTF-8 encoding
+# rejects; they are replaced with U+FFFD, the usual marker for lost text.
+_SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 
 # Field names tried, in order, as the body when a row carries its work under a
 # prompt-like alias instead of a ``body`` field.
@@ -24,8 +31,27 @@ _FINAL_LINE = (
 )
 
 
+def _clean_text(text):
+    """Make ``text`` safe to carry in an argv element, and return it.
+
+    Valid unicode is returned untouched. NUL characters are removed -- one in
+    argv would truncate the argument at the child process -- and lone
+    surrogates, which UTF-8 encoding rejects so the child would fail to
+    start, are replaced with U+FFFD. This is the same scrub the CLI adapters
+    each did to their own argv, moved here so it happens once and every
+    adapter receives the prompt exactly as built.
+    """
+    if "\x00" in text:
+        text = text.replace("\x00", "")
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = _SURROGATE_RE.sub("\ufffd", text)
+    return text
+
+
 def _text(value):
-    """Return ``value`` as stripped text, because row fields may be non-strings.
+    """Return ``value`` as stripped argv-safe text, since fields may be non-strings.
 
     Unusable values become ``""`` (missing) instead of raising: callables,
     which are methods or functions rather than text, and values whose
@@ -33,7 +59,9 @@ def _text(value):
     int over the int-to-string digit limit, or a broken ``decode``/``strip``
     on a bytes or str subclass. One bad field must not crash the whole
     prompt; ``BaseException`` subclasses such as ``KeyboardInterrupt`` are
-    not caught and still propagate.
+    not caught and still propagate. Text that survives is scrubbed by
+    :func:`_clean_text` before stripping, so a row field left holding only a
+    NUL byte reads as missing instead of joining a blank part.
     """
     if value is None:
         return ""
@@ -41,10 +69,10 @@ def _text(value):
         if callable(value):
             return ""
         if isinstance(value, (bytes, bytearray)):
-            return value.decode("utf-8", "replace").strip()
+            return _clean_text(value.decode("utf-8", "replace")).strip()
         if isinstance(value, str):
-            return value.strip()
-        return str(value).strip()
+            return _clean_text(value).strip()
+        return _clean_text(str(value)).strip()
     except Exception:
         return ""
 
@@ -114,7 +142,9 @@ def build_prompt(row, brief=None):
     text. The input row is never mutated. Field values that cannot be read
     or converted to text count as missing, and an unusable ``brief`` is
     skipped, so bad input raises ``ValueError`` (or builds from the usable
-    fields) instead of propagating whatever the bad value raised.
+    fields) instead of propagating whatever the bad value raised. Each part is
+    scrubbed by :func:`_clean_text` once -- NUL bytes removed, lone surrogates
+    replaced -- so the prompt is safe to hand to an adapter as one argv.
     """
     row_id = _text(_field(row, "id"))
     title = _text(_field(row, "title"))
@@ -139,14 +169,15 @@ def build_prompt(row, brief=None):
         parts.append(body)
 
     if brief is not None:
-        # Keep a str/bytes brief verbatim, other values via _text. A brief
-        # whose decode/strip/str raises is skipped, not fatal: the row on
-        # its own already yields a usable prompt.
+        # Keep a str/bytes brief verbatim (but argv-safe), other values via
+        # _text, which scrubs too. A brief whose decode/strip/str raises is
+        # skipped, not fatal: the row on its own already yields a usable
+        # prompt.
         try:
             if isinstance(brief, str):
-                brief_text = brief
+                brief_text = _clean_text(brief)
             elif isinstance(brief, (bytes, bytearray)):
-                brief_text = brief.decode("utf-8", "replace")
+                brief_text = _clean_text(brief.decode("utf-8", "replace"))
             else:
                 brief_text = _text(brief)
             if brief_text.strip():
