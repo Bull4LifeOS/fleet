@@ -68,12 +68,16 @@ def test_missing_or_empty_url_with_default_transport_raises_before_network():
         webhook.send(123, PAYLOAD)
 
 
-def test_windows_style_path_url_dry_run_passes_through():
-    """Windows paths where paths appear: a path-like URL is passed to a
-    dry run / fake transport unchanged rather than mangled."""
-    result = webhook.send(r"C:\hooks\local.json", PAYLOAD, dry_run=True)
-    assert result.url == r"C:\hooks\local.json"
-    assert result.payload == PAYLOAD
+def test_windows_style_path_url_is_refused_before_the_transport():
+    """Bug found: a Windows path used as a URL names neither http nor https,
+    and a dry run handed it to the transport as if it were a usable sink.
+    notice_config reports the unsupported scheme, so the rehearsal now fails
+    on the sink with that one problem, naming the setting and never the path.
+    """
+    with pytest.raises(webhook.WebhookError) as excinfo:
+        webhook.send(r"C:\hooks\local.json", PAYLOAD, dry_run=True)
+    assert "webhook_url" in str(excinfo.value)
+    assert r"C:\hooks\local.json" not in str(excinfo.value)
 
 
 # ---------------------------------------------------------------- wrong types
@@ -319,9 +323,10 @@ def test_default_transport_unreadable_body_and_missing_status(monkeypatch):
 
 
 def test_default_transport_windows_path_url_fails_cleanly(monkeypatch):
-    """A Windows path used as a URL with the real transport fails as a
-    clean WebhookError from the faked urlopen raising URLError --
-    never a real socket attempt."""
+    """Bug found: a Windows path used as a URL reached urllib, which answered
+    "unknown url type" -- one socket attempt for a sink that can never work.
+    It names neither http nor https, so it is now refused before any transport
+    call and no request is made at all."""
     seen = []
 
     def urlopen(req, timeout=None):
@@ -329,9 +334,10 @@ def test_default_transport_windows_path_url_fails_cleanly(monkeypatch):
         raise urllib.error.URLError("unknown url type")
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-    with pytest.raises(webhook.WebhookError):
+    with pytest.raises(webhook.WebhookError) as excinfo:
         webhook.send(r"C:\hooks\local.json", PAYLOAD)
-    assert len(seen) == 1
+    assert "webhook_url" in str(excinfo.value)
+    assert seen == []
 
 
 # ---------------------------------------------------------------- boundaries / cycles

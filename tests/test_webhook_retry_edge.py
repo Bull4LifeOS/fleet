@@ -53,21 +53,30 @@ def test_none_payload_is_sent_as_null():
 
 
 @pytest.mark.parametrize("url", [None, ""])
-def test_missing_or_empty_url_is_delegated_to_transport(url):
-    """None/empty URLs pass through unchanged for the transport to judge."""
+def test_missing_or_empty_url_is_reported_without_a_transport_call(url):
+    """Bug found: a None or empty URL was passed through unchanged for the
+    transport to judge, so a send with no sink at all was reported as sent.
+    webhook.send now refuses the missing URL, and send_with_retry reports
+    that problem in ``error`` without ever calling the transport."""
     transport = FakeTransport([200])
     result = send_with_retry(url, PAYLOAD, transport=transport, sleep=lambda d: None)
-    assert result["sent"] is True
-    assert transport.calls[0][1] == url
+    assert result["sent"] is False
+    assert result["status"] is None
+    assert "webhook_url" in result["error"]
+    assert transport.calls == []
 
 
-def test_windows_style_url_passes_through_unchanged():
-    """Backslashes in a Windows-style path/URL survive untouched."""
+def test_windows_style_url_is_refused_before_any_transport_call():
+    """Bug found: backslashes in a Windows-style path used as a URL survived
+    untouched into the transport, which called it a send. The value names
+    neither http nor https, so webhook.send refuses it and the retry reports
+    the problem instead of sending."""
     transport = FakeTransport([200])
-    url = r"C:\hooks\receive\hook"
-    result = send_with_retry(url, PAYLOAD, transport=transport, sleep=lambda d: None)
-    assert result["sent"] is True
-    assert transport.calls[0][1] == url
+    result = send_with_retry(r"C:\hooks\receive\hook", PAYLOAD,
+                             transport=transport, sleep=lambda d: None)
+    assert result["sent"] is False
+    assert "webhook_url" in result["error"]
+    assert transport.calls == []
 
 
 def test_unicode_and_very_long_payload_and_url():

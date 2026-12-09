@@ -5,7 +5,10 @@ notice payload into JSON, posts it through an injectable transport (so tests and
 callers never need the network), and supports a dry-run mode that returns the
 rendered payload without touching the transport. ``superleader.dm_rules`` stays
 the gate for what may be sent: a payload whose text is not an allowed ask is
-refused before any network call.
+refused before any network call. The resolved URL is checked against
+:mod:`superleader.notice_config`'s ``webhook_url`` rules before the send starts
+-- on a dry run as on a real send -- so an unusable sink fails as one clear
+``WebhookError`` instead of deep inside the default transport.
 """
 
 
@@ -22,9 +25,79 @@ except Exception:  # pragma: no cover - import fallback
     except Exception:  # pragma: no cover
         dm_rules = None
 
+try:
+    from . import notice_config
+except Exception:  # pragma: no cover - import fallback
+    try:
+        import notice_config
+    except Exception:  # pragma: no cover
+        notice_config = None
+
 
 class WebhookError(Exception):
     """Raised when a webhook send cannot be completed."""
+
+
+class WebhookURLError(WebhookError, ValueError):
+    """Raised when the resolved webhook URL cannot be used at all.
+
+    It subclasses ``ValueError`` too because callers already read a missing or
+    empty URL as a ``ValueError`` (``superleader.webhook_retry`` catches one,
+    reports it and never propagates it), and because it names a bad setting
+    rather than a transport failure.
+    """
+
+
+def _webhook_url_problem(url):
+    """Return notice_config's ``webhook_url`` problem for ``url``, or None.
+
+    notice_config owns the webhook URL checks and their wording, so the sender
+    reports the problem the offline settings check reports and never echoes
+    the URL value, whose path may carry a secret. ``problems`` strips the value
+    before it parses, which hides the whitespace reason of a padded URL, so the
+    raw text is asked directly; the wording is the one ``problems`` reports.
+    The sender resolves its URL from an argument or a payload key and never
+    from the environment, so the question is always asked with an empty
+    environment.
+    """
+    if notice_config is None:
+        return None
+    if isinstance(url, str) and url.strip():
+        checker = getattr(notice_config, "_webhook_problem", None)
+        if callable(checker):
+            try:
+                return checker(url) or None
+            except Exception:  # noqa: BLE001 - a hostile URL still fails below
+                return None
+    try:
+        found = notice_config.problems(environ={}, webhook_url=url)
+    except Exception:  # noqa: BLE001 - a broken check must not hide the guard
+        return None
+    for problem in found:
+        if isinstance(problem, str) and "webhook_url" in problem:
+            return problem
+    return None
+
+
+def _check_webhook_url(url):
+    """Raise before any transport call when the resolved URL is unusable.
+
+    A URL that is missing or empty, carries whitespace, names a scheme other
+    than http or https, has no host or a bad port raises ``WebhookError``
+    carrying notice_config's ``webhook_url`` problem, so the send fails on the
+    sink with one clear line instead of deep inside the default transport. A
+    value that is not a string at all keeps raising ``TypeError``, as before.
+    """
+    if url is None or (isinstance(url, str) and not url.strip()):
+        raise WebhookURLError(
+            _webhook_url_problem(url)
+            or "webhook_url (SUPERLEADER_WEBHOOK_URL) is missing or empty")
+    if not isinstance(url, str):
+        raise TypeError(
+            "webhook URL must be a string, not %s" % type(url).__name__)
+    problem = _webhook_url_problem(url)
+    if problem is not None:
+        raise WebhookURLError(problem)
 
 
 _MAX_RENDER_DEPTH = 100
@@ -586,26 +659,19 @@ def _do_send(url, payload, transport=None, dry_run=False, method="POST",
 
     body_bytes, rendered = _encode_payload(payload)
 
-    if dry_run:
-        if gate:
-            _gate(rendered)
-        return SendResult(rendered, status=None, body=b"", headers={},
-                          dry_run=True, sent=False, url=url, method=method)
-
     if gate:
         _gate(rendered)
 
-    # With the default transport a missing/blank/non-string URL can
-    # only fail inside urllib; reject it here with a clear error,
-    # before any network call. A custom transport may legitimately
-    # not need a URL, so it keeps receiving whatever it was given.
-    if transport is None:
-        if url is None or (isinstance(url, str) and not url.strip()):
-            raise ValueError("webhook URL is required to send a notice")
-        if not isinstance(url, str):
-            raise TypeError(
-                "webhook URL must be a string, not %s"
-                % type(url).__name__)
+    # Reject an unusable sink before any transport call, on a dry run as on a
+    # real send, so a rehearsal catches the bad sink instead of the send
+    # finding it deep inside the default transport. A dry run with no payload
+    # has nothing to send and still renders None, as before.
+    if payload is not None or not dry_run:
+        _check_webhook_url(url)
+
+    if dry_run:
+        return SendResult(rendered, status=None, body=b"", headers={},
+                          dry_run=True, sent=False, url=url, method=method)
 
     hdrs = {"Content-Type": "application/json"}
     hdrs.update(_coerce_headers(headers))
@@ -738,7 +804,7 @@ deliver = send
 # convenience: allow `webhook.send_webhook`
 __all__ = [
     "Webhook", "WebhookSender", "Sender", "WebhookClient",
-    "WebhookError", "SendResult",
+    "WebhookError", "WebhookURLError", "SendResult",
     "send", "post", "deliver", "send_webhook", "send_notice",
     "default_transport",
 ]
