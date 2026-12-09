@@ -45,6 +45,18 @@ except ImportError:  # pragma: no cover
         _notice_file_mod = None
 
 
+def _has_text_key(value):
+    """True when a dict carries a text-shaped key; never raises.
+
+    The same hostile dict subclass whose ``__contains__`` raises later in
+    ``_text_of`` would otherwise crash positional argument handling.
+    """
+    try:
+        return any(key in value for key in ("text", "content", "message", "dm"))
+    except Exception:
+        return False
+
+
 def _text_of(value, _depth=0):
     """Best-effort text for any input value; never raises.
 
@@ -56,7 +68,12 @@ def _text_of(value, _depth=0):
     if value is None:
         return ""
     if isinstance(value, str):
-        return value
+        # ``str()`` copies a str subclass to a plain str, so overridden
+        # methods such as ``strip`` cannot raise later on this value.
+        try:
+            return str(value)
+        except Exception:
+            return ""
     if isinstance(value, (bytes, bytearray)):
         try:
             return bytes(value).decode("utf-8", "replace")
@@ -65,9 +82,13 @@ def _text_of(value, _depth=0):
     if isinstance(value, dict):
         if _depth >= 10:
             return ""
-        for key in ("text", "content", "message", "dm", "body", "notice"):
-            if key in value and value.get(key) is not None:
-                return _text_of(value.get(key), _depth + 1)
+        # A dict subclass can raise from ``__contains__`` or ``get``.
+        try:
+            for key in ("text", "content", "message", "dm", "body", "notice"):
+                if key in value and value.get(key) is not None:
+                    return _text_of(value.get(key), _depth + 1)
+        except Exception:
+            return ""
         return ""
     try:
         return str(value)
@@ -84,13 +105,20 @@ def _as_bool(value):
     False and strings naming true read as True; other values use ``bool``.
     """
     if isinstance(value, str):
-        lowered = value.strip().lower()
+        try:
+            lowered = str(value).strip().lower()
+        except Exception:
+            return False
         if lowered in ("", "0", "false", "no", "n", "off", "f"):
             return False
         if lowered in ("1", "true", "yes", "y", "on", "t"):
             return True
         return bool(lowered)
-    return bool(value)
+    try:
+        return bool(value)
+    except Exception:
+        # A hostile ``__bool__`` cannot turn into a crash on the send path.
+        return False
 
 
 def _clean_url(value):
@@ -107,7 +135,10 @@ def _clean_url(value):
             return None
     if not isinstance(value, str):
         return None
-    cleaned = value.strip()
+    try:
+        cleaned = str(value).strip()
+    except Exception:
+        return None
     return cleaned or None
 
 
@@ -129,7 +160,11 @@ def _clean_path(value):
         except Exception:
             return None
     if isinstance(value, str):
-        return value if value.strip() else None
+        try:
+            cleaned = str(value)
+        except Exception:
+            return None
+        return cleaned if cleaned.strip() else None
     if isinstance(value, os.PathLike):
         try:
             raw = os.fspath(value)
@@ -140,9 +175,12 @@ def _clean_path(value):
                 raw = os.fsdecode(bytes(raw))
             except Exception:
                 return None
-        if isinstance(raw, str) and not raw.strip():
-            return None
-        return value
+        if isinstance(raw, str):
+            try:
+                return str(raw) if str(raw).strip() else None
+            except Exception:
+                return None
+        return value if raw else None
     return None
 
 
@@ -154,7 +192,12 @@ def _as_payload_dict(provided_payload):
     caller with ``TypeError: ... object is not iterable``.
     """
     if isinstance(provided_payload, dict):
-        return dict(provided_payload)
+        try:
+            return dict(provided_payload)
+        except Exception:
+            # A dict subclass can refuse iteration/keys on copy; wrapping
+            # it keeps the payload visible instead of crashing.
+            return {"payload": provided_payload}
     return {"payload": provided_payload}
 
 
@@ -211,7 +254,7 @@ def _render_payload(text, provided_payload=None):
     body = _text_of(text) if text is not None else ""
     # A string payload with no separate text is the text itself.
     if isinstance(provided_payload, str) and not body:
-        body = provided_payload
+        body = _text_of(provided_payload)
         provided_payload = None
     # If a payload was provided directly, prefer it but still gate on text.
     # The text may live inside the payload, so extract it before deciding:
@@ -282,17 +325,39 @@ def _normalize_args(args, kwargs):
     dry_run = _as_bool(kwargs.pop("dry_run", kwargs.pop("dryrun", kwargs.pop("dry", False))))
     mode = kwargs.pop("mode", kwargs.pop("format", None))
 
+    # A sink name is plain lowercase text; a hostile str subclass or a
+    # non-string cannot name a sink, so normalize once here instead of
+    # comparing the raw value (whose ``__eq__`` might raise) below.
+    if isinstance(sink, str):
+        try:
+            sink = str(sink).strip().lower()
+        except Exception:
+            sink = ""
+    elif sink is not None:
+        sink = None
+
     # Bytes positionals (a title read as bytes, a bytes path) are decoded
-    # once here so the str/dict handling below sees plain strings.
-    positional = [
-        item.decode("utf-8", "replace") if isinstance(item, (bytes, bytearray)) else item
-        for item in (args or ())
-    ]
+    # once here so the str/dict handling below sees plain strings. A
+    # bytes/str subclass can raise from ``decode``/``__str__``; such a
+    # value reads as "nothing".
+    positional = []
+    for item in (args or ()):
+        if isinstance(item, (bytes, bytearray)):
+            try:
+                item = bytes(item).decode("utf-8", "replace")
+            except Exception:
+                item = None
+        elif isinstance(item, str) and type(item) is not str:
+            try:
+                item = str(item)
+            except Exception:
+                item = None
+        positional.append(item)
     # Flexible positional handling.
     if positional and text is None and payload is None and url is None and path is None:
         first = positional[0]
         if isinstance(first, dict):
-            if "text" in first or "content" in first or "message" in first or "dm" in first:
+            if _has_text_key(first):
                 text = first
             else:
                 payload = first
@@ -306,7 +371,7 @@ def _normalize_args(args, kwargs):
             text = first
             positional = positional[1:]
         elif isinstance(first, dict):
-            if "text" in first or "content" in first or "message" in first or "dm" in first:
+            if _has_text_key(first):
                 text = first
             else:
                 payload = first
