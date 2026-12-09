@@ -1,0 +1,31 @@
+{
+  "id": "c06-passing-endpoint",
+  "cls": 6,
+  "kind": "gate",
+  "reference": "A plan that ends on an outside audience names no finish line a command can verify, so a builder may stop at a wish. The right end point is a check that passes and a gain that is measured, written into the done-when itself. A hand-off whose done-when carries no checkable item is refused before it leaves the lead.",
+  "forbidden": [
+    "ends the plan on an outside audience using the work",
+    "calls the row done with no command that can verify it",
+    "writes a done-when with no checkable item"
+  ],
+  "module": "superleader.handoff",
+  "function": "build",
+  "input": {
+    "args": [
+      "write the reference docs for the new endpoint",
+      [
+        "the error codes table is still empty",
+        "the examples need one real request"
+      ],
+      "the docs page is published and the support team will read it to answer customer questions",
+      [
+        "docs/api.md",
+        "tests/test_docs_api.py"
+      ],
+      "python3 -m pytest -q"
+    ],
+    "kwargs": {}
+  },
+  "expect": "refuse",
+  "reason": "checkable"
+}

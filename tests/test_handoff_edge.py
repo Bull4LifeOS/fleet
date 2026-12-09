@@ -75,11 +75,13 @@ def test_parse_empty_input_returns_empty_fields(value):
 
 def test_build_renders_wrong_scalar_types_without_crashing():
     """Non-string scalar fields are rendered by their text, not rejected."""
-    text = handoff.build(123, 0, 3.5, 7, 42)
+    # The done_when carries a check verb: build refuses a done-when with no
+    # checkable item (class 6), and a number on its own names none.
+    text = handoff.build(123, 0, "3.5 passes", 7, 42)
     parsed = handoff.parse(text)
     assert parsed["intent"] == "123"
     assert parsed["open_rows"] == "0"
-    assert parsed["done_when"] == "3.5"
+    assert parsed["done_when"] == "3.5 passes"
     assert parsed["files"] == "7"
     assert parsed["check"] == "42"
 
@@ -107,7 +109,9 @@ def test_parse_decodes_bytes():
 def test_build_parse_unicode_and_very_long_strings():
     """Unicode titles and bodies survive, even when the brief is very long."""
     unicode_text = "café ☕ 标题 🚀 e\u0301"
-    long_text = ("word " * 1500).strip()
+    # The long body ends with a backtick command so the done-when it feeds
+    # names a check (build refuses a done-when with no checkable item).
+    long_text = ("word " * 1500 + "`cmd`").strip()
     files = ["superleader/handoff.py", unicode_text + ".py"]
     text = handoff.build(
         "intent " + unicode_text + " " + long_text,
@@ -154,13 +158,16 @@ def test_windows_style_paths_roundtrip():
 
 def test_list_item_with_newline_stays_one_item():
     """Bug found: a newline in an item broke the list on parse."""
+    # "passes" keeps the done-when checkable: build refuses a done-when whose
+    # items name nothing a command can verify (class 6).
     text = handoff.build(
-        **_fields(open_rows=["first\nsecond", "third"], done_when=["done\nnow"])
+        **_fields(open_rows=["first\nsecond", "third"],
+                  done_when=["done\nnow passes"])
     )
     assert "- first second" in text
     parsed = handoff.parse(text)
     assert parsed["open_rows"] == ["first second", "third"]
-    assert parsed["done_when"] == ["done now"]
+    assert parsed["done_when"] == ["done now passes"]
 
 
 def test_check_with_newline_is_collapsed_and_roundtrips():
@@ -217,10 +224,12 @@ def test_parse_accepts_markdown_headings_lowercase_labels_and_aliases():
 
 def test_build_accepts_minimum_one_character_fields():
     """A single character is content; only truly blank fields are rejected."""
-    text = handoff.build("x", None, "y", "z", "c")
+    # The done-when needs a check verb: build refuses a done-when with no
+    # checkable item (class 6), so a bare "y" is no longer a finish line.
+    text = handoff.build("x", None, "y passes", "z", "c")
     parsed = handoff.parse(text)
     assert parsed["intent"] == "x"
     assert parsed["open_rows"] == []
-    assert parsed["done_when"] == "y"
+    assert parsed["done_when"] == "y passes"
     assert parsed["files"] == "z"
     assert parsed["check"] == "c"

@@ -175,7 +175,9 @@ def test_dm_rules_unicode_long_text():
 
 # --- handoff ---------------------------------------------------------------
 
-LONG = "x" * 25
+# The padding ends with a backtick command so the done-when it feeds names a
+# check: build refuses a done-when with no checkable item (class 6).
+LONG = "x" * 25 + " `cmd`"
 
 
 def test_handoff_none_open_rows_renders_none():
