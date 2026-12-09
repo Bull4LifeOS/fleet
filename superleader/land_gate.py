@@ -91,6 +91,22 @@ def _prefix_ok(a, b):
     return long_.startswith(short)
 
 
+def _notes_list(notes):
+    """Return the notes argument as a list, or None when it is not a note list.
+
+    The gate is a trust boundary: a row's notes arrive from a board, a file or
+    a test and may be anything. Only a real list or tuple is a note sequence;
+    text, mappings and scalars are malformed input, and a list that cannot even
+    be copied is malformed too, so the caller holds instead of raising.
+    """
+    if not isinstance(notes, (list, tuple)):
+        return None
+    try:
+        return list(notes)
+    except Exception:
+        return None
+
+
 def decide(notes, head_sha=None):
     """Return ("land" | "hold", why) for a row's note list (oldest first).
 
@@ -98,8 +114,15 @@ def decide(notes, head_sha=None):
     previous READY and it (or an earlier READY of the same sha already had one),
     no FIX came after that READY, and (when head_sha is given) the READY's sha
     matches the branch head. Otherwise a specific hold reason is returned.
+    Malformed input (no list, wrong-typed notes, bad head sha) also holds: the
+    gate never raises on lead or builder input.
     """
-    notes = list(notes or [])
+    if notes is None:
+        notes = []
+    else:
+        notes = _notes_list(notes)
+    if notes is None:
+        return ('hold', 'notes must be a list')
     ris = _ready_indices(notes)
     if not ris:
         return ('hold', 'no READY')
@@ -115,8 +138,9 @@ def decide(notes, head_sha=None):
 
     # When the branch head is known, the READY must name it (prefix allowed).
     if head_sha is not None:
-        if not _prefix_ok(sha, head_sha):
-            return ('hold', 'READY names %s, the branch head is %s' % (sha, head_sha))
+        head_text = _as_text(head_sha)
+        if not _prefix_ok(sha, head_text):
+            return ('hold', 'READY names %s, the branch head is %s' % (sha, head_text))
 
     # A SEEN between the previous READY and this one is the normal evidence.
     if _had_seen(notes, ris, last_pos):
