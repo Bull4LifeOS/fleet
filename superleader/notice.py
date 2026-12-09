@@ -13,6 +13,11 @@ except ImportError:
     except ImportError:
         events = None
 
+try:
+    from . import notice_redact
+except ImportError:
+    import notice_redact
+
 _TEXT_KEYS = ("text", "content", "message", "dm", "body", "msg", "notice")
 
 
@@ -186,6 +191,9 @@ def _build(value=None, *args, **kwargs):
         ok = False
     if not ok:
         return None
+    # The gate lets short labelled secrets through; scrub them before
+    # either sink can see the payload.
+    text = notice_redact.redact_text(text)
     return {"text": text, "content": text}
 
 
