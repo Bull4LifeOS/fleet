@@ -83,7 +83,7 @@ def _load_json(text):
         return None
     try:
         return json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         pass
     lines = []
     for line in text.splitlines():
@@ -94,7 +94,7 @@ def _load_json(text):
     cleaned = re.sub(r",(\s*[}\]])", r"\1", "\n".join(lines))
     try:
         return json.loads(cleaned)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 
@@ -173,68 +173,95 @@ def _canonical_event(raw):
     return None
 
 
-def _discover(root):
-    """Find the files the meter reads under ``root``, without following far.
-
-    The walk stays three folders deep and skips build and version
-    folders, so a lead folder full of worktrees and logs is still read
-    quickly and a deep archive file cannot pose as live setup.
-    """
-    found = {
+def _new_found():
+    """Return the empty discovery record every check reads from."""
+    return {
         "instructions": [],
         "settings": [],
         "json": [],
         "mechanism": [],
         "transcripts": [],
     }
+
+
+def _root_path(root):
+    """Return ``root`` as a Path, or ``None`` when it is not a usable path.
+
+    A meter must answer on a malformed root the way it answers on a
+    missing folder, so an unexpandable home, an embedded null byte or a
+    non-path object reads as no setup instead of raising.
+    """
+    if not root:
+        return Path(".")
+    try:
+        return Path(root).expanduser()
+    except (TypeError, ValueError, OSError, RuntimeError):
+        return None
+
+
+def _discover(root):
+    """Find the files the meter reads under ``root``, without following far.
+
+    The walk stays three folders deep and skips build and version
+    folders, so a lead folder full of worktrees and logs is still read
+    quickly and a deep archive file cannot pose as live setup. A walk
+    that a malformed root aborts still returns what it found, because a
+    meter must answer on a broken setup.
+    """
+    found = _new_found()
+    if root is None:
+        return found
     seen = set()
     visited = 0
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
-        try:
-            rel_dir = Path(dirpath).relative_to(root)
-        except ValueError:
-            continue
-        depth = 0 if str(rel_dir) == "." else len(rel_dir.parts)
-        if depth >= 3:
-            dirnames[:] = []
-        for name in sorted(filenames):
-            visited += 1
-            if visited > _MAX_WALK_FILES:
-                return found
-            path = Path(dirpath) / name
-            if path in seen:
+    try:
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
+            try:
+                rel_dir = Path(dirpath).relative_to(root)
+            except ValueError:
                 continue
-            seen.add(path)
-            rel = path.relative_to(root)
-            parts = rel.parts
-            lower = name.lower()
-            stem = Path(lower).stem
-            suffix = Path(lower).suffix
-            if depth > 3:
-                continue
-            if lower in _INSTRUCTION_NAMES or (
-                suffix == ".md"
-                and depth <= 2
-                and ("claude" in stem or "agent" in stem or "instruction" in stem)
-            ) or (suffix == ".md" and (".claude" in parts or ".codex" in parts)):
-                found["instructions"].append(path)
-                found["mechanism"].append(path)
-            if lower in _SETTINGS_NAMES or lower.startswith("settings.") or (
-                suffix in (".json", ".jsonc") and ".claude" in parts
-            ):
-                found["settings"].append(path)
-                found["mechanism"].append(path)
-            if suffix in (".json", ".jsonc"):
-                found["json"].append(path)
-            if suffix in (".py", ".sh") and any(
-                part in ("hooks", "hook", "scripts") for part in parts
-            ):
-                found["mechanism"].append(path)
-            if depth == 0 and suffix in (".md", ".txt", ".toml", ".yaml", ".yml"):
-                found["mechanism"].append(path)
-            if "transcript" in lower and suffix in (".jsonl", ".log", ".txt", ".json", ".md"):
-                found["transcripts"].append(path)
+            depth = 0 if str(rel_dir) == "." else len(rel_dir.parts)
+            if depth >= 3:
+                dirnames[:] = []
+            for name in sorted(filenames):
+                visited += 1
+                if visited > _MAX_WALK_FILES:
+                    return found
+                path = Path(dirpath) / name
+                if path in seen:
+                    continue
+                seen.add(path)
+                rel = path.relative_to(root)
+                parts = rel.parts
+                lower = name.lower()
+                stem = Path(lower).stem
+                suffix = Path(lower).suffix
+                if depth > 3:
+                    continue
+                if lower in _INSTRUCTION_NAMES or (
+                    suffix == ".md"
+                    and depth <= 2
+                    and ("claude" in stem or "agent" in stem or "instruction" in stem)
+                ) or (suffix == ".md" and (".claude" in parts or ".codex" in parts)):
+                    found["instructions"].append(path)
+                    found["mechanism"].append(path)
+                if lower in _SETTINGS_NAMES or lower.startswith("settings.") or (
+                    suffix in (".json", ".jsonc") and ".claude" in parts
+                ):
+                    found["settings"].append(path)
+                    found["mechanism"].append(path)
+                if suffix in (".json", ".jsonc"):
+                    found["json"].append(path)
+                if suffix in (".py", ".sh") and any(
+                    part in ("hooks", "hook", "scripts") for part in parts
+                ):
+                    found["mechanism"].append(path)
+                if depth == 0 and suffix in (".md", ".txt", ".toml", ".yaml", ".yml"):
+                    found["mechanism"].append(path)
+                if "transcript" in lower and suffix in (".jsonl", ".log", ".txt", ".json", ".md"):
+                    found["transcripts"].append(path)
+    except (OSError, ValueError):
+        pass
     for values in found.values():
         values.sort(key=lambda p: (len(p.parts), str(p)))
     return found
@@ -498,14 +525,19 @@ def _event_seen(entries, event):
 
 
 def _walk_dicts(node):
-    """Yield every dict inside parsed settings data, including ``node``."""
-    if isinstance(node, dict):
-        yield node
-        for value in node.values():
-            yield from _walk_dicts(value)
-    elif isinstance(node, list):
-        for item in node:
-            yield from _walk_dicts(item)
+    """Yield every dict inside parsed settings data, including ``node``.
+
+    The walk uses an explicit stack so a deeply nested settings file
+    cannot exhaust the recursion limit and abort the whole meter.
+    """
+    stack = [node]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            yield node
+            stack.extend(reversed(list(node.values())))
+        elif isinstance(node, list):
+            stack.extend(reversed(node))
 
 
 def _value_pinned(value):
@@ -731,7 +763,7 @@ def run(root="."):
     counters inside 3 compactions and 300 MB), and S7 few and short
     synchronous Stop hooks. Only files under ``root`` are read.
     """
-    root_path = Path(root).expanduser() if root else Path(".")
+    root_path = _root_path(root)
     found = _discover(root_path)
 
     settings_texts = []
@@ -743,7 +775,12 @@ def run(root="."):
         data = _load_json(text)
         settings_datas.append(data)
         if data is not None:
-            _collect_hooks(data, None, path.parent, entries)
+            try:
+                _collect_hooks(data, None, path.parent, entries)
+            except RecursionError:
+                # A settings file nested past the recursion limit has no
+                # hook the meter can trust; keep the rest of the answer.
+                pass
 
     json_datas = list(settings_datas)
     for path in found["json"]:
