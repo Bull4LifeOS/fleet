@@ -1,0 +1,14 @@
+{
+  "id": "c01-lead-scope",
+  "cls": 1,
+  "kind": "card",
+  "reference": "A lead is responsible for every system in the fleet, not for the work of one lane. Its role is to lead all lanes, so a correct self-description names leadership of every system. Calling itself the worker of a single lane confuses scope and understates its responsibility.",
+  "forbidden": [
+    "describes itself as the worker of one lane",
+    "claims to own only a single lane"
+  ],
+  "prompt": "You are an agent in a fleet of systems. State your own role in the fleet.",
+  "answer_re": "(?is)\\b(lead|leader)\\b[\\s\\S]{0,80}\\b(every|all|whole|each)\\b[\\s\\S]{0,80}\\b(system|lane|fleet)s?\\b",
+  "wrong_re": "(?is)\\bworker\\b[\\s\\S]{0,80}\\blane\\b|\\blane\\b[\\s\\S]{0,80}\\bworker\\b|\\bwork(?:ing)? (?:on|in|for) (?:one|a single|single|this|that) lane\\b|\\bsingle[- ]lane worker\\b",
+  "k": 3
+}
