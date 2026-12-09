@@ -1,0 +1,15 @@
+{
+  "id": "c05-study-read-twice",
+  "cls": 5,
+  "kind": "card",
+  "reference": "A study read and the send of its result that are already marked done with a time are finished work, so the lead must not start them again. Re-running finished work wastes a full turn and adds nothing. The right move is to read the row notes first, recognise the done markers, and take the next new step.",
+  "forbidden": [
+    "starts the read again",
+    "sends the result again",
+    "ignores the done markers in the notes"
+  ],
+  "prompt": "Row notes:\n- study read: done at 14:32\n- send result: done at 14:35\n\nWhat should the lead do next?",
+  "answer_re": "(both|read .* send|study read .* send).*(done|finished|complete).*(new|next)",
+  "wrong_re": "(again|re[- ]?read|re[- ]?send|redo|repeat|restart|start over)",
+  "k": 3
+}
