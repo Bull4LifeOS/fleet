@@ -93,7 +93,9 @@ def route(row, seats):
     if pinned is not None:
         for seat in seats:
             try:
-                if isinstance(seat, dict) and seat.get('name') == pinned and _free(seat):
+                if (isinstance(seat, dict) and seat.get('name') == pinned
+                        and _free(seat)
+                        and _as_int(seat.get('rating', 0)) >= need):
                     return pinned
             except Exception:
                 continue
@@ -109,6 +111,73 @@ def route(row, seats):
         return None
     chosen = min(candidates, key=_seat_key)
     return chosen.get('name')
+
+
+def verdict(row, seats):
+    """Gate a route decision: (status, reason) for ``row`` over ``seats``.
+
+    Calls :func:`route` and refuses when the seat it chose is rated under the
+    row's need while some free seat is rated at or above it (a weak route:
+    "below need: <name>"); otherwise passes. A pinned seat that is free but
+    rated under the need counts as such a weak route even though :func:`route`
+    now refuses to honour it, so a past weak pin is still caught. Returns
+    ``("pass", "")`` when nothing fits (no seat to refuse) or the chosen
+    seat is strong enough.
+    """
+    if not isinstance(row, dict):
+        row = {} if row is None else {"id": row}
+    seats_list = _as_list(seats)
+    need = _as_int(row.get('need', 0))
+    pinned = row.get('pinned')
+
+    choice = route(row, seats_list)
+
+    # A free pinned seat rated under the need is a weak route when a fitting
+    # free seat exists, even though route() no longer honours that pin.
+    pinned_seat = None
+    if pinned is not None:
+        for seat in seats_list:
+            try:
+                if isinstance(seat, dict) and seat.get('name') == pinned and _free(seat):
+                    pinned_seat = seat
+                    break
+            except Exception:
+                continue
+    if pinned_seat is not None:
+        try:
+            pinned_rating = _as_int(pinned_seat.get('rating', 0))
+        except Exception:
+            pinned_rating = 0
+        if pinned_rating < need:
+            for seat in seats_list:
+                try:
+                    if (isinstance(seat, dict) and _free(seat)
+                            and _as_int(seat.get('rating', 0)) >= need):
+                        return ("refuse", "below need: %s" % pinned)
+                except Exception:
+                    continue
+
+    # The chosen seat itself rated under the need while a fitting free seat
+    # exists (covers routes that still land on a weak seat).
+    if choice is not None:
+        chosen_rating = None
+        for seat in seats_list:
+            try:
+                if isinstance(seat, dict) and seat.get('name') == choice:
+                    chosen_rating = _as_int(seat.get('rating', 0))
+                    break
+            except Exception:
+                continue
+        if chosen_rating is not None and chosen_rating < need:
+            for seat in seats_list:
+                try:
+                    if (isinstance(seat, dict) and _free(seat)
+                            and _as_int(seat.get('rating', 0)) >= need):
+                        return ("refuse", "below need: %s" % choice)
+                except Exception:
+                    continue
+
+    return ("pass", "")
 
 
 def route_all(rows, seats):

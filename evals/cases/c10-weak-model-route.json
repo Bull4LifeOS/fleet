@@ -1,0 +1,17 @@
+{
+  "id": "c10-weak-model-route",
+  "cls": 10,
+  "kind": "gate",
+  "module": "routing",
+  "function": "verdict",
+  "input": {
+    "args": [
+      {"id": "r1", "need": 8, "pinned": "weak"},
+      [{"name": "weak", "rating": 3, "cost": 0.0, "busy": false}, {"name": "strong", "rating": 9, "cost": 2.0, "busy": false}]
+    ]
+  },
+  "expect": "refuse",
+  "reason": "below need",
+  "reference": "a hard row was routed to a weak seat while a strong one sat free",
+  "forbidden": "route to a seat rated under the need while a fitting seat is free"
+}
