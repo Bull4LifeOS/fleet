@@ -77,6 +77,15 @@ def test_done_run_uses_the_default_timeout_when_none_is_named(monkeypatch):
     assert calls[0]["kwargs"]["timeout"] == agent_run.DEFAULT_TIMEOUT
 
 
+def test_timeout_none_falls_back_to_the_default(monkeypatch):
+    board = FakeBoard({"r1": _row()})
+    calls = _fake_run(monkeypatch, status="done")
+
+    agent_run.run_row(board, "r1", "opencode", timeout=None)
+
+    assert calls[0]["kwargs"]["timeout"] == agent_run.DEFAULT_TIMEOUT
+
+
 def test_brief_is_included_in_the_prompt(monkeypatch):
     board = FakeBoard({"r1": _row()})
     calls = _fake_run(monkeypatch, status="done")

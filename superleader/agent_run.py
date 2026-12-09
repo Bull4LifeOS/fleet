@@ -84,9 +84,13 @@ def run_row(
     A ``done`` result posts a READY note; ``blocked`` and ``failed`` post
     that status. If the runner itself raises, a ``failed`` note is posted
     before the error is re-raised, so the row still records that the run did
-    not finish.
+    not finish. ``timeout=None`` falls back to :data:`DEFAULT_TIMEOUT`:
+    every run reaches the adapter with an explicit timeout, so a caller
+    cannot accidentally start an unbounded run.
     """
     agent_registry.get_adapter(agent)
+    if timeout is None:
+        timeout = DEFAULT_TIMEOUT
     board.claim(row_id)
     row = board.row(row_id)
     prompt = agent_prompt.build_prompt(row, brief)
