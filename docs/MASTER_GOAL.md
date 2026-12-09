@@ -9,6 +9,12 @@ OPERATING_MODEL, REFERENCE), `examples/` (demo_board, walkthrough), `skills/supe
 
 ## What the goal still needs (areas, biggest gain first)
 
+I. **The exam.** Every past failure of a lead or an agent is a replay case in `evals/cases/`, written generically (class,
+   reference, forbidden behaviours); the kit is judged by the exam, not by opinion. A gate case replays the failure into
+   the kit's own modules in-process and must be refused; a card case puts the situation to every model in the roster
+   k=3 times and passes only on pass^3 by pattern, never by a judge. A module that lets a case through gets a hardening row
+   the same day (area H), and a new failure becomes a new case before it becomes a rule. Run: `python evals/run_evals.py --cases evals/cases`.
+
 A. **A board the user owns.** Today the kit talks to one hosted board API. Add backends behind the same five calls
    (rows, row, claim, note, create): a local SQLite board (stdlib sqlite3, a file in the repo's .superleader/ folder) and a
    GitHub Issues board (REST through urllib; labels for status; tests with a fake transport, never the network). Then
