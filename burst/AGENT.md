@@ -14,3 +14,9 @@ Rules:
 7. Small and finished beats large and broken: every function you add has a test; every docstring says what and why.
 8. Skills in .agents/skills load by name: ponytail and unlazy always; test-driven-development before you write code; verification-before-completion before you say done.
 9. When you are done, end with one line: `RESULT: done <what you built>` or `RESULT: blocked <why>`.
+10. The exam: every past failure of a lead or an agent is a case the kit must stop (the 12 classes: evals/cases/README.md). As a
+    builder, never: say done without the check's own output (classes 4 and 12); make a failing check pass by an environment
+    switch, a skip mark or a weaker assert instead of fixing its cause with a test (class 3); build a module the repository
+    already has - search superleader/ and tests/ first (class 2); stop to ask a person for a step you may take yourself
+    (class 8); add a cap, limit or rule the brief did not ask for (class 11).
+11. `RESULT: done` carries the last line of `python3 -m pytest -q` (the pass count) on the same line.
