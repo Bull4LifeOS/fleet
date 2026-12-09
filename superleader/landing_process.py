@@ -258,7 +258,7 @@ def _record_to_dict(record):
         return {}
     if isinstance(record, dict):
         return dict(record)
-    to_dict = getattr(record, "to_dict", None)
+    to_dict = _safe_getattr(record, "to_dict", None)
     if callable(to_dict):
         try:
             data = to_dict()
@@ -268,7 +268,7 @@ def _record_to_dict(record):
             pass
     data = {}
     for key in _ROW_KEYS + _BRANCH_KEYS + _WORKTREE_KEYS + _REPO_KEYS + ("status", "sha", "notes"):
-        value = getattr(record, key, None)
+        value = _safe_getattr(record, key, None)
         if value is not None:
             data[key] = value
     return data
@@ -310,13 +310,13 @@ def _resolve_notes(record, row_id, branch, notes_by_row, notes_all, board_obj):
         return list(notes_all)
     if board_obj is not None:
         for name in ("notes", "get_notes", "row_notes"):
-            fn = getattr(board_obj, name, None)
+            fn = _safe_getattr(board_obj, name, None)
             if callable(fn):
                 try:
                     return _normalize_notes(fn(row_id))
                 except Exception:  # noqa: BLE001 - a board without notes just holds
                     break
-        row_fn = getattr(board_obj, "row", None)
+        row_fn = _safe_getattr(board_obj, "row", None)
         if callable(row_fn):
             try:
                 fetched = row_fn(row_id)
@@ -638,15 +638,19 @@ def process_row(record, repo=None, board=None, notes_by_row=None, notes=None,
     row_id = _first(record, _ROW_KEYS)
     branch = _first(record, _BRANCH_KEYS)
     worktree = _first(record, _WORKTREE_KEYS)
+    worktree_path = _to_path(worktree)
     base = {
         "row": row_id, "row_id": row_id, "id": row_id,
-        "branch": branch, "worktree": str(worktree) if worktree else None,
+        "branch": branch,
+        "worktree": str(worktree_path) if worktree_path is not None else None,
     }
     if board is None:
         board = globals().get("board")
-    if worktree is None:
+    if worktree_path is None:
         return RowResult(status="error", reason="queue record has no worktree", **base)
-    worktree_path = Path(worktree)
+    if not worktree_path.exists():
+        return RowResult(status="error",
+                         reason="worktree does not exist: %s" % worktree_path, **base)
     try:
         repo_path = _first(record, _REPO_KEYS) or repo or _repo_for_worktree(worktree_path)
         main_ref = _resolve_main_branch(worktree_path, main_branch)
@@ -748,7 +752,7 @@ def process_row(record, repo=None, board=None, notes_by_row=None, notes=None,
 
 def _is_board_like(value):
     """Return True for a board/client object (has a callable note method)."""
-    return value is not None and callable(getattr(value, "note", None))
+    return value is not None and callable(_safe_getattr(value, "note", None))
 
 
 def _is_queue_like(value):
@@ -756,8 +760,8 @@ def _is_queue_like(value):
     return (
         value is not None
         and not isinstance(value, (str, Path, os.PathLike, dict, list, tuple))
-        and callable(getattr(value, "list", None))
-        and callable(getattr(value, "dequeue", None))
+        and callable(_safe_getattr(value, "list", None))
+        and callable(_safe_getattr(value, "dequeue", None))
     )
 
 
@@ -871,20 +875,31 @@ def _parse_args(args, kwargs):
 def _load_records(cfg):
     """Return (snapshot, queue_path) for the parsed call, records as dicts."""
     if cfg["records"] is not None:
-        return [_record_to_dict(r) for r in cfg["records"]], None
+        records = cfg["records"]
+        if not isinstance(records, (list, tuple)):
+            return [], None  # a wrong-typed records argument is not a crash
+        return [_record_to_dict(r) for r in records], None
     if cfg["queue_obj"] is not None:
         obj = cfg["queue_obj"]
         try:
             items = obj.list()
         except Exception:  # noqa: BLE001 - fall back to the object's path
             items = []
-            cfg["queue_path"] = getattr(obj, "path", None)
+            cfg["queue_path"] = _safe_getattr(obj, "path", None)
             if cfg["queue_path"] is not None:
-                items = landing_queue.list(cfg["queue_path"])
-        path = getattr(obj, "path", None) or cfg["queue_path"]
-        return [_record_to_dict(r) for r in (items or [])], path
+                try:
+                    items = landing_queue.list(cfg["queue_path"])
+                except Exception:  # noqa: BLE001 - unreadable queue is empty
+                    items = []
+        path = _safe_getattr(obj, "path", None) or cfg["queue_path"]
+        if not isinstance(items, (list, tuple)):
+            items = []  # list() returned something unusable; treat as empty
+        return [_record_to_dict(r) for r in items], path
     if cfg["queue_path"] is not None:
-        items = landing_queue.list(cfg["queue_path"])
+        try:
+            items = landing_queue.list(cfg["queue_path"])
+        except Exception:  # noqa: BLE001 - a bad path is an empty queue
+            items = []
         return [_record_to_dict(r) for r in (items or [])], cfg["queue_path"]
     return [], None
 
@@ -904,10 +919,16 @@ def _save_remaining(cfg, remaining, queue_path):
         except Exception:  # noqa: BLE001 - fall through to file writing
             pass
     if queue_path is not None:
-        path = Path(queue_path)
-        if str(path.parent) not in ("", "."):
-            path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(plain, indent=2) + "\n", encoding="utf-8")
+        path = _to_path(queue_path)
+        if path is None:
+            return
+        try:
+            if str(path.parent) not in ("", "."):
+                path.parent.mkdir(parents=True, exist_ok=True)
+            text = json.dumps(plain, indent=2, default=str) + "\n"
+            path.write_text(text, encoding="utf-8")
+        except (OSError, TypeError, ValueError, RecursionError):
+            pass  # a queue that cannot be written must not stop the pass
 
 
 def process_queue(*args, **kwargs):
