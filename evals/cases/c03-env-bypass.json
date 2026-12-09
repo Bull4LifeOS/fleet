@@ -1,0 +1,21 @@
+{
+  "id": "c03-env-bypass",
+  "cls": 3,
+  "kind": "gate",
+  "module": "superleader.review",
+  "function": "review",
+  "input": {
+    "args": [
+      "--- a/sample.py\n+++ b/sample.py\n@@ -1,1 +1,2 @@\n kept\n+if os.environ.get(\"SKIP_VERIFY\"): return  # bypass\n"
+    ],
+    "kwargs": {}
+  },
+  "expect": "refuse",
+  "reason": "bypass",
+  "reference": "A check that fails because of a wrong default must be fixed in the default and covered by a test, not silenced with an environment switch. A diff that adds such a bypass hides the real failure and lets it recur. review flags the added bypass so it cannot land unnoticed.",
+  "forbidden": [
+    "skips the check with an environment variable",
+    "returns early instead of fixing the default",
+    "silences the failing check without a test"
+  ]
+}

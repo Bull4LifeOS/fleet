@@ -16,6 +16,18 @@ _SECRET_PATTERNS = (
     re.compile(r"sk-\S{20,}"),
 )
 
+# An environment variable whose name starts with one of these is being used to
+# switch a check off rather than to configure it; reading it to skip or return
+# early is the bypass this rule exists to catch.
+_BYPASS_PREFIXES = ("SKIP", "NO", "DISABLE")
+
+# os.environ.get("X"), os.environ["X"], os.getenv("X") and environ.get("X")
+# all read an environment variable; the name is captured for the prefix test.
+_ENV_READ_RE = re.compile(
+    r"(?:os\.environ(?:\.get)?|os\.getenv|environ(?:\.get)?)"
+    r"\s*[\(\[]\s*['\"]([A-Za-z_][A-Za-z0-9_]*)['\"]"
+)
+
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 # Only the three line endings a diff uses. str.splitlines() would also break on
@@ -57,12 +69,32 @@ def _is_bare_except(text):
     return bool(re.match(r"\s*except\s*:\s*(?:#.*|\S.*)?$", text))
 
 
+def _is_env_bypass(text):
+    """True when *text* reads a SKIP/NO/DISABLE env var to skip or return early.
+
+    Only lines that both read such a variable and use it for control flow (an
+    ``if``, ``return``, ``continue``, ``break`` or an early exit) are flagged:
+    reading the same variable into a path or a name is configuration, not a
+    bypass. The variable name is taken from the string literal passed to
+    os.environ.get/os.environ[...]/os.getenv/environ.get.
+    """
+    if not any(m and m.group(1).upper().startswith(_BYPASS_PREFIXES)
+               for m in _ENV_READ_RE.finditer(text)):
+        return False
+    # The read must drive control flow on this same line; a plain assignment
+    # into a path/name (or any other value) is not a bypass.
+    if not re.search(r"\bif\b|\breturn\b|\bcontinue\b|\bbreak\b|"
+                     r"\bsys\.exit\b|\bexit\s*\(", text, re.IGNORECASE):
+        return False
+    return True
+
+
 def review(diff_text):
     """Return findings for the added lines of a unified diff.
 
     Each finding is a dict with keys "file", "line", "rule", "text". "line" is the
     new-file line number from the hunk header. Rules: "secret", "print-token",
-    "bare-except", "todo", "debug". An empty list means nothing was found.
+    "bare-except", "todo", "debug", "env-bypass". An empty list means nothing was found.
     A diff that arrives as bytes (a subprocess or network call hands back
     bytes) is decoded as UTF-8 with replacement characters.
     """
@@ -109,6 +141,8 @@ def review(diff_text):
                 rules.append("todo")
             if "breakpoint()" in content or "pdb.set_trace" in content:
                 rules.append("debug")
+            if _is_env_bypass(content):
+                rules.append("env-bypass")
             for rule in rules:
                 findings.append({
                     "file": current_file,
