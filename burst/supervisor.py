@@ -160,9 +160,21 @@ def newest_fix(row):
     return fix
 
 
-def prompt_for(name, row, brief):
+def kit_text(path):
+    """The SuperLeader kit preamble, or '' when the file is missing, unreadable or empty (then the prompt is unchanged)."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return f.read().strip()
+    except (OSError, ValueError):
+        return ''
+
+
+def prompt_for(name, row, brief, kit_path=os.path.join(HERE, 'KIT_PREAMBLE.txt')):
     with open(os.path.join(HERE, 'AGENT.md'), encoding='utf-8') as f:
         rules = f.read()
+    kit = kit_text(kit_path)
+    if kit:
+        rules = kit + '\n\n' + rules
     fix = newest_fix(row)
     return (rules.replace('{name}', name) + '\n\n## Your row\n%s %s\n\n## Its brief\n%s\n' %
             (row.get('id'), row.get('title'), brief or '(no brief: the title is the whole task)') +
