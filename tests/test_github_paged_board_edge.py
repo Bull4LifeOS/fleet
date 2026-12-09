@@ -279,13 +279,19 @@ def test_per_page_one_walks_every_issue_and_probes_empty_page():
     assert pages_requested(transport) == [1, 2, 3, 4]
 
 
-def test_huge_per_page_returns_everything_in_one_page():
-    """Boundary: an enormous page size still returns the whole board once."""
+def test_per_page_over_the_api_cap_is_refused():
+    """Boundary: a page size over 100 is refused before any request.
+
+    Bug found: ``per_page=10 ** 6`` reached the transport, where the issues
+    API answers with an error that names no setting, so the bad page size
+    surfaced as a failed first request instead of a clear ``ValueError``. The
+    API serves at most 100 items per page, so anything above that is now
+    refused at construction and no request is made.
+    """
     transport = ScriptedTransport([[make_issue(1), make_issue(2)]])
-    rows = make_board(transport, per_page=10 ** 6).rows()
-    assert [row["id"] for row in rows] == [1, 2]
-    assert "per_page=1000000" in transport.urls[0]
-    assert len(transport.urls) == 1
+    with pytest.raises(ValueError, match="at most 100"):
+        make_board(transport, per_page=10 ** 6)
+    assert transport.urls == []
 
 
 def test_unicode_and_very_long_title_survives():

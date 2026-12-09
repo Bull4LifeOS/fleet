@@ -17,6 +17,12 @@ except Exception:  # noqa: BLE001 - allow direct (non-package) imports too
 
 DEFAULT_PER_PAGE = 100
 
+# Largest page the issues API serves. A configured ``per_page`` above this
+# bound is refused by ``_normalize_per_page``: the API answers such a request
+# with an error that names no setting, so the user learns the bad page size
+# only after a failed round trip instead of before any request.
+MAX_PER_PAGE = 100
+
 # Safety bound on pages walked by one ``rows()`` call. At the default page
 # size this still covers a million-issue board; past it, the server is not
 # honouring paging (see ``rows()``) and looping would never terminate.
@@ -24,11 +30,15 @@ MAX_PAGES = 10000
 
 
 def _normalize_per_page(value):
-    """Return ``value`` as a positive page size, defaulting when given None.
+    """Return ``value`` as a page size the issues API can serve.
 
     A page size of zero or less would make the short-page test meaningless
     (every page would look full, or no row could ever be fetched), so it is
-    rejected instead of looping forever.
+    rejected instead of looping forever. A page size above ``MAX_PER_PAGE``
+    is rejected too: the issues API caps a page at 100 items, so such a
+    setting fails the first request with an API error that names no setting,
+    and the owner of a large board should hear about it from this
+    ``ValueError`` before any request is sent.
     """
     if value is None:
         return DEFAULT_PER_PAGE
@@ -45,6 +55,11 @@ def _normalize_per_page(value):
         raise ValueError("per_page must be a positive integer") from None
     if per_page < 1:
         raise ValueError("per_page must be a positive integer")
+    if per_page > MAX_PER_PAGE:
+        raise ValueError(
+            "per_page must be at most %d: the issues API serves pages of at "
+            "most %d items" % (MAX_PER_PAGE, MAX_PER_PAGE)
+        )
     return per_page
 
 
@@ -209,4 +224,5 @@ __all__ = [
     "GithubPagedBoard",
     "GitHubPagedBoard",
     "DEFAULT_PER_PAGE",
+    "MAX_PER_PAGE",
 ]
