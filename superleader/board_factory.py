@@ -272,16 +272,33 @@ def _build_github(settings, environ, transport):
         mod = _try_import("github_board")
     if mod is None:
         return _hosted(settings, environ, transport)
-    cls = None
-    for name in ("GithubBoard", "GitHubBoard", "GithubBackend", "GitHubBackend"):
-        cls = getattr(mod, name, None)
-        if cls is not None:
-            break
-    if cls is None:
-        for value in vars(mod).values():
-            if isinstance(value, type):
-                cls = value
+
+    # The paged board subclasses the single-page one and is the class the
+    # factory must build for a github backend: the rest of the kit makes one
+    # rows() call, so a board larger than one API page must be read in full.
+    paged_mod = _try_import("superleader.github_paged_board")
+    if paged_mod is None:
+        paged_mod = _try_import("github_paged_board")
+    paged_cls = None
+    if paged_mod is not None:
+        for name in ("PagedGithubBoard", "PagedGitHubBoard", "GithubPagedBoard", "GitHubPagedBoard"):
+            paged_cls = getattr(paged_mod, name, None)
+            if paged_cls is not None:
                 break
+
+    if paged_cls is not None:
+        cls = paged_cls
+    else:
+        cls = None
+        for name in ("GithubBoard", "GitHubBoard", "GithubBackend", "GitHubBackend"):
+            cls = getattr(mod, name, None)
+            if cls is not None:
+                break
+        if cls is None:
+            for value in vars(mod).values():
+                if isinstance(value, type):
+                    cls = value
+                    break
     if cls is None:
         return _hosted(settings, environ, transport)
 
@@ -293,6 +310,9 @@ def _build_github(settings, environ, transport):
     api_base = None
     if isinstance(base_url, str) and base_url.startswith("http") and "github.com" not in base_url:
         api_base = base_url
+    page_value = getattr(settings, "per_page", None)
+    if page_value is None:
+        page_value = getattr(settings, "page_size", None)
 
     kwargs = {}
     try:
@@ -318,6 +338,9 @@ def _build_github(settings, environ, transport):
             kwargs[p] = settings
         elif low in ("environ",):
             kwargs[p] = environ
+        elif low in ("per_page", "page_size"):
+            if page_value is not None:
+                kwargs[p] = page_value
         elif low in ("full_name", "repo_full_name", "slug"):
             if owner and repo:
                 kwargs[p] = "%s/%s" % (owner, repo)
@@ -338,6 +361,22 @@ def _build_github(settings, environ, transport):
         kwargs = filtered
     except (TypeError, ValueError):
         pass
+
+    if paged_cls is not None:
+        # PagedGithubBoard takes *args/**kwargs and passes the rest to
+        # GithubBoard, so name the same values the positional attempts below
+        # would carry. Otherwise a page-size keyword would be the only value
+        # handed over and the owner, repo, token and transport would be lost.
+        kwargs.setdefault("owner", owner or "")
+        kwargs.setdefault("repo", repo or "")
+        kwargs.setdefault("token", token)
+        kwargs.setdefault("transport", transport)
+        if page_value is not None:
+            validator = getattr(paged_mod, "_normalize_per_page", None)
+            if callable(validator):
+                # Validate here so a bad page size raises instead of a
+                # fallback attempt quietly building a default-size board.
+                validator(page_value)
 
     positional_attempts = [
         # A github backend class that takes *args/**kwargs (GithubBoard does)

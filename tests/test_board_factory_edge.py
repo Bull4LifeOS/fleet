@@ -451,7 +451,10 @@ def test_github_build_keeps_the_injected_transport():
     # The github board reaches the issues endpoint through the injected
     # transport, which proves no real network was used.
     assert built.rows() == []
-    assert seen[0][1].endswith("/repos/own/rep/issues")
+    # It is the paged board now, so the first call also asks for the first
+    # page explicitly while keeping the issues endpoint.
+    assert seen[0][1].split("?", 1)[0].endswith("/repos/own/rep/issues")
+    assert "per_page=" in seen[0][1] and "page=1" in seen[0][1]
 
 
 def test_github_build_never_stores_the_token_where_an_owner_belongs():
