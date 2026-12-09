@@ -302,14 +302,39 @@ class SqliteBoard(BoardBackend):
         return dict(found)
 
     def claim(self, row_id, agent=None):
-        """Claim a row for ``agent`` (or this board's agent)."""
+        """Claim a row exclusively for ``agent`` (or this board's agent).
+
+        Why one immediate transaction: two board instances on the same file
+        must not both read an open row and then overwrite each other's claim.
+        ``BEGIN IMMEDIATE`` takes the write lock before the read, so a second
+        agent sees the stored claimer and is refused with a ``BoardError``
+        that names it. Re-claiming the row as its current holder writes
+        nothing, and a refused claim rolls back untouched.
+        """
+        who = agent if agent is not None else self.agent
         with self._lock:
-            found = self._find(row_id)
-            if found is None:
-                raise BoardError(404, "not found")
-            found["status"] = "claimed"
-            found["claimed_by"] = agent if agent is not None else self.agent
-            saved = self._save(found)
+            try:
+                self._conn.execute("BEGIN IMMEDIATE")
+                found = self._find(row_id)
+                if found is None:
+                    raise BoardError(404, "not found")
+                holder = found.get("claimed_by")
+                if holder is not None and str(holder) != str(who):
+                    raise BoardError(
+                        409, "row %s already claimed by %s" % (row_id, holder)
+                    )
+                if holder is not None:
+                    # The row's own holder claiming again is a no-op: return
+                    # the stored row without rewriting a single byte.
+                    saved = found
+                else:
+                    found["status"] = "claimed"
+                    found["claimed_by"] = who
+                    saved = self._save(found)
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
         return self._wrap(saved)
 
     def note(self, row_id, text, by=None, note=None):
