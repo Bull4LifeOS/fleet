@@ -3,8 +3,9 @@
 A user runs :func:`problems` right after writing their settings (for example
 after board init) to learn about a typo before the first wake instead of from
 a silent fallback or a failed backend call. The check is purely offline: it
-reads settings and the given environment mapping, stats at most the SQLite
-path, writes no files, and never puts a token value in a problem string.
+reads settings and the given environment mapping, stats the SQLite path and
+asks the kernel about its parent folder's permissions, writes no files, and
+never puts a token value in a problem string.
 """
 
 import os
@@ -120,12 +121,29 @@ def _sqlite_path(settings):
     return ""
 
 
+def _folder_writable(folder):
+    """Return whether the current user can create a file in ``folder``.
+
+    ``os.access`` only asks the kernel about the mode bits, so nothing is
+    opened, written or changed. When the kernel cannot answer, the answer
+    counts as writable and the verdict is left to the backend, which already
+    reports a folder it cannot write.
+    """
+    try:
+        return os.access(folder, os.W_OK)
+    except Exception:  # noqa: BLE001 - an unanswerable check stays silent
+        return True
+
+
 def _sqlite_problem(path_text):
     """Return one problem for an unusable sqlite ``db_path``, or ``None``.
 
     The file itself may not exist yet (the backend creates it), but the path
-    must not already be a directory and no existing parent may be a file,
-    because then the database file can never be created under it.
+    must not already be a directory, no existing parent may be a file, and
+    the nearest existing parent folder must be writable: the backend creates
+    the database file (and any missing folder) there, so a folder the user
+    cannot write fails the first wake with a database error rather than
+    naming the setting.
     """
     if not path_text or path_text == ":memory:":
         return None
@@ -150,12 +168,25 @@ def _sqlite_problem(path_text):
                 "set db_path to the sqlite database file path" % path_text
             )
         for ancestor in path.parents:
-            if ancestor.exists() and not ancestor.is_dir():
+            if not ancestor.exists():
+                # A folder the backend would create; the nearest existing
+                # parent below decides whether it can be created there.
+                continue
+            if not ancestor.is_dir():
                 return (
                     "sqlite backend: db_path %r sits under a file "
                     "(%s), which is not a directory; set db_path to a path "
                     "whose parent folders can be created" % (path_text, ancestor)
                 )
+            if not _folder_writable(ancestor):
+                return (
+                    "sqlite backend: db_path %r sits in a folder the current "
+                    "user cannot write (%s); set db_path to a folder the user "
+                    "running the kit can write" % (path_text, ancestor)
+                )
+            # The database file is created in the nearest existing parent,
+            # so a writable one settles the question.
+            break
     except (OSError, RuntimeError, ValueError):
         # An un-stat-able path is left for the backend to report; the
         # offline check only names problems it can prove locally.
