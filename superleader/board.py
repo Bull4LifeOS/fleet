@@ -1,6 +1,6 @@
 """superleader.board - minimal client for the task board REST API.
 
-One client, one way for every SuperLeader tool to talk to the board: list rows, read a row, claim it, note on it.
+One client, one way for every SuperLeader tool to talk to the board: list rows, read a row, create one, claim it, note on it.
 The transport is injectable so tests (and callers) never need the network.
 """
 import json
@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Mapping
 
 from . import retry
 
@@ -371,6 +372,41 @@ class Board:
         quoted = urllib.parse.quote(_id_text(id), safe='')
         return self._request('POST', '/api/v2/tasks/%s/claim' % quoted,
                              {'agent': self.agent, 'by': self.agent})
+
+    def create(self, *args, **kwargs):
+        """POST a new task; return its 'task' or the JSON itself.
+
+        Accepts a mapping, a title string (with optional positional assignee,
+        score and cost), or keyword arguments, matching the owned backends.
+        """
+        row = {}
+        if args:
+            first = args[0]
+            if isinstance(first, Mapping):
+                row.update(first)
+            elif isinstance(first, str):
+                row['title'] = first
+                for key, value in zip(('assignee', 'score', 'cost'), args[1:]):
+                    row.setdefault(key, value)
+            else:
+                raise BoardError(400, 'create requires a title (mapping, string, or keyword arguments)')
+
+        row.update(kwargs)
+
+        title = row.get('title')
+        if title is None or title == '':
+            raise BoardError(400, 'create requires a title')
+
+        payload = {
+            'title': title,
+            'assignee': row.get('assignee'),
+            'score': row.get('score', 0),
+            'cost': row.get('cost', 0),
+        }
+        data = self._request('POST', '/api/v2/tasks', payload)
+        if isinstance(data, dict) and 'task' in data:
+            return data['task']
+        return data
 
     def note(self, id, text):
         """Post a note on a task."""
