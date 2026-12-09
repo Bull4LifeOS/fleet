@@ -6,6 +6,7 @@ only name the environment variable that holds it, so a settings file, a log or a
 message can never leak the token.
 """
 import json
+import math
 import os
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
@@ -90,6 +91,61 @@ def _path_value(value, setting):
     )
 
 
+def _parse_test_timeout(value, *, env_override=False):
+    """Parse a test timeout into float seconds.
+
+    ``None`` (and an empty/whitespace string) mean \"unset\" and become
+    ``None`` so the caller can substitute the default. A value that cannot
+    be interpreted as a finite number raises :class:`ConfigError`; when the
+    value came from the environment the message names the environment
+    variable, otherwise the setting name.
+    """
+    if value is None:
+        return None
+    setting_name = "SUPERLEADER_TEST_TIMEOUT" if env_override else "test_timeout"
+    if isinstance(value, bool):
+        raise ConfigError(
+            "%s must be a number, got %s" % (setting_name, type(value).__name__)
+        )
+    if isinstance(value, (int, float)):
+        try:
+            result = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ConfigError(
+                "%s must be a number, got %r" % (setting_name, value)
+            )
+        if not math.isfinite(result):
+            raise ConfigError(
+                "%s must be a finite number, got %r" % (setting_name, value)
+            )
+        return result
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            value = value.decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            raise ConfigError(
+                "%s must be a number, got %s" % (setting_name, type(value).__name__)
+            )
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            result = float(text)
+        except ValueError:
+            raise ConfigError(
+                "%s must be a number, got %r" % (setting_name, value)
+            )
+        if not math.isfinite(result):
+            raise ConfigError(
+                "%s must be a finite number, got %r" % (setting_name, value)
+            )
+        return result
+    raise ConfigError(
+        "%s must be a number, got %s" % (setting_name, type(value).__name__)
+    )
+
+
 @dataclass
 class Settings:
     """Kit settings.
@@ -112,6 +168,9 @@ class Settings:
     repository: Optional[str] = None
     github_repo: Optional[str] = None
     owner: Optional[str] = None
+    landing_queue_path: Optional[str] = None
+    main_branch: str = "main"
+    test_timeout: float = 300.0
 
 
 def _read_file(path):
@@ -187,6 +246,9 @@ def load(environ=None, path=None):
     db_path = _pick(data, "db_path", "dbPath", "sqlite_path", "sqlitePath", "database", "db", "path", "board_path", "boardPath")
     repo = _pick(data, "repo", "repository", "github_repo", "githubRepo", "github", "slug")
     owner = _pick(data, "owner", "github_owner", "githubOwner")
+    landing_queue_path = _pick(data, "landing_queue_path", "landing_queue")
+    main_branch = _pick(data, "main_branch")
+    test_timeout = _pick(data, "test_timeout")
 
     # Environment overrides. A present-but-empty/None value still overrides,
     # as before; a missing or unreadable environ entry does not.
@@ -221,6 +283,18 @@ def load(environ=None, path=None):
             owner = value
             break
 
+    value = _env_get(environ, "SUPERLEADER_LANDING_QUEUE")
+    if value is not _MISSING:
+        landing_queue_path = value
+    value = _env_get(environ, "SUPERLEADER_MAIN_BRANCH")
+    if value is not _MISSING:
+        main_branch = value
+    test_timeout_env_override = False
+    value = _env_get(environ, "SUPERLEADER_TEST_TIMEOUT")
+    if value is not _MISSING:
+        test_timeout = value
+        test_timeout_env_override = True
+
     # Validate the final values (after overrides, so a good env value can
     # rescue a sloppy file value). Surrounding whitespace on scalar names
     # is not meaningful and is removed; path values are kept verbatim.
@@ -232,6 +306,11 @@ def load(environ=None, path=None):
     repo = _text_value(repo, "repo")
     owner = _text_value(owner, "owner")
     backend = _text_value(backend, "backend")
+    landing_queue_path = _path_value(landing_queue_path, "landing_queue_path")
+    main_branch = _text_value(main_branch, "main_branch")
+    test_timeout = _parse_test_timeout(
+        test_timeout, env_override=test_timeout_env_override
+    )
     if board_url is not None:
         board_url = board_url.strip()
     if agent is not None:
@@ -242,6 +321,12 @@ def load(environ=None, path=None):
         repo = repo.strip()
     if owner is not None:
         owner = owner.strip()
+    if main_branch is not None:
+        main_branch = main_branch.strip()
+    if main_branch is None:
+        main_branch = "main"
+    if test_timeout is None:
+        test_timeout = 300.0
 
     if backend is None:
         backend = "hosted"
@@ -284,6 +369,9 @@ def load(environ=None, path=None):
         repository=repo,
         github_repo=repo,
         owner=owner,
+        landing_queue_path=landing_queue_path,
+        main_branch=main_branch,
+        test_timeout=test_timeout,
     )
 
 
