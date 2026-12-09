@@ -135,23 +135,36 @@ def _coerce_text(value):
     if value is None:
         return ""
     if isinstance(value, str):
-        return value
+        # Slice to a plain ``str`` so a subclass's overridden methods cannot
+        # make ``splitlines`` raise downstream.
+        try:
+            return value[:]
+        except Exception:
+            return ""
     if isinstance(value, (bytes, bytearray)):
         return bytes(value).decode("utf-8", "replace")
     if isinstance(value, (list, tuple)):
+        try:
+            entries = value[:]  # a plain list/tuple, not a hostile subclass
+        except Exception:
+            entries = value
         parts = []
-        for item in value:
-            if isinstance(item, str):
-                parts.append(item)
-            elif isinstance(item, (bytes, bytearray)):
-                parts.append(bytes(item).decode("utf-8", "replace"))
-            elif item is None:
-                continue
-            else:
-                try:
-                    parts.append(str(item))
-                except Exception:
+        try:
+            for item in entries:
+                if isinstance(item, str):
+                    parts.append(item)
+                elif isinstance(item, (bytes, bytearray)):
+                    parts.append(bytes(item).decode("utf-8", "replace"))
+                elif item is None:
                     continue
+                else:
+                    try:
+                        parts.append(str(item))
+                    except Exception:
+                        continue
+        except Exception:
+            # An iterator that fails mid-way keeps the lines read so far.
+            pass
         return "\n".join(parts)
     try:
         return str(value)
@@ -166,7 +179,13 @@ def untracked(porcelain_text):
     are stripped so callers see the real path.
     """
     out = []
-    for line in _coerce_text(porcelain_text).splitlines():
+    try:
+        # NUL is git's record separator in ``--porcelain -z`` output; a path
+        # can never contain one, so treating it as a line break is safe.
+        lines = _coerce_text(porcelain_text).replace("\x00", "\n").splitlines()
+    except Exception:
+        return []
+    for line in lines:
         if line.startswith("?? "):
             path = _unquote(line[3:])
             if path:
@@ -210,8 +229,24 @@ def _mtime_of(item):
             epoch = 0
         return path, epoch
     if isinstance(item, dict):
-        path = item.get("path", item.get("name", item.get("file")))
-        epoch = item.get("mtime", item.get("epoch", item.get("modified")))
+        path = None
+        for key in ("path", "name", "file"):
+            try:
+                candidate = item.get(key)
+            except Exception:
+                candidate = None
+            if candidate is not None and candidate != "":
+                path = candidate
+                break
+        epoch = None
+        for key in ("mtime", "epoch", "modified"):
+            try:
+                candidate = item.get(key)
+            except Exception:
+                candidate = None
+            if candidate is not None:
+                epoch = candidate
+                break
         if epoch is None:
             epoch = 0
         return path, epoch
