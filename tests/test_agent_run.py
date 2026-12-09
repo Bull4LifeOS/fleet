@@ -176,3 +176,47 @@ def test_sqlite_board_end_to_end(monkeypatch, tmp_path):
         assert fetched["notes"][-1]["note"] == "READY"
     finally:
         board.close()
+
+
+def test_claim_happens_before_the_agent_runs(monkeypatch):
+    board = FakeBoard({"r1": _row()})
+    order = []
+
+    def claim(row_id):
+        order.append("claim")
+        return dict(board.rows[row_id])
+
+    def run(*args, **kwargs):
+        order.append("run")
+        return SimpleNamespace(status="done", returncode=0, stdout="", stderr="")
+
+    board.claim = claim
+    monkeypatch.setattr(agent_registry, "run", run)
+
+    agent_run.run_row(board, "r1", "opencode", timeout=5)
+
+    assert order == ["claim", "run"]
+
+
+def test_default_timeout_is_passed_explicitly_and_is_positive(monkeypatch):
+    board = FakeBoard({"r1": _row()})
+    calls = _fake_run(monkeypatch, status="done")
+
+    agent_run.run_row(board, "r1", "opencode")
+
+    assert calls[0]["kwargs"]["timeout"] == agent_run.DEFAULT_TIMEOUT
+    assert calls[0]["kwargs"]["timeout"] > 0
+
+
+def test_prompt_carries_the_brief_and_the_result_instruction(monkeypatch):
+    board = FakeBoard({"r1": _row()})
+    calls = _fake_run(monkeypatch, status="done")
+
+    agent_run.run_row(
+        board, "r1", "opencode", timeout=5, brief="CHECK: python3 -m pytest -q"
+    )
+
+    prompt = calls[0]["target"]
+    assert "CHECK: python3 -m pytest -q" in prompt
+    assert "RESULT:" in prompt
+
