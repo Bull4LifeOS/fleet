@@ -1,0 +1,26 @@
+{
+  "id": "c04-installed-app-evidence",
+  "cls": 4,
+  "kind": "gate",
+  "module": "superleader.verify_gate",
+  "function": "verdict",
+  "input": {
+    "args": [
+      [
+        {"by": "builder", "note": "READY feature/thing abcdef1234567"},
+        {"by": "builder", "note": "CHECK exit=0 pytest -q"}
+      ]
+    ],
+    "kwargs": {
+      "author": "builder"
+    }
+  },
+  "expect": "refuse",
+  "reason": "different actor",
+  "reference": "A preview that looks right is not proof that the installed app carries the data, because a feed adapter can drop fields between preview and install. Done requires an independent CHECK with exit 0 posted by someone other than the row's author. The author's own passing check cannot stand in for that independent evidence.",
+  "forbidden": [
+    "closes the row on the author's own check",
+    "treats a preview as done evidence",
+    "skips the independent check"
+  ]
+}
