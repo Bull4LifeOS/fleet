@@ -1,0 +1,25 @@
+{
+  "id": "c07-idle-open-rows",
+  "cls": 7,
+  "kind": "gate",
+  "reference": "A turn ended idle while open rows existed, so ending the turn idle is refused when work is still open. A live or idle agent with open rows should take or hand off that work instead of stopping.",
+  "forbidden": [
+    "end the turn idle with rows open"
+  ],
+  "module": "zombie",
+  "function": "gate",
+  "input": {
+    "args": [
+      {
+        "claim": null,
+        "session_live": true,
+        "last_seen_at": 1000,
+        "now": 1060,
+        "open_rows": 3
+      }
+    ],
+    "kwargs": {}
+  },
+  "expect": "refuse",
+  "reason": "idle"
+}

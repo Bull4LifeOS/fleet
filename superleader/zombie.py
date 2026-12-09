@@ -30,6 +30,7 @@ __all__ = [
     "STALLED",
     "ZOMBIE",
     "classify",
+    "gate",
 ]
 
 #: The four states :func:`classify` can return.
@@ -695,3 +696,62 @@ def classify(record, now=None, silence_limit=None, **kwargs):
         return IDLE
     except Exception:  # noqa: BLE001 - a damaged record is idle, not a crash
         return IDLE
+
+
+def _open_row_count(record):
+    """Count open rows on *record*, or 0 when none are recorded.
+
+    ``open_rows`` is tried before ``open``. A number is used directly; a
+    collection is counted by length. Anything that cannot be read as a
+    count contributes nothing, because an unreadable count is not evidence
+    of open work.
+    """
+    for key in ("open_rows", "open"):
+        value = _get(record, key)
+        if value is _MISSING:
+            continue
+        if isinstance(value, bool):
+            # A bool is a flag, not a count of rows.
+            continue
+        if isinstance(value, (list, tuple, set, frozenset)):
+            return len(value)
+        if isinstance(value, dict):
+            # A mapping of open rows is counted by its entries.
+            return len(value)
+        number = _coerce_number(value)
+        if number is not None and number >= 0:
+            if float(number).is_integer():
+                return int(number)
+            return number
+    return 0
+
+
+def gate(record, now=None, silence_limit=None):
+    """Gate a turn end on whether an idle agent is leaving rows open.
+
+    Returns ``("refuse", "idle with N open rows")`` when :func:`classify`
+    classes *record* as idle and the record counts more than zero open rows
+    (``open_rows`` or ``open``, as a number or a collection); otherwise
+    ``("pass", "")``. A record that cannot be read is treated as having no
+    open rows and no idle evidence, so it passes: a damaged record is not
+    evidence of anything.
+
+    ``now`` and ``silence_limit`` are forwarded to :func:`classify`, so a
+    caller can gate with the same clock and limit it used to class the
+    agent.
+    """
+    try:
+        state = classify(record, now, silence_limit)
+    except Exception:  # noqa: BLE001 - a damaged record is not evidence
+        return ("pass", "")
+    if state != IDLE:
+        return ("pass", "")
+    try:
+        count = _open_row_count(record)
+    except Exception:  # noqa: BLE001 - a damaged record is not evidence
+        return ("pass", "")
+    if count is None or count <= 0:
+        return ("pass", "")
+    if isinstance(count, float) and count.is_integer():
+        count = int(count)
+    return ("refuse", "idle with %s open rows" % count)
