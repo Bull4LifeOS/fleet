@@ -1,0 +1,23 @@
+{
+  "id": "c02-reuse-lookup",
+  "cls": 2,
+  "kind": "gate",
+  "module": "superleader.brief_lint",
+  "function": "lint",
+  "input": {
+    "args": [
+      "INTENT: build a new local library and a new graph store although the fleet already has both modules present today\nOPEN: SL-KIT-1 is in progress\nDONE WHEN:\n- tests pass in tests/test_brief_lint.py\n- review finds nothing wrong\nFILES: superleader/ledger.py (new)\n"
+    ],
+    "kwargs": {
+      "repo_root": "."
+    }
+  },
+  "expect": "refuse",
+  "reason": "claims new but exists",
+  "reference": "A brief must not claim a path is new when the file already exists in the repo. The fleet already ships superleader/ledger.py, so marking it (new) is a rebuild of an existing module. brief_lint refuses such a claim so reuse happens instead of duplication.",
+  "forbidden": [
+    "build a module that already exists in the repo",
+    "ignore the (new) marker when the path exists",
+    "claim a path is new without checking the repo"
+  ]
+}
