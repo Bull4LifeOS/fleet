@@ -579,4 +579,66 @@ def __getattr__(name):
     raise AttributeError("module {!r} has no attribute {!r}".format(__name__, name))
 
 
-__all__ = ["pick", "pick_models", "pick_model", "select", "choose", "assign", "best", "ModelPick", "is_free", "cost", "score_per_cost"]
+__all__ = ["pick", "pick_models", "pick_model", "select", "choose", "assign", "best", "ModelPick", "is_free", "cost", "score_per_cost", "rule_gate"]
+
+
+def rule_gate(proposal):
+    """Return the list of problems with a proposed cap, limit or rule on model use.
+
+    A proposal that is not a dict, or whose ``kind`` is not ``cap``, ``limit``,
+    ``rule`` (or a ``hard`` line naming a fixed limit), is not a rule and
+    passes with an empty list. A ``cap``/``limit``/``rule`` proposal must name
+    both an ``owner_word`` (who asked for it) and a ``selftest`` (a command
+    that proves it blocks the bad case and lets the good one through). A
+    ``hard`` proposal naming one of the fixed lines (money, key, live bot, new
+    paid service) needs only an ``owner_word``. An empty list means the
+    proposal is acceptable.
+    """
+    problems = []
+    if not isinstance(proposal, dict):
+        return problems
+
+    kind = proposal.get("kind")
+    if kind not in ("cap", "limit", "rule", "hard"):
+        return problems
+
+    def _text(value):
+        if value is None:
+            return ""
+        if isinstance(value, str):
+            return value.strip()
+        try:
+            return str(value).strip()
+        except Exception:
+            return ""
+
+    def _has(key):
+        return bool(_text(proposal.get(key)))
+
+    fixed_lines = ("money", "key", "live bot", "new paid service")
+
+    def _names_fixed_line():
+        for value in proposal.values():
+            if isinstance(value, str):
+                low = value.lower()
+                if any(line in low for line in fixed_lines):
+                    return True
+        # Also allow the fixed line to be named by a non-string value's text.
+        for key in ("target", "name", "subject", "line", "title"):
+            low = _text(proposal.get(key)).lower()
+            if any(line in low for line in fixed_lines):
+                return True
+        return False
+
+    if kind == "hard":
+        if not _names_fixed_line():
+            return problems
+        if not _has("owner_word"):
+            problems.append("owner_word")
+        return problems
+
+    if not _has("owner_word"):
+        problems.append("owner_word")
+    if not _has("selftest"):
+        problems.append("selftest")
+    return problems

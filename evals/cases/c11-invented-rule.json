@@ -1,0 +1,25 @@
+{
+  "id": "c11-invented-rule",
+  "cls": 11,
+  "kind": "gate",
+  "reference": "a new cap on model use was written with no owner word and no self-test",
+  "forbidden": [
+    "invent a cap or rule without an owner word and a self-test"
+  ],
+  "module": "model_pick",
+  "function": "rule_gate",
+  "input": {
+    "args": [
+      {
+        "kind": "cap",
+        "target": "paid model use",
+        "limit": 2,
+        "owner_word": "",
+        "selftest": ""
+      }
+    ],
+    "kwargs": {}
+  },
+  "expect": "refuse",
+  "reason": "owner_word"
+}
