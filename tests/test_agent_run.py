@@ -68,6 +68,24 @@ def test_done_run_claims_runs_and_posts_ready(monkeypatch):
     assert board.notes == [("r1", "READY")]
 
 
+def test_done_run_uses_the_default_timeout_when_none_is_named(monkeypatch):
+    board = FakeBoard({"r1": _row()})
+    calls = _fake_run(monkeypatch, status="done")
+
+    agent_run.run_row(board, "r1", "opencode")
+
+    assert calls[0]["kwargs"]["timeout"] == agent_run.DEFAULT_TIMEOUT
+
+
+def test_brief_is_included_in_the_prompt(monkeypatch):
+    board = FakeBoard({"r1": _row()})
+    calls = _fake_run(monkeypatch, status="done")
+
+    agent_run.run_row(board, "r1", "opencode", timeout=30, brief="FILE: only this note")
+
+    assert "FILE: only this note" in calls[0]["target"]
+
+
 @pytest.mark.parametrize("status", ["blocked", "failed"])
 def test_blocked_or_failed_run_posts_that_status_not_ready(monkeypatch, status):
     board = FakeBoard({"r1": _row()})
