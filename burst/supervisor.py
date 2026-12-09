@@ -29,6 +29,8 @@ OUT = os.path.join(ROOT, 'burst_out')
 WORK = os.path.join(os.path.dirname(ROOT), 'burst_work')
 IDLE_S = 20 * 60          # an agent with no open row for this long ends
 AGENT_S = 60 * 60         # one agent turn on one row
+STALL_S = 7 * 60          # HANG-COOL (engine 12-09): an agent turn with no new output this long is hung
+HANG_COOL_S = 3 * 60 * 60 # a hung door cools this long (OpenCode's Go plan retried one 429 for 9.7 h on 11-30)
 TEST_S = 10 * 60
 PER_RUNNER = 10           # agent numbers: runner r holds git(10(r-1)+1) ..
 LOCK = threading.Lock()
@@ -112,6 +114,40 @@ def sh(cmd, cwd=None, timeout=600, env=None):
     return p.returncode, (p.stdout or '') + (p.stderr or '')
 
 
+def run_agent(cmd, cwd, env, budget, stall=None):
+    """HANG-COOL (engine 12-09): one agent turn with its output streamed. rc 124 past its budget, rc 125 after `stall`
+    seconds with no new output; the output read so far is kept. 12-09 08:36-12:20Z the 50 burst seats burned 3600 s a row
+    on a door stuck in a 429 retry (opencode-go/beam-contributor): the timeout read as 'no change', so no seat moved on."""
+    stall = STALL_S if stall is None else stall
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         encoding='utf-8', errors='replace')
+    buf, last = [], [time.time()]
+
+    def _read():
+        for line in p.stdout:
+            buf.append(line)
+            last[0] = time.time()
+    t = threading.Thread(target=_read, daemon=True)
+    t.start()
+    t0 = time.time()
+    while True:
+        rc = p.poll()
+        if rc is not None:
+            break
+        now = time.time()
+        if now - t0 > budget or now - last[0] > stall:
+            rc = 124 if now - t0 > budget else 125
+            p.kill()
+            try:
+                p.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                pass
+            break
+        time.sleep(0.5)
+    t.join(timeout=5)
+    return rc, ''.join(buf)
+
+
 def newest_fix(row):
     """the lead's newest FIX note on the row, or '' (a FIX sends the row back with what to change)"""
     fix = ''
@@ -193,6 +229,8 @@ def oc_config(prov, model):
 def door_failed(rc, out, took):
     """True when the door, not the model, failed: a refusal word in the output, or a non-zero exit within DOOR_S"""
     low = (out or '').lower()
+    if rc in (124, 125):        # HANG-COOL: a turn cut at its budget or its stall, with no change, is the door's fault
+        return True
     return rc != 0 and (took < DOOR_S or any(w in low for w in REFUSED))
 
 
@@ -254,11 +292,8 @@ def run_row(name, hub, row, entries, offset, until):
             json.dump(cfg, f)
         budget = max(60, min(AGENT_S, until - time.time() - 300))
         t0 = time.time()
-        try:
-            rc, out = sh(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
-                         cwd=wt, timeout=budget, env=dict(env, OC_KEY=key))
-        except subprocess.TimeoutExpired:
-            rc, out = 124, ''
+        rc, out = run_agent(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
+                            cwd=wt, env=dict(env, OC_KEY=key), budget=budget)
         took = int(time.time() - t0)
         tried.append('%s#%d rc %s %ds' % (full, i + 1, rc, took))
         _, n_ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
@@ -266,7 +301,7 @@ def run_row(name, hub, row, entries, offset, until):
         if (n_ahead.strip() not in ('', '0')) or dirty.strip() or not door_failed(rc, out, took):
             break
         with LOCK:
-            COOL[(full, i)] = time.time() + COOL_S                  # this door refused: the next one, and no agent here for COOL_S
+            COOL[(full, i)] = time.time() + (HANG_COOL_S if rc in (124, 125) else COOL_S)                  # this door refused: the next one, and no agent here for COOL_S
         log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', rc, 'in', took, 's: the next door')
     else:
         if not tried:
@@ -450,6 +485,11 @@ def selftest():
     assert oc_config('opencode-go', 'beam-contributor')[1] == 'opencode-go/beam-contributor'
     assert door_failed(1, 'Error: 429 Too Many Requests', 400) and door_failed(1, '', 20) and not door_failed(0, '', 20)
     assert not door_failed(1, 'the tests failed', 900)
+    assert door_failed(124, '', 3600) and door_failed(125, '', 420)            # HANG-COOL: a cut turn is the door's fault
+    rc, out = run_agent([sys.executable, '-c', 'import time; print("a", flush=True); time.sleep(30)'], None, None, 60, stall=2)
+    assert rc == 125 and 'a' in out, (rc, out)                                      # silent 2 s: cut as hung, output kept
+    rc, out = run_agent([sys.executable, '-c', 'print("done")'], None, None, 60, stall=5)
+    assert rc == 0 and 'done' in out, (rc, out)
     COOL.clear()
     order = attempts(ents, 1, now=100.0)
     assert [(o[0], o[3]) for o in order] == [('openrouter/stealth/tinsel-alpha', 1), ('openrouter/stealth/tinsel-alpha', 0),
@@ -460,7 +500,7 @@ def selftest():
     ev = '{"type":"tool_use","part":{"type":"tool","tool":"skill","state":{"input":{"id":"ponytail"}}}}'
     assert all(oc_config(p, 'm')[0]['mcp']['context7'] == CONTEXT7 for p in ('opencode-go', next(iter(DOORS))))   # library docs, both door kinds
     assert skills_loaded(ev + '\n' + ev + '\n{"tool":"skill" cut\ntext') == ['ponytail'] and skills_loaded('') == []
-    print('burst supervisor selftest: 14 of 14')
+    print('burst supervisor selftest: 17 of 17')
     return 0
 
 
