@@ -98,6 +98,29 @@ def _coerce_path(value):
     return Path(str(value))
 
 
+def _path_candidates(path):
+    """Paths to try for one caller path: the literal one first, then Windows-normal.
+
+    Why: on POSIX a backslash can be a literal filename character, so the
+    caller's spelling must be tried before any conversion; a Windows-style
+    spelling (backslash separators, a drive letter or a UNC root) is then
+    tried with every separator turned into ``/`` so it reaches the same
+    file on any host.
+    """
+    text = os.fspath(path)
+    if isinstance(text, (bytes, bytearray)):
+        text = os.fsdecode(bytes(text))
+    candidates = [Path(text)]
+    if os.name != "nt" and "\\" in text:
+        normalized = text.replace("\\", "/")
+        if normalized.startswith("//"):
+            # UNC root: \\server\share -> server/share, relative, not absolute.
+            normalized = normalized.lstrip("/")
+        if normalized and normalized != text:
+            candidates.append(Path(normalized))
+    return candidates
+
+
 def _read_text(source):
     """Return the text of ``source``, or None when it cannot be read.
 
@@ -127,21 +150,25 @@ def _read_text(source):
         stripped = text.lstrip()
         if stripped.startswith("{") or stripped.startswith("["):
             return text
-        candidate = Path(text)
-        if candidate.exists():
+        for candidate in _path_candidates(text):
             try:
+                if not candidate.exists():
+                    continue
                 return _decode_bytes(candidate.read_bytes())
-            except OSError:
-                return source
+            except (OSError, ValueError):
+                continue
         return source
     if isinstance(source, (Path, os.PathLike)):
         path = source if isinstance(source, Path) else Path(source)
-        try:
-            return _decode_bytes(path.read_bytes())
-        except (OSError, ValueError):
-            # Missing, a directory, unreadable, a broken symlink or a
-            # path the filesystem refuses outright.
-            return None
+        for candidate in _path_candidates(path):
+            try:
+                return _decode_bytes(candidate.read_bytes())
+            except (OSError, ValueError):
+                # Missing, a directory, unreadable, a broken symlink or a
+                # path the filesystem refuses outright: try the next
+                # spelling, then give up with no text.
+                continue
+        return None
     return source
 
 
