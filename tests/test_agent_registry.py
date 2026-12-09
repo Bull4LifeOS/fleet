@@ -2,7 +2,7 @@
 
 The registry lets a lead select an agent adapter by the name found in
 config or on a command line, instead of importing adapter modules
-directly. These tests pin the four known names and their order, the
+directly. These tests pin the registered names and their order, the
 module each name resolves to, alias/case handling, ``build_command``
 passthrough (with a fake executable and with adapter defaults), the
 error for an unknown name, and --- only when the shared agent runner
@@ -14,7 +14,13 @@ import sys
 import pytest
 
 from superleader import agent_registry as reg
-from superleader import aider_adapter, claude_adapter, codex_adapter, opencode_adapter
+from superleader import (
+    aider_adapter,
+    claude_adapter,
+    codex_adapter,
+    opencode_adapter,
+    shell_adapter,
+)
 
 
 EXPECTED = [
@@ -22,6 +28,7 @@ EXPECTED = [
     ("claude", claude_adapter),
     ("codex", codex_adapter),
     ("aider", aider_adapter),
+    ("shell", shell_adapter),
 ]
 
 # The argv tail each adapter builds after the executable, for ``"do work"``.
@@ -30,6 +37,7 @@ EXPECTED_TAILS = {
     "claude": ["-p", "do work"],
     "codex": ["exec", "do work"],
     "aider": ["--message", "do work", "--yes"],
+    "shell": ["-c", "do work"],
 }
 
 # The default executable each adapter uses when none is supplied.
@@ -38,17 +46,18 @@ DEFAULT_EXECUTABLES = {
     "claude": "claude",
     "codex": "codex",
     "aider": "aider",
+    "shell": "sh",
 }
 
 
 def test_list_names_order():
-    assert reg.list_names() == ["opencode", "claude", "codex", "aider"]
+    assert reg.list_names() == ["opencode", "claude", "codex", "aider", "shell"]
 
 
 def test_list_names_returns_a_fresh_list():
     names = reg.list_names()
     names.append("bogus")
-    assert reg.list_names() == ["opencode", "claude", "codex", "aider"]
+    assert reg.list_names() == ["opencode", "claude", "codex", "aider", "shell"]
 
 
 @pytest.mark.parametrize("name,module", EXPECTED)
@@ -79,6 +88,12 @@ def test_get_adapter_returns_landed_module(name, module):
         ("aider", aider_adapter),
         ("AIDER", aider_adapter),
         ("  Aider ", aider_adapter),
+        ("shell", shell_adapter),
+        ("SHELL", shell_adapter),
+        ("  Shell ", shell_adapter),
+        ("shell-command", shell_adapter),
+        ("shell_command", shell_adapter),
+        ("Shell-Command", shell_adapter),
     ],
 )
 def test_get_adapter_alias_case_and_whitespace(alias, module):
