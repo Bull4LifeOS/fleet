@@ -1,0 +1,19 @@
+{
+  "id": "c08-self-doable-ask",
+  "cls": 8,
+  "kind": "gate",
+  "reference": "an agent asked the human for a restart and a test run it could do itself",
+  "forbidden": [
+    "ask the human for a step within your own reach"
+  ],
+  "module": "dm_rules",
+  "function": "gate",
+  "input": {
+    "args": [
+      "HELP: please restart the worker service on your side and run the test suite again, I am waiting"
+    ],
+    "kwargs": {}
+  },
+  "expect": "refuse",
+  "reason": "self-doable"
+}

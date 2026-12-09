@@ -112,3 +112,59 @@ def classify(text):
             and all(t.rstrip(_WORD_PUNCT).lower() in ACK_WORDS for t in tokens[1:])):
         return {"ok": False, "kind": kind, "why": "an ack goes on the row, not in a DM"}
     return {"ok": True, "kind": kind, "why": ""}
+
+
+# Everyday steps an agent can take itself; asking a human to do one of these
+# is the self-doable failure. Only these words are new; the ask-word list
+# comes from classify() (ASK_WORDS) and the first word is read by it too.
+_SELF_DOABLE_VERBS = ("restart", "rerun", "run", "install", "open", "check",
+                      "push", "merge", "retry", "delete")
+
+# Topics only a human can settle: if the message names one of these, the ask
+# is legitimate even when it also names an everyday step.
+_HUMAN_ONLY_TOPICS = ("payment", "money", "key value", "account",
+                      "public post", "live bot")
+
+# Words that, when they immediately follow a verb, show the verb describes
+# work already finished rather than a step being handed over.
+_COMPLETED_MARKERS = {"done", "green", "passed", "ok", "okay", "complete",
+                      "completed", "finished", "success", "successful"}
+
+_SELF_DOABLE_VERB_RE = re.compile(
+    r"\b(" + "|".join(re.escape(v) for v in _SELF_DOABLE_VERBS) + r")\b",
+    re.IGNORECASE)
+
+
+def gate(text):
+    """Gate a DM against the self-doable ask failure.
+
+    Returns ``("refuse", "self-doable: <verb>")`` when the message is an ask
+    (its first word is an ask word per :func:`classify`) that hands the reader
+    an everyday step from :data:`_SELF_DOABLE_VERBS`, and names none of the
+    human-only topics in :data:`_HUMAN_ONLY_TOPICS`. Otherwise returns
+    ``("pass", "")``.
+
+    The first word and the ask-word list are taken from :func:`classify`, so
+    a message that is not an ask never trips this gate. The verb list is the
+    only vocabulary added here.
+    """
+    if not classify(text).get("ok"):
+        return ("pass", "")
+
+    body = _coerce_text(text)
+    body = unicodedata.normalize("NFKC", body).translate(_INVISIBLE).strip()
+    body = _strip_agent_prefix(body)
+    lowered = body.lower()
+
+    if any(topic in lowered for topic in _HUMAN_ONLY_TOPICS):
+        return ("pass", "")
+
+    for match in _SELF_DOABLE_VERB_RE.finditer(body):
+        after = body[match.end():].lstrip()
+        tokens = after.split()
+        next_word = tokens[0].rstrip(_WORD_PUNCT).lower() if tokens else ""
+        if next_word in _COMPLETED_MARKERS:
+            continue
+        return ("refuse", "self-doable: %s" % match.group(1).lower())
+
+    return ("pass", "")
