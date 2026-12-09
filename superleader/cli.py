@@ -454,12 +454,62 @@ _SQLITE_BACKENDS = {"sqlite", "sqlite3", "local", "file", "db", "database"}
 _GITHUB_BACKENDS = {"github", "gh", "issues", "github_issues", "github-issues"}
 
 
+def _cmd_board_list(argv):
+    """Print one JSON line per row of the board the settings name.
+
+    ``board list`` is the read side of the five-call contract on the command
+    line: the settings (``--config PATH``, the ``.superleader/config.json``
+    that ``board init`` writes, or the environment) select one backend, and
+    every row prints in that backend's own shape, one per line, so a user can
+    inspect any board without writing Python.
+    """
+    usage = "usage: superleader board list [--config PATH]"
+    config_path = None
+    i = 0
+    n = len(argv)
+    while i < n:
+        arg = argv[i]
+        if arg == "--config":
+            if i + 1 >= n:
+                _err(usage)
+                return 2
+            config_path = argv[i + 1]
+            i += 2
+            continue
+        _err("error: unknown option: %s" % arg)
+        return 2
+
+    if config_path is None:
+        # The file ``board init`` writes is the configured board when the
+        # user named no other settings file.
+        default_config = Path(".superleader") / "config.json"
+        if default_config.is_file():
+            config_path = str(default_config)
+
+    try:
+        settings = _config.load(path=config_path)
+    except _config.ConfigError as exc:
+        _err("error: %s" % exc)
+        return 2
+    try:
+        board = _config.board_from(settings)
+        rows = board.rows()
+    except Exception as exc:  # noqa: BLE001 - one error line, not a traceback
+        _err("error: %s" % exc)
+        return 2
+    for row in rows:
+        print(json.dumps(row, sort_keys=True, default=str))
+    return 0
+
+
 def _cmd_board(argv):
-    if not argv or argv[0] not in ("init",):
-        _err("usage: superleader board init [--backend BACKEND] [--agent NAME] [--repo OWNER/REPO] [--db-path PATH]")
+    if not argv:
+        _err("usage: superleader board (init [--backend BACKEND] [--agent NAME] [--repo OWNER/REPO] [--db-path PATH] | list [--config PATH])")
         return 2
     sub = argv[0]
     rest = argv[1:]
+    if sub == "list":
+        return _cmd_board_list(rest)
     if sub != "init":
         _err("usage: superleader board init [--backend BACKEND] [--agent NAME] [--repo OWNER/REPO] [--db-path PATH]")
         return 2
