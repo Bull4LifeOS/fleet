@@ -8,6 +8,8 @@ READY note; a ``blocked`` or ``failed`` run posts that status instead, so a
 lead reading the row never mistakes a failed run for finished work.
 """
 
+from collections.abc import Mapping
+
 from . import agent_prompt, agent_registry, ready_note
 
 __all__ = ["DEFAULT_TIMEOUT", "run", "run_row"]
@@ -25,12 +27,27 @@ def _result_status(result):
     and anything unrecognised counts as ``failed``: a run the kit cannot
     classify must never be reported as a successful READY.
     """
-    if isinstance(result, dict):
-        raw = result.get("status")
+    raw = None
+    if isinstance(result, Mapping):
+        try:
+            raw = result.get("status")
+        except TypeError:
+            try:
+                raw = result.get("status", None)
+            except Exception:  # noqa: BLE001 - a broken get is not a success
+                raw = None
+        except Exception:  # noqa: BLE001 - a broken get is not a success
+            raw = None
     else:
-        raw = getattr(result, "status", None)
-    if isinstance(raw, (bytes, bytearray)):
-        raw = bytes(raw).decode("utf-8", "replace")
+        try:
+            raw = getattr(result, "status", None)
+        except Exception:  # noqa: BLE001 - a broken accessor is not a success
+            raw = None
+    if isinstance(raw, (bytes, bytearray, memoryview)):
+        try:
+            raw = bytes(raw).decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001 - undecodable status is not a success
+            raw = None
     try:
         text = str(raw).strip().lower()
     except Exception:  # noqa: BLE001 - a broken __str__ cannot be a success
@@ -42,6 +59,26 @@ def _result_status(result):
     return "failed"
 
 
+def _normalize_status(status):
+    """Coerce a status value to a canonical lowercase string.
+
+    Bytes are decoded, other values go through ``str()``, and a value whose
+    conversion raises becomes ``""`` instead of propagating, so posting a note
+    can never crash on a messy status.
+    """
+    if isinstance(status, (bytes, bytearray, memoryview)):
+        try:
+            status = bytes(status).decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            return ""
+    if isinstance(status, str):
+        return status.strip().lower()
+    try:
+        return str(status).strip().lower()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _note_for(status, branch, sha):
     """Return the note text for ``status``.
 
@@ -51,11 +88,14 @@ def _note_for(status, branch, sha):
     carries the status. ``blocked`` and ``failed`` are posted verbatim so
     they are visibly not READY.
     """
-    if status == "done":
+    canonical = _normalize_status(status)
+    if canonical == "done":
         if branch is not None and sha is not None:
             return ready_note.ready(branch, sha)
         return "READY"
-    return status
+    if canonical in ("blocked", "failed"):
+        return canonical
+    return "failed"
 
 
 def run_row(
