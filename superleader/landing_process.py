@@ -89,9 +89,11 @@ def _to_path(value):
         return value
     if isinstance(value, (str, bytes, bytearray, os.PathLike)):
         try:
-            return Path(os.fsdecode(os.fspath(value)))
+            decoded = os.fsdecode(os.fspath(value))
         except (TypeError, ValueError, OSError):
             return None
+        # An empty path is not Path("."): "" must not silently mean cwd.
+        return Path(decoded) if decoded else None
     return None
 
 
@@ -274,14 +276,27 @@ def _record_to_dict(record):
     return data
 
 
-def _plain(value):
-    """Return *value* with paths stringified, ready for the JSON queue file."""
+def _plain(value, _seen=None):
+    """Return *value* with paths stringified, ready for the JSON queue file.
+
+    A container already on the recursion stack (a cycle) becomes None,
+    so a self-referential record cannot escape as RecursionError;
+    shared non-cyclic containers still expand at every occurrence.
+    """
     if isinstance(value, (Path, os.PathLike)):
         return str(value)
-    if isinstance(value, dict):
-        return {str(k): _plain(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_plain(v) for v in value]
+    if isinstance(value, (dict, list, tuple)):
+        if _seen is None:
+            _seen = set()
+        if id(value) in _seen:
+            return None
+        _seen.add(id(value))
+        try:
+            if isinstance(value, dict):
+                return {str(k): _plain(v, _seen) for k, v in value.items()}
+            return [_plain(v, _seen) for v in value]
+        finally:
+            _seen.discard(id(value))
     return value
 
 
@@ -511,6 +526,9 @@ def _apply_fallback(repo, worktree, branch, row_head, main_branch):
     target = row_head or branch
     if not target:
         return False, [], "queue record has no branch"
+    if str(target).startswith("-"):
+        # A ref starting with "-" would be parsed by git as an option.
+        return False, [], "invalid branch: %s" % target
     _abort_merge(repo)
     result = _run_git(repo, "merge", "--no-edit", str(target))
     if result.returncode != 0:
@@ -660,10 +678,17 @@ def process_row(record, repo=None, board=None, notes_by_row=None, notes=None,
         if branch:
             merge_kwargs["branch"] = branch
         merge_result = landing_merge.merge(worktree_path, **merge_kwargs)
-        merge_status = str(
-            getattr(merge_result, "status", None)
-            or (merge_result.get("status") if isinstance(merge_result, dict) else "")
-        ).strip().lower()
+        if merge_result is None:
+            return RowResult(status="error",
+                             reason="merge into row branch returned no result",
+                             **base)
+        if isinstance(merge_result, dict):
+            raw_status = merge_result.get("status")
+        elif isinstance(merge_result, str):
+            raw_status = merge_result
+        else:
+            raw_status = getattr(merge_result, "status", None)
+        merge_status = str(raw_status or "").strip().lower()
         conflicts = list(
             getattr(merge_result, "conflicts", None)
             or getattr(merge_result, "conflicting_files", None)
@@ -692,7 +717,7 @@ def process_row(record, repo=None, board=None, notes_by_row=None, notes=None,
         passed = bool(
             getattr(test_result, "passed", None)
             if not isinstance(test_result, dict)
-            else test_result.get("passed", test_result.get("ok", True))
+            else test_result.get("passed", test_result.get("ok", False))
         )
         failing = getattr(test_result, "failing_test", None)
         if not failing and isinstance(test_result, dict):
@@ -872,12 +897,27 @@ def _parse_args(args, kwargs):
     return cfg
 
 
+def _as_record_list(items):
+    """Return *items* as a list of records, or [] when it is not iterable.
+
+    Lists/tuples pass through; any other iterable (a generator from a
+    queue object's list(), say) is materialised. Strings, bytes and
+    dicts are not record collections, and a non-iterable is empty.
+    """
+    if isinstance(items, (list, tuple)):
+        return list(items)
+    if items is None or isinstance(items, (str, bytes, bytearray, dict)):
+        return []
+    try:
+        return list(items)
+    except Exception:  # noqa: BLE001 - an unusable iterable is an empty pass
+        return []
+
+
 def _load_records(cfg):
     """Return (snapshot, queue_path) for the parsed call, records as dicts."""
     if cfg["records"] is not None:
-        records = cfg["records"]
-        if not isinstance(records, (list, tuple)):
-            return [], None  # a wrong-typed records argument is not a crash
+        records = _as_record_list(cfg["records"])
         return [_record_to_dict(r) for r in records], None
     if cfg["queue_obj"] is not None:
         obj = cfg["queue_obj"]
@@ -892,8 +932,7 @@ def _load_records(cfg):
                 except Exception:  # noqa: BLE001 - unreadable queue is empty
                     items = []
         path = _safe_getattr(obj, "path", None) or cfg["queue_path"]
-        if not isinstance(items, (list, tuple)):
-            items = []  # list() returned something unusable; treat as empty
+        items = _as_record_list(items)
         return [_record_to_dict(r) for r in items], path
     if cfg["queue_path"] is not None:
         try:
