@@ -32,6 +32,7 @@ someone else's work. Standard library only, driving git with
 
 import os
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 # Optional dependency: landed records live in the landing queue, but this
@@ -65,8 +66,16 @@ __all__ = [
 
 
 def _git_env():
-    """Environment for git calls: fixed identity fallback, never page."""
+    """Environment for git calls: fixed identity fallback, never page.
+
+    Repository-redirect variables are stripped: an inherited ``GIT_DIR``
+    (hooks/CI set one) would point ``git -C <repo>`` at a different
+    repository than the caller named, and a reset could hit the wrong one.
+    """
     env = dict(os.environ)
+    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"):
+        env.pop(var, None)
     env.setdefault("GIT_AUTHOR_NAME", "superleader")
     env.setdefault("GIT_AUTHOR_EMAIL", "superleader@example.invalid")
     env.setdefault("GIT_COMMITTER_NAME", "superleader")
@@ -96,9 +105,14 @@ def _repo_path(repo):
     if repo is None:
         return Path(".")
     try:
-        return Path(os.fsdecode(os.fspath(repo)))
-    except (TypeError, ValueError, OSError):
+        text = os.fsdecode(os.fspath(repo))
+    except Exception:
         return None
+    # A blank path is a missing repo, not the caller's cwd: silently
+    # verifying/resetting whatever directory the process sits in is unsafe.
+    if not text.strip():
+        return None
+    return Path(text)
 
 
 def _git_out(cwd, *args):
@@ -115,14 +129,90 @@ def _head(repo):
 
 
 def _is_dirty(repo):
-    """True when ``git status --porcelain`` in *repo* reports any change."""
+    """True when ``git status --porcelain`` in *repo* reports any change.
+
+    Fails closed: a failed status (no git, corrupt index) with empty
+    stdout is *unknown*, not clean, and must block a rollback reset.
+    """
     result = _run_git(repo, "status", "--porcelain")
+    if result.returncode != 0:
+        return True
     return bool((result.stdout or "").strip())
 
 
+def _is_tracked_dirty(repo):
+    """True when tracked files differ (untracked artifacts ignored).
+
+    A suite run legitimately leaves untracked artifacts (``__pycache__``),
+    so the post-suite re-check uses tracked-only status: a tracked edit
+    made *during* the run would be destroyed by ``reset --hard``.
+    """
+    result = _run_git(repo, "status", "--porcelain", "--untracked-files=no")
+    if result.returncode != 0:
+        return True
+    return bool((result.stdout or "").strip())
+
+
+def _current_branch(repo):
+    """Name of the branch checked out in *repo* (``""`` when detached)."""
+    name = _git_out(repo, "symbolic-ref", "--short", "HEAD")
+    if name:
+        return name
+    name = _git_out(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    return name if name and name != "HEAD" else ""
+
+
+def _expected_main(repo, applied, current):
+    """Main branch name: the record's, else an existing main/master, else main.
+
+    Mirrors ``landing_apply._detect_main``: a reset must never move a
+    feature branch (or a detached HEAD) while claiming to roll back main.
+    """
+    preferred = _field(applied, ("main_branch", "base_branch"))
+    if preferred is not None:
+        try:
+            text = str(preferred).strip()
+        except Exception:
+            text = ""
+        if text:
+            return text
+    for candidate in ("main", "master"):
+        if _run_git(repo, "rev-parse", "--verify", "-q",
+                    "refs/heads/" + candidate).returncode == 0:
+            return candidate
+    return current or "main"
+
+
+def _resolve_sha(repo, value):
+    """Full commit sha for a recorded sha spelling, or ``None``.
+
+    Records may carry a short, uppercase or whitespace-padded sha; exact
+    string comparison against ``rev-parse HEAD`` would then refuse (or
+    misreport) a rollback that is in fact exact. Resolution also keeps
+    dash-leading garbage away from ``git reset``'s option parsing.
+    """
+    if value is None:
+        return None
+    try:
+        text = str(value).strip()
+    except Exception:
+        return None
+    if not text or text.startswith("-"):
+        return None
+    return _git_out(repo, "rev-parse", "--verify", "-q", "%s^{commit}" % text)
+
+
 def _norm(value):
-    """Normalise a status-ish value to a lowercase dash token."""
-    return " ".join(str(value).strip().lower().replace("_", " ").split()
+    """Normalise a status-ish value to a lowercase dash token.
+
+    Never raises: a hostile ``__str__`` or a huge int (past the int-to-str
+    digit limit) degrades to ``""``, which matches no landed token.
+    """
+    try:
+        text = str(value)
+    except Exception:
+        return ""
+    return " ".join(text.strip().lower().replace("_", " ").split()
                     ).replace(" ", "-")
 
 
@@ -139,15 +229,29 @@ _BEFORE_KEYS = ("main_before_sha", "before_sha")
 
 
 def _field(value, names):
-    """First non-None ``value[name]``/attribute among *names*, else ``None``."""
+    """First non-None ``value[name]``/attribute among *names*, else ``None``.
+
+    Reads any Mapping (not just dict) and never raises: a hostile record
+    (a ``get`` or property that raises) degrades to "field absent", which
+    the caller then refuses on, instead of crashing out of the public API.
+    """
     for name in names:
-        if isinstance(value, dict):
-            if value.get(name) is not None:
-                return value.get(name)
-        else:
-            found = getattr(value, name, None)
-            if found is not None and not callable(found):
-                return found
+        try:
+            if isinstance(value, Mapping):
+                found = value.get(name)
+            else:
+                found = getattr(value, name, None)
+        except Exception:
+            continue
+        if found is None:
+            continue
+        # A blank string is an absent value, not a value: it must not
+        # shadow a later key holding the real sha/status/row.
+        if isinstance(found, str) and not found.strip():
+            continue
+        if not isinstance(value, Mapping) and callable(found):
+            continue
+        return found
     return None
 
 
@@ -235,6 +339,14 @@ _CANONICAL_STATUS = {
     "refused": _STATUS_REFUSED, "failed": _STATUS_FAILED,
 }
 
+# Normalised spelling (canonical or alias) -> singleton, so constructing a
+# result from "VERIFIED" or "pass" works instead of raising KeyError.
+_STATUS_BY_NORM = {}
+for _singleton in _CANONICAL_STATUS.values():
+    for _alias in _singleton._aliases:
+        _STATUS_BY_NORM[_norm(_alias)] = _singleton
+del _singleton, _alias
+
 
 class VerifyResult:
     """Outcome of one :func:`verify_landed` call.
@@ -254,8 +366,13 @@ class VerifyResult:
                  landed_sha=None, main_before_sha=None, head=None,
                  rolled_back_to=None, repo=None, row=None, branch=None,
                  test=None, recorded=False, queue_item=None, returncode=0):
-        self.status = _CANONICAL_STATUS[status]
-        canonical = status
+        # Unknown/hostile statuses degrade to "failed" (ok is False)
+        # instead of raising KeyError out of the constructor.
+        singleton = _STATUS_BY_NORM.get(_norm(status))
+        if singleton is None:
+            singleton = _STATUS_FAILED
+        self.status = singleton
+        canonical = str(singleton)
         self.verified = canonical == "verified"
         self.rolled_back = canonical == "rolled_back"
         self.refused = canonical == "refused"
@@ -274,7 +391,10 @@ class VerifyResult:
         self.head = head
         self.head_sha = head
         self.rolled_back_to = rolled_back_to
-        self.repo = str(repo) if repo is not None else None
+        try:
+            self.repo = str(repo) if repo is not None else None
+        except Exception:
+            self.repo = None
         self.path = self.repo
         self.worktree = self.repo
         self.row = row
@@ -319,8 +439,12 @@ class VerifyResult:
         """Mapping-style lookup with a default, like a dict."""
         try:
             return self[key]
-        except (KeyError, IndexError):
+        except (KeyError, IndexError, TypeError):
             return default
+
+    def __bool__(self):
+        """Truthiness mirrors ``ok`` (and ``== True``), like ApplyResult."""
+        return self.ok
 
     def __eq__(self, other):
         if isinstance(other, VerifyResult):
@@ -359,15 +483,22 @@ def _is_queue_obj(value):
 
 
 def _item_value(item, keys):
-    """First non-None ``item[key]`` among *keys* (dict or object), else None."""
+    """First non-None ``item[key]`` among *keys* (mapping or object), else None.
+
+    Never raises: a hostile item degrades to "no value", so queue
+    recording after a reset cannot crash with the rollback already done.
+    """
     for key in keys:
-        if isinstance(item, dict):
-            if item.get(key) is not None:
-                return item.get(key)
-        else:
-            value = getattr(item, key, None)
-            if value is not None:
-                return value
+        try:
+            if isinstance(item, Mapping):
+                value = item.get(key)
+            else:
+                value = getattr(item, key, None)
+        except Exception:
+            continue
+        if value is not None and not (
+                isinstance(value, str) and not value.strip()):
+            return value
     return None
 
 
@@ -382,6 +513,16 @@ def _record_rolled_back(queue, *, row, branch, failing_test, reason):
     """
     if queue is None or _landing_queue_mod is None:
         return False, None
+    # An invalid queue argument (a number, a blank path, ...) must not be
+    # reported as recorded: LandingQueue coerces those to an in-memory
+    # queue whose writes persist nowhere, which looks exactly like success.
+    if not _is_queue_obj(queue) and not isinstance(queue, Mapping):
+        try:
+            queue_text = os.fsdecode(os.fspath(queue))
+        except Exception:
+            return False, None
+        if not queue_text.strip():
+            return False, None
     try:
         q = queue if _is_queue_obj(queue) else _landing_queue_mod.LandingQueue(queue)
         items = q.list()
@@ -395,36 +536,41 @@ def _record_rolled_back(queue, *, row, branch, failing_test, reason):
     if branch is not None:
         fields["branch"] = branch
 
-    match = None
-    for wanted, keys in ((row, _ROW_KEYS), (branch, _BRANCH_KEYS)):
-        if wanted is None:
-            continue
-        for index, item in enumerate(items):
-            if _item_value(item, keys) == wanted:
-                match = index
-                break
-        if match is not None:
-            break
-
-    if match is not None:
-        updated = dict(items[match])
-        updated.update(fields)
-        items[match] = updated
-    else:
-        items.append(dict(fields))
-
+    # Match by row when a row is known; only fall back to branch when it
+    # is not. Falling back with a row known could flip another row's item
+    # that merely reuses the same branch name.
+    searches = ((row, _ROW_KEYS),) if row is not None else \
+        ((branch, _BRANCH_KEYS),) if branch is not None else ()
     try:
+        match = None
+        for wanted, keys in searches:
+            for index, item in enumerate(items):
+                if _item_value(item, keys) == wanted:
+                    match = index
+                    break
+            if match is not None:
+                break
+
+        if match is not None:
+            updated = dict(items[match])
+            updated.update(fields)
+            items[match] = updated
+        else:
+            items.append(dict(fields))
+
         q.clear()
         for item in items:
             q.enqueue(item)
         for item in q.list():
             if ((row is not None and _item_value(item, _ROW_KEYS) == row)
-                    or (branch is not None
+                    or (row is None and branch is not None
                         and _item_value(item, _BRANCH_KEYS) == branch)):
                 return True, item
-    except Exception:  # pragma: no cover - recording must not raise after a reset
+    except Exception:  # recording must not raise after a reset
         return False, None
-    return True, dict(fields)
+    # The rewrite ran but no stored item matches: not recorded, however
+    # plausible the in-memory fields look.
+    return False, None
 
 
 # --------------------------------------------------------------------------- #
@@ -438,17 +584,46 @@ def _run_suite(repo_path, timeout, command):
     """
     if landing_runner is None or not hasattr(landing_runner, "run_tests"):
         return None
-    return landing_runner.run_tests(repo_path, timeout=timeout,
-                                    command=command)
+    try:
+        return landing_runner.run_tests(repo_path, timeout=timeout,
+                                        command=command)
+    except Exception:
+        # A raising runner means the suite did not run: report it the
+        # same way as an unavailable runner (a refusal), never a crash.
+        return None
 
 
 def _failure_detail(test):
     """One-line description of why the landed tree failed on main."""
-    if test.timed_out:
+    if _field(test, ("timed_out",)):
         return "the test suite timed out"
-    if test.failing_test:
-        return "failing test %s" % test.failing_test
-    return "the test suite failed (exit code %s)" % test.returncode
+    failing = _field(test, ("failing_test",))
+    if failing:
+        return "failing test %s" % failing
+    return "the test suite failed (exit code %s)" % _field(
+        test, ("returncode",))
+
+
+def _test_outcome(test):
+    """(passed, failing_test, timed_out, returncode) read defensively.
+
+    Accepts the runner's TestResult object or a dict-shaped result;
+    missing/hostile fields degrade to a failure outcome, never a raise.
+    """
+    passed = _field(test, ("passed",))
+    try:
+        passed_ok = bool(passed)
+    except Exception:
+        passed_ok = False
+    timed_out = _field(test, ("timed_out",))
+    try:
+        timed_out = bool(timed_out)
+    except Exception:
+        timed_out = False
+    returncode = _field(test, ("returncode",))
+    if returncode is None:
+        returncode = 0 if passed_ok else 1
+    return passed_ok, _field(test, ("failing_test",)), timed_out, returncode
 
 
 def verify_landed(repo=None, applied=None, queue=None, timeout=None,
@@ -505,33 +680,72 @@ def verify_landed(repo=None, applied=None, queue=None, timeout=None,
             landed_sha=landed_sha, main_before_sha=main_before, repo=repo_path,
             row=row, branch=branch, returncode=1)
 
+    # Resolve recorded shas to full commit ids: a short, uppercase or
+    # padded spelling must compare equal to rev-parse output, and only a
+    # resolved id is ever handed to git reset.
+    landed_resolved = _resolve_sha(repo_path, landed_sha)
+    before_resolved = _resolve_sha(repo_path, main_before)
+    landed_out = landed_resolved if landed_resolved is not None else landed_sha
+    before_out = before_resolved if before_resolved is not None else main_before
+
+    # The checkout must be on main (mirrors landing_apply): verifying or
+    # resetting a feature branch -- or a detached HEAD -- is not verifying
+    # main, and a reset there would move the wrong branch.
+    current = _current_branch(repo_path)
+    expected_main = _expected_main(repo_path, applied, current)
+    if current != expected_main:
+        return _make_result(
+            "refused",
+            reason="current branch is %r, expected %r; refusing to verify "
+                   "main" % (current or "(detached HEAD)", expected_main),
+            landed_sha=landed_out, main_before_sha=before_out,
+            repo=repo_path, row=row, branch=branch, returncode=1)
+
     # Capture the rollback guards before the suite runs: a test run on main
     # naturally leaves artifacts (``__pycache__``), and the guards describe
     # the state the *landing* left, not what the verification itself made.
-    head = _head(repo_path)
+    # HEAD/branch are re-read after the run below, because the reset acts
+    # on the state at reset time, not at capture time.
     dirty = _is_dirty(repo_path)
+    tracked_dirty = _is_tracked_dirty(repo_path)
 
     test = _run_suite(repo_path, timeout, command)
     if test is None:
         return _make_result(
             "refused",
             reason="landing_runner is unavailable; cannot verify main",
-            landed_sha=landed_sha, main_before_sha=main_before, repo=repo_path,
+            landed_sha=landed_out, main_before_sha=before_out, repo=repo_path,
             row=row, branch=branch, returncode=1)
 
-    if test.passed:
+    passed, failing_test, timed_out, test_rc = _test_outcome(test)
+    head = _head(repo_path)
+    common = dict(
+        landed_sha=landed_out, main_before_sha=before_out, repo=repo_path,
+        row=row, branch=branch, test=test, failing_test=failing_test,
+        timed_out=timed_out, returncode=test_rc)
+
+    branch_after = _current_branch(repo_path)
+    if branch_after != expected_main:
+        return _make_result(
+            "refused",
+            reason="current branch changed to %r during verification, "
+                   "expected %r; refusing" % (
+                       branch_after or "(detached HEAD)", expected_main),
+            head=head, **common)
+
+    if passed:
+        if landed_resolved is None or head != landed_resolved:
+            return _make_result(
+                "refused",
+                reason="tests passed on main but main head is %s, not the "
+                       "landed sha %s; refusing to verify" % (
+                           head, landed_out),
+                head=head, **common)
         return _make_result(
             "verified", reason="tests passed on main after landing",
-            landed_sha=landed_sha, main_before_sha=main_before,
-            head=head, repo=repo_path, row=row, branch=branch,
-            test=test, returncode=test.returncode)
+            head=head, **common)
 
     detail = _failure_detail(test)
-    common = dict(
-        landed_sha=landed_sha, main_before_sha=main_before, repo=repo_path,
-        row=row, branch=branch, test=test,
-        failing_test=test.failing_test, timed_out=test.timed_out,
-        returncode=test.returncode)
 
     # Rollback guards: a reset is only exact when the landing is still what
     # this result describes, so each unmet guard refuses and touches nothing.
@@ -540,36 +754,48 @@ def verify_landed(repo=None, applied=None, queue=None, timeout=None,
             "refused",
             reason="landed tree failed on main: %s; no main_before_sha "
                    "recorded to roll back to" % detail, head=head, **common)
-    if head != landed_sha:
+    if before_resolved is None:
+        return _make_result(
+            "refused",
+            reason="landed tree failed on main: %s; main_before_sha %r does "
+                   "not resolve to a commit" % (detail, before_out),
+            head=head, **common)
+    if landed_resolved is None or head != landed_resolved:
         return _make_result(
             "refused",
             reason="landed tree failed on main: %s; main head is %s, not "
-                   "the landed sha %s" % (detail, head, landed_sha),
+                   "the landed sha %s" % (detail, head, landed_out),
             head=head, **common)
     if dirty:
         return _make_result(
             "refused",
             reason="landed tree failed on main: %s; main checkout is dirty"
                    % detail, head=head, **common)
+    if not tracked_dirty and _is_tracked_dirty(repo_path):
+        return _make_result(
+            "refused",
+            reason="landed tree failed on main: %s; main checkout is dirty "
+                   "(tracked files changed during the test run)" % detail,
+            head=head, **common)
 
-    reset = _run_git(repo_path, "reset", "--hard", "-q", str(main_before))
+    reset = _run_git(repo_path, "reset", "--hard", "-q", before_resolved)
     head_after = _head(repo_path)
-    if reset.returncode != 0 or head_after != main_before:
+    if reset.returncode != 0 or head_after != before_resolved:
         return _make_result(
             "failed",
             reason="rollback of the landed tree did not verify: %s; main "
                    "head is %s, expected %s" % (detail, head_after,
-                                                main_before),
+                                                before_out),
             head=head_after, **common)
 
     reason = ("landed tree failed on main: %s; rolled main back to %s"
-              % (detail, main_before))
+              % (detail, before_out))
     recorded, item = _record_rolled_back(
-        queue, row=row, branch=branch, failing_test=test.failing_test,
+        queue, row=row, branch=branch, failing_test=failing_test,
         reason=reason)
     return _make_result(
         "rolled_back", reason=reason, head=head_after,
-        rolled_back_to=main_before, recorded=recorded, queue_item=item,
+        rolled_back_to=before_out, recorded=recorded, queue_item=item,
         **common)
 
 
