@@ -462,7 +462,7 @@ def test_windows_style_worktree_entry_is_skipped(monkeypatch, tmp_path):
     """Pins current behaviour: a Windows-spelled worktree path that
     resolves outside the roots (or nowhere) is skipped, never removed."""
     repo, wt, fake = _install(monkeypatch, tmp_path)
-    windows_path = r"C:\Users\x\wt"
+    windows_path = r"C:\<user>\wt"
     _entries(
         monkeypatch,
         [

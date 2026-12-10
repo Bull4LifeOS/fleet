@@ -10,7 +10,7 @@ from superleader import worktree_status
 def _git_init(root):
     root.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "init", "-q", str(root)], check=True)
-    subprocess.run(["git", "config", "user.email", "a@b.invalid"], cwd=str(root), check=True)
+    subprocess.run(["git", "config", "user.email", "<email>"], cwd=str(root), check=True)
     subprocess.run(["git", "config", "user.name", "demo"], cwd=str(root), check=True)
     (root / "README.md").write_text("demo\n", encoding="utf-8")
     subprocess.run(["git", "add", "README.md"], cwd=str(root), check=True)

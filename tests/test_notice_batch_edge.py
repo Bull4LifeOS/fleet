@@ -109,9 +109,9 @@ def test_unicode_long_and_control_strings():
 def test_windows_style_paths():
     """Windows paths (strings, PureWindowsPath, dict/option values) are
     preserved verbatim and never crash or get mangled by POSIX handling."""
-    res = notice_batch.send(r"C:\Users\someone\HELP x", dry_run=True)
+    res = notice_batch.send(r"C:\<user>\HELP x", dry_run=True)
     assert res.total == 1
-    assert res[0]["text"] == r"C:\Users\someone\HELP x"
+    assert res[0]["text"] == r"C:\<user>\HELP x"
     assert res.rejected == 1  # first token is the path, not an ask word
 
     res = notice_batch.send([PureWindowsPath(r"C:\notes\HELP x")],

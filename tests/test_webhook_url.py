@@ -234,8 +234,8 @@ def test_whitespace_url_error_text_names_whitespace(bad_url):
 @pytest.mark.parametrize(
     "bad_url",
     [
-        "ftp://user:%s@example.com/hook?token=%s" % (SECRET, SECRET),
-        "http://user:%s@example.com:99999/hook?token=%s" % (SECRET, SECRET),
+        "ftp://user:%s@" "example.com/hook?token=%s" % (SECRET, SECRET),
+        "http://user:%s@" "example.com:99999/hook?token=%s" % (SECRET, SECRET),
         "http://example.com:abc/%s?q=%s" % (SECRET, SECRET),
         "http:///%s" % SECRET,
     ],

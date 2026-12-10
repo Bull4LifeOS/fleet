@@ -30,9 +30,9 @@ def _git(cwd, *args, epoch=None):
     """
     env = dict(os.environ)
     env.setdefault("GIT_AUTHOR_NAME", "t")
-    env.setdefault("GIT_AUTHOR_EMAIL", "t@t.invalid")
+    env.setdefault("GIT_AUTHOR_EMAIL", "<email>")
     env.setdefault("GIT_COMMITTER_NAME", "t")
-    env.setdefault("GIT_COMMITTER_EMAIL", "t@t.invalid")
+    env.setdefault("GIT_COMMITTER_EMAIL", "<email>")
     env.setdefault("GIT_PAGER", "cat")
     if epoch is not None:
         stamp = "@%d +0000" % (epoch,)
@@ -53,7 +53,7 @@ def _make_repo(tmp_path, name="repo"):
     repo = tmp_path / name
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
-    _git(repo, "config", "user.email", "t@t.invalid")
+    _git(repo, "config", "user.email", "<email>")
     _git(repo, "config", "user.name", "t")
     (repo / "a.txt").write_text("hi\n")
     _git(repo, "add", "a.txt")

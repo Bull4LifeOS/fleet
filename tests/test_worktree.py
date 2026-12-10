@@ -33,7 +33,7 @@ def _make_repo(tmp_path, name="repo"):
     repo = tmp_path / name
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
-    _git(repo, "config", "user.email", "t@t.invalid")
+    _git(repo, "config", "user.email", "<email>")
     _git(repo, "config", "user.name", "t")
     (repo / "a.txt").write_text("hi\n")
     _git(repo, "add", "a.txt")

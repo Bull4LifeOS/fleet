@@ -205,7 +205,7 @@ def test_windows_style_path_strings_are_just_bad_input():
     pace() has no path parameters and must not touch the filesystem, so a
     path-like string is simply unparseable numeric/history input.
     """
-    r = pace.pace(r"C:\Users\board\pace.json", 10.0, [])
+    r = pace.pace(r"C:\<user>\pace.json", 10.0, [])
     assert r["left_pct"] == 97.0
     r = pace.pace(50.0, r"D:\hours\left.txt", [])
     assert r["left_pct"] == 47.0

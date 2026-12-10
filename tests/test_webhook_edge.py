@@ -190,7 +190,7 @@ def test_very_long_text_dry_and_send():
 def test_windows_path_inside_payload_preserved():
     """Backslashes in a Windows path inside the text survive JSON
     encoding exactly."""
-    payload = {"text": r"HELP open C:\Users\missing\hook.json"}
+    payload = {"text": r"HELP open C:\<user>\hook.json"}
     calls = []
     webhook.send(URL, payload, transport=_recording_transport(calls))
     assert json.loads(calls[0][3]) == payload

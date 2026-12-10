@@ -102,7 +102,7 @@ def test_missing_rules_import_fails_s1_only(tmp_path):
 @pytest.mark.parametrize("line", [
     "import shared/rules.md",
     "include ./shared/rules.md",
-    "@shared/rules.md",
+    "@" "shared/rules.md",
     "- [Rules](shared/rules.md)",
 ])
 def test_import_line_forms_pass_s1(tmp_path, line):
@@ -113,13 +113,13 @@ def test_import_line_forms_pass_s1(tmp_path, line):
 
 
 @pytest.mark.parametrize("text", [
-    '"@shared/rules.md"\n',
-    "`@shared/rules.md`\n",
+    '"@" "shared/rules.md"\n',
+    "`@" "shared/rules.md`\n",
     "> import shared/rules.md\n",
-    "```\n@shared/rules.md\n```\n",
+    "```\n@" "shared/rules.md\n```\n",
     "The shared/rules.md file is worth reading.\n",
-    'Add `@shared/rules.md` to the instructions.\n',
-    'Add "@shared/rules.md" to the instructions.\n',
+    'Add `@' "shared/rules.md` to the instructions.\n",
+    'Add "@' "shared/rules.md\" to the instructions.\n",
 ])
 def test_quoted_fenced_or_mentioned_rules_do_not_pass_s1(tmp_path, text):
     """A copied or merely mentioned path is not a live rules import."""

@@ -12,7 +12,7 @@ def _run(root, *args):
 def _git_init(root):
     root.mkdir(parents=True, exist_ok=True)
     _run(root, "init", "-q", "-b", "main", str(root))
-    _run(root, "config", "user.email", "a@b.invalid")
+    _run(root, "config", "user.email", "<email>")
     _run(root, "config", "user.name", "demo")
     (root / "README.md").write_text("demo\n", encoding="utf-8")
     _run(root, "add", "README.md")
