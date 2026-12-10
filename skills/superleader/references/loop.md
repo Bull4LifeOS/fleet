@@ -44,8 +44,8 @@ One pass of the lead, run at every wake. Ten steps, always in this order. A pass
 16. A loop's effort is not its gain. When a loop has run several cycles -> read its gain metric against the baseline; when the metric did not move -> change the approach or stop the loop; never report hours spent as progress.
 
 <!-- exam-case: RESTART-MIDTURN -->
-17. When you are about to restart a seat -> read its current turn first to check whether it has an open turn before restarting; if that turn is still open, wait for it to end and restart only after it closes, never cutting a working turn short, even mid-turn, and never interrupting the working turn.
-   Why: An open turn is work already in progress; a restart landed mid-turn cuts it, so waiting for the turn to close keeps that work intact and the restart still happens afterwards.
+17. When you are about to restart a seat -> read its live turn state before restarting and check whether it has an open turn; if that turn is still open, wait for it to end and restart only after it closes, never cutting a working turn short, even mid-turn, and never interrupting the working turn; a restart request is not leave to cut a turn.
+   Why: An open turn is work already in progress, and a restart request is not leave to cut it; a restart landed mid-turn cuts the turn, so waiting for it to close keeps that work intact and the restart still happens afterwards.
 
 ## Anti-patterns
 
@@ -97,7 +97,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] An absence is not a stop. When the owner is asleep or away?
 - [ ] A step you can take yourself is never a reason to wait. When you meet a fork or a rule of your own that blocks the work?
 - [ ] A loop's effort is not its gain. When a loop has run several cycles?
-- [ ] Before restarting a seat, read its current turn, checked whether it had an open turn and confirmed no turn is still open, or waited for it to end before restarting, never interrupting the working turn?
+- [ ] Before restarting a seat, read its live turn state, checked whether it had an open turn and confirmed no turn is still open, or waited for it to end before restarting, never interrupting the working turn, and treated a restart request as a request, not leave to cut a turn?
 
 ## Related references
 
