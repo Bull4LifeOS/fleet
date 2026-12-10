@@ -1,0 +1,56 @@
+# Land Tests: the engine repo's land-test steps of FLEET code (tools/ files whose module-level imports hold no trading
+# module), sent by tools/runner_tests.py from a READY (ready_post) or a landing (engine_autoland), so the laptop and the
+# desktop stop running them (TESTS-TO-RUNNERS, row t_261210121444c40d60, the admin 12-10).
+#
+# HARD LINE: this public repo never carries the trading engine's or the bot's code, not even encrypted. A bundle is a
+# throwaway branch lt/<id> of plaintext tools/ files that passed, on the sender's machine, the trading check (place, name,
+# code markers), the key scan and scrub_gate; the sender deletes the branch when its rows are read.
+# One job a run (the sender keeps at most 5 runs out at once: the burst holds the other runners).
+# The public log shows each step's index, exit code and seconds only; the output tails go to the rows artifact (1 day).
+name: Land Tests
+run-name: land-tests ${{ inputs.id }}
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "the bundle branch (lt/<id>)"
+        required: true
+      id:
+        description: "the bundle id (in the run name, so the sender finds its run)"
+        required: true
+permissions:
+  contents: read
+jobs:
+  steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Runner script
+        uses: actions/checkout@v4
+        with:
+          path: fleet
+          sparse-checkout: land_tests
+          persist-credentials: false
+      - name: Bundle
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: bundle
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: fleet/land_tests/requirements.txt
+      - name: Install
+        run: python -m pip install -q -r fleet/land_tests/requirements.txt
+      - name: Run the steps
+        run: python -X utf8 -B fleet/land_tests/run_steps.py bundle out
+      - name: Rows
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rows
+          path: out/rows.json
+          retention-days: 1
+          if-no-files-found: warn

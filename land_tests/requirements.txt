@@ -1,0 +1,10 @@
+# the runner's modules for the engine's Land Tests (tools/runner_tests.py RUNNER_MODULES: keep both lists the same)
+pytest==9.1.1
+numpy
+psutil
+zstandard
+cryptography
+pandas
+pyyaml
+pynacl
+httpx
