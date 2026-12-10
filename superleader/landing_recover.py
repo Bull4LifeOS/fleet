@@ -235,6 +235,11 @@ def _merge_head(git_dir):
         sha = marker.read_text(encoding="utf-8").strip() or None
     except Exception:
         return True, None
+    # An empty/garbage MERGE_HEAD is leftover debris, not a real merge:
+    # a genuine one names a commit sha (40 hex, or 64 for sha256 repos).
+    if sha is None or len(sha) not in (40, 64) or any(
+            ch not in "0123456789abcdefABCDEF" for ch in sha):
+        return False, None
     return True, sha
 
 
@@ -250,6 +255,61 @@ def _head_sha(worktree):
     return _text(getattr(run, "stdout", None)).strip() or None
 
 
+def _unquote_git_path(path):
+    """Decode a git C-quoted path (e.g. ``"caf\\303\\251.txt"``); pass others through."""
+    if not (isinstance(path, str) and len(path) >= 2
+            and path[0] == '"' and path[-1] == '"'):
+        return path
+    inner = path[1:-1]
+    escapes = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9,
+               "v": 11, '"': 34, "\\": 92}
+    raw = bytearray()
+    i = 0
+    while i < len(inner):
+        ch = inner[i]
+        if ch == "\\" and i + 1 < len(inner):
+            nxt = inner[i + 1]
+            if nxt in escapes:
+                raw.append(escapes[nxt])
+                i += 2
+                continue
+            digits = inner[i + 1:i + 4]
+            if len(digits) == 3 and all(c in "01234567" for c in digits):
+                raw.append(int(digits, 8))
+                i += 4
+                continue
+            raw.extend(nxt.encode("utf-8", "replace"))
+            i += 2
+            continue
+        raw.extend(ch.encode("utf-8", "replace"))
+        i += 1
+    return bytes(raw).decode("utf-8", "replace")
+
+
+def _rename_target(path):
+    """Path after `` -> `` in a porcelain rename entry, git quotes decoded.
+
+    A quoted path that merely contains `` -> `` inside its quotes is a
+    single filename, not a rename, and is returned whole.
+    """
+    if path.startswith('"'):
+        i = 1
+        while i < len(path):
+            if path[i] == "\\":
+                i += 2
+                continue
+            if path[i] == '"':
+                break
+            i += 1
+        rest = path[i + 1:] if i < len(path) else ""
+        if rest.startswith(" -> "):
+            return _unquote_git_path(rest[4:].strip())
+        return _unquote_git_path(path[:i + 1])
+    if " -> " in path:
+        path = path.split(" -> ", 1)[1]
+    return _unquote_git_path(path.strip())
+
+
 _CONFLICT_CODES = {"DD", "AU", "UD", "UA", "DU", "AA", "UU"}
 
 
@@ -261,7 +321,7 @@ def _conflict_files(worktree):
     except Exception:
         run = None
     for line in _text(getattr(run, "stdout", None)).splitlines():
-        line = line.strip()
+        line = _unquote_git_path(line.strip())
         if line:
             files.append(line)
     if not files:
@@ -271,9 +331,7 @@ def _conflict_files(worktree):
             run = None
         for line in _text(getattr(run, "stdout", None)).splitlines():
             if len(line) >= 4 and line[:2] in _CONFLICT_CODES:
-                path = line[3:].strip()
-                if " -> " in path:
-                    path = path.split(" -> ", 1)[-1].strip()
+                path = _rename_target(line[3:].strip())
                 if path and path not in files:
                     files.append(path)
     if not files:
@@ -284,7 +342,7 @@ def _conflict_files(worktree):
         for line in _text(getattr(run, "stdout", None)).splitlines():
             parts = line.split("\t", 1)
             if len(parts) == 2:
-                path = parts[1].strip()
+                path = _unquote_git_path(parts[1].strip())
                 if path and path not in files:
                     files.append(path)
     deduped = []
@@ -295,23 +353,29 @@ def _conflict_files(worktree):
 
 
 def _dirty_files(worktree):
-    """List paths git status reports as changed/untracked in *worktree*."""
+    """List paths git status reports as changed/untracked in *worktree*.
+
+    Returns ``None`` when git status itself fails (e.g. a bare repo):
+    a failed status is not evidence of a clean tree.
+    """
     try:
         run = _run_git(worktree, "status", "--porcelain")
     except Exception:
-        return []
-    rc = getattr(run, "returncode", 1)
-    if rc != 0:
-        return []
+        return None
+    if run is None or getattr(run, "returncode", 1) != 0:
+        return None
     files = []
     for line in _text(getattr(run, "stdout", None)).splitlines():
         if len(line) < 4:
             continue
         path = line[3:].strip()
-        if " -> " in path:
-            path = path.split(" -> ", 1)[-1].strip()
-        if len(path) >= 2 and path.startswith('"') and path.endswith('"'):
-            path = path[1:-1]
+        # Only rename/copy entries carry an "old -> new" pair; applying
+        # the split to every line truncates plain filenames that
+        # happen to contain " -> ".
+        if "R" in line[:2] or "C" in line[:2]:
+            path = _rename_target(path)
+        else:
+            path = _unquote_git_path(path)
         if path and path not in files:
             files.append(path)
     return files
@@ -396,6 +460,18 @@ class RecoverResult:
             canonical = str(status)
         except Exception:
             canonical = ""
+        # Map an alias/casing ("recovered", "ABORTED") to its canonical
+        # _Status so the flags derived below see the same status the
+        # equality contract promises; unknown words stay as given.
+        _norm = canonical.strip().lower().replace("_", "-").replace(" ", "-")
+        for _cand in (_STATUS_ABORTED, _STATUS_CLEAN, _STATUS_DIRTY,
+                      _STATUS_MISSING, _STATUS_ERROR):
+            if _norm in {
+                    a.strip().lower().replace("_", "-").replace(" ", "-")
+                    for a in _cand._aliases}:
+                self.status = _cand
+                canonical = str(_cand)
+                break
         self.conflicts = _normalize_conflicts(conflicts)
         self.conflicting_files = list(self.conflicts)
         self.conflict_files = list(self.conflicts)
@@ -839,8 +915,8 @@ def _parse_call(worktree, args, queue, queue_path, row, record, branch,
         elif queue is None:
             queue = arg
 
-    if worktree is None:
-        worktree = "."
+    # No usable worktree: leave None. Defaulting to "." would silently
+    # operate on whatever repo the caller happens to stand in.
     return {
         "worktree": worktree,
         "queue": queue,
@@ -958,6 +1034,13 @@ def _record_outcome(queue, record, *, row, branch, worktree, **outcome):
     queue_path = _queue_path_from(queue)
     if queue_path is None:
         return recorded, recorded_record
+    try:
+        if queue_path.is_dir():
+            # Persisting to a directory can never succeed; do not let
+            # the caller believe the outcome reached the queue file.
+            return recorded, recorded_record
+    except Exception:
+        pass
 
     # Preferred path: go through landing_queue's own load/save.
     queue_obj = None
@@ -1002,8 +1085,10 @@ def _record_outcome(queue, record, *, row, branch, worktree, **outcome):
             recorded_record = dict(item)
             break
     else:
-        if row is None:
+        if row is None or outcome.get("recovery_status") != "aborted":
             # Nowhere sensible to file the outcome; leave the queue alone.
+            # In particular a missing/error outcome for an unknown row
+            # must not invent a queued record for the runner to land.
             return recorded, recorded_record
         item = {"row": row, "worktree": _safe_str(worktree) or "."}
         if branch is not None:
@@ -1087,7 +1172,8 @@ def recover(worktree=None, *args, queue=None, queue_path=None, row=None,
     """
     info = _parse_call(worktree, args, queue, queue_path, row, record,
                        branch, kwargs)
-    wt_path = Path(_safe_path(info["worktree"], "."))
+    wt_str = _safe_path(info["worktree"], None)
+    wt_path = Path(wt_str) if wt_str is not None else Path(".")
     queue = info["queue"]
     row = info["row"]
     branch = info["branch"]
@@ -1098,8 +1184,11 @@ def recover(worktree=None, *args, queue=None, queue_path=None, row=None,
         exists = wt_path.exists()
     except Exception:
         exists = False
-    if not exists:
-        message = "worktree does not exist: %s" % wt_path
+    if wt_str is None or not exists:
+        # No usable worktree was given: report missing without touching
+        # any repo (an explicit "." remains a valid, deliberate path).
+        message = ("no valid worktree given" if wt_str is None
+                   else "worktree does not exist: %s" % wt_path)
         return _finish(
             _STATUS_MISSING, queue=queue, record=record, row=row,
             branch=branch, worktree_path=wt_path, conflicts=[],
@@ -1135,6 +1224,16 @@ def recover(worktree=None, *args, queue=None, queue_path=None, row=None,
 
     if not in_progress:
         dirty = _dirty_files(wt_path)
+        if dirty is None:
+            message = ("git status failed in %s; cannot tell clean "
+                       "from dirty" % wt_path)
+            return _finish(
+                _STATUS_ERROR, queue=queue, record=record, row=row,
+                branch=branch, worktree_path=wt_path, conflicts=[],
+                dirty_files=[], pre_merge_head=None,
+                head_before=head_before, merge_head=None,
+                head_after=head_before, merge_in_progress=False,
+                message=message, returncode=1)
         if dirty:
             message = ("no merge in progress; worktree has %d local "
                        "change(s), left as found: %s"
@@ -1165,18 +1264,27 @@ def recover(worktree=None, *args, queue=None, queue_path=None, row=None,
     head_after = _head_sha(wt_path)
     dirty_after = _dirty_files(wt_path)
     head_ok = pre_merge_head is None or head_after == pre_merge_head
+    # "Aborted" is only verified back at a clean pre-merge head: a tree
+    # still dirty after the abort must not be requeued as retryable.
+    dirty_ok = dirty_after is not None and not dirty_after
 
-    if abort.returncode != 0 or still_in_progress or not head_ok:
+    if abort.returncode != 0 or still_in_progress or not head_ok \
+            or not dirty_ok:
         message = ("merge abort did not verify cleanly in %s "
                    "(still merging: %s, head %s, expected %s)"
                    % (wt_path, still_in_progress, head_after,
                       pre_merge_head))
+        if dirty_after:
+            message += "; worktree still dirty: %s" % ", ".join(
+                str(p) for p in dirty_after)
+        elif dirty_after is None:
+            message += "; git status failed after abort"
         return _finish(
             _STATUS_ERROR, queue=queue, record=record, row=row,
             branch=branch, worktree_path=wt_path, conflicts=conflicts,
             dirty_files=dirty_after, pre_merge_head=pre_merge_head,
             head_before=head_before, merge_head=merge_head,
-            head_after=head_after, merge_in_progress=True,
+            head_after=head_after, merge_in_progress=still_in_progress,
             message=message, returncode=abort.returncode or 1)
 
     message = ("aborted stuck merge in %s; clean again at pre-merge "
@@ -1205,7 +1313,10 @@ def is_merge_in_progress(worktree=None, *args, **kwargs):
                            None, None, None, None, kwargs)
     except Exception:
         return False
-    wt_path = Path(_safe_path(info.get("worktree") if isinstance(info, dict) else info["worktree"], "."))
+    wt_str = _safe_path(info.get("worktree") if isinstance(info, dict) else info["worktree"], None)
+    if wt_str is None:
+        return False
+    wt_path = Path(wt_str)
     try:
         if not wt_path.is_dir():
             return False
@@ -1225,7 +1336,10 @@ def conflicting_files(worktree=None, *args, **kwargs):
                            None, None, None, None, kwargs)
     except Exception:
         return []
-    wt_path = Path(_safe_path(info.get("worktree") if isinstance(info, dict) else info["worktree"], "."))
+    wt_str = _safe_path(info.get("worktree") if isinstance(info, dict) else info["worktree"], None)
+    if wt_str is None:
+        return []
+    wt_path = Path(wt_str)
     try:
         if not wt_path.is_dir() or _git_dir(wt_path) is None:
             return []
