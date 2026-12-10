@@ -176,7 +176,7 @@ def prompt_for(name, row, brief, kit_path=os.path.join(HERE, 'KIT_PREAMBLE.txt')
     if kit:
         rules = kit + '\n\n' + rules
     fix = newest_fix(row)
-    return (rules.replace('{name}', name) + '\n\n## Your row\n%s %s\n\n## Its brief\n%s\n' %
+    return (rules.replace('{name}', name) + '\n\n' + DELEGATE + '\n\n## Your row\n%s %s\n\n## Its brief\n%s\n' %
             (row.get('id'), row.get('title'), brief or '(no brief: the title is the whole task)') +
             ('\n## The lead sent it back: do this first\n%s\n' % fix if fix else ''))
 
@@ -223,16 +223,55 @@ def chain_for(chain, secrets, allowed):
 CONTEXT7 = {'type': 'remote', 'url': 'https://mcp.context7.com/mcp', 'enabled': True}   # current library docs, no key
 
 
+# STRONG-HARNESS-FINISH (12-10): the same reader and checker the desktop seats and phones run with
+SUBAGENTS = {
+    'reader': {'description': 'Read only: finds the files, callers, facts and numbers a row needs and answers with file:line '
+                              'evidence. Never edits, writes or runs a command that changes anything.',
+               'mode': 'subagent', 'tools': {'write': False, 'edit': False, 'patch': False, 'bash': False}},
+    'checker': {'description': "Runs the row's own checks (its tests, the file's selftest) and reports each pass or fail with its "
+                               'numbers. Never edits a file.',
+                'mode': 'subagent', 'tools': {'write': False, 'edit': False, 'patch': False}},
+}
+SUB_CONFIG = {'permission': {'task': 'allow', 'subagent': 'allow'}, 'agent': SUBAGENTS}    # both names OpenCode has used
+DELEGATE = 'Hand file reads and checks to the reader and checker sub-agents (the task tool); you keep every edit and every decision.'
+OC_DB = os.path.join(os.path.expanduser('~'), '.local', 'share', 'opencode', 'opencode.db')
+
+
+def session_counts(db=OC_DB):
+    """{'provider/model': [sessions, child sessions]} of this runner's OpenCode store, read-only; {} when there is none"""
+    import sqlite3
+    out = {}
+    if not os.path.exists(db):
+        return out
+    try:
+        con = sqlite3.connect('file:' + db.replace('\\', '/') + '?mode=ro', uri=True, timeout=5)
+        try:
+            for model, parent in con.execute('select model, parent_id from session_v2'):
+                try:
+                    m = json.loads(model)
+                    key = '%s/%s' % (m['providerID'], m['id'])
+                except (TypeError, ValueError, KeyError):
+                    key = '?'
+                got = out.setdefault(key, [0, 0])
+                got[0] += 1
+                got[1] += 1 if parent else 0
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return {}
+    return out
+
+
 def oc_config(prov, model):
     """(opencode.json, the -m model id) for one door: the Go plan through its own provider, every other door as an
     OpenAI-compatible provider of its own name (x-<provider>), its key read from OC_KEY"""
     if prov == 'opencode-go':
         full = 'opencode-go/' + model
         return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full, 'mcp': {'context7': CONTEXT7},
-                 'provider': {'opencode-go': {'options': {'apiKey': '{env:OC_KEY}'}}}}, full)
+                 'provider': {'opencode-go': {'options': {'apiKey': '{env:OC_KEY}'}}}, **SUB_CONFIG}, full)
     pid = 'x-' + prov
     full = pid + '/' + model
-    return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full, 'mcp': {'context7': CONTEXT7},
+    return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full, 'mcp': {'context7': CONTEXT7}, **SUB_CONFIG,
              'provider': {pid: {'npm': '@ai-sdk/openai-compatible', 'name': pid,   # a built-in's name (openrouter) clashes: no route
                                 'options': {'baseURL': DOORS[prov], 'apiKey': '{env:OC_KEY}'},
                                 'models': {model: {'name': model}}}}}, full)
@@ -457,8 +496,9 @@ def main(argv=None):
         t.join()
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, 'summary.json'), 'w', encoding='utf-8') as f:
-        json.dump({'runner': a.runner, 'chain': [e[0] for e in entries], 'stats': stats}, f, indent=1)
+        json.dump({'runner': a.runner, 'chain': [e[0] for e in entries], 'stats': stats, 'subagents': session_counts()}, f, indent=1)
     log('summary', json.dumps(stats))
+    log('sessions [all, child] by model', json.dumps(session_counts()))
     return 0
 
 
@@ -495,6 +535,23 @@ def selftest():
     assert mid == 'x-openrouter/stealth/tinsel-alpha' and cfg['provider']['x-openrouter']['options']['baseURL'] == DOORS['openrouter']
     assert 'stealth/tinsel-alpha' in cfg['provider']['x-openrouter']['models'] and '{env:OC_KEY}' in json.dumps(cfg)
     assert oc_config('opencode-go', 'beam-contributor')[1] == 'opencode-go/beam-contributor'
+    for p in ('opencode-go', next(iter(DOORS))):      # sub-agents on every door: the task tool allowed, a reader and a checker
+        c = oc_config(p, 'm')[0]
+        assert c['permission']['task'] == 'allow' and sorted(c['agent']) == ['checker', 'reader']
+        assert all(a['mode'] == 'subagent' and a['tools']['edit'] is False for a in c['agent'].values())
+    assert DELEGATE in prompt_for('git1', {'id': 'r1', 'title': 't', 'notes': []}, 'b')
+    import sqlite3
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        db = os.path.join(d, 'opencode.db')
+        assert session_counts(db) == {}                  # no store yet: nothing, never a crash
+        con = sqlite3.connect(db)
+        con.execute('create table session_v2 (id text, parent_id text, model text)')
+        m = '{"providerID":"opencode-go","id":"muse"}'
+        con.executemany('insert into session_v2 values (?,?,?)', [('a', None, m), ('b', 'a', m), ('c', None, None)])
+        con.commit()
+        con.close()
+        assert session_counts(db) == {'opencode-go/muse': [2, 1], '?': [1, 0]}, session_counts(db)
     assert door_failed(1, 'Error: 429 Too Many Requests', 400) and door_failed(1, '', 20) and not door_failed(0, '', 20)
     assert not door_failed(1, 'the tests failed', 900)
     assert door_failed(124, '', 3600) and door_failed(125, '', 420)            # HANG-COOL: a cut turn is the door's fault
