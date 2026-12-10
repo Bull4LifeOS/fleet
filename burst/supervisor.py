@@ -487,7 +487,7 @@ def agent_loop(n, entries, token, until, stats, hub=None):
     row whose brief was unreadable is tried again once its brief_rel changes). Returns why it ended."""
     name = 'git%d' % n
     hub = hub or Hub(name, token)
-    tries, idle_since = {}, time.time()
+    tries, idle_since, may_claim = {}, time.time(), True
     while True:
         if until - time.time() < AGENT_S + ROW_MARGIN_S:
             log(name, 'less than %d min left in the job: ends' % ((AGENT_S + ROW_MARGIN_S) // 60))
@@ -520,8 +520,16 @@ def agent_loop(n, entries, token, until, stats, hub=None):
         row, full, k = todo[0]
         tries[k] = tries.get(k, 0) + 1
         try:
-            if str(row.get('status') or full.get('status')) in CLAIM_STATUS:
-                hub.claim(row['id'])
+            if may_claim and str(row.get('status') or full.get('status')) in CLAIM_STATUS:
+                try:
+                    hub.claim(row['id'])
+                except urllib.error.HTTPError as e:
+                    if e.code != 403:
+                        raise
+                    # CLAIM-403 (engine 12-10, run 48536450204): the hub refuses a git seat's claim; the 222 rows the burst
+                    # finished were all worked unclaimed, so the agent works its rows as before and stops asking
+                    may_claim = False
+                    log(name, 'claim refused (%s): works its rows unclaimed' % http_why(e))
             verdict = run_row(name, hub, full, entries, n, until)   # the full row: its notes carry a FIX
         except Exception as e:  # noqa: BLE001 - one row's fault never ends the agent
             log(name, row['id'], 'error', http_why(e))
@@ -599,7 +607,7 @@ def _selftest_board():
     claimed, worked; then the agent, with nothing left, ends (IDLE_S) so its runner job ends."""
     board = {'t_todo': {'id': 't_todo', 'title': 'T', 'status': 'todo', 'assignee': 'git3',
                         'brief_rel': 'engine/current/brief/b.md', 'events': []}}
-    calls = []
+    calls, mode = [], {'claim': 'ok'}
 
     class _Resp:
         def __init__(self, body):
@@ -622,6 +630,8 @@ def _selftest_board():
             st = {'open': 'todo'}.get(q['status'][0], q['status'][0])          # the hub's alias, measured 12-10
             body = {'tasks': [dict(r) for r in board.values() if r['status'] == st and r['assignee'] == q['assignee'][0]]}
         elif path.endswith('/claim'):
+            if mode['claim'] == 'deny':                    # the live hub refuses a git seat's claim (12-10 11:33Z)
+                raise urllib.error.HTTPError(req.full_url, 403, 'forbidden', {}, None)
             board[path.split('/')[-2]]['status'] = 'claimed'
             body = {'ok': True}
         elif path.endswith('/update'):
@@ -663,6 +673,14 @@ def _selftest_board():
         assert 'not readable by this seat (HTTP 404)' in json.dumps(board['t_gl']['events'])
         n_calls = len(calls)
         assert agent_loop(3, [], 'x', time.time() + AGENT_S, {}) == 'time' and len(calls) == n_calls   # no row under 60 min
+        # CLAIM-403: a refused claim never stops the work (the 222 rows the burst finished were all worked unclaimed)
+        mode['claim'], ends = 'deny', {}
+        board['t_403'] = {'id': 't_403', 'title': 'D', 'status': 'todo', 'assignee': 'git3',
+                          'brief_rel': 'engine/current/brief/d.md', 'events': []}
+        t = threading.Thread(target=lambda: ends.update(git3=agent_loop(3, [], 'x', time.time() + 3 * 3600, {})), daemon=True)
+        t.start()
+        t.join(timeout=10)
+        assert ('git3', 't_403', 'the brief') in worked and ends == {'git3': 'idle'}, (worked, ends)
         e404 = urllib.error.HTTPError(CC + '/api/artifacts/read?rel=a', 404, 'not found', {}, None)
         assert http_why(e404) == 'HTTP 404 on /api/artifacts/read' and http_why(OSError()) == 'OSError'
     finally:
@@ -760,7 +778,7 @@ def selftest():
     assert rc == 0 and 'b' in out, (rc, out)                                        # quiet stdout, live store: not cut
     rc, out = run_agent(quiet, None, None, 60, stall=1, alive=lambda: 0.0)
     assert rc == 125 and 'b' not in out, (rc, out)                                  # quiet and no store write: hung (429 guard)
-    print('burst supervisor selftest: 27 of 27')
+    print('burst supervisor selftest: 28 of 28')
     return 0
 
 
