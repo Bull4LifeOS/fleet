@@ -91,9 +91,12 @@ def _repo_path(repo):
     if repo is None:
         return Path(".")
     try:
-        return Path(os.fsdecode(os.fspath(repo)))
+        decoded = os.fsdecode(os.fspath(repo))
     except (TypeError, ValueError, OSError):
         return None
+    # An empty path is not the current directory by accident: refuse it
+    # like any other invalid repo instead of operating on ".".
+    return Path(decoded) if decoded else None
 
 
 def _isdir(path):
@@ -110,6 +113,18 @@ def _git_out(cwd, *args):
     if result.returncode != 0:
         return None
     return (result.stdout or "").strip()
+
+
+def _safe_getattr(obj, name, default=None):
+    """``getattr`` that yields *default* when the access itself fails.
+
+    A hostile or half-built object (a property that raises) must read
+    as "no such attribute", never escape out of the public function.
+    """
+    try:
+        return getattr(obj, name, default)
+    except Exception:
+        return default
 
 
 # --------------------------------------------------------------------------- #
@@ -194,7 +209,15 @@ class ApplyResult:
         self.success = bool(ok)
         self.reason = reason or ""
         self.message = self.reason
-        self.conflicts = list(conflicts or [])
+        # A single conflict given as text is one file, not its
+        # characters; a non-iterable degrades to no conflicts.
+        if isinstance(conflicts, (str, bytes)):
+            self.conflicts = [conflicts]
+        else:
+            try:
+                self.conflicts = list(conflicts or [])
+            except TypeError:
+                self.conflicts = []
         self.conflicting_files = list(self.conflicts)
         self.branch = branch
         self.branch_name = branch
@@ -349,7 +372,7 @@ def _decision_label(decision):
     if isinstance(decision, bool):
         return "land" if decision else "not_land"
     value = _decision_value(decision)
-    return _norm(value) if value is not None else "land"
+    return _norm(value) if value is not None else "unknown"
 
 
 def _decision_value(decision):
@@ -377,10 +400,10 @@ def _decision_value(decision):
             return decision[0]
         return None
     for attr in ("status", "decision", "verdict", "state", "outcome"):
-        value = getattr(decision, attr, None)
+        value = _safe_getattr(decision, attr, None)
         if value is not None and not callable(value):
             return value
-    landed = getattr(decision, "landed", None)
+    landed = _safe_getattr(decision, "landed", None)
     if isinstance(landed, bool):
         return "land" if landed else "not_land"
     return None
@@ -399,7 +422,9 @@ def _is_land(decision):
         return decision
     value = _decision_value(decision)
     if value is None:
-        return True
+        # An explicit decision was given but carries no land token:
+        # garbage is not an omission, so it must not merge.
+        return False
     if isinstance(value, bool):
         return value
     return _norm(value) in _LAND_TOKENS
@@ -424,8 +449,10 @@ _DECISION_KEYS = ("decision", "verdict", "status", "state", "outcome",
 
 def _is_queue_obj(value):
     """True when *value* looks like a LandingQueue instance."""
-    return (value is not None and hasattr(value, "enqueue")
-            and hasattr(value, "list") and hasattr(value, "path"))
+    return (value is not None
+            and _safe_getattr(value, "enqueue") is not None
+            and _safe_getattr(value, "list") is not None
+            and _safe_getattr(value, "path") is not None)
 
 
 def _first(mapping, keys):
@@ -435,7 +462,7 @@ def _first(mapping, keys):
             if mapping.get(key) is not None:
                 return mapping.get(key)
         else:
-            value = getattr(mapping, key, None)
+            value = _safe_getattr(mapping, key, None)
             if value is not None and not callable(value):
                 return value
     return None
@@ -512,12 +539,13 @@ def _parse_call(positionals, kwargs):
         if isinstance(arg, (tuple, list)):
             # A plain ("land", reason) pair, or a landing_decide Decision
             # (a tuple subclass carrying .status, handled just below).
-            if not hasattr(arg, "status") and not parsed["decision_seen"]:
+            if _safe_getattr(arg, "status", None) is None \
+                    and not parsed["decision_seen"]:
                 value = _decision_value(arg)
                 if value is not None:
                     parsed["decision"], parsed["decision_seen"] = value, True
                     continue
-            if not hasattr(arg, "status"):
+            if _safe_getattr(arg, "status", None) is None:
                 continue
         if not isinstance(arg, (str, Path, os.PathLike, bytes, bytearray)):
             # An object: a Decision, a branch result, or a queue record.
@@ -625,6 +653,13 @@ def _record_landed(queue, *, row, branch, worktree, row_sha, main_sha):
         items = q.list()
     except Exception:  # pragma: no cover - a broken queue must not hide a land
         return None
+    # A queue returning a non-list cannot be matched or appended to;
+    # recording is impossible, but the land must not be lost to it.
+    if isinstance(items, tuple):
+        items = list(items)
+    if not isinstance(items, list):
+        return None
+    originals = list(items)
 
     fields = {"status": "landed", "sha": main_sha, "landed_sha": main_sha,
               "main_sha": main_sha, "row_sha": row_sha, "branch_sha": row_sha}
@@ -641,30 +676,33 @@ def _record_landed(queue, *, row, branch, worktree, row_sha, main_sha):
                 return item.get(key)
         return None
 
-    match = None
-    for wanted, keys in ((row, _ROW_KEYS + ("id",)),
-                         (branch, _BRANCH_KEYS + ("branch_name",))):
-        if wanted is None:
-            continue
-        for index, item in enumerate(items):
-            if _item_value(item, keys) == wanted:
-                match = index
+    try:
+        match = None
+        for wanted, keys in ((row, _ROW_KEYS + ("id",)),
+                             (branch, _BRANCH_KEYS + ("branch_name",))):
+            if wanted is None:
+                continue
+            for index, item in enumerate(items):
+                if _item_value(item, keys) == wanted:
+                    match = index
+                    break
+            if match is not None:
                 break
-        if match is not None:
-            break
 
-    if match is not None:
-        updated = dict(items[match])
-        # Drop stale aliases so the queue re-derives them from the new
-        # values instead of keeping the pre-land branch head/status.
-        for stale in ("state", "commit", "head_sha", "revision", "head",
-                      "row_id", "id", "task_id", "branch_name", "ref",
-                      "worktree_path", "path"):
-            updated.pop(stale, None)
-        updated.update(fields)
-        items[match] = updated
-    else:
-        items.append(dict(fields))
+        if match is not None:
+            updated = dict(items[match])
+            # Drop stale aliases so the queue re-derives them from the new
+            # values instead of keeping the pre-land branch head/status.
+            for stale in ("state", "commit", "head_sha", "revision", "head",
+                          "row_id", "id", "task_id", "branch_name", "ref",
+                          "worktree_path", "path"):
+                updated.pop(stale, None)
+            updated.update(fields)
+            items[match] = updated
+        else:
+            items.append(dict(fields))
+    except Exception:  # pragma: no cover - a broken queue must not hide a land
+        return None
 
     try:
         q.clear()
@@ -675,6 +713,15 @@ def _record_landed(queue, *, row, branch, worktree, row_sha, main_sha):
                     (row is not None and _item_value(item, _ROW_KEYS + ("id",)) == row):
                 return item
     except Exception:  # pragma: no cover - recording must not undo a land
+        # The clear() above already truncated the queue: put the
+        # originals back (best effort) so a failed rewrite loses
+        # neither the other rows nor this row's queued record.
+        try:
+            q.clear()
+            for item in originals:
+                q.enqueue(item)
+        except Exception:
+            pass
         return None
     return fields
 
@@ -735,6 +782,18 @@ def _apply(repo, branch, decision, decision_seen, row, queue, main_branch,
 
     # 3. The main checkout must be completely clean.
     dirty = _run_git(repo_path, "status", "--porcelain")
+    if dirty.returncode != 0:
+        # Empty stdout from a failed status (bare repo, index lock,
+        # ...) is not proof of clean: refuse rather than merge blind.
+        detail = ((dirty.stderr or "") + (dirty.stdout or "")).strip()
+        detail = detail.splitlines()[0] if detail else ""
+        return _make_result(
+            "refused", False,
+            reason="could not verify main checkout is clean "
+                   "(git status failed%s); refusing to merge"
+                   % (": " + detail if detail else ""),
+            branch=branch, row=row, repo=repo_path, main_branch=expected_main,
+            main_before=main_before, main_sha=main_before, decision=label)
     if (dirty.stdout or "").strip():
         first = (dirty.stdout or "").strip().splitlines()[0]
         return _make_result(
@@ -836,6 +895,11 @@ def apply_land(repo=None, branch=None, decision=None, *args, row=None,
         if value is not None:
             extra.setdefault(key, value)
     parsed = _parse_call(positionals, extra)
+    if decision is not None:
+        # The named decision slot is authoritative: an explicit value
+        # there is a decision even when the heuristic parser would
+        # reclassify an unrecognised token as a row id or a branch.
+        parsed["decision"], parsed["decision_seen"] = decision, True
     if parsed["repo"] is None and repo is not None and branch is not None:
         # A repo and a branch were both supplied: the repo is a path even when
         # it is missing, so it must not be mistaken for a branch spelling.
