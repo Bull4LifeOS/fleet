@@ -1,0 +1,34 @@
+[
+ {
+  "i": 4,
+  "name": "pytest tools/test_synthetic_quality_gate.py",
+  "argv": [
+   "-X",
+   "utf8",
+   "-B",
+   "-m",
+   "pytest",
+   "-q",
+   "-p",
+   "no:cacheprovider",
+   "tools/test_synthetic_quality_gate.py"
+  ],
+  "timeout": 900
+ },
+ {
+  "i": 5,
+  "name": "pytest tools/test_kill_hermes_room_try_fold.py (depends on studies/layer_screen.py)",
+  "argv": [
+   "-X",
+   "utf8",
+   "-B",
+   "-m",
+   "pytest",
+   "-q",
+   "-p",
+   "no:cacheprovider",
+   "tools/test_kill_hermes_room_try_fold.py"
+  ],
+  "timeout": 900
+ }
+]
