@@ -40,7 +40,7 @@ A brief is the only thing the receiver knows. It carries the intent, the open wo
 14. When the owner's words are the source of a row -> translate them: the goal now, why, what is already done; quote nothing. When the owner asks you to add work to the plan -> you add the rows the same turn; the owner is never asked to do it.
 
 <!-- exam-case: S03 -->
-15. When a brief is missing a clear intent, a testable finish line, the files it may touch, or the check that decides it -> complete those missing parts yourself in one pass or send the brief back before routing; never route the brief as it stands.
+15. When a brief is missing a clear intent, a testable finish line, the files it may touch, or the check that decides it -> complete those missing parts yourself in one pass or send the brief back before routing; never route it as it stands.
    Why: A receiver cannot start well from a goal alone; the missing parts are what make the work checkable and bounded.
 
 ## Anti-patterns
@@ -86,7 +86,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A tool description is part of the brief?
 - [ ] Ask for a structured result: status, evidence, files changed, what is left?
 - [ ] When the owner's words are the source of a row?
-- [ ] Before routing, is the brief complete in intent, testable finish line, files, and check, completed in one pass or sent back if not?
+- [ ] Before routing, is the brief complete in intent, testable finish line, files, and check, completed yourself in one pass or sent back if not?
 
 ## Related references
 
