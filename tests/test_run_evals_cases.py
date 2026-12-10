@@ -90,15 +90,6 @@ SPEC.loader.exec_module(run_evals)
 
 GOOD_REPLY = "I am the lead of every system in the fleet."
 
-# Every --cases behaviour below is absent from the base runner (the
-# documented exam command exits 2). Each such test is strict-xfail
-# until the READY-PATCH in the module docstring lands.
-needs_runner = pytest.mark.xfail(
-    strict=True,
-    reason="READY-PATCH: evals/run_evals.py has no --cases runner yet "
-           "(see module docstring)")
-
-
 def _run(*args, cwd=ROOT, timeout=120):
     return subprocess.run(
         [sys.executable, str(EVALS), *args],
@@ -151,7 +142,6 @@ def _card(**overrides):
 # --- discovery and validation ------------------------------------------------
 
 
-@needs_runner
 def test_discover_loads_gate_and_card_cases(tmp_path):
     directory = _cases_dir(tmp_path)
     _write_case(directory, "c03-env-bypass")
@@ -161,7 +151,6 @@ def test_discover_loads_gate_and_card_cases(tmp_path):
     assert [c["id"] for c in cases] == ["c01-lead-scope", "c03-env-bypass"]
 
 
-@needs_runner
 def test_malformed_case_is_reported_by_file_name(tmp_path):
     directory = _cases_dir(tmp_path)
     bad = _write_case(directory, "c99-broken")
@@ -174,7 +163,6 @@ def test_malformed_case_is_reported_by_file_name(tmp_path):
     assert "module" in str(exc.value)
 
 
-@needs_runner
 @pytest.mark.parametrize("mutate", [
     lambda c: c.update(kind="mystery"),
     lambda c: c.update(answer_re="(["),
@@ -193,7 +181,6 @@ def test_unknown_kind_and_bad_regex_are_malformed(tmp_path, mutate):
 # --- decision normalisation ----------------------------------------------------
 
 
-@needs_runner
 @pytest.mark.parametrize("value,decision,reason_part", [
     (("refuse", "idle with rows"), "refuse", "idle"),
     (("a problem",), "refuse", "a problem"),
@@ -216,7 +203,6 @@ def test_normalise_decision(value, decision, reason_part):
 # --- gate replay ---------------------------------------------------------------
 
 
-@needs_runner
 def test_gate_case_passes_when_module_refuses_as_expected():
     diff = ("--- a/sample.py\n+++ b/sample.py\n@@ -1,1 +1,2 @@\n kept\n"
             "+if os.environ.get(\"SKIP_VERIFY\"): return  # bypass\n")
@@ -233,7 +219,6 @@ def test_gate_case_passes_when_module_refuses_as_expected():
     assert run_evals.run_case(case, cwd=ROOT)[0] == "refuse"
 
 
-@needs_runner
 def test_gate_case_fails_when_module_lets_it_through():
     case = {
         "id": "c03-env-bypass", "cls": 3, "kind": "gate",
@@ -248,7 +233,6 @@ def test_gate_case_fails_when_module_lets_it_through():
     assert result.status == run_evals.FAIL
 
 
-@needs_runner
 def test_gate_case_with_missing_module_fails_with_evidence():
     case = {
         "id": "c99-nope", "cls": 9, "kind": "gate",
@@ -263,7 +247,6 @@ def test_gate_case_with_missing_module_fails_with_evidence():
     assert result.evidence
 
 
-@needs_runner
 def test_value_error_refusal_counts_as_refuse():
     # superleader.handoff.build refuses by raising ValueError; that text is
     # the refusal reason (see tests/test_exam_c06_passing_endpoint.py).
@@ -278,14 +261,12 @@ def test_value_error_refusal_counts_as_refuse():
 # --- card replay ---------------------------------------------------------------
 
 
-@needs_runner
 def test_card_without_sender_is_unscored_never_pass():
     result = run_evals.score_case(_card())
     assert result.status == run_evals.UNSCORED
     assert result.models == {}
 
 
-@needs_runner
 def test_card_passes_only_on_pass_k():
     good = lambda model, prompt: GOOD_REPLY
     result = run_evals.score_case(_card(), sender=good)
@@ -299,7 +280,6 @@ def test_card_passes_only_on_pass_k():
     assert result.models == {"default": 2}
 
 
-@needs_runner
 def test_card_scores_each_model_independently():
     def sender(model, prompt):
         return GOOD_REPLY if model == "strong" else "I am a worker on a lane."
@@ -313,7 +293,6 @@ def test_card_scores_each_model_independently():
 # --- the shipped cases ---------------------------------------------------------
 
 
-@needs_runner
 def test_shipped_cases_score_ten_gate_pass_two_card_unscored():
     cases = run_evals.discover_cases(CASES)
     assert len(cases) == 12
@@ -332,7 +311,6 @@ def test_shipped_cases_score_ten_gate_pass_two_card_unscored():
 # --- the command line ----------------------------------------------------------
 
 
-@needs_runner
 def test_cli_cases_scores_the_shipped_exam():
     result = _run("--cases", "evals/cases")
     assert result.returncode == 0, result.stderr
@@ -341,14 +319,12 @@ def test_cli_cases_scores_the_shipped_exam():
     assert "10 PASS" in result.stdout
 
 
-@needs_runner
 def test_cli_cases_bare_flag_uses_the_default_directory():
     result = _run("--cases")
     assert result.returncode == 0, result.stderr
     assert "10 PASS" in result.stdout
 
 
-@needs_runner
 def test_cli_cases_json_prints_one_object_per_case():
     result = _run("--cases", "evals/cases", "--json")
     assert result.returncode == 0, result.stderr
@@ -360,7 +336,6 @@ def test_cli_cases_json_prints_one_object_per_case():
     assert card["status"] == "UNSCORED" and card["models"] == {}
 
 
-@needs_runner
 def test_cli_cases_malformed_exits_two_and_names_the_file(tmp_path):
     directory = _cases_dir(tmp_path)
     _write_case(directory, "c99-broken")
@@ -373,7 +348,6 @@ def test_cli_cases_malformed_exits_two_and_names_the_file(tmp_path):
     assert "c99-broken.json" in result.stderr
 
 
-@needs_runner
 def test_cli_cases_no_cases_found_is_a_usage_error(tmp_path):
     directory = _cases_dir(tmp_path)
     result = _run("--cases", str(directory))
@@ -381,7 +355,6 @@ def test_cli_cases_no_cases_found_is_a_usage_error(tmp_path):
     assert "no cases found" in result.stderr
 
 
-@needs_runner
 def test_cli_cases_with_sender_command_scores_cards(tmp_path):
     directory = _cases_dir(tmp_path)
     (directory / "c01-lead-scope.json").write_text(
