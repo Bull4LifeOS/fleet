@@ -1,0 +1,850 @@
+{
+ "schema": "b4l.model_caps_seed/1",
+ "read_at": "2026-12-08T00:00Z",
+ "by": "engine: 4 readers on public listings and docs (OpenRouter /api/v1/models, models.dev api.json, Vercel AI Gateway /v1/models, Google thinking docs, OpenCode docs); never a key, never a run",
+ "routes": {
+  "openrouter|google/gemma-4-31b-it:free": {
+   "levels": [
+    "on",
+    "off"
+   ],
+   "param": "reasoning: {enabled: true|false} (OpenRouter lists reasoning and include_reasoning but not reasoning_effort)",
+   "best": "on",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 262144,
+   "max_out": 32768,
+   "confidence": "listing",
+   "note": "supported_parameters has tools, tool_choice, reasoning, include_reasoning and no reasoning_effort, so no graded levels are listed. Parallel tool calls are not listed. Streaming is assumed from OpenRouter's API.",
+   "sources": [
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "openrouter|particle-ai/particle-1:free": {
+   "levels": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "reasoning_effort, or reasoning: {effort: ...} (both listed)",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 943718,
+   "confidence": "listing",
+   "note": "The listing has reasoning_effort, tools and tool_choice. The exact level names are not in the listing. low, medium and high are OpenRouter's generic set, so treat them as inferred. Parallel tool calls are not listed. There is no provider docs page. The :free tier may be rate limited.",
+   "sources": [
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "openrouter|recursive/flint-v1.1:free": {
+   "levels": [
+    "on",
+    "off"
+   ],
+   "param": "reasoning: {enabled: true|false} (reasoning and include_reasoning listed; no reasoning_effort)",
+   "best": "on",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 262144,
+   "max_out": 235929,
+   "confidence": "listing",
+   "note": "tools is listed but tool_choice is not, so forced tool selection may be unsupported. Parallel tool calls are not listed. The alias ~recursive/flint-latest:free has the same specs.",
+   "sources": [
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "openrouter|scaledown/toolcall:free": {
+   "levels": [],
+   "param": "none (no reasoning parameters listed)",
+   "best": "none",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1000000,
+   "max_out": 900000,
+   "confidence": "listing",
+   "note": "Only tools and tool_choice are listed. It is not a reasoning model. It looks like a specialist tool-call routing model, so its quality as the main agent brain is unverified. Streaming is not confirmed in any listing.",
+   "sources": [
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "openrouter|stealth/tinsel-alpha": {
+   "levels": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "reasoning_effort, or reasoning: {effort: ...} (both listed)",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 943718,
+   "confidence": "unknown",
+   "note": "This is a stealth model with no public docs or model card. The listing shows reasoning_effort, tools, tool_choice and structured_outputs. The level names are inferred from OpenRouter's generic set. Parallel tool calls are not listed. Treat the capabilities as provisional; stealth models can change o",
+   "sources": [
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "vercel|fish-audio/s3-pro": {
+   "levels": [],
+   "param": "none",
+   "best": "none",
+   "tools": false,
+   "parallel_tools": false,
+   "subagents": false,
+   "context": null,
+   "max_out": null,
+   "confidence": "listing",
+   "note": "The Vercel listing types this as a speech (TTS) model. It is not a chat or agent model. Exclude it from the agent roster. The census class free and empty tags match this.",
+   "sources": [
+    "https://ai-gateway.vercel.sh/v1/models"
+   ]
+  },
+  "vercel|fish-audio/s3-pro-free": {
+   "levels": [],
+   "param": "none",
+   "best": "none",
+   "tools": false,
+   "parallel_tools": false,
+   "subagents": false,
+   "context": null,
+   "max_out": null,
+   "confidence": "listing",
+   "note": "The Vercel listing types this as a speech (TTS) model. It is not a chat or agent model. Exclude it from the agent roster.",
+   "sources": [
+    "https://ai-gateway.vercel.sh/v1/models"
+   ]
+  },
+  "vercel|recursive/flint-v1.1": {
+   "levels": [
+    "on",
+    "off"
+   ],
+   "param": "reasoning: {enabled: true|false} through the gateway reasoning options; no graded levels are documented for this model",
+   "best": "on",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 262144,
+   "max_out": 262144,
+   "confidence": "listing",
+   "note": "Vercel tags are reasoning, tool-use, structured-output and open-weights. The on/off levels are inferred from the OpenRouter listing, where reasoning has no reasoning_effort. Parallel tool calls are not listed.",
+   "sources": [
+    "https://ai-gateway.vercel.sh/v1/models",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "vercel|reflection/beam-contributor": {
+   "levels": [
+    "on",
+    "off"
+   ],
+   "param": "unknown for graded levels; Vercel tags it reasoning but publishes no effort field for it",
+   "best": "on",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 131072,
+   "confidence": "listing",
+   "note": "Tags: implicit-caching, reasoning, structured-output, tool-use, open-weights. The listing shows no effort control. The on/off levels are a guess from the reasoning tag. Parallel tool calls are not listed.",
+   "sources": [
+    "https://ai-gateway.vercel.sh/v1/models"
+   ]
+  },
+  "vercel|scaledown/toolcall": {
+   "levels": [],
+   "param": "none",
+   "best": "none",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1000000,
+   "max_out": 900000,
+   "confidence": "listing",
+   "note": "Vercel lists max_tokens as 0. The 900000 max_out comes from the OpenRouter listing of the same model. Tag: tool-use only. It is not a reasoning model.",
+   "sources": [
+    "https://ai-gateway.vercel.sh/v1/models",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "vercel|stealth/tinsel-alpha": {
+   "levels": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "gateway reasoning effort (OpenRouter shows reasoning_effort for the same model)",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 1048576,
+   "confidence": "unknown",
+   "note": "This is a stealth model with no public docs or model card. Vercel tags it reasoning, tool-use, structured-output, vision and file-input. The effort level names are inferred and not documented for this model. Parallel tool calls are not listed.",
+   "sources": [
+    "https://ai-gateway.vercel.sh/v1/models",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "vercel|subquadratic/subq-savant-1.4": {
+   "levels": [
+    "on",
+    "off"
+   ],
+   "param": "unknown; Vercel tags it reasoning but publishes no effort field for it",
+   "best": "on",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 4194304,
+   "max_out": 4194304,
+   "confidence": "listing",
+   "note": "Tags: file-input, implicit-caching, reasoning, structured-output, tool-use, vision. Context is 4M tokens, from the listing. I found no model card or effort documentation. The on/off levels are a guess. Parallel tool calls are not listed.",
+   "sources": [
+    "https://ai-gateway.vercel.sh/v1/models"
+   ]
+  },
+  "google|gemini-3.6-flash": {
+   "levels": [
+    "minimal",
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "thinking_level (generation_config.thinking_level / thinkingConfig.thinkingLevel); default medium",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": true,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 65536,
+   "confidence": "documented",
+   "note": "Levels from Google thinking table. Parallel function calling is a documented Gemini API feature, not model-specific.",
+   "sources": [
+    "https://ai.google.dev/gemini-api/docs/thinking",
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "nvidia|thinkingmachines/inkling-2-small": {
+   "levels": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+   ],
+   "param": "reasoning_effort (OpenAI-compatible; OpenCode variant from models.dev reasoning_options)",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 131072,
+   "confidence": "listing",
+   "note": "models.dev nvidia entry gives output 131072; OpenRouter lists 943718 (other hosts). NVIDIA build page not read; levels come from models.dev only. Parallel tool calls not stated for the NVIDIA endpoint.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models",
+    "https://build.nvidia.com"
+   ]
+  },
+  "nvidia|minimaxai/minimax-m3.1-flash": {
+   "levels": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+   ],
+   "param": "reasoning_effort (models.dev reasoning_options effort)",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 262144,
+   "max_out": 262144,
+   "confidence": "listing",
+   "note": "Conflict: census says 1048576 ctx and 524288 out (matches OpenRouter); models.dev nvidia entry says 262144/262144. Use 262144 for NVIDIA endpoint until NVIDIA page confirms. Interleaved reasoning field is reasoning_content.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "nvidia|z-ai/glm-5.3-flash": {
+   "levels": [
+    "low",
+    "high",
+    "max"
+   ],
+   "param": "reasoning_effort (models.dev reasoning_options effort low/high/max)",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": true,
+   "subagents": true,
+   "context": 1000000,
+   "max_out": 131072,
+   "confidence": "listing",
+   "note": "OpenRouter lists parallel_tool_calls for glm-5.3-flash (that is OpenRouter's hosts, not proven for NVIDIA). models.dev nvidia context 1000000 vs census 1048576.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "nvidia|moonshotai/kimi-k3.1-pro": {
+   "levels": [
+    "low",
+    "high",
+    "max"
+   ],
+   "param": "reasoning_effort (models.dev reasoning_options effort low/high/max)",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": true,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 65536,
+   "confidence": "listing",
+   "note": "OpenRouter lists parallel_tool_calls and max_out 943718; models.dev NVIDIA entry max_out 65536 (use that for NVIDIA).",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "google|gemini-3-flash-preview": {
+   "levels": [
+    "minimal",
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "thinking_level (thinkingConfig.thinkingLevel); default high",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": true,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 65536,
+   "confidence": "documented",
+   "note": "Preview class; levels in Google thinking table (minimal, low, medium, high; default high).",
+   "sources": [
+    "https://ai.google.dev/gemini-api/docs/thinking",
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "google|gemini-3.5-flash": {
+   "levels": [
+    "minimal",
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "thinking_level (thinkingConfig.thinkingLevel)",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": true,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 65536,
+   "confidence": "listing",
+   "note": "Not in the Google thinking table (only 3.5-flash-lite is); levels from models.dev reasoning_options. Default level not documented.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models",
+    "https://ai.google.dev/gemini-api/docs/thinking"
+   ]
+  },
+  "google|gemini-3.7-flash": {
+   "levels": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "thinking_level (thinkingConfig.thinkingLevel)",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": true,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 65536,
+   "confidence": "listing",
+   "note": "Not in the Google thinking table; levels from models.dev only.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models",
+    "https://ai.google.dev/gemini-api/docs/thinking"
+   ]
+  },
+  "google|gemini-3.8-flash": {
+   "levels": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "thinking_level (generation_config.thinking_level); default medium",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": true,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 65536,
+   "confidence": "documented",
+   "note": "Google table: On (medium), levels low, medium, high; matches models.dev.",
+   "sources": [
+    "https://ai.google.dev/gemini-api/docs/thinking",
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "google|gemini-4-hydrogen": {
+   "levels": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ],
+   "param": "thinking_level (generation_config.thinking_level via Interactions API; thinkingConfig.thinkingLevel); default high",
+   "best": "xhigh",
+   "tools": true,
+   "parallel_tools": true,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 65536,
+   "confidence": "documented",
+   "note": "xhigh is documented but Google warns it can overthink or exhaust max_output_tokens on simple prompts; use high for short tool turns, xhigh for long agentic coding. Output: models.dev says 65536, OpenRouter 943718 (census). Set max_output_tokens high when using xhigh.",
+   "sources": [
+    "https://ai.google.dev/gemini-api/docs/thinking",
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "google|gemini-omni-1.1-flash": {
+   "levels": [],
+   "param": "unknown (OpenRouter lists reasoning_effort/reasoning params)",
+   "best": "unknown",
+   "tools": false,
+   "parallel_tools": null,
+   "subagents": false,
+   "context": 131072,
+   "max_out": 65536,
+   "confidence": "unknown",
+   "note": "No models.dev entry or Google doc page found. OpenRouter supported_parameters has no tools or tool_choice, and the context is 128k. Not usable for an agent with tools. Levels not found.",
+   "sources": [
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "google|gemini-omni-1.2-flash": {
+   "levels": [],
+   "param": "unknown (OpenRouter lists reasoning_effort/reasoning params)",
+   "best": "unknown",
+   "tools": false,
+   "parallel_tools": null,
+   "subagents": false,
+   "context": 131072,
+   "max_out": 65536,
+   "confidence": "unknown",
+   "note": "Same as omni-1.1: video-generation model; OpenRouter shows no tools or tool_choice. Not in models.dev or the Google thinking table.",
+   "sources": [
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "google|gemini-omni-flash-preview": {
+   "levels": [],
+   "param": "unknown",
+   "best": "unknown",
+   "tools": null,
+   "parallel_tools": null,
+   "subagents": null,
+   "context": null,
+   "max_out": null,
+   "confidence": "unknown",
+   "note": "Preview with no public page, not in OpenRouter, models.dev or the Google thinking table. Census values (1000000 ctx, 57920 out) are not confirmed by any public source I read. Not guessed.",
+   "sources": []
+  },
+  "google|gemma-4-31b-it": {
+   "levels": [
+    "on",
+    "off"
+   ],
+   "param": "toggle only (models.dev reasoning_options type=toggle); OpenRouter exposes include_reasoning/reasoning, no effort levels",
+   "best": "on",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 262144,
+   "max_out": 32768,
+   "confidence": "listing",
+   "note": "Open-weights model hosted on the Gemini API. Thinking is a toggle, not graded. models.dev max_out 32768; OpenRouter paid host 16384 (the census figure). Parallel calls not stated.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "nvidia|mistralai/mistral-large-4-1t-a52b": {
+   "levels": [
+    "none",
+    "high"
+   ],
+   "param": "reasoning_effort (models.dev effort: none or high)",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 262144,
+   "max_out": 262144,
+   "confidence": "listing",
+   "note": "Census had null context and out; models.dev nvidia gives 262144/262144. OpenRouter has mistral-large-4-0 (1048576 ctx), which is a different id, so it is not used.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b": {
+   "levels": [
+    "on",
+    "off"
+   ],
+   "param": "toggle (models.dev type=toggle); OpenRouter lists reasoning but no reasoning_effort for nemotron-3.5-super-vl",
+   "best": "on",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 8192,
+   "confidence": "listing",
+   "note": "models.dev NVIDIA max_out is only 8192, so long answers are capped; OpenRouter's host allows 131072 on the free tier and 943718 on paid. Census had null context and out.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "nvidia|perplexity-ai/pplx-decider-v1.3": {
+   "levels": [],
+   "param": "unknown",
+   "best": "unknown",
+   "tools": null,
+   "parallel_tools": null,
+   "subagents": null,
+   "context": 262144,
+   "max_out": null,
+   "confidence": "unknown",
+   "note": "Absent from models.dev and OpenRouter. No public page found for this id. Context 262144 comes only from the census. Not guessed.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "nvidia|stepfun-ai/step-5-preview": {
+   "levels": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+   ],
+   "param": "reasoning_effort (models.dev effort values)",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 1048576,
+   "confidence": "listing",
+   "note": "Preview on NVIDIA. models.dev lists effort levels and tool_call true. OpenRouter has stepfun/step-5 (non-preview, out 943718). Max_out equals the context, so set an explicit max_tokens.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "nous|stealth/tinsel-alpha": {
+   "levels": [
+    "max"
+   ],
+   "param": "reasoning.effort / reasoning_effort (OpenRouter-style; models.dev lists effort values [max] only). Nous Portal's own field not found in a public doc.",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 943718,
+   "confidence": "listing",
+   "note": "The data is the OpenRouter listing of stealth/tinsel-alpha. Its supported_parameters include reasoning, reasoning_effort, include_reasoning, tools, tool_choice and structured_outputs. Nous Portal docs were not checked, so the Nous effort field is inferred from the OpenRouter listing. No public paral",
+   "sources": [
+    "https://openrouter.ai/api/v1/models",
+    "https://models.dev/api.json"
+   ]
+  },
+  "opencode-go|beam-contributor": {
+   "levels": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+   ],
+   "param": "OpenCode variant (low/medium/high/xhigh/max) on provider opencode-go; sent as reasoning effort on the OpenAI-compatible endpoint https://opencode.ai/inference/go/openai/v1; reasoning text comes back in reasoning_content",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 131072,
+   "confidence": "listing",
+   "note": "models.dev opencode-go/beam-contributor: reasoning true, tool_call true, reasoning_options effort [low, medium, high, xhigh, max], interleaved field reasoning_content, text-only input. Also listed as reflection/beam-contributor on Vercel and Kilo. Parallel tool calls are not stated in any public sou",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://opencode.ai/docs/go"
+   ]
+  },
+  "opencode-go|subq-savant-1.4-free": {
+   "levels": [
+    "low",
+    "high",
+    "max"
+   ],
+   "param": "OpenCode variant low/high/max on provider opencode-go (@ai-sdk/openai, endpoint https://opencode.ai/inference/go/openai/v1)",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 4194304,
+   "max_out": 4194304,
+   "confidence": "listing",
+   "note": "models.dev status is beta. Reasoning and tool_call are true; structured_output is true; input is text, image and pdf. Free tier is not ZDR per the Go docs retention table. Parallel tool calls are not stated publicly. Max output equals the 4M context, so cap it yourself.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://opencode.ai/docs/go",
+    "https://opencode.ai/docs/zen"
+   ]
+  },
+  "opencode-client|big-pickle": {
+   "levels": [],
+   "param": "none exposed: models.dev reasoning_options is empty, so no effort variants. Reasoning is on (reasoning=true, reasoning_content field).",
+   "best": "fixed",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 200000,
+   "max_out": 32000,
+   "confidence": "listing",
+   "note": "Stealth model on OpenCode Zen, free for a limited time. The Zen docs do not give a model card. models.dev lists opencode/big-pickle with context 200000, input 160000 and output 32000. Census had null for context and max_out; these values come from models.dev. Endpoint https://opencode.ai/inference/o",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://opencode.ai/docs/zen"
+   ]
+  },
+  "opencode-client|iceman-free": {
+   "levels": [],
+   "param": "none exposed: models.dev reasoning_options is empty. reasoning=true with no selectable level.",
+   "best": "fixed",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 262144,
+   "max_out": 131072,
+   "confidence": "listing",
+   "note": "Stealth model, free for a limited time on Zen, with no public model page. models.dev lists opencode/iceman-free with context 262144 and output 131072, text-only input. The Go-side sibling is iceman-contributor-free, not part of this census.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://opencode.ai/docs/zen"
+   ]
+  },
+  "opencode-client|seaglass-alpha-free": {
+   "levels": [
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+   ],
+   "param": "OpenCode variant (minimal/low/medium/high/xhigh/max) on provider opencode; reasoning_content interleaved field",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 131072,
+   "confidence": "listing",
+   "note": "Stealth model, free for a limited time on Zen, with no public model page. The effort list comes from models.dev reasoning_options. Text-only input. structured_output is not listed.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://opencode.ai/docs/zen"
+   ]
+  },
+  "opencode-client|subq-savant-1.4-free": {
+   "levels": [
+    "low",
+    "high",
+    "max"
+   ],
+   "param": "OpenCode variant low/high/max on provider opencode (@ai-sdk/openai, endpoint https://opencode.ai/inference/openai/v1)",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 4194304,
+   "max_out": 4194304,
+   "confidence": "listing",
+   "note": "Same model as the opencode-go row, via the Zen endpoint. Status is beta; it reads up to 4M tokens per request. Census marked it a stealth client-only model, but models.dev lists full limits. Parallel tool calls are not stated.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://opencode.ai/docs/zen"
+   ]
+  },
+  "opencode-client|tinsel-alpha-free": {
+   "levels": [
+    "max"
+   ],
+   "param": "OpenCode variant max only on provider opencode (@ai-sdk/openai, endpoint https://opencode.ai/inference/openai/v1)",
+   "best": "max",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 524288,
+   "confidence": "listing",
+   "note": "Zen docs: stealth model, free for a limited time, only available in certain regions. The same model is stealth/tinsel-alpha on OpenRouter, whose max output is 943718 (Zen lists 524288). Input is text, image, video, audio and pdf. Only effort max is listed, so reasoning is effectively fixed at max.",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://opencode.ai/docs/zen",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "orca|deepseek/deepseek-v4-flash-free": {
+   "levels": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "reasoning.effort (OpenRouter style) / reasoning_effort",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": true,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 393216,
+   "confidence": "listing",
+   "note": "Orca free row lists empty supported_parameters and null context, so capabilities come from the models.dev orcarouter block (reasoning=true, tool_call=true, context 1000000, output 384000) and the paid sibling deepseek/deepseek-v4-flash on OpenRouter (reasoning_effort, tools, tool_choice, parallel_to",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://orcarouter.ai/api/v1/models",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "orca|tencent/hy3-free": {
+   "levels": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "reasoning.effort (OpenRouter style) / reasoning_effort",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 262144,
+   "max_out": 128000,
+   "confidence": "listing",
+   "note": "Orca description: 256K context, configurable reasoning effort, built for coding, tool use and multi-step agent workflows. models.dev orcarouter: reasoning and tool_call true, context 256000, output 128000. OpenRouter tencent/hy3 lists reasoning_effort, tools, tool_choice, and does NOT list parallel_",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://orcarouter.ai/api/v1/models",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "orca|z-ai/glm-5.3-flash-free": {
+   "levels": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "param": "reasoning.effort (OpenRouter style) / reasoning_effort",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": true,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 131072,
+   "confidence": "listing",
+   "note": "Orca description: native multimodal (text, image, video in; text out), 320B total / 18B active, 1M context, for efficient coding and long-horizon agent tasks. models.dev orcarouter: reasoning and tool_call true, context 1000000, output 128000; other hosts list 131072 output. Parallel calls and reaso",
+   "sources": [
+    "https://models.dev/api.json",
+    "https://orcarouter.ai/api/v1/models",
+    "https://orcarouter.ai/api/v1/models/z-ai/glm-5.3-flash-free/endpoints",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "orca|tencent/hy4-preview-free": {
+   "levels": [
+    "none",
+    "low",
+    "high"
+   ],
+   "param": "reasoning.effort (OpenRouter style) / reasoning_effort",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 1048576,
+   "max_out": 262144,
+   "confidence": "documented",
+   "note": "PREVIEW model. The Orca description states reasoning is configurable at three levels (high, low, none), default high; 770B total / 49B active MoE, 1M context, text-only, native tool calling and structured outputs. The OpenRouter sibling tencent/hy4-preview lists reasoning_effort, tools, tool_choice,",
+   "sources": [
+    "https://orcarouter.ai/api/v1/models/tencent/hy4-preview-free/endpoints",
+    "https://orcarouter.ai/api/v1/models",
+    "https://openrouter.ai/api/v1/models"
+   ]
+  },
+  "ifm|IFM/K2-Horizon-375B-A23B": {
+   "levels": [],
+   "param": "chat_template_kwargs.reasoning_effort (model card: reasoning depth is selected per request through chat_template_kwargs; recommended reasoning_effort=\"high\")",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 524288,
+   "max_out": null,
+   "confidence": "documented",
+   "note": "Open-weight MoE, 375B total / 23B active, native 524,288-token context (config max_position_embeddings 524288). The model card ships vLLM and SGLang recipes with --tool-call-parser k2_horizon and --reasoning-parser k2_horizon, so tool calling is supported by the model. It recommends reasoning_effort",
+   "sources": [
+    "https://huggingface.co/IFM/K2-Horizon-375B-A23B",
+    "https://huggingface.co/IFM/K2-Horizon-375B-A23B/resolve/main/README.md",
+    "https://huggingface.co/IFM/K2-Horizon-375B-A23B/resolve/main/config.json",
+    "https://huggingface.co/api/models?search=K2-Horizon"
+   ]
+  },
+  "ifm|IFM/Jais-3-MoVA-36B-A4B": {
+   "levels": [],
+   "param": "chat_template_kwargs.reasoning_effort (model card: reasoning depth is selected per request through chat_template_kwargs; recommended reasoning_effort=\"high\")",
+   "best": "high",
+   "tools": true,
+   "parallel_tools": null,
+   "subagents": true,
+   "context": 524288,
+   "max_out": null,
+   "confidence": "documented",
+   "note": "Open-weight MoE with Mixture-of-Values attention, 36B total / 4B active, 512K context (config max_position_embeddings 524288). The card's vLLM and SGLang recipes use --tool-call-parser k2_horizon and --reasoning-parser k2_horizon. It recommends reasoning_effort=\"high\" and at least 32,768 output toke",
+   "sources": [
+    "https://huggingface.co/IFM/Jais-3-MoVA-36B-A4B",
+    "https://huggingface.co/IFM/Jais-3-MoVA-36B-A4B/resolve/main/README.md",
+    "https://huggingface.co/IFM/Jais-3-MoVA-36B-A4B/resolve/main/config.json",
+    "https://huggingface.co/api/models?search=Jais-3"
+   ]
+  }
+ }
+}
