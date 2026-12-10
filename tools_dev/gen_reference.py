@@ -65,7 +65,7 @@ def _ast_entries(path):
     the public functions and classes defined in the file.
     """
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    entries = []
+    by_name = {}
     for node in tree.body:
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
@@ -76,8 +76,10 @@ def _ast_entries(path):
             signature = "(" + args + ")"
         else:
             signature = "(" + ast.unparse(node.args) + ")"
-        entries.append((node.name, signature, ast.get_docstring(node)))
-    entries.sort(key=lambda entry: entry[0])
+        # A later definition replaces an earlier one, as at runtime
+        # importing the module would keep only the last binding.
+        by_name[node.name] = (node.name, signature, ast.get_docstring(node))
+    entries = sorted(by_name.values(), key=lambda entry: entry[0])
     return ast.get_docstring(tree), entries
 
 
@@ -101,18 +103,61 @@ def _module_entries(module):
     return entries
 
 
+# Modules imported from a previously documented tree (helpers a
+# documented module imports from the root) and that tree's sys.path
+# entry, so a second build in one process cannot reuse either.
+_tree_helper_modules = set()
+_tree_root_text = None
+
+
+def _record_tree_modules(root):
+    """Remember non-``superleader`` modules loaded from ``root``."""
+    for name, module in list(sys.modules.items()):
+        if name == "superleader" or name.startswith("superleader."):
+            continue
+        module_file = getattr(module, "__file__", None)
+        if not module_file:
+            continue
+        try:
+            resolved = Path(module_file).resolve()
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if root in resolved.parents:
+            _tree_helper_modules.add(name)
+
+
 def _import_tree(root):
     """Purge cached ``superleader`` modules and import from ``root`` only.
 
     ``root`` goes first on ``sys.path`` and any already-loaded copy is
     dropped, so neither the caller's directory nor ``PYTHONPATH`` can
     substitute a different copy of the kit for the tree being checked.
+    Helpers and the ``sys.path`` entry of a previously documented
+    tree are dropped too, for the same reason.
     """
+    global _tree_root_text
+    for key in list(_tree_helper_modules):
+        sys.modules.pop(key, None)
+    _tree_helper_modules.clear()
     for key in [key for key in sys.modules if key == "superleader" or key.startswith("superleader.")]:
         del sys.modules[key]
     root_text = str(root)
-    sys.path = [entry for entry in sys.path if entry not in (root_text, "")]
+    stale = {root_text, ""}
+    if _tree_root_text is not None:
+        stale.add(_tree_root_text)
+    sys.path = [entry for entry in sys.path if entry not in stale]
     sys.path.insert(0, root_text)
+    _tree_root_text = root_text
+
+
+def _check_inside_tree(root, display, module_file):
+    """Raise unless ``module_file`` resolves inside the tree at ``root``."""
+    resolved = Path(module_file).resolve()
+    if root not in resolved.parents:
+        raise RuntimeError(
+            "%s was loaded from %s, outside the tree being documented (%s)"
+            % (display, resolved, root)
+        )
 
 
 def build_reference(root):
@@ -131,46 +176,52 @@ def build_reference(root):
         "`python3 tools_dev/gen_reference.py` to regenerate it.",
         "",
     ]
-    for path in paths:
-        if path.stem == "__init__":
-            display = "superleader"
-            module = importlib.import_module("superleader")
-            module_doc = module.__doc__
-            entries = _module_entries(module)
-        elif path.stem == "__main__":
-            display = "superleader.__main__"
-            module_doc, entries = _ast_entries(path)
-        else:
-            display = "superleader." + path.stem
-            module = importlib.import_module(display)
-            module_file = Path(module.__file__).resolve()
-            if root not in module_file.parents:
-                raise RuntimeError(
-                    "%s was loaded from %s, outside the tree being documented (%s)"
-                    % (display, module_file, root)
-                )
-            module_doc = module.__doc__
-            entries = _module_entries(module)
-        lines.append("## `%s`" % display)
-        lines.append("")
-        lines.append(_first_paragraph(module_doc) or "*No module docstring.*")
-        lines.append("")
-        for name, signature, docstring in entries:
-            lines.append("### `%s`" % name)
+    try:
+        for path in paths:
+            if path.stem == "__init__":
+                display = "superleader"
+                module = importlib.import_module("superleader")
+                _check_inside_tree(root, display, module.__file__)
+                module_doc = module.__doc__
+                entries = _module_entries(module)
+            elif path.stem == "__main__":
+                display = "superleader.__main__"
+                _check_inside_tree(root, display, path)
+                module_doc, entries = _ast_entries(path)
+            else:
+                display = "superleader." + path.stem
+                module = importlib.import_module(display)
+                _check_inside_tree(root, display, module.__file__)
+                module_doc = module.__doc__
+                entries = _module_entries(module)
+            lines.append("## `%s`" % display)
             lines.append("")
-            lines.append("```text")
-            lines.append("%s%s" % (name, signature))
-            lines.append("```")
+            lines.append(_first_paragraph(module_doc) or "*No module docstring.*")
             lines.append("")
-            lines.append(_first_paragraph(docstring) or "*No docstring.*")
-            lines.append("")
+            for name, signature, docstring in entries:
+                lines.append("### `%s`" % name)
+                lines.append("")
+                content = "%s%s" % (name, signature)
+                fence = "```"
+                while fence in content:
+                    fence += "`"
+                lines.append(fence + "text")
+                lines.append(content)
+                lines.append(fence)
+                lines.append("")
+                lines.append(_first_paragraph(docstring) or "*No docstring.*")
+                lines.append("")
+    finally:
+        _record_tree_modules(root)
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def _first_difference(expected, actual):
     """Describe the first line where ``expected`` and ``actual`` differ."""
-    expected_lines = expected.splitlines()
-    actual_lines = actual.splitlines()
+    # keepends: a trailing-newline-only difference is a real
+    # difference on its last line, not a phantom line past the end.
+    expected_lines = expected.splitlines(keepends=True)
+    actual_lines = actual.splitlines(keepends=True)
     for index, (want, got) in enumerate(zip(expected_lines, actual_lines), start=1):
         if want != got:
             return index, want, got
@@ -190,14 +241,8 @@ def _say(message):
 
 
 def _default_root():
-    """Return the tree holding this script: script location beats the cwd."""
-    script_root = Path(__file__).resolve().parents[1]
-    if (script_root / "superleader").is_dir():
-        return script_root
-    cwd = Path.cwd().resolve()
-    if (cwd / "superleader").is_dir():
-        return cwd
-    return script_root
+    """Return the tree holding this script, never the caller's cwd."""
+    return Path(__file__).resolve().parents[1]
 
 
 def main(argv=None):
@@ -212,19 +257,32 @@ def main(argv=None):
             check = True
             index += 1
         elif arg == "--root":
-            if index + 1 >= len(args):
+            if index + 1 >= len(args) or not args[index + 1] or args[index + 1].startswith("-"):
                 print("error: --root needs a path", file=sys.stderr)
+                return 2
+            if root is not None:
+                print("error: duplicate root: %s" % args[index + 1], file=sys.stderr)
                 return 2
             root = args[index + 1]
             index += 2
         elif arg.startswith("--root="):
-            root = arg[len("--root="):]
+            value = arg[len("--root="):]
+            if not value:
+                print("error: --root needs a path", file=sys.stderr)
+                return 2
+            if root is not None:
+                print("error: duplicate root: %s" % value, file=sys.stderr)
+                return 2
+            root = value
             index += 1
         elif arg in ("-h", "--help"):
             print("usage: gen_reference.py [--check] [--root PATH]")
             return 0
         elif arg.startswith("-"):
             print("error: unknown option: %s" % arg, file=sys.stderr)
+            return 2
+        elif not arg:
+            print("error: --root needs a path", file=sys.stderr)
             return 2
         elif root is None:
             root = arg
@@ -235,7 +293,10 @@ def main(argv=None):
     root_path = Path(root).resolve() if root is not None else _default_root()
     try:
         expected = build_reference(root_path)
-    except (FileNotFoundError, RuntimeError) as exc:
+    except SystemExit as exc:
+        print("error: a documented module exited with %r" % (exc.code,), file=sys.stderr)
+        return 2
+    except Exception as exc:  # syntax/import/runtime errors in the tree
         print("error: %s" % exc, file=sys.stderr)
         return 2
     page_path = root_path / "docs" / "REFERENCE.md"
@@ -247,7 +308,11 @@ def main(argv=None):
                 "  expected: %r\n  actual:   %r" % (first, "<missing file>")
             )
             return 1
-        actual = page_path.read_text(encoding="utf-8")
+        try:
+            actual = page_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            _say("docs/REFERENCE.md is unreadable: %s" % exc)
+            return 1
         if actual == expected:
             print("docs/REFERENCE.md is up to date")
             return 0
@@ -258,8 +323,15 @@ def main(argv=None):
             "Run python3 tools_dev/gen_reference.py to regenerate it." % (line, want, got)
         )
         return 1
-    page_path.parent.mkdir(parents=True, exist_ok=True)
-    page_path.write_text(expected, encoding="utf-8")
+    try:
+        # Encode before opening the page, so an unencodable page
+        # leaves the existing REFERENCE.md untouched.
+        data = expected.encode("utf-8")
+        page_path.parent.mkdir(parents=True, exist_ok=True)
+        page_path.write_bytes(data)
+    except (OSError, UnicodeError) as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        return 2
     print("wrote %s" % page_path)
     return 0
 
