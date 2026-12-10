@@ -24,6 +24,7 @@ gives each shard to one live slot; a slot whose heartbeat is silent or ending ha
 import argparse
 import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -39,6 +40,9 @@ POLL_S = 30                 # the queue is read this often while a slot has noth
 BEAT_S = 300                # an idle slot pushes its heartbeat this often
 MARGIN_S = 600              # a slot takes no shard it cannot finish before its own end (timeout + this margin)
 CHAIN_LEAD_S = 900          # runner 1 dispatches the next run this long before the end, so coverage never drops
+END_RESERVE_S = 300         # a slot's life ends this long before its job timeout (until = start + hours*3600 - this)
+START_WINDOW_S = 900        # the next run is sized so a fresh slot can still START the longest waiting shard this long into its life
+MAX_HOURS = 5.5             # the workflow's own cap (study_workers.yml timeout-minutes 350): no run is sized past it
 CANDLE_CAP = 8e9            # bytes of candles kept across shards; the oldest go first
 IDLE_END_S = 1200           # a slot with no open shard anywhere in the queue this long ends: an idle runner holds a job
                             # slot the agent burst could use, and the lead's tick starts workers again when work comes
@@ -95,6 +99,21 @@ def open_work(runs):
 
 def can_finish(run, now, until):
     return now + 60 * float(run.get('timeout_min') or 120) + MARGIN_S <= until
+
+
+def next_hours(runs):
+    """the chained next run's hours, sized to the longest WAITING shard (unowned, unacked) by the lead's rule
+    (STUDY-WORKER-SLOT, row t_261210100222e5668f): shard seconds + MARGIN_S + END_RESERVE_S + START_WINDOW_S, rounded
+    up to the half hour, floored at 1, capped at MAX_HOURS. The longest shard a maximal run can still start wins;
+    None when no shard waits or none fits even a maximal run - the caller then dispatches nothing. Pure."""
+    waits = [60 * float(r.get('timeout_min') or 120) for r in runs
+             for label, who in (r.get('shards') or {}).items()
+             if who is None and label not in set(r.get('acked') or ())]
+    fits = [w for w in waits if w + MARGIN_S + END_RESERVE_S + START_WINDOW_S <= MAX_HOURS * 3600]
+    if not fits:
+        return None
+    need = max(fits) + MARGIN_S + END_RESERVE_S + START_WINDOW_S
+    return max(1.0, math.ceil(need / 1800) / 2)
 
 
 def keep_outbox(outbox, runs):
@@ -354,12 +373,18 @@ class Slot(threading.Thread):
             log(self.sid, 'push failed:', str(e)[:200])
 
 
-def chain(runner, inputs, on):
-    """runner 1 starts the next run of this workflow before this one ends (the job token may dispatch its own workflow)"""
+def chain(runner, inputs, runs, on):
+    """runner 1 starts the next run of this workflow before this one ends (the job token may dispatch its own workflow),
+    sized to the longest waiting shard (next_hours): a run nothing can start in its window dispatches nothing instead of
+    re-dispatching the inherited hour every cycle while runners idle"""
     if str(runner) != '1' or not on:
         return False
+    hours = next_hours(runs)
+    if hours is None:
+        log('chain: no waiting shard a fresh run can start in its window; dispatching nothing')
+        return False
     r = sh(['gh', 'workflow', 'run', 'study_workers.yml', '-R', os.environ.get('GITHUB_REPOSITORY', ''),
-            '-f', 'runners=%s' % inputs['runners'], '-f', 'slots=%s' % inputs['slots'], '-f', 'hours=%s' % inputs['hours']],
+            '-f', 'runners=%s' % inputs['runners'], '-f', 'slots=%s' % inputs['slots'], '-f', 'hours=%s' % ('%g' % hours)],
            check=False)
     log('chain dispatch rc', r.returncode, (r.stderr or '')[-200:])
     return r.returncode == 0
@@ -381,7 +406,7 @@ def main(argv=None):
         return 1
     os.makedirs(WORK, exist_ok=True)
     start = time.time()
-    until = start + a.hours * 3600 - 300
+    until = start + a.hours * 3600 - END_RESERVE_S
     run_id = os.environ.get('GITHUB_RUN_ID', str(int(start)))
     git = Git()
     store = Store(git, key)
@@ -403,7 +428,8 @@ def main(argv=None):
     while any(s.is_alive() for s in slots):
         time.sleep(20)
         if not chained and time.time() >= start + a.hours * 3600 - CHAIN_LEAD_S:
-            chained = chain(a.runner, inputs, beat()[1]) or str(a.runner) != '1'
+            _runs, _on = beat()
+            chained = chain(a.runner, inputs, _runs, _on) or str(a.runner) != '1'
     log('runner', a.runner, 'done:', sum(s.done for s in slots), 'shards,', sum(s.failed for s in slots), 'failed')
     return 0
 
@@ -428,7 +454,13 @@ def selftest():
     assert env['B4L_X'] == '1' and 'B4L_LEAK' not in env and env['B4L_STUDY_SHARD'] == '3' and env['PATH'] != 'bad'
     assert 'KIT_KEY' not in study_env({}, '0', 1, '/o', 1)
     assert open_work(runs) and not open_work([dict(runs[0], acked=['0', '1', '2'])]), 'all acked: no open work'
-    print('study worker selftest: 10 of 10')
+    # STUDY-WORKER-SLOT (row t_261210100222e5668f): the chained run sizes to the longest waiting shard
+    r42 = [{'rid': 'r', 'kit': 'k', 'timeout_min': 42, 'shards': {'0': None, '1': 'slot-x'}, 'acked': []}]
+    assert next_hours(r42) == 1.5, 'a 42-min waiting shard sizes the next run to 1.5 h (2520+600+300+900 -> ceil half hours), not the inherited hour'
+    assert next_hours([dict(r42[0], shards={'0': 'slot-x', '1': 'slot-y'})]) is None, 'no waiting shard: dispatch nothing'
+    assert next_hours([dict(r42[0], timeout_min=400, shards={'0': None, '1': None})]) is None, 'a shard no maximal run can start in its window: dispatch nothing'
+    assert next_hours([dict(r42[0], timeout_min=30)]) == 1.0, 'a short waiting shard sizes to the 1 h floor'
+    print('study worker selftest: 14 of 14')
     return 0
 
 

@@ -10,4 +10,4 @@ def test_study_worker_selftest():
     r = subprocess.run([sys.executable, os.path.join(HERE, 'study', 'worker.py'), '--selftest'], capture_output=True, text=True,
                        timeout=60)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert 'selftest: 10 of 10' in r.stdout
+    assert 'selftest: 14 of 14' in r.stdout
