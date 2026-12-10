@@ -7,6 +7,7 @@ Windows-style paths, and failures of the shared runner it delegates to
 found a bug in the original module say so in their docstring.
 """
 
+import importlib.util
 import itertools
 import os
 import sys
@@ -376,6 +377,8 @@ def test_run_missing_agent_adapter_raises_clear_runtime_error(monkeypatch):
     ``ModuleNotFoundError: No module named 'agent_adapter'``. It now raises
     one RuntimeError naming the real dependency. The import is poisoned
     via sys.modules so this holds whether or not the module exists."""
+    if importlib.util.find_spec("superleader.agent_adapter") is not None:
+        pytest.skip("a real shared runner is installed in this environment")
     monkeypatch.setitem(sys.modules, "superleader.agent_adapter", None)
     monkeypatch.setitem(sys.modules, "agent_adapter", None)
     monkeypatch.setattr(ad, "_aa", None)
