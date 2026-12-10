@@ -8,6 +8,7 @@ the existing branch and worktree instead of creating duplicates. Only the
 standard library and ``subprocess`` are used to drive git.
 """
 
+import hashlib
 import os
 import subprocess
 import sys
@@ -41,6 +42,11 @@ landing_queue = _landing_queue_mod
 
 def _git_env():
     env = dict(os.environ)
+    # An inherited GIT_DIR/GIT_WORK_TREE would make git -C <repo> operate on
+    # a different repository than the caller asked for; drop the redirectors.
+    for _key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_NAMESPACE",
+                 "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"):
+        env.pop(_key, None)
     env.setdefault("GIT_AUTHOR_NAME", "superleader")
     env.setdefault("GIT_AUTHOR_EMAIL", "superleader@example.invalid")
     env.setdefault("GIT_COMMITTER_NAME", "superleader")
@@ -56,6 +62,7 @@ def _run_git(cwd, *args):
         result = subprocess.run(
             ["git", "-C", cwd_text, *args],
             capture_output=True, text=True, errors="replace", env=_git_env(),
+            timeout=120,
         )
     except FileNotFoundError:
         return subprocess.CompletedProcess(["git", *args], 127, "", "git not found")
@@ -81,7 +88,12 @@ def _run_git(cwd, *args):
 
 
 def _is_path_like(value):
-    return isinstance(value, (str, Path, os.PathLike, bytes, bytearray)) or hasattr(value, "__fspath__")
+    if isinstance(value, (str, Path, os.PathLike, bytes, bytearray)):
+        return True
+    try:
+        return hasattr(value, "__fspath__")
+    except Exception:
+        return False
 
 
 _PATH_KEYS_REPO = {
@@ -132,6 +144,41 @@ def _to_text(value, default=None):
         return default
 
 
+def _json_safe_text(value, default=None):
+    """Text form stripped of lone surrogates so JSON encoding cannot fail."""
+    text = _to_text(value, default)
+    if text is None:
+        return None
+    try:
+        return text.encode("utf-8", "replace").decode("utf-8", "replace")
+    except Exception:
+        return default
+
+
+def _worktree_name(branch):
+    """Default worktree directory name for a branch, capped at 80 chars.
+
+    When the cleaned name would be truncated, a short digest of the full
+    name replaces the tail so two branches differing only past char 80
+    do not collide onto one worktree path.
+    """
+    text = _to_text(branch, "") or ""
+    out = []
+    for ch in text:
+        out.append(ch if ch.isalnum() or ch in "-_." else "-")
+    name = "".join(out).strip("-.")
+    while ".." in name:
+        name = name.replace("..", "-")
+    while name.lower().endswith(".lock"):
+        name = name[:-5].strip("-.")
+    if not name:
+        return "row"
+    if len(name) <= 80:
+        return name
+    digest = hashlib.sha256(name.encode("utf-8", "replace")).hexdigest()[:8]
+    return name[:71].rstrip("-.") + "-" + digest
+
+
 def _coerce_path(value, _seen=None):
     """Coerce a messy path-like value to a Path, or None when unusable.
 
@@ -143,14 +190,14 @@ def _coerce_path(value, _seen=None):
         return None
     if isinstance(value, (bytes, bytearray)):
         text = _to_text(value)
-        if text is None or not text.strip():
+        if text is None or not text.strip() or "\x00" in text:
             return None
         try:
             return Path(text)
         except Exception:
             return None
     if isinstance(value, str):
-        if not value.strip():
+        if not value.strip() or "\x00" in value:
             return None
         try:
             return Path(value)
@@ -175,6 +222,10 @@ def _coerce_path(value, _seen=None):
                     p = _coerce_path(v, seen)
                     if p is not None:
                         return p
+        except Exception:
+            # A hostile mapping whose .get()/values() raises is unusable,
+            # not an exception escaping to the caller.
+            return None
         finally:
             seen.discard(marker)
         return None
@@ -266,7 +317,7 @@ def _sanitize_branch(value):
 
 def _detect_base(repo):
     for cand in ("main", "master"):
-        r = _run_git(repo, "rev-parse", "--verify", cand)
+        r = _run_git(repo, "rev-parse", "--verify", "refs/heads/" + cand)
         if r.returncode == 0:
             return cand
     r = _run_git(repo, "symbolic-ref", "--short", "HEAD")
@@ -279,6 +330,11 @@ def _detect_base(repo):
         name = (r.stdout or "").strip()
         if name and name != "HEAD":
             return name
+    # Detached HEAD with no main/master: branch from HEAD itself rather
+    # than naming a branch that may not exist.
+    r = _run_git(repo, "rev-parse", "--verify", "HEAD")
+    if r.returncode == 0:
+        return "HEAD"
     return "main"
 
 
@@ -288,6 +344,17 @@ def _extract(args, kwargs):
         "repo": None, "queue": None, "row": None, "branch": None,
         "worktree": None, "base": None, "status": "queued",
     }
+
+    _all_alias_keys = (_PATH_KEYS_REPO | _PATH_KEYS_QUEUE | _ROW_KEYS | _BRANCH_KEYS
+                       | _WORKTREE_KEYS | _BASE_KEYS | _STATUS_KEYS)
+    _status_set = False
+    # Canonical "status" beats its "state" alias in either insertion order.
+    if kwargs.get("status") is not None:
+        result["status"] = kwargs.pop("status")
+        _status_set = True
+    elif kwargs.get("state") is not None:
+        result["status"] = kwargs.pop("state")
+        _status_set = True
 
     # kwargs first
     for key in list(kwargs.keys()):
@@ -303,8 +370,14 @@ def _extract(args, kwargs):
             result["worktree"] = kwargs.pop(key)
         elif key in _BASE_KEYS and result["base"] is None:
             result["base"] = kwargs.pop(key)
-        elif key in _STATUS_KEYS and result["status"] == "queued" and kwargs.get(key) is not None:
+        elif key in _STATUS_KEYS and not _status_set and kwargs.get(key) is not None:
             result["status"] = kwargs.pop(key)
+            _status_set = True
+        elif key in _all_alias_keys:
+            # Duplicate alias for a field that is already filled: discard
+            # it instead of letting the leftover pass reassign it as the
+            # queue path or the row.
+            kwargs.pop(key, None)
         else:
             # keep unknown kwargs for later
             pass
@@ -338,8 +411,11 @@ def _extract(args, kwargs):
                     result["worktree"] = val
                 elif key in _BASE_KEYS and result["base"] is None:
                     result["base"] = val
-                elif key in _STATUS_KEYS and result["status"] == "queued" and val is not None:
+                elif key in _STATUS_KEYS and not _status_set and val is not None:
+                    if key == "state" and arg.get("status") is not None:
+                        continue
                     result["status"] = val
+                    _status_set = True
             continue
 
         if isinstance(arg, str):
@@ -371,8 +447,9 @@ def _extract(args, kwargs):
             elif result["branch"] is None:
                 result["branch"] = s
             else:
-                if result["status"] == "queued" and s.lower() in {"queued", "ready", "pending"}:
+                if not _status_set and s.lower() in {"queued", "ready", "pending"}:
                     result["status"] = s
+                    _status_set = True
             continue
 
         if _is_path_like(arg):
@@ -413,16 +490,18 @@ def _extract(args, kwargs):
         result["branch"] = "row/%s" % _safe_slug(result["row"])
 
     # Normalise scalar fields that commonly arrive as bytes or blank.
-    if isinstance(result["row"], (bytes, bytearray)):
-        result["row"] = _to_text(result["row"], "row")
+    # Path-like row/status values are text too: left as Path objects they
+    # make the queue record unserializable and it is silently lost.
+    if isinstance(result["row"], (bytes, bytearray, os.PathLike)):
+        result["row"] = _json_safe_text(result["row"], "row")
     if isinstance(result["row"], str) and not result["row"].strip():
         result["row"] = "row"
-    if isinstance(result["base"], (bytes, bytearray)):
-        result["base"] = _to_text(result["base"])
-    if isinstance(result["base"], str) and not result["base"].strip():
-        result["base"] = None
-    if isinstance(result["status"], (bytes, bytearray)):
-        result["status"] = _to_text(result["status"], "queued")
+    if isinstance(result["base"], (bytes, bytearray, os.PathLike)):
+        result["base"] = _json_safe_text(result["base"])
+    if isinstance(result["base"], str):
+        result["base"] = result["base"].strip() or None
+    if isinstance(result["status"], (bytes, bytearray, os.PathLike)):
+        result["status"] = _json_safe_text(result["status"], "queued")
     if isinstance(result["status"], str) and not result["status"].strip():
         result["status"] = "queued"
 
@@ -431,18 +510,23 @@ def _extract(args, kwargs):
     # or queue path falls back to its computed default below.
     repo_path = _coerce_path(result["repo"])
     result["repo"] = repo_path if repo_path is not None else Path(".")
-    if result["worktree"] is not None and _coerce_path(result["worktree"]) is None:
-        result["worktree"] = None
-    if result["queue"] is not None and _coerce_path(result["queue"]) is None:
-        result["queue"] = None
+    # Path("") coerces to Path("."); a "." worktree/queue is the blank
+    # case, so it falls back to the computed defaults like "" does.
+    if result["worktree"] is not None:
+        _wt = _coerce_path(result["worktree"])
+        if _wt is None or str(_wt) == ".":
+            result["worktree"] = None
+    if result["queue"] is not None:
+        _qp = _coerce_path(result["queue"])
+        if _qp is None or str(_qp) == ".":
+            result["queue"] = None
 
     if result["worktree"] is None:
         try:
             repo_path = Path(result["repo"])
-            slug = _safe_slug(result["branch"]).replace("/", "-")
-            result["worktree"] = repo_path.parent / "worktrees" / slug
+            result["worktree"] = repo_path.parent / "worktrees" / _worktree_name(result["branch"])
         except Exception:
-            result["worktree"] = Path("worktrees") / _safe_slug(result["branch"]).replace("/", "-")
+            result["worktree"] = Path("worktrees") / _worktree_name(result["branch"])
 
     if result["queue"] is None:
         try:
@@ -511,20 +595,25 @@ class BranchResult(tuple):
         return obj
 
     def to_dict(self):
+        def _plain(value):
+            # Path values become plain strings so the dict is JSON data,
+            # matching the repo/queue fields below.
+            return str(value) if isinstance(value, (Path, os.PathLike)) else value
+
         return {
             "branch": self.branch,
             "branch_name": self.branch,
             "sha": self.sha,
             "commit": self.sha,
             "head_sha": self.sha,
-            "worktree": self.worktree,
-            "worktree_path": self.worktree,
-            "path": self.worktree,
-            "directory": self.worktree,
+            "worktree": _plain(self.worktree),
+            "worktree_path": _plain(self.worktree),
+            "path": _plain(self.worktree),
+            "directory": _plain(self.worktree),
             "repo": str(self.repo) if self.repo is not None else None,
-            "row": self.row,
-            "row_id": self.row,
-            "id": self.row,
+            "row": _plain(self.row),
+            "row_id": _plain(self.row),
+            "id": _plain(self.row),
             "status": self.status,
             "created": self.created,
             "duplicate": self.duplicate,
@@ -534,17 +623,25 @@ class BranchResult(tuple):
             "success": self.ok,
             "queue": str(self.queue) if self.queue is not None else None,
             "queue_path": str(self.queue) if self.queue is not None else None,
-            "base": self.base,
-            "base_branch": self.base,
+            "base": _plain(self.base),
+            "base_branch": _plain(self.base),
             "message": self.message,
         }
 
     def __getitem__(self, key):
+        seq = (self.branch, self.sha, self.worktree)
+        if isinstance(key, slice):
+            return seq[key]
         if isinstance(key, int):
-            seq = (self.branch, self.sha, self.worktree)
             if key < 0:
                 key = len(seq) + key
+            if not 0 <= key < len(seq):
+                raise IndexError(key)
             return seq[key]
+        try:
+            hash(key)
+        except TypeError:
+            raise KeyError(key)
         d = self.to_dict()
         if key in d:
             return d[key]
@@ -568,19 +665,23 @@ class BranchResult(tuple):
             return self.created
         if low in {"duplicate", "already_exists", "reused", "existed"}:
             return self.duplicate
+        if low == "error":
+            return self.error
+        if low == "repository":
+            return self.repo
         raise KeyError(key)
 
     def get(self, key, default=None):
         try:
             return self[key]
-        except (KeyError, IndexError):
+        except (KeyError, IndexError, TypeError):
             return default
 
     def __contains__(self, key):
         try:
             self[key]
             return True
-        except (KeyError, IndexError):
+        except (KeyError, IndexError, TypeError):
             if isinstance(key, str):
                 return key in self.to_dict()
             return False
@@ -605,13 +706,21 @@ class BranchResult(tuple):
     def __getattr__(self, name):
         if name.startswith("_"):
             raise AttributeError(name)
-        d = self.to_dict()
-        if name in d:
-            return d[name]
-        low = name.lower().replace("-", "_")
-        if low in d:
-            return d[low]
-        raise AttributeError(name)
+        # Dot access mirrors item access, including the fuzzy aliases
+        # (head, commit_sha, tree, task) that __getitem__ accepts.
+        try:
+            return self[name]
+        except (KeyError, IndexError, TypeError):
+            raise AttributeError(name)
+
+    def __bool__(self):
+        return bool(self.ok)
+
+    def __hash__(self):
+        try:
+            return hash((self.branch, self.sha, self.worktree))
+        except Exception:
+            return hash((str(self.branch), str(self.sha), str(self.worktree)))
 
     def __eq__(self, other):
         if other is self:
@@ -654,8 +763,35 @@ class BranchResult(tuple):
 
 
 def _branch_exists(repo, branch):
-    r = _run_git(repo, "rev-parse", "--verify", branch)
+    # Only a real refs/heads/<branch> counts: HEAD, "@", a tag or a raw
+    # sha also resolve under a bare rev-parse, but none of them is the
+    # branch the caller named, and `worktree add` would detach instead
+    # of checking a branch out.
+    r = _run_git(repo, "rev-parse", "--verify", "refs/heads/" + str(branch))
     return r.returncode == 0
+
+
+def _worktree_matches(repo, worktree, branch):
+    """True when worktree is this repo's worktree checked out on branch."""
+    r = _run_git(worktree, "branch", "--show-current")
+    if r.returncode != 0 or (r.stdout or "").strip() != str(branch):
+        return False
+    wt_common = _run_git(worktree, "rev-parse", "--git-common-dir")
+    repo_common = _run_git(repo, "rev-parse", "--git-common-dir")
+    if wt_common.returncode != 0 or repo_common.returncode != 0:
+        return False
+
+    def _abs(base, text):
+        p = Path(text)
+        if not p.is_absolute():
+            p = Path(base) / p
+        try:
+            return p.resolve()
+        except Exception:
+            return p
+
+    return _abs(worktree, (wt_common.stdout or "").strip()) == _abs(
+        repo, (repo_common.stdout or "").strip())
 
 
 def _is_worktree(path):
@@ -695,23 +831,33 @@ def _existing_queue_record(queue, row, branch):
 def _remove_queue_record(queue, row, branch):
     if landing_queue is None:
         return
-    # Try dequeue by row then branch.
+    # dequeue returns None (without raising) when nothing matches, so a
+    # selector must be retried until it removes nothing; otherwise the
+    # branch selector never runs and pre-existing duplicates survive.
     for selector in ({"row": row}, {"branch": branch}):
-        try:
-            landing_queue.dequeue(queue, **selector)
-            return
-        except Exception:
+        for _ in range(1000):
             try:
-                landing_queue.dequeue(queue, row=row)
-                return
+                removed = landing_queue.dequeue(queue, **selector)
             except Exception:
-                pass
-    # Fallback: load, filter, save via clear+re-add? Too invasive; ignore.
+                break
+            if removed is None:
+                break
 
 
 def _enqueue_record(queue, row, branch, worktree, sha, status):
     if landing_queue is None:
         return None
+    # Re-creating a row that already landed must not reset its record to
+    # the default "queued" status; preserve a prior non-default status.
+    if status == "queued":
+        try:
+            existing = _existing_queue_record(queue, row, branch)
+        except Exception:
+            existing = None
+        if isinstance(existing, dict):
+            prev = existing.get("status", existing.get("state"))
+            if isinstance(prev, str) and prev and prev != "queued":
+                status = prev
     # Remove any existing record for this row/branch first to avoid duplicates.
     try:
         _remove_queue_record(queue, row, branch)
@@ -722,10 +868,12 @@ def _enqueue_record(queue, row, branch, worktree, sha, status):
                                     sha=sha, status=status)
     except Exception:
         try:
+            _remove_queue_record(queue, row, branch)
             return landing_queue.enqueue(queue, row=row, branch=branch, worktree=str(worktree),
                                         sha=sha, status=status)
         except Exception:
             try:
+                _remove_queue_record(queue, row, branch)
                 q = landing_queue.LandingQueue(queue)
                 return q.enqueue(row=row, branch=branch, worktree=str(worktree), sha=sha, status=status)
             except Exception:
@@ -770,6 +918,13 @@ def create(*args, **kwargs):
     # Detect base branch if not provided.
     if base is None:
         base = _detect_base(repo)
+
+    # A base shaped like a git option ("--force") would be parsed by git
+    # as an option to `worktree add`, not as a start point. Reject it.
+    if str(base).startswith("-"):
+        return BranchResult(branch, "", str(worktree), repo=repo, row=row, status=status,
+                            created=False, duplicate=False, ok=False, queue=queue,
+                            base=base, message="base is invalid", error="EINVAL")
 
     # Determine duplicate status.
     branch_existed_before = _branch_exists(repo, branch)
@@ -820,28 +975,46 @@ def create(*args, **kwargs):
                     message = (r.stderr or r.stdout or "").strip()
                     error = "git worktree add failed"
             else:
-                # directory exists but not empty and not a worktree; reuse path anyway
-                created = False
+                # A file or non-empty directory that is not a worktree
+                # cannot be reused: reporting success here would claim a
+                # branch/worktree pair that was never created.
+                ok = False
+                message = "worktree path exists and is not a git worktree"
+                error = "git worktree add failed"
         else:
+            # An existing worktree counts only when it belongs to this
+            # repo and is checked out on the requested branch.
+            if not _worktree_matches(repo, worktree, branch):
+                ok = False
+                message = "worktree exists but is not this repo's worktree for the branch"
+                error = "git worktree add failed"
             created = False
 
     # If branch existed but worktree missing and add failed due to existing branch,
     # try checking out existing worktree? Already handled.
 
-    # Determine sha.
+    # A "successful" add can still be a detached checkout (for example the
+    # --force retry for branch="HEAD"). Success means the requested branch
+    # is actually checked out in the worktree.
+    if ok and _is_worktree(worktree) and not _worktree_matches(repo, worktree, branch):
+        ok = False
+        created = False
+        message = "worktree is not checked out on the requested branch"
+        error = "git worktree add failed"
+
+    # Determine sha. A failed result carries no sha: falling back to the
+    # repo's HEAD would attribute the base commit to a branch that was
+    # never created.
     sha = ""
-    if _is_worktree(worktree):
-        r = _run_git(worktree, "rev-parse", "HEAD")
-        if r.returncode == 0:
-            sha = (r.stdout or "").strip()
-    if not sha:
-        r = _run_git(repo, "rev-parse", branch)
-        if r.returncode == 0:
-            sha = (r.stdout or "").strip()
-    if not sha:
-        r = _run_git(repo, "rev-parse", "HEAD")
-        if r.returncode == 0:
-            sha = (r.stdout or "").strip()
+    if ok:
+        if _is_worktree(worktree):
+            r = _run_git(worktree, "rev-parse", "HEAD")
+            if r.returncode == 0:
+                sha = (r.stdout or "").strip()
+        if not sha:
+            r = _run_git(repo, "rev-parse", "refs/heads/" + str(branch))
+            if r.returncode == 0:
+                sha = (r.stdout or "").strip()
 
     # Record in landing queue (if available).
     if ok:
@@ -910,12 +1083,59 @@ class Brancher:
         self.base = info["base"]
         self.queue = info["queue"]
         self.status = info["status"]
+        # Which fields the caller actually gave, so create(...) arguments
+        # can override the rest without stale derived values leaking in.
+        self._explicit = set()
+        for _key in k:
+            for _field, _keys in (("repo", _PATH_KEYS_REPO), ("queue", _PATH_KEYS_QUEUE),
+                                  ("row", _ROW_KEYS), ("branch", _BRANCH_KEYS),
+                                  ("worktree", _WORKTREE_KEYS), ("base", _BASE_KEYS),
+                                  ("status", _STATUS_KEYS)):
+                if _key in _keys:
+                    self._explicit.add(_field)
+        for _arg in a:
+            if isinstance(_arg, dict):
+                for _key in _arg:
+                    for _field, _keys in (("repo", _PATH_KEYS_REPO), ("queue", _PATH_KEYS_QUEUE),
+                                          ("row", _ROW_KEYS), ("branch", _BRANCH_KEYS),
+                                          ("worktree", _WORKTREE_KEYS), ("base", _BASE_KEYS),
+                                          ("status", _STATUS_KEYS)):
+                        if _key in _keys:
+                            self._explicit.add(_field)
 
     def create(self, *a, **k):
-        if a or k:
-            return create(*a, **k)
-        return create(self.repo, row=self.row, branch=self.branch, worktree=self.worktree,
-                      base=self.base, queue=self.queue, status=self.status)
+        if not a and not k:
+            return create(self.repo, row=self.row, branch=self.branch, worktree=self.worktree,
+                          base=self.base, queue=self.queue, status=self.status)
+        # Constructor values are defaults; call arguments override them
+        # field by field (aliases included) instead of discarding them.
+        merged = {"repo": self.repo, "row": self.row, "branch": self.branch,
+                  "worktree": self.worktree, "base": self.base,
+                  "queue": self.queue, "status": self.status}
+        _alias_field = {}
+        for _field, _keys in (("repo", _PATH_KEYS_REPO), ("queue", _PATH_KEYS_QUEUE),
+                              ("row", _ROW_KEYS), ("branch", _BRANCH_KEYS),
+                              ("worktree", _WORKTREE_KEYS), ("base", _BASE_KEYS),
+                              ("status", _STATUS_KEYS)):
+            for _key in _keys:
+                _alias_field.setdefault(_key, _field)
+        overridden = {_alias_field[key] for key in k if key in _alias_field}
+        for _field in overridden:
+            merged.pop(_field, None)
+        if a:
+            # Documented positional order: repo, row, queue.
+            for _field in ("repo", "row", "queue")[:len(a)]:
+                merged.pop(_field, None)
+                overridden.add(_field)
+        if "row" in overridden:
+            # A derived branch/worktree from the constructor row is stale
+            # once the row changes, unless explicitly given there too.
+            if "branch" not in self._explicit:
+                merged.pop("branch", None)
+            if "worktree" not in self._explicit:
+                merged.pop("worktree", None)
+        merged.update(k)
+        return create(*a, **merged)
 
     def __call__(self, *a, **k):
         return self.create(*a, **k)
