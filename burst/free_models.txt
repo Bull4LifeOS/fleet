@@ -1,6 +1,7 @@
 # THE MONEY GUARD of the burst: the only models an agent may run. Each is free on its provider's own price list
 # (models.dev, OpenCode's price DB, input 0 and output 0, read 2026-12-06). A paid model never goes here.
 opencode-go/beam-contributor
+opencode-go/muse-ember-1.1-free   # input 0 output 0 on https://opencode.ai/docs/zen/, "Free" on /docs/go/ (read 2026-12-10)
 opencode-go/subq-savant-1.4-free
 opencode-go/longcat-2.5-free
 opencode-go/hungerg-free

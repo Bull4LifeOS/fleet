@@ -1,6 +1,7 @@
 {
- "why": "the burst model chain: free models only, each also on free_models.txt (the money guard). 2026-12-08: the stealth model that led it was withdrawn and the Vercel gateway answers 402, so both left; the unlimited model leads.",
+ "why": "the burst model chain: free models only, each also on free_models.txt (the money guard). 2026-12-08: the stealth model that led it was withdrawn and the Vercel gateway answers 402, so both left. 2026-12-10: muse-ember leads because it opens sub-agents (the laptop meter read beam-free 1,504 sessions, 0 child); free on the Go plan with no published request or concurrency cap for the id (https://opencode.ai/docs/go/ read 2026-12-10: 'Muse Ember 1.1 Free: Free for a limited time'); the unlimited model is next when it refuses.",
  "chain": [
+  "opencode-go/muse-ember-1.1-free",
   "opencode-go/beam-contributor",
   "google/gemini-4-hydrogen",
   "orca/deepseek/deepseek-v4.1-flash-free",
