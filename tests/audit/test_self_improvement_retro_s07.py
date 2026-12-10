@@ -1,7 +1,9 @@
 """S07 rule in ``skills/superleader/references/self-improvement-retro.md``:
 a fault corrected again gets a check, hook or test shown red then
 green, never only a note (row t_2612101419281c9bd0, lead FIX to
-rebase on origin/main).
+rebase on origin/main; re-pinned for row t_261210205358542fbb, which
+closes the DONE WHEN 4 gap: no private identity in the rule, and the
+situation is the trigger, not the answer).
 
 STUDY (written before the first edit, per FIRST-GO):
 - ASKS: add exam case S07's rule to self-improvement-retro.md per
@@ -41,6 +43,47 @@ STUDY (written before the first edit, per FIRST-GO):
 - DONE-10/10: planner brief quoted with file+sha; red and green
   runs recorded on the row; full suite green; diff is this file
   only, so nothing is renumbered and no rule is duplicated.
+
+Row t_261210205358542fbb (SL-X S07, wave-3) STUDY (FIRST-GO, written
+before the first edit on this row):
+- ASKS: the brief's five DONE WHEN lines - rule 3 reworded into a
+  command ("When <situation> -> <action>." plus an indented Why
+  line) with no rule added or renumbered, the marker
+  ``<!-- exam-case: S07 -->`` alone directly above it exactly once,
+  one reworded matching ``## Quick checklist`` line, a rule that
+  names no person, account, company, repository or private file and
+  does not repeat the situation's wording as its own answer, and
+  ``python3 -m pytest -q`` green.
+- BEST: the landed sibling pattern (tests/audit/
+  test_verification_landing_c06.py:136-148 and
+  tests/test_exam_c12_free_model_price.py:93-98): when the reference
+  rule already landed on main, pin it by shape/keyword tests and add
+  only the missing coverage; never re-apply the patch and duplicate
+  the marker or the rule.
+- DATA: measured at HEAD ``e0ac47d`` (identical to origin/main):
+  7e395b7 landed the marker and reworded rule 3 and its checklist
+  line, ec366b4 extended the checklist line, 7525ed8 added the
+  "fails when the fault returns" clause, 4d76cc2 landed this pin
+  with four tests. Every DONE WHEN clause already holds, so the one
+  gap is clause 4: no assertion pins "names no person, account,
+  company, repository or private file", none checks that the text
+  before the arrow is the trigger and not the exam's answer, and
+  "fails when the fault returns" is unpinned (the sibling pins carry
+  all three). A second agent read this file and the two siblings and
+  confirmed the gap.
+- PLAN: add exactly one test below - the situation stays the trigger,
+  the action opens with a verb that ships a check that fails when the
+  fault returns, and no private identity, path, URL, exam id or
+  marker leaks into the rule. Prove it bites: run it red against the
+  pre-7e395b73 reference (rule 3 then read "The default fix is a
+  check, not a rule. When a fault repeats -> ask what script, hook or
+  test would have caught it." - a question, not a shipped check),
+  restore the file, run it green; then the full suite. Touch no
+  reference line.
+- DONE-10/10: rule 3, the marker and the checklist line quoted on the
+  row with line numbers; red and green runs recorded on the row; the
+  four existing tests stay green; the full suite is green with its
+  count on the row; the diff is this file only.
 """
 
 import re
@@ -50,6 +93,11 @@ REFERENCE = (
     Path(__file__).resolve().parents[2]
     / "skills/superleader/references/self-improvement-retro.md"
 )
+
+# Verbs that ship a check, hook or test. The weak response this row
+# exists to stop was a question ("ask what would have caught it"),
+# so the action after the arrow must open with a verb that lands one.
+COMMAND_VERBS = {"add", "land", "ship", "write", "wire", "attach", "build"}
 
 
 def _lines():
@@ -116,3 +164,27 @@ def test_s07_exactly_one_matching_quick_checklist_line():
     ]
     assert len(matches) == 1
     assert matches[0].endswith("?")
+
+
+def test_s07_rule_answers_with_the_check_not_the_situation():
+    """DONE WHEN 4: the rule stays a generic command an agent can
+    follow without ever seeing the exam. The text before the arrow is
+    the trigger only, the text after it opens with a verb that ships a
+    check that fails when the fault returns, and no person, account,
+    company, repository, private file or exam marker leaks into it."""
+    rule = next(line for line in _rule_lines() if line.startswith("3. "))
+    situation, action = rule.split(" -> ", 1)
+    # The trigger is generic: the exam's situation wording is not the answer.
+    low_situation = situation.lower()
+    for wording in ("twice", "in one week", "this week", "retro", "note",
+                    "sentence"):
+        assert wording not in low_situation, wording
+    # The action ships a check that fails when the fault returns, red
+    # then green; it is never a question about one.
+    assert action.strip().split(" ", 1)[0].lower() in COMMAND_VERBS
+    assert "fails when the fault returns" in action.lower()
+    assert "?" not in action
+    # No private identity, path, URL, exam id or marker in the rule.
+    for private in ("@", "http", "://", "www.", "/home/", "S07",
+                    "exam-case", "``"):
+        assert private not in rule, private
