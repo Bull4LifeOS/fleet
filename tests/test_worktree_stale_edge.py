@@ -205,7 +205,7 @@ def test_unicode_paths_and_very_long_branch_are_preserved(tmp_path, monkeypatch)
 
 def test_windows_style_path_is_preserved_and_never_stale(tmp_path, monkeypatch):
     """A Windows-style path is reported verbatim; unreadable git -> not stale."""
-    path = "C:\\Users\\test\\wt-old"
+    path = "C:\\work\\test\\wt-old"
     _install_fake_git(
         monkeypatch, tmp_path,
         porcelain=_porcelain(

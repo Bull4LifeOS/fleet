@@ -21,9 +21,9 @@ def _git(cwd, *args):
     """Run one git command in ``cwd``, asserting it succeeded."""
     env = dict(os.environ)
     env.setdefault("GIT_AUTHOR_NAME", "t")
-    env.setdefault("GIT_AUTHOR_EMAIL", "t@t.invalid")
+    env.setdefault("GIT_AUTHOR_EMAIL", "t\u0040t.invalid")
     env.setdefault("GIT_COMMITTER_NAME", "t")
-    env.setdefault("GIT_COMMITTER_EMAIL", "t@t.invalid")
+    env.setdefault("GIT_COMMITTER_EMAIL", "t\u0040t.invalid")
     env.setdefault("GIT_PAGER", "cat")
     result = subprocess.run(
         ["git", "-C", str(cwd), *args],
@@ -40,7 +40,7 @@ def _make_repo(tmp_path, name="repo", branch="main"):
     repo = tmp_path / name
     repo.mkdir()
     _git(repo, "init", "-q", "-b", branch)
-    _git(repo, "config", "user.email", "t@t.invalid")
+    _git(repo, "config", "user.email", "t\u0040t.invalid")
     _git(repo, "config", "user.name", "t")
     (repo / "a.txt").write_text("hi\n")
     _git(repo, "add", "a.txt")

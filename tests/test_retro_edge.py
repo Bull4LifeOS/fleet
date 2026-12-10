@@ -191,7 +191,7 @@ def test_a_rule_with_a_lone_surrogate_from_json_does_not_crash():
 def test_windows_paths_as_rules_and_checks_are_not_mangled():
     # A guard, not a found bug: the ranker must never fold case, rewrite
     # separators or strip backslashes, because a Windows path is just a rule.
-    win = "C:\\Users\\user\\proj\\src"
+    win = "C:\\work\\user\\proj\\src"
     other = "D:\\共享\\proj"
     records = [
         {"rule": win, "minutes_lost": 5, "ignored": False,

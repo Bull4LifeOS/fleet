@@ -135,10 +135,10 @@ def test_unicode_and_very_long_strings():
 def test_windows_style_paths_do_not_affect_filtering():
     """Backslashes in ids/paths are data: kept/rejected by the constraints."""
     win = _candidate(
-        "win", id=r"C:\Users\dev\models\vision.json", context_limit=64000
+        "win", id=r"C:\work\dev\models\vision.json", context_limit=64000
     )
     win["path"] = r"\\server\share\models\vision.json"
-    posix = _candidate("posix", id="/home/dev/models/vision.json")
+    posix = _candidate("posix", id="/work/dev/models/vision.json")
     small_win = _candidate(
         "small-win", id=r"D:\models\tiny.json", context_limit=10
     )

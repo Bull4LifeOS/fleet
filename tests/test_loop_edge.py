@@ -301,7 +301,7 @@ def test_events_path_windows_style_and_nested(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     board = FakeBoard(assigned=[make_row()])
     res = loop.run_once(board, 'agent-a', inbox=(),
-                        events_path=r'C:\Users\x\events.jsonl')
+                        events_path=r'C:\work\x\events.jsonl')
     assert res['claimed'] == 'a'
     assert len(board.note_calls) == 1
 

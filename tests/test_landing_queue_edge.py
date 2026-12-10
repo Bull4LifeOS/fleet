@@ -137,10 +137,10 @@ def test_windows_style_paths_round_trip(tmp_path, monkeypatch):
     """Windows drive and relative paths must round-trip, not crash or depend
     on the host treating backslash as a literal filename character."""
     monkeypatch.chdir(tmp_path)
-    landing_queue.enqueue(r"C:\Users\dev\q.json", row="drive")
-    assert [i["row"] for i in landing_queue.list(r"C:\Users\dev\q.json")] == ["drive"]
+    landing_queue.enqueue(r"C:\work\dev\q.json", row="drive")
+    assert [i["row"] for i in landing_queue.list(r"C:\work\dev\q.json")] == ["drive"]
     if os.name != "nt":
-        assert (tmp_path / "C:" / "Users" / "dev" / "q.json").exists()
+        assert (tmp_path / "C:" / "work" / "dev" / "q.json").exists()
 
     landing_queue.enqueue(r"sub\dir\q.json", row="relative")
     assert [i["row"] for i in landing_queue.list(r"sub\dir\q.json")] == ["relative"]

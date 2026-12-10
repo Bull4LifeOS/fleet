@@ -152,10 +152,10 @@ def test_sqlite_path_skips_a_board_url_whatever_case_its_scheme_is_written_in():
 
 
 def test_sqlite_path_keeps_windows_paths_intact():
-    windows = r"C:\Users\me\.superleader\board.db"
+    windows = r"C:\work\me\.superleader\board.db"
     assert board_factory._sqlite_path(Settings(db_path=windows)) == windows
-    assert board_factory._sqlite_path(Settings(db_path="C:/Users/me/.superleader/board.db")) == (
-        "C:/Users/me/.superleader/board.db"
+    assert board_factory._sqlite_path(Settings(db_path="C:/work/me/.superleader/board.db")) == (
+        "C:/work/me/.superleader/board.db"
     )
     # A windows board_url is a path, not a URL, so it stays usable.
     assert board_factory._sqlite_path(Settings(board_url=r"C:\srv\board.db")) == r"C:\srv\board.db"

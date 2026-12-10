@@ -336,7 +336,7 @@ def test_very_long_strings_do_not_break_the_loop():
 
 def test_windows_paths_in_values_and_errors():
     """Windows-style paths in results and error text round-trip untouched."""
-    win_path = 'C:\\Users\\builder\\fleet\\.superleader\\board.db'
+    win_path = 'C:\\work\\builder\\fleet\\.superleader\\board.db'
     uni_win_path = 'D:\\项目\\板子\\板.db'
     sleeps, sleep = record_sleeps()
     fn, calls = flaky(0, ValueError('never'), result=win_path)
@@ -344,7 +344,7 @@ def test_windows_paths_in_values_and_errors():
     fn, calls = flaky(0, ValueError('never'), result=uni_win_path)
     assert retry.call(fn, sleep=sleep) == uni_win_path
     fn, calls = flaky(9, ValueError('cannot read %s' % win_path))
-    with pytest.raises(ValueError, match='C:\\\\Users') as caught:
+    with pytest.raises(ValueError, match='C:\\\\work') as caught:
         retry.call(fn, attempts=2, retry_if=lambda e: True, sleep=sleep)
     assert win_path in str(caught.value)
 
@@ -353,7 +353,7 @@ def test_windows_paths_in_values_and_errors():
 
 def test_windows_path_io_error_retries_then_reads():
     """A fake disk read on a Windows path fails twice with OSError then succeeds."""
-    path = 'C:\\Users\\builder\\fleet\\.superleader\\board.db'
+    path = 'C:\\work\\builder\\fleet\\.superleader\\board.db'
     calls = []
 
     def read_board():

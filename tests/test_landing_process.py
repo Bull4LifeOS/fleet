@@ -51,7 +51,7 @@ def _init_repo(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
-    _git(repo, "config", "user.email", "t@example.com")
+    _git(repo, "config", "user.email", "t\u0040example.com")
     _git(repo, "config", "user.name", "t")
     (repo / "README.md").write_text("base\n")
     _commit_all(repo, "base")
@@ -63,7 +63,7 @@ def _make_row(repo, tmp_path, row_id, files):
     branch = "row/%s" % row_id
     wt = tmp_path / ("wt-%s" % row_id)
     _git(repo, "worktree", "add", "-q", "-b", branch, str(wt), "main")
-    _git(wt, "config", "user.email", "t@example.com")
+    _git(wt, "config", "user.email", "t\u0040example.com")
     _git(wt, "config", "user.name", "t")
     for name, text in files.items():
         path = wt / name

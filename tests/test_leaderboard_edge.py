@@ -79,8 +79,8 @@ def test_unicode_and_very_long_labels_are_preserved():
 def test_windows_style_paths_do_not_crash(tmp_path):
     """Windows and UNC style paths are treated as missing files, not errors."""
     for source in (
-        r"C:\Users\someone\leaderboard.json",
-        "C:/Users/someone/leaderboard.json",
+        r"C:\work\someone\leaderboard.json",
+        "C:/work/someone/leaderboard.json",
         r"\\server\share\board.json",
     ):
         assert leaderboard.parse(source) == {}

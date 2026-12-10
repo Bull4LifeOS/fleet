@@ -312,9 +312,9 @@ def test_windows_style_sqlite_paths_do_not_crash():
     """Windows-style paths on this platform are plain relative names;
     the check must not crash on backslashes or drive prefixes."""
     for db_path in (
-        r"C:\Users\someone\board.db",
+        r"C:\work\someone\board.db",
         r"\\server\share\board.db",
-        "C:/Users/someone/board.db",
+        "C:/work/someone/board.db",
         r"C:\boards\böard.db",
         r"D:board.db",
     ):

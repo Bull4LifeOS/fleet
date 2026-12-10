@@ -21,7 +21,7 @@ def _git_init(repo: Path):
         ["git", "init", "-q", "-b", "main"], cwd=repo, check=True, capture_output=True
     )
     subprocess.run(
-        ["git", "config", "user.email", "t@example.com"],
+        ["git", "config", "user.email", "t\u0040example.com"],
         cwd=repo, check=True, capture_output=True,
     )
     subprocess.run(

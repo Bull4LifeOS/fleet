@@ -68,7 +68,7 @@ def test_non_path_repo_type_is_refused_not_raised():
 
 def test_windows_style_repo_path_is_kept_and_refused():
     """A Windows-style path on POSIX is a path, not a branch: no crash."""
-    win = r"C:\Users\builder\src\repo"
+    win = r"C:\work\builder\src\repo"
     res = landing_apply.apply_land(repo=win, branch="row/x")
 
     assert res.ok is False

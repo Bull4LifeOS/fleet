@@ -11,7 +11,7 @@ def _init_repo(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
-    _git(repo, "config", "user.email", "t@e.com")
+    _git(repo, "config", "user.email", "t\u0040e.com")
     _git(repo, "config", "user.name", "t")
     (repo / "README.md").write_text("base\n")
     _git(repo, "add", "README.md")

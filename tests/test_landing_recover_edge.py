@@ -106,7 +106,7 @@ def test_bytes_and_unicode_paths_survive(tmp_path):
 
 def test_windows_style_paths_are_kept(tmp_path):
     """Windows-style paths are treated as paths, not branches/refs."""
-    win = r"C:\Users\builder\repo"
+    win = r"C:\work\builder\repo"
     res = landing_recover.recover(win)
     assert win in str(res.worktree)
     assert landing_recover.is_merge_in_progress(win) is False

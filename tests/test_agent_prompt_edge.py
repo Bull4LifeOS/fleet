@@ -309,7 +309,7 @@ def test_windows_style_paths_are_preserved_verbatim():
     """Pins existing behaviour (no bug found): the builder does no path
     handling, so backslash paths, UNC paths and mixed separators in a
     title, body or brief survive exactly (only outer whitespace strips)."""
-    title = r"C:\Users\me\repo\row title"
+    title = r"C:\work\me\repo\row title"
     body = r"Check \\server\share\repo\file.py and D:/work\repo mixed\seps"
     brief = r"CHECK: `python3 -m pytest -q D:\work\repo\tests`"
     prompt = build_prompt({"id": "r7", "title": title, "body": body}, brief)

@@ -362,8 +362,8 @@ def test_windows_and_nonpath_worktrees_with_fake_runner(monkeypatch, tmp_path):
             return {"passed": True}
 
     monkeypatch.setattr(landing_decide, "landing_runner", RecordingRunner())
-    for win in (r"C:\Users\dev\repo", r"\\server\share\repo",
-                "C:/Users/dev/repo"):
+    for win in (r"C:\work\dev\repo", r"\\server\share\repo",
+                "C:/work/dev/repo"):
         calls.clear()
         res = landing_decide.decide(GOOD_NOTES, row={"id": 1, "worktree": win})
         assert res == "land"

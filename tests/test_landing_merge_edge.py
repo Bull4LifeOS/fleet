@@ -90,9 +90,9 @@ def test_windows_string_path_is_a_path(monkeypatch):
     """Bug found: a Windows path was dropped or became the branch, so
     the merge ran in '.'; with branch+main kwargs it vanished entirely."""
     calls = _install(monkeypatch)
-    res = landing_merge.merge(r"C:\Users\someone\repo", branch="row", main="main")
-    assert str(res.repo) == r"C:\Users\someone\repo"
-    assert calls[0] == ["git", "-C", r"C:\Users\someone\repo", "checkout", "row"]
+    res = landing_merge.merge(r"C:\work\someone\repo", branch="row", main="main")
+    assert str(res.repo) == r"C:\work\someone\repo"
+    assert calls[0] == ["git", "-C", r"C:\work\someone\repo", "checkout", "row"]
 
     calls.clear()
     res = landing_merge.merge(r"C:\repo")

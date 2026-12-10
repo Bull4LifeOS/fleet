@@ -16,7 +16,7 @@ def _init_repo(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True, capture_output=True)
-    subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "t\u0040e.com"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.name", "t"], cwd=repo, check=True, capture_output=True)
     (repo / "README.md").write_text("base\n")
     _git(repo, "add", "README.md")

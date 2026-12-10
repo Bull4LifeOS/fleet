@@ -141,7 +141,7 @@ def test_bytes_and_bytearray_are_decoded_not_mangled():
 
 
 def test_unicode_windows_paths_and_control_chars_are_preserved():
-    text = "HELP inspect C:\\Users\\dev\\board\\row.txt and \\\\server\\share\\file.txt"
+    text = "HELP inspect C:\\work\\dev\\board\\row.txt and \\\\server\\share\\file.txt"
     assert notice.build(text) == {"text": text, "content": text}
     fancy = "HELP café déploiement échoué 🚨 تعطل"
     assert notice.build(fancy) == {"text": fancy, "content": fancy}

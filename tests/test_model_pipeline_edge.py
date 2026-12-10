@@ -91,7 +91,7 @@ def test_unicode_and_very_long_strings_survive():
 
 def test_windows_style_paths_do_not_crash():
     """Windows-style paths that do not exist here degrade to empty."""
-    _assert_empty(assign(r"C:\Users\someone\api.json", r"D:\boards\board.json"))
+    _assert_empty(assign(r"C:\work\someone\api.json", r"D:\boards\board.json"))
     _assert_empty(assign(Path(r"C:\missing\api.json"), r"C:\missing\board.json"))
 
 

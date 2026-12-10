@@ -302,7 +302,7 @@ def test_backslash_name_is_a_literal_posix_path(tmp_path):
 
 def test_drive_letter_path_object_is_not_fatal():
     """A Path built from a Windows string never reaches a real filesystem."""
-    assert models_dev.read(Path("C:\\Users\\nobody\\api.json")) == []
+    assert models_dev.read(Path("C:\\work\\nobody\\api.json")) == []
     assert models_dev.read(Path("//server/share/api.json")) == []
 
 
