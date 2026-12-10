@@ -31,6 +31,29 @@ STUDY (written before the first edit, per FIRST-GO):
 - DONE-10/10: planner brief quoted with file+sha; red and green
   runs recorded on the row; full suite green; diff is this file
   only, so nothing is renumbered and no rule is duplicated.
+
+Row t_261210193942c56807 (SL-E C6) rework:
+STUDY (written before the first edit, per FIRST-GO):
+- ASKS: reword the existing rule 14 in verification-landing.md into a
+  command that names who a finish line is for and who it serves, ends it
+  at its named checks passing with a measured gain on unseen weeks, and
+  never at a release or new users; keep the marker above it and exactly
+  one matching Quick checklist line, renumber nothing.
+- BEST: the landed sibling pattern (test_self_improvement_retro_s07.py,
+  test_delegation_briefs_s03.py): when the rule already landed, pin it by
+  shape/keyword tests and add only the missing coverage instead of
+  re-applying the patch and duplicating the marker.
+- DATA: rule 14, its C6 marker and its checklist line already landed on
+  main (975f45b added, d07ad54 reworded, 80e1876 added this pin). The one
+  gap is DONE WHEN 4: the situation repeated release/users as its answer.
+  No external source is needed; this is a wording rule, not a dated fact.
+- PLAN: add the red test below (the situation must be the trigger, not
+  the endpoint; the action opens with a verb), reword rule 14 and its
+  checklist line to a trigger-only situation, run this file red then
+  green, then the full suite. Touch no other rule and no other module.
+- DONE-10/10: the new test fails on the old rule and passes on the new;
+  the four existing C6 tests stay green; full suite green; the diff is
+  the reference file and this test, nothing renumbered or duplicated.
 """
 
 import re
@@ -108,3 +131,18 @@ def test_c06_exactly_one_matching_quick_checklist_line():
     ]
     assert len(matches) == 1
     assert matches[0].endswith("?")
+
+
+def test_c06_situation_is_the_trigger_not_the_answer():
+    """DONE WHEN 4: the situation names the trigger only; the action
+    commands the endpoint, opens with a verb, and carries no private
+    identity or exam marker."""
+    rule = next(line for line in _lines() if line.startswith("14. When "))
+    situation, action = rule.split(" -> ", 1)
+    low_situation = situation.lower()
+    assert "release" not in low_situation
+    assert "user" not in low_situation
+    verbs = {"name", "end", "settle", "record", "state", "close", "make"}
+    assert action.strip().split(" ", 1)[0].lower() in verbs
+    for private in ("@", "http://", "https://", "/home/", "C6", "exam-case"):
+        assert private not in rule
