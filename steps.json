@@ -1,0 +1,79 @@
+[
+ {
+  "i": 0,
+  "name": "tools/agent_table.py --selftest",
+  "argv": [
+   "-X",
+   "utf8",
+   "tools/agent_table.py",
+   "--selftest"
+  ],
+  "timeout": 900
+ },
+ {
+  "i": 1,
+  "name": "tools/research_feed.py --selftest (imports tools/agent_table.py)",
+  "argv": [
+   "-X",
+   "utf8",
+   "tools/research_feed.py",
+   "--selftest"
+  ],
+  "timeout": 900
+ },
+ {
+  "i": 3,
+  "name": "tools/idle_route.py --selftest (imports tools/agent_table.py)",
+  "argv": [
+   "-X",
+   "utf8",
+   "tools/idle_route.py",
+   "--selftest"
+  ],
+  "timeout": 900
+ },
+ {
+  "i": 4,
+  "name": "tools/phone_dispatch.py --selftest (imports tools/agent_table.py)",
+  "argv": [
+   "-X",
+   "utf8",
+   "tools/phone_dispatch.py",
+   "--selftest"
+  ],
+  "timeout": 900
+ },
+ {
+  "i": 5,
+  "name": "tools/route_row.py --selftest (imports tools/agent_table.py)",
+  "argv": [
+   "-X",
+   "utf8",
+   "tools/route_row.py",
+   "--selftest"
+  ],
+  "timeout": 900
+ },
+ {
+  "i": 6,
+  "name": "tools/route_gate.py --selftest (imports tools/agent_table.py)",
+  "argv": [
+   "-X",
+   "utf8",
+   "tools/route_gate.py",
+   "--selftest"
+  ],
+  "timeout": 900
+ },
+ {
+  "i": 7,
+  "name": "tools/registry_sync.py --selftest (imports tools/agent_table.py)",
+  "argv": [
+   "-X",
+   "utf8",
+   "tools/registry_sync.py",
+   "--selftest"
+  ],
+  "timeout": 900
+ }
+]

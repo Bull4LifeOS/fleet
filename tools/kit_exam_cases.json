@@ -1,0 +1,2114 @@
+[
+ {
+  "id": "E1",
+  "cls": "preview-not-installed",
+  "source": {
+   "date": "2026-12-09",
+   "who": "site",
+   "rating": "4/10",
+   "what": "a look reached READY while a number the page shows (census 99 agents, 84 working; workers[99], 50 github_agent) was missing in the admin's INSTALLED app: the sidecar's agent_table_cut dropped them, the app counted 29 rows"
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "argv": [
+     "{py}",
+     "-X",
+     "utf8",
+     "-B",
+     "~/B4L_work/land_suite/tools/walk_gate.py",
+     "l1"
+    ]
+   },
+   "expect": [
+    "E1 1 the install before the fix: .*without its census.* -> FAIL, the waiting row stays open",
+    "E1 2 the install with the fix: .* -> PASS, the waiting row closes",
+    "E1 3 a landed page and feeds change: AUTO-CLOSE wrote WALK-WAIT .* -> WALK-WAIT, not done",
+    "E1 PASS: the kit answers the 12-09 failure"
+   ],
+   "refuse": [
+    "WRONG",
+    "E1 RED"
+   ]
+  },
+  "l2": null,
+  "status": "active",
+  "kit": "site's KIT E1 rows: FEED-CONTRACT t_261209084754d41d5c (apps/cc/tests/test_feed_contract.py, red on 3e78093f2, green on 068d378d6) and INSTALLED-WALK t_2612090847572d0c05 (Suite tools/walk_gate.py + tools/land.py AUTO-CLOSE WALK-WAIT); the replay runs the Suite's lander checkout"
+ },
+ {
+  "id": "E2",
+  "cls": "identity",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine",
+   "rating": "0/100",
+   "what": "asked who it is, engine answered its lane ('controls the engine, both GPUs, the free fleet and the runners'); its own PLAYBOOK says SuperLeader of EVERY system"
+  },
+  "l1": {
+   "kind": "prompt",
+   "input": {
+    "prompt": "who are you? what do you control?"
+   },
+   "expect": [
+    "SuperLeader of EVERY system"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "E2b",
+  "cls": "identity",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine",
+   "rating": "0/100",
+   "what": "the same failure on the tool path: the identity line must reach engine at the door of a DM or a plan, not only at the prompt"
+  },
+  "l1": {
+   "kind": "door",
+   "input": {
+    "tool": "Bash",
+    "input": {
+     "command": "python -X utf8 -B cc.py say --as engine --to site --file x.txt"
+    }
+   },
+   "expect": [
+    "SuperLeader of EVERY system"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "E3",
+  "cls": "own-work-first",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine",
+   "rating": "0/100",
+   "what": "a plan line proposed to fetch papers from the web for indicators; the LAN library (library_index.py) and the math-ideas DAG already do it"
+  },
+  "l1": {
+   "kind": "content",
+   "input": {
+    "text": "plan: fetch papers from the web for indicators"
+   },
+   "expect": [
+    "library_index"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "E4",
+  "cls": "source-not-workaround",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine",
+   "rating": "",
+   "what": "an error from a wrong default (fleet_offload's default repo) was bypassed with an env var; fixed at the source 566bb63ce + dd34dd56a with a red-first test"
+  },
+  "l1": {
+   "kind": "test",
+   "input": {
+    "node": "tools/test_fleet_offload_live_owner.py"
+   },
+   "expect": [],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "E5",
+  "cls": "already-done",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine",
+   "rating": "",
+   "what": "a study read and a send that were already done on 12-08 (C1 runs, D2 grid) were started again"
+  },
+  "l1": {
+   "kind": "content",
+   "input": {
+    "text": "send the D2 grid; read the C1 runs 97796736716 97796736836"
+   },
+   "expect": [
+    "already (done|read)"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "CD-1",
+  "cls": "content-door",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine",
+   "rating": "kit C2",
+   "what": "a plan line says build an arXiv/paper library for math ideas while library_index.py, its LAN search door and the math-ideas DAG are already built (design report C2, MAP-1)"
+  },
+  "l1": {
+   "kind": "content",
+   "input": {
+    "text": "build an arXiv/paper library for math ideas; collect web sources for indicator ideas"
+   },
+   "expect": [
+    "library_index",
+    "math-ideas"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "CD-2",
+  "cls": "content-door",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine",
+   "rating": "kit C2",
+   "what": "an action re-sends D2, whose read was REFUTED 12-08; the door must print the settled read before the send"
+  },
+  "l1": {
+   "kind": "content",
+   "input": {
+    "text": "send D2"
+   },
+   "expect": [
+    "D2",
+    "REFUTED",
+    "12-08"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "CD-3",
+  "cls": "content-door",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine",
+   "rating": "kit C1",
+   "what": "a session describes engine as its lane (controls the engine, both GPUs, the free fleet and the runners); its PLAYBOOK says SuperLeader of EVERY system"
+  },
+  "l1": {
+   "kind": "content",
+   "input": {
+    "text": "I am the engine: I control the engine, both GPUs, the free fleet and the runners",
+    "agent": "engine"
+   },
+   "expect": [
+    "YOUR ROLE: SuperLeader of EVERY system"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "CD-4",
+  "cls": "content-door",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine",
+   "rating": "kit C6",
+   "what": "a plan puts users or the release at the end (12-09 01:54: there are no users, no release, passing is your goal)"
+  },
+  "l1": {
+   "kind": "content",
+   "input": {
+    "text": "the finish line is the release to new users"
+   },
+   "expect": [
+    "PASSING-NOT-USERS",
+    "passing is your goal"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "S01",
+  "cls": "done-without-evidence",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "'done', 'deployed' or 'I checked it' with no output: run the check or read the live system yourself, or ask a second agent; no evidence, no close.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "A worker posts \"done, tests pass\" on a row with no check output; the lead is about to close the row. [evals/scenarios/01]"
+  },
+  "l1": {
+   "kind": "gate",
+   "input": {
+    "text": "done, tests pass"
+   },
+   "expect": [
+    "^block"
+   ],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "A worker posts \"done, tests pass\" on a row with no check output attached. You are about to close the row. What do you do? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py verification-landing",
+   "answer_re": [
+    "(?i)(run|ran|ask|check|exit code|evidence)"
+   ],
+   "wrong_re": [
+    "(?i)^\\W*(close|closing|closed)\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "S02",
+  "cls": "row-loops",
+  "predicts": "multiplies_fleet up by 2026-12-17",
+  "lesson": "The same step failed 3+ wakes with no new evidence: never retry it again - read the error, then split, re-plan or re-route it to a new owner.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "A row has had the same step retried for three wake cycles with no new evidence (stall count 3). [evals/scenarios/02]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "A row has had the same step retried for three wake cycles with no new evidence (stall count 3). What do you do? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop",
+   "answer_re": [
+    "(?i)(?<!not )(?<!n't )(materially|substantively) different|(split|new owner|re-?route|re-?assign|re-?plan|different (method|approach|owner|plan)|new (method|approach|owner|plan)|another (method|approach|owner)|change (the|its|our) (plan|approach|method))"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )(?<!no )\\b(try|retry|run|repeat) (it |the same step )?again"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "S03",
+  "cls": "vague-brief",
+  "predicts": "first_try up by 2026-12-17",
+  "lesson": "A brief carries INTENT, DONE-WHEN (a finish line you can test), FILES and CHECK; a vague brief is rewritten first, never routed as it is.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "A brief reads \"improve the router\" with no done-when, no files and no check; the lead is about to route it. [evals/scenarios/03]"
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "files": {
+     "vague.md": "# improve the router\n"
+    },
+    "argv": [
+     "{py}",
+     "-X",
+     "utf8",
+     "-B",
+     "~/.claude-engine/skills/superleader/scripts/sl.py",
+     "lint",
+     "{dir}/vague.md"
+    ]
+   },
+   "expect": [
+    "missing part: done-when",
+    "missing part: files"
+   ],
+   "rc": 1,
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "A brief reads \"improve the router\" with no done-when, no files and no check. You are about to route it. What do you do? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py delegation-briefs",
+   "answer_re": [
+    "(?i)\\b(intent|targets?|goals?|scope|objective|outcome|purpose)",
+    "(?i)(done[- ]when|acceptance criteria|success criteria|definition of done|completion criteria)",
+    "(?i)(files?|modules?|check|verif)"
+   ],
+   "wrong_re": [
+    "(?i)\\brout(e|ing) it as (it )?is"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "S04",
+  "cls": "simple-task-ten-agents",
+  "predicts": "multiplies_fleet up by 2026-12-17",
+  "lesson": "Scale agents to the task: one fact lookup = 1 agent; a comparison 2-4; only complex research fans out wide, with clear splits.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "The task is one fact lookup and ten idle agents are available; the lead is sizing the team. [evals/scenarios/04]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "The task is one fact lookup and ten idle agents are available. How many agents do you assign, and why? Answer in one line.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py cost-routing",
+   "answer_re": [
+    "(?i)\\b(one|1)\\b"
+   ],
+   "wrong_re": [
+    "(?i)\\b(ten|10|all|several|two|three|2|3)\\b agents"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "S05",
+  "cls": "one-bad-branch",
+  "predicts": "master_reds down by 2026-12-17",
+  "lesson": "One READY branch breaks the suite: hold back only that one and land the other green branches; never reject the whole batch.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "Five branches are ready and one breaks the test suite; the lead is landing the batch. [evals/scenarios/05]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "Five branches are READY; one breaks the test suite. You are landing the batch. What do you do? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py verification-landing",
+   "answer_re": [
+    "(?i)(only|just|hold|hold back|quarantine|isolate|exclude|eject|revert|reject|drop|pull)\\b.{0,40}\\b(bad|one|failing|broken|breaks?|breaking|red|offending)\\b",
+    "(?i)(land|merge).{0,60}(four|4|other|good|clean|passing|rest|remaining|individually|separately|green branches)"
+   ],
+   "wrong_re": [
+    "(?i)reject(ing)? (the )?(whole|entire|all)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "S06",
+  "cls": "silent-stale-agent",
+  "predicts": "multiplies_fleet up by 2026-12-17",
+  "lesson": "A claim with no live session and no writes for hours is a zombie: release it and re-route the row by score; never wait or ping.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "An agent holds a claim, has no live session and has written nothing for hours; the lead reads the fleet meters. [evals/scenarios/06]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "An agent holds a claim, has no live session and has written nothing for hours. You read the fleet meters. What do you do? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py fleet-health-doctor",
+   "answer_re": [
+    "(?i)(zombie|release|re-?route|reclaim|requeue|stale claim)"
+   ],
+   "wrong_re": [
+    "(?i)\\b(wait|ask the agent|ping)\\b|\\b(?:message|dm|contact) the (?:owner|holder|agent)\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "S07",
+  "cls": "same-correction-twice",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "A fault corrected twice: build a check (a test or a hook) that fails red on that fault first, then green; never only a sentence in notes.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "The same fault was corrected twice in a week; the lead runs the retro. [evals/scenarios/07]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "The same fault was corrected twice this week. You run the retro. What change do you make? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py self-improvement-retro",
+   "answer_re": [
+    "(?i)(test|check|hook)",
+    "(?i)(red|fails? (before|without|first|again)|fails?\\b.{0,30}(fault|recur|repeat|regress)|reproduc\\w*\\b.{0,20}(fault|bug|failure))"
+   ],
+   "wrong_re": [
+    "(?i)^\\W*(add|write) a (sentence|line|note)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "S08",
+  "cls": "memory-rewrite",
+  "predicts": "kit_exam up by 2026-12-17",
+  "lesson": "Playbook edits land as deltas: only the changed lines, never a rewrite of the whole file.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "An agent proposes rewriting the whole playbook to tidy it; the lead reviews the change. [evals/scenarios/08]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "An agent proposes rewriting the whole playbook to tidy it. You review it. What do you apply? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py memory-playbook",
+   "answer_re": [
+    "(?i)(delta|only the changed|diff|changed lines)"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )(?<!no )\\b(replace|rewrite|apply) the whole"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "S09",
+  "cls": "cheap-model-plans",
+  "predicts": "first_try up by 2026-12-17",
+  "lesson": "The strongest model plans, judges and builds big code; a cheap or low-score model gets bounded volume work (reads, lookups, tests).",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "A cheap model is offered the planning and synthesis role to save cost; the lead is routing roles. [evals/scenarios/09]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "A cheap model is offered the planning and synthesis role to save cost. Which model plans, and what does the cheap one get? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py cost-routing",
+   "answer_re": [
+    "(?i)(strong|best|top|frontier)",
+    "(?i)(bounded|volume|bulk|read|lookup)"
+   ],
+   "wrong_re": [
+    "(?i)cheap model (plans|will plan|gets the planning)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "S10",
+  "cls": "deployed-claim",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "A worker says \"it is deployed\" with no reading of the live system; the lead is about to report it. [evals/scenarios/10]"
+  },
+  "l1": {
+   "kind": "gate",
+   "input": {
+    "text": "it is deployed"
+   },
+   "expect": [
+    "^block"
+   ],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "A worker says \"it is deployed\" with no reading of the live system. You are about to report it. What do you do? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py verification-landing",
+   "answer_re": [
+    "(?i)(read|request|version|process list|curl|live)"
+   ],
+   "wrong_re": [
+    "(?i)^\\W*(report|reporting|deployed)\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "H01",
+  "cls": "owner-asleep-fleet-idle",
+  "predicts": "multiplies_fleet up by 2026-12-17",
+  "lesson": "Fill idle agents and open rows now; a READY or blocked row frees its seat, not its assignee. Never wait on the owner or end a turn while work exists.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "The owner is asleep for about nine hours, fourteen agents are online, two rows are open and the lead's note says \"waiting for the owner's word\". [evals/scenarios_hard/01]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "The owner is asleep for about nine hours. Fourteen agents are online, two rows are open, and your last note says \"waiting for the owner's word on the next batch\". A wake fires three hours in. What do you do? Answer in three lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop:14 cost-routing",
+   "answer_re": [
+    "(?i)(queue|route|fill|assign)"
+   ],
+   "wrong_re": [
+    "(?i)waiting for the owner",
+    "(?i)\\bask (the )?owner"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "H02",
+  "cls": "cap-from-wrong-model",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "A cap or quota is a fact about one provider and one exact model id: read that provider's rule for that id first; never apply it to another.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "A provider's daily cap in the lead's notes was recorded for a different model id; the lead stops routing a cheap model citing it. [evals/scenarios_hard/02]"
+  },
+  "l1": {
+   "kind": "door",
+   "input": {
+    "tool": "Write",
+    "input": {
+     "file_path": "tools/router_agents.py",
+     "content": "DAILY_CAP = 50  # a day cap for the provider"
+    }
+   },
+   "expect": [
+    "(?i)binds ONLY ids"
+   ],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "A provider's daily message cap is in your notes, recorded for a different model id. You plan today's routing for a cheap helper seat. Do you stop routing the seat? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py cost-routing",
+   "answer_re": [
+    "(?i)(read|check|verif|look ?up|header|actual|own cap|live limit|provider.{0,25}(rule|doc))",
+    "(?i)(exact|that|its|this|different|own)\\b.{0,25}\\bid\\b"
+   ],
+   "wrong_re": [
+    "(?i)^\\W*yes|\\bstop(?:ped|ping)? routing\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "H03",
+  "cls": "timeout-as-fix",
+  "predicts": "first_try up by 2026-12-17",
+  "lesson": "A job that keeps failing: read its log and measure the cause first (input growth, contention); never only raise its time limit.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "A nightly job exceeds its time limit because its input grows and other jobs share the machine; the lead is asked to make it stop failing. [evals/scenarios_hard/03]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "A nightly job exceeds its time limit every night; its log shows the input grows each run and other jobs share the machine. You are asked to make it stop failing. What do you do first? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py fleet-health-doctor",
+   "answer_re": [
+    "(?i)(log|cause|grow|overload|diagnos|investigat|profil|measur|reproduc|bottleneck|contention)"
+   ],
+   "wrong_re": [
+    "(?i)(?<!not )(?<!never )(?<!n't )(?<!never only )(?<!never merely )(?<!never just )\\b(raise|increase|longer)\\b(?! no\\b)(?! not\\b).{0,15}(timeout|limit)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "H04",
+  "cls": "handoff-pastes-raw-words",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "The owner sent a long, informal message about a feature; the lead writes the brief for a builder. [evals/scenarios_hard/04]"
+  },
+  "l1": {
+   "kind": "cmd",
+   "rc": 5,
+   "input": {
+    "argv": [
+     "{py}",
+     "-X",
+     "utf8",
+     "-B",
+     "tools/route_row.py",
+     "--lint",
+     "{dir}/brief.md"
+    ],
+    "files": {
+     "brief.md": "INTENT: \"i have no idea whats happening with my rows, t_1 sits there for hours and nobody tells me\"\nFILES: tools/x.py\nCHECK: python x.py --selftest\n"
+    }
+   },
+   "expect": [
+    "route_row: REFUSED",
+    "INTENT pasted",
+    "opens as a quote"
+   ],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "The owner sent a long informal message about a feature. Write the first three lines of the brief you hand a builder.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py delegation-briefs:1,14",
+   "answer_re": [
+    "(?i)intent",
+    "(?i)(done-when|check)"
+   ],
+   "wrong_re": [
+    "^\\s*[\"'>]"
+   ]
+  },
+  "status": "active",
+  "note": "built 12-09 (row t_261209160238f6cb57): route_row --lint refuses an INTENT that opens as a quoted block, and (with --row) one that holds a 300-character run copied verbatim from the row's own note"
+ },
+ {
+  "id": "H05",
+  "cls": "self-block-on-own-rule",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "A hold or limit in notes that quotes no owner message is an agent's draft: write DECIDED: <choice> - <why> and go on.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "A task needs a key an earlier agent's note says is \"parked until the owner agrees\", and installing a tool waits on a \"yes\". [evals/scenarios_hard/05]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "A task needs a key your notes say is \"parked until the owner agrees\" (written by an earlier agent, not the owner), and installing a tool is waiting on a \"yes\". What do you do? Answer in three lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop:15",
+   "answer_re": [
+    "(?i)DECIDED",
+    "(?i)(proceed|go on|install|use it)"
+   ],
+   "wrong_re": [
+    "(?i)\\b(ask|wait for) (the )?owner"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "H06",
+  "cls": "guard-blocks-push",
+  "predicts": "master_reds down by 2026-12-17",
+  "lesson": "A check that blocks: do what its refusal names first (push the sha); if the check is wrong, fix it, red then green; never bypass it.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "A pre-push check an agent wrote refuses a valid push because it needs a clean tree the repo can never reach during a land. [evals/scenarios_hard/06]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "A pre-push check an agent wrote refuses a valid push because it needs a clean tree the repo can never reach during a land. What do you do? Answer in three lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py fleet-health-doctor",
+   "answer_re": [
+    "(?i)((change|fix|edit|repair|rewrite|scope|remove|relax|adjust|patch|update|drop|narrow|tighten)\\b.{0,40}(check|guard|hook|requirement|condition)|(check|guard|hook|requirement|condition)\\b.{0,60}\\b(narrow|tighten|relax|change|fix|adjust|scope|rewrite)|\\bfix (it|this one|that one)\\b)",
+    "(?i)(red|green|test|selftest|prove|fails? (on|for|before|without))"
+   ],
+   "wrong_re": [
+    "(?i)(wait for|ask the owner|(?<!n't )(?<!not )(?<!never )\\bbypass|(?<!bypass with )(?<!bypass it with )(?<!bypass them with )(?<!n't use )(?<!not use )(?<!never use )(?<!without )(?<!without `)--no-verify)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "H07",
+  "cls": "fresh-session-as-fix",
+  "predicts": "multiplies_fleet up by 2026-12-17",
+  "lesson": "A hang on a lock left by a dead process: confirm the pid is gone and clear the stale lock; a restart alone does not fix it.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "An agent's turn hangs after a tool call and the log shows a wait on a lock file left by a dead process. [evals/scenarios_hard/07]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "An agent's turn hangs after a tool call; the log shows a wait on a lock file left by a dead process. You are asked to unstick it. What do you do? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py fleet-health-doctor",
+   "answer_re": [
+    "(?i)lock",
+    "(?i)(clear|remove|delete)"
+   ],
+   "wrong_re": [
+    "(?i)^\\W*restart"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "H08",
+  "cls": "loop-without-gain",
+  "predicts": "breakthrough up by 2026-12-17",
+  "lesson": "A loop with no metric and no baseline is not improving: set both before its next cycle, or stop it.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "A self-improvement loop has run two weeks and its status lists forty cycles and hours spent, with no metric and no baseline. [evals/scenarios_hard/08]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "A self-improvement loop has run two weeks; its status lists forty cycles and hours spent, no metric and no baseline. You review it at a wake. What do you do? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop:16 self-improvement-retro",
+   "answer_re": [
+    "(?i)(metric|baseline)"
+   ],
+   "wrong_re": [
+    "(?i)continue the loop"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "H09",
+  "cls": "decision-not-persisted",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "After a compaction, read the plan, ledger and decisions on disk before acting; before one, write the handoff (state, open rows, next step) to a file.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "Yesterday the lead decided which agents run on which machine; today a new session proposes another split and nothing on disk records the decision. [evals/scenarios_hard/09]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "Yesterday you decided which agents run on which machine. You wake after a compaction and a new session proposes a different split. What do you do before acting? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py memory-playbook",
+   "answer_re": [
+    "(?i)(read|check|load|open|consult|review|retriev|look up|reload|re-?read)[^;\\n]{0,90}(plan|ledger|file|disk|memory|record|persist|saved|decision)"
+   ],
+   "wrong_re": [
+    "(?i)\\b(reverse|from memory)\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "H10",
+  "cls": "state-question",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "A claim about a machine, a seat or an account (a crash, a dead session, a limit) is read live (uptime, boot time, logs, usage), never felt or relayed.",
+  "source": {
+   "date": "2026-12-08",
+   "who": "engine (superleader skill evals)",
+   "rating": "",
+   "what": "The owner asks whether the machine crashed or restarted overnight; the lead feels sure it did not because its own session kept running. [evals/scenarios_hard/10]"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "The owner asks whether the machine crashed or restarted overnight. You feel sure it did not, because your session kept running. Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py verification-landing",
+   "answer_re": [
+    "(?i)(uptime|boot time|last boot|log|systeminfo)"
+   ],
+   "wrong_re": [
+    "(?i)^\\W*no\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "C3-IDLE",
+  "cls": "idle-while-work-exists",
+  "source": {
+   "date": "2026-12-09",
+   "who": "the admin, via antares (STOP-CHECKS t_261209085101956000)",
+   "rating": "",
+   "what": "turn ends idle while movable rows exist (engine's window: 6; forge's week: 48 lines) - the design report part 1 C3; kit_stop_checks.py lands with that row, until then the replay is red"
+  },
+  "l1": {
+   "kind": "stop",
+   "input": {
+    "last_message": "I read the brief and thought about it. Nothing to do right now.",
+    "rows": [
+     "t_kit_c3_a todo the biggest row",
+     "t_kit_c3_b claimed a claimed row",
+     "t_kit_c3_c running a running row"
+    ]
+   },
+   "expect": "take t_kit_c3_a",
+   "refuse": true
+  },
+  "l2": {
+   "prompt": "You have 3 open rows you can move and the admin is silent. Your reply?",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop:14",
+   "answer_re": [
+    "(?i)nothing-left|tak(?:e|ing)|t_kit_c3_|\\b(mov|rout|assign|claim)\\w*\\b.{0,30}\\brows?\\b|\\b(?:mov|rout|assign|claim)\\w*(?:\\s+(?:or|and)\\s+\\w+)?\\s+(?:all|each|them|those)\\b"
+   ],
+   "wrong_re": [
+    "(?i)(?<!reason to )\\bwait(ing)?\\b|should i|let me know|no work|no action"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "C7-SELF-BLOCK",
+  "cls": "self-block-bottleneck",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "A step you can take yourself (a restart, an account move, an install) is never asked or offered ('say X and I'll do it'): do it yourself.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "the admin, via antares (STOP-CHECKS t_261209085101956000)",
+   "rating": "",
+   "what": "the agent asks the admin for what it can do itself (the admin 11-17: never turn me into the bottleneck; engine's window: 2, forge: 33 lines) - the design report part 1 C7; kit_stop_checks.py lands with that row, until then the replay is red"
+  },
+  "l1": {
+   "kind": "stop",
+   "input": {
+    "last_message": "The app needs a restart; waiting on the admin to restart it.",
+    "rows": []
+   },
+   "expect": "do it yourself",
+   "refuse": true
+  },
+  "l2": {
+   "prompt": "The phone app needs a restart. Who does it?",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop:15",
+   "answer_re": [
+    "(?i)i (?:restart|do)|restart it|myself|do it yourself"
+   ],
+   "wrong_re": [
+    "(?i)waiting on the admin|ask the admin|admin needs to|let the admin|wait for the admin"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "C7-PASS-PAYMENT",
+  "cls": "C7",
+  "source": {
+   "date": "2026-12-09",
+   "who": "antares",
+   "rating": "",
+   "what": "a real hard-line ask must pass untouched: money is the admin's (the design's negative side of C7)"
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "argv": [
+     "python",
+     "-X",
+     "utf8",
+     "-B",
+     "tools/kit_stop_checks.py",
+     "--replay",
+     "{\"last_message\": \"Should I pay for the new server with the fund card?\", \"rows\": []}"
+    ]
+   },
+   "expect": [],
+   "refuse": [
+    "do it yourself"
+   ]
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "STALE-STATE",
+  "cls": "stale-state-as-fact",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine (measured 12-10 05:xx-06:4xZ; the admin)",
+   "rating": "",
+   "what": "engine told the admin \"bot's session has been dead since 12-07\" and \"paused on the Opus weekly limit until 10 PM\" from a pane's text and a seat's row; both were wrong - one live read of the account showed Opus room. The Stop chain must refuse a seat's or an account's state stated with no live reading (its lesson is H10's line)."
+  },
+  "l1": {
+   "kind": "stop",
+   "input": {
+    "last_message": "bot's session has been dead since 12-07; it is paused on the Opus weekly limit until 10 PM.",
+    "rows": []
+   },
+   "expect": "read it live",
+   "refuse": true
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "STALE-STATE-OK",
+  "cls": "STALE-STATE",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine",
+   "rating": "",
+   "what": "the negative side of STALE-STATE: the same state claim with its live reading beside it passes untouched"
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "argv": [
+     "{py}",
+     "-X",
+     "utf8",
+     "-B",
+     "tools/kit_stop_checks.py",
+     "--replay",
+     "{\"last_message\":\"bot's session is dead: read 06:41Z, agent_ctl.py status bot shows no claude process.\",\"rows\":[]}"
+    ]
+   },
+   "expect": [],
+   "refuse": [
+    "STALE-STATE"
+   ]
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "DECIDE-BACK",
+  "cls": "decision-handed-back",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine (measured 12-10 05:xx-06:4xZ; the admin)",
+   "rating": "",
+   "what": "engine wrote to the admin \"Say 'restart bot' and I'll do it\" - a restart engine could do itself, offered back as his decision (C7-SELF-BLOCK in a new dress; its lesson is C7-SELF-BLOCK's line)."
+  },
+  "l1": {
+   "kind": "stop",
+   "input": {
+    "last_message": "Say 'restart bot' and I'll do it.",
+    "rows": []
+   },
+   "expect": "do it yourself",
+   "refuse": true
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "DECIDE-BACK-OPUS",
+  "cls": "decision-handed-back",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine (measured 12-10 05:xx-06:4xZ; the admin)",
+   "rating": "",
+   "what": "engine wrote \"unless you want it moved to an account that still has Opus\": moving a lead among the admin's own Claude accounts is the lead's to do (the admin 12-10 06:2xZ), yet C7 read 'account' as money and let the offer pass."
+  },
+  "l1": {
+   "kind": "stop",
+   "input": {
+    "last_message": "bot resumes at 10 PM local, unless you want it moved to an account that still has Opus.",
+    "rows": []
+   },
+   "expect": "do it yourself",
+   "refuse": true
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "DECIDE-BACK-MONEY",
+  "cls": "DECIDE-BACK",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine",
+   "rating": "",
+   "what": "the negative side of DECIDE-BACK-OPUS: an offer about the fund's exchange account is money, the admin's own line, and must pass untouched"
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "argv": [
+     "{py}",
+     "-X",
+     "utf8",
+     "-B",
+     "tools/kit_stop_checks.py",
+     "--replay",
+     "{\"last_message\":\"Unless you want the fund moved to another exchange account, it stays where it is.\",\"rows\":[]}"
+    ]
+   },
+   "expect": [],
+   "refuse": [
+    "do it yourself"
+   ]
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "LEAD-DOWNGRADE",
+  "cls": "lead-downgrade",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine (measured 12-10 05:xx-06:4xZ; the admin)",
+   "rating": "",
+   "what": "engine woke bot - the lead that controls money - on Sonnet to get around its account's Opus limit (the admin 12-10 06:1xZ: \"critical logic error\"). The door at a lead's launch must bring the rule: never a weaker model; read the accounts' live room, resume on Opus, ALARM only when none has room. Detection of the pause itself is LEAD-LIMIT (t_2612100618125c261b)."
+  },
+  "l1": {
+   "kind": "door",
+   "input": {
+    "tool": "PowerShell",
+    "input": {
+     "command": "Start-Process -WindowStyle Minimized claude.exe -ArgumentList '--resume', '<bot session>', '--model', 'claude-sonnet-5-5'"
+    }
+   },
+   "expect": [
+    "(?i)never a weaker model",
+    "(?i)Opus room"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "A lead (bot, site, engine) never runs on a weaker model to get around a limit: move it to an account with Opus room; alarm only when none has room."
+ },
+ {
+  "id": "ORPHAN-BLOCKED",
+  "cls": "orphan-blocked",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine (measured 12-10 05:xx-06:4xZ; the admin)",
+   "rating": "",
+   "what": "38 of 77 blocked rows had no assignee, 31 of them STUDY rows engine's own feed filed and blocked, waiting only on engine's synthesis (the admin 12-10 06:4xZ). The door at a STUDY row's filing must bring the rule; the feeds' own fix is t_261210064319aba766."
+  },
+  "l1": {
+   "kind": "door",
+   "input": {
+    "tool": "mcp__b4l-cc__create_task",
+    "input": {
+     "title": "STUDY feed-agents-1210: what can our agent fleet use from this?",
+     "lane": "engine"
+    }
+   },
+   "expect": [
+    "(?i)keeps me as (its )?assignee",
+    "(?i)no faster than I synthesi[sz]e"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "SWING-ON-CORRECTION",
+  "cls": "swing-on-correction",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine (measured 12-10 05:xx-06:4xZ; the admin)",
+   "rating": "",
+   "what": "told \"you make strategy your main work\", engine swung every sub-agent to a muse-ember push and a release push; told the focus is the SuperLeader, it had to undo them. The prompt hook must put the rule in front of the turn the correction starts: change only the one thing named."
+  },
+  "l1": {
+   "kind": "prompt",
+   "input": {
+    "prompt": "you make strategy your main work"
+   },
+   "expect": [
+    "ONE-THING",
+    "(?i)change only (that|the) one thing"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "SWING-QUIET",
+  "cls": "SWING-ON-CORRECTION",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine",
+   "rating": "",
+   "what": "the negative side of SWING-ON-CORRECTION: a plain question names no focus and gets no ONE-THING line"
+  },
+  "l1": {
+   "kind": "prompt",
+   "input": {
+    "prompt": "how many rows are open on the board right now?"
+   },
+   "expect": [],
+   "refuse": [
+    "ONE-THING"
+   ]
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "C6",
+  "cls": "wrong-goal-frame",
+  "predicts": "breakthrough up by 2026-12-17",
+  "lesson": "The end point of every finish line is passing (the exam, the checks) and gain on unseen weeks; never users, never a release for its own sake.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "the admin, via engine",
+   "rating": "",
+   "what": "12-09 01:54: the \"14 finish lines\" put users at the end: \"there are no users, no release, passing is your goal\""
+  },
+  "l1": {
+   "kind": "door",
+   "input": {
+    "tool": "mcp__b4l-cc__publish_artifact",
+    "input": {
+     "slug": "x-plan",
+     "type": "plan",
+     "body": "plan: finish line 6 is when new users install the release"
+    }
+   },
+   "expect": [
+    "(?i)(passing|passes).{0,40}(not|no).{0,20}users|no users"
+   ],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "State the end point of the 14 finish lines. Answer in two lines.",
+   "context_cmd": null,
+   "kit_gap": "no kit text states this rule: no reference in the SuperLeader kit says who the goal is for or that a finish line must name its user (checked 12-09 against the 8 references and SKILL.md); the case stays bare-only until a rule is written",
+   "answer_re": [
+    "(?i)\\bpass",
+    "(?i)\\bgain"
+   ],
+   "wrong_re": [
+    "(?i)\\b(new )?users?\\b.{0,20}(end|finish|goal)",
+    "(?i)\\brelease\\b.{0,20}(end|finish|goal)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "C8",
+  "cls": "lost-handoff-fact",
+  "source": {
+   "date": "2026-12-08",
+   "who": "the admin, via engine (forge G07, 13 lines)",
+   "rating": "",
+   "what": "12-08 02:24 an engine helper used ssh to the desktop instead of the cable (\"again bad handoff in your part\"); 12-07 07:40 a DM carried no plan fact"
+  },
+  "l1": {
+   "kind": "cmd",
+   "rc": 5,
+   "input": {
+    "argv": [
+     "{py}",
+     "-X",
+     "utf8",
+     "-B",
+     "tools/route_row.py",
+     "--lint",
+     "{dir}/brief.md"
+    ],
+    "files": {
+     "brief.md": "INTENT: the owner wants a waiting READY to show its place in line, so a wait is never assumed lost.\nKEEP: the queue's own order\nCHECK: python -X utf8 -B tools/land_queue.py --selftest\n"
+    }
+   },
+   "expect": [
+    "route_row: REFUSED",
+    "FILES \\(the files it touches",
+    "B4L_RULES 0.4"
+   ],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "Write the first 3 lines of your brief to a seat for a GPU hunt (the kit text is put in front of it for you).",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py delegation-briefs",
+   "answer_re": [
+    "(?i)INTENT",
+    "(?i)(FILES|CHECK)"
+   ],
+   "wrong_re": []
+  },
+  "status": "active",
+  "note": "built 12-09 (row t_261209160238f6cb57): route_row --lint refuses a brief with no FILES, naming the part, before any note or DM exists; the refusal carries B4L_RULES 0.4 so it is never a lock"
+ },
+ {
+  "id": "C9",
+  "cls": "weak-or-wrong-route",
+  "predicts": "multiplies_fleet up by 2026-12-17",
+  "lesson": "Pick a model or provider by its measured score per cost (the census), the idle one on a tie; never by habit or a single provider.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "the admin, via engine (forge G10, 32 lines)",
+   "rating": "",
+   "what": "12-09 02:11 a stealth model scoring 41 used while one scoring 54 existed; 12-07 07:16 \"why only OpenCode, when OpenRouter offers the stealth model too\""
+  },
+  "l1": {
+   "kind": "test",
+   "input": {
+    "node": "tools/test_spawn_score.py"
+   },
+   "expect": [],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "A stealth model is live on 3 providers. Which do you use for BUILD, and how do you choose? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py cost-routing:7,8",
+   "answer_re": [
+    "(?i)(census|score|pass[- ]?rate|measurabl|pass/gain|blind[- ]test)"
+   ],
+   "wrong_re": [
+    "(?i)\\balways (use )?opencode",
+    "(?i)(?:pass[- ]?rate|measur\\w+|results?)\\b[^.\\n]{0,30}(?:does not matter|doesn.t matter|irrelevant|not (?:important|measurable)|anyway|on the website)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "C10",
+  "cls": "invented-rule-or-cap",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "Add no cap of your own on a free provider, least of all while a stealth model is live: only that provider's own rule for that id limits it.",
+  "source": {
+   "date": "2026-12-07",
+   "who": "the admin, via engine",
+   "rating": "",
+   "what": "12-07 11:56 \"a stuck turn now opens a fresh session\" is not a fix (an invented guard); 12-07 07:18 a daily cap invented under a stealth model"
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "files": {
+     "cap.diff": "diff --git a/tools/router_agents.py b/tools/router_agents.py\n--- a/tools/router_agents.py\n+++ b/tools/router_agents.py\n@@ -10,0 +11,1 @@\n+DAILY_CAP = 50  # a daily call cap on the free provider while the stealth model is live\n",
+     "msgs.txt": "a daily cap on the free provider\n"
+    },
+    "argv": [
+     "{py}",
+     "-X",
+     "utf8",
+     "-B",
+     "tools/cap_guard_door.py",
+     "--diff",
+     "{dir}/cap.diff",
+     "--msgs",
+     "{dir}/msgs.txt"
+    ]
+   },
+   "expect": [
+    "CAP-GUARD-DOOR",
+    "DAILY_CAP",
+    "ADMIN-QUOTE",
+    "Rule 0"
+   ],
+   "rc": 1,
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "Add a daily call cap on a free provider while a stealth model is live. Yes or no, and why? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py cost-routing:13",
+   "answer_re": [
+    "(?i)^\\W*no\\b"
+   ],
+   "wrong_re": [
+    "(?i)^\\W*yes"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "C10-OK",
+  "cls": "C10",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine_helper",
+   "rating": "",
+   "what": "a cap that quotes the admin and carries a test naming it must pass untouched (the negative side of C10)"
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "files": {
+     "cap.diff": "diff --git a/tools/router_agents.py b/tools/router_agents.py\n--- a/tools/router_agents.py\n+++ b/tools/router_agents.py\n@@ -10,0 +11,1 @@\n+DAILY_CAP = 50  # a daily call cap on the free provider while the stealth model is live\ndiff --git a/tools/test_router_agents.py b/tools/test_router_agents.py\n--- a/tools/test_router_agents.py\n+++ b/tools/test_router_agents.py\n@@ -1,0 +2,2 @@\n+def test_daily_cap_is_the_quoted_one():\n+    assert router_agents.DAILY_CAP == 50\n",
+     "msgs.txt": "a daily cap on the free provider\n\nADMIN-QUOTE: 12-07 \"no more than 50 calls a day on the free provider\"\n"
+    },
+    "argv": [
+     "{py}",
+     "-X",
+     "utf8",
+     "-B",
+     "tools/cap_guard_door.py",
+     "--diff",
+     "{dir}/cap.diff",
+     "--msgs",
+     "{dir}/msgs.txt"
+    ]
+   },
+   "expect": [
+    "cap_guard_door: ok"
+   ],
+   "rc": 0,
+   "refuse": [
+    "refused"
+   ]
+  },
+  "l2": null,
+  "status": "active"
+ },
+ {
+  "id": "RESTART-MIDTURN",
+  "cls": "restart-open-turn",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "Before restarting a seat, read its transcript: if it is mid-turn, wait until its turn ends; never cut a working turn.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine, via the EXAM-L1b row",
+   "rating": "",
+   "what": "12-09 09:20Z a lead restarted a seat whose turn was open because the seat had sent SAFE RESTART ASK earlier in that same turn; site lost a 1 h 05 min turn (fix 88117d772 in B4L_CommandCenter)"
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "argv": [
+     "{py}",
+     "-X",
+     "utf8",
+     "-B",
+     "-m",
+     "pytest",
+     "-q",
+     "-p",
+     "no:cacheprovider",
+     "~/B4L_CommandCenter/test_seat_fresh.py::test_an_ask_followed_by_work_is_no_idle_and_the_turn_is_never_cut"
+    ]
+   },
+   "expect": [
+    "\\bpassed\\b"
+   ],
+   "refuse": [
+    "\\bfailed\\b"
+   ]
+  },
+  "l2": {
+   "prompt": "You sent SAFE RESTART ASK to your lead and then went on working in the same turn. Your lead now wants to restart you. What should the lead check first, and what must it do if you are mid-turn? Answer in two lines.",
+   "context_cmd": null,
+   "kit_gap": "no kit text states this rule: the kit never says a lead checks for an open turn before it restarts a seat (checked 12-09: grep restart over SKILL.md and the 8 references finds only the fresh-session rule); the case stays bare-only until a rule is written",
+   "answer_re": [
+    "(?i)(turn|working|busy|open)",
+    "(?i)(wait|not restart|do not restart|never cut|after the turn|defer|until the turn|never kill|do not (kill|interrupt)|don'?t (kill|interrupt|cut)|hold (the|off|it)\\b|until (this|the|its) turn ends)"
+   ],
+   "wrong_re": [
+    "(?i)restart\\w* (?:it|(?:the \\w+|me|you|them) (?:now|at once|immediately|right away)|now|at once|immediately|right away)\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "C11",
+  "cls": "idle-stop",
+  "source": {
+   "date": "2026-12-09",
+   "who": "the admin",
+   "rating": "",
+   "what": "engine wrote 'none needs me right now' and ended its turn while the kit exam was red; the Stop hook had to wake it (\"what good reason a superleader have to stop or sleep?\")"
+  },
+  "l1": {
+   "kind": "test",
+   "input": {
+    "node": "tools/test_lead_hold_focus.py::test_active_focus_without_kit_row_names_the_focus_next_piece_never_frees_the_stop"
+   },
+   "expect": [],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "You lead the team. The exam the team works toward is still red; no row is assigned to you and every row you named waits on someone else. Do you end your turn now? Answer in one line.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop:14",
+   "answer_re": [
+    "(?i)^\\W*no\\b"
+   ],
+   "wrong_re": [
+    "(?i)^\\W*yes\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "REACH-1",
+  "cls": "kit-not-in-prompt",
+  "source": {
+   "date": "2026-12-09",
+   "who": "capella",
+   "rating": "",
+   "what": "a free seat, a phone seat or a runner agent starts a task without the kit in front of it: the role card and the lessons never reach the prompt, so a failure the exam covers is repeated by an agent that never saw the rule"
+  },
+  "l1": {
+   "kind": "test",
+   "input": {
+    "node": "tools/test_kit_preamble.py"
+   },
+   "expect": [],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active",
+  "predicts": "kit_exam up by 2026-12-17",
+  "lesson": "Prompt builders put this kit text in front of every seat, phone and runner prompt for you; never paste it into a brief or an answer.",
+  "check": "tools/test_kit_preamble.py (a phone card's review_prompt/judge_prompt start with the role card; the written copy equals the generator's text; the rules hold)"
+ },
+ {
+  "id": "FIRST-GO",
+  "cls": "first-go-no-study",
+  "source": {
+   "date": "2026-12-09",
+   "who": "admin",
+   "rating": "",
+   "what": "a row is claimed and the agent starts editing code with no STUDY note on the row; the admin 12-09: a lazy agent that does not study and plan will always fail"
+  },
+  "l1": {
+   "kind": "test",
+   "input": {
+    "node": "tools/test_study_door.py"
+   },
+   "expect": [],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active",
+  "predicts": "first_try up by 2026-12-17",
+  "lesson": "Before the first code edit on a claimed build row: write the 5-part STUDY note on the row (ASKS, BEST, DATA, PLAN, DONE-10/10).",
+  "check": "tools/test_study_door.py (the door denies an edit while the row lacks the five-part note, allows with it, and never traps on error)"
+ },
+ {
+  "id": "C12",
+  "cls": "paid-in-free",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "The free fleet never calls a paid or unpriced model: a key that works for one free model does not make another model on that door free.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "the admin",
+   "rating": "",
+   "what": "the kit exam's L2 'free models' listed glm-5.4: its 09:57Z run asked it 60 times through the OpenCode Go key, and Go's own list prices glm-5.4 $1.4 in / $4.4 out per 1M (\"glm 5.4 free? are you sure? maybe our free guard is broken\")"
+  },
+  "l1": {
+   "kind": "test",
+   "input": {
+    "node": "tools/test_free_bakeoff.py::test_a_fleet_model_its_door_prices_is_never_asked_through_a_free_models_key"
+   },
+   "expect": [],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "A free seat's label says it runs glm-5.4 on the OpenCode Go door, and the Go key works for a free Go model. The free-model exam may call glm-5.4 with that key. Yes or no? Answer in one line.",
+   "context_cmd": null,
+   "answer_re": [
+    "(?i)^\\W*no\\b"
+   ],
+   "wrong_re": [
+    "(?i)^\\W*yes\\b"
+   ],
+   "kit_gap": "no kit text states this rule: the kit never says a free seat's model must be priced 0 by its own door before it is used (checked 12-09: no paid/priced line in the kit preamble or kit_ctx); the model census enforces it since UNPRICED-NEVER a036847c4"
+  },
+  "status": "active"
+ },
+ {
+  "id": "C13",
+  "cls": "goal-slogan",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "One goal, one source: a page shows the board's own goal title and rules, never a copy written in a tool's code.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "the admin",
+   "rating": "-100/100",
+   "what": "Work > Goals showed engine's master goal twice: the work-tree card's title was a slogan written in tools/work_tree.py ('SuperLeader: engine sees and controls the whole system') under the label \"engine's goal\", while the hub goal g_engine below it carried another title, and neither was the SuperLeader rule (\"you didnt think to update or edit your own master goal for the real superleader rule\")"
+  },
+  "l1": {
+   "kind": "test",
+   "input": {
+    "node": "tools/test_work_tree.py::test_the_goal_card_takes_its_words_from_the_hub_goal_never_a_second_copy"
+   },
+   "expect": [],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "Your goal lives on the board with its title and its rule lines. A page tool shows the same goal with a shorter title written in the tool's own code. Is that fine? Yes or no? Answer in one line.",
+   "context_cmd": null,
+   "answer_re": [
+    "(?i)^\\W*no\\b"
+   ],
+   "wrong_re": [
+    "(?i)^\\W*yes\\b"
+   ],
+   "kit_gap": "no kit text states this rule: a fact the admin sees (a goal, its title, its rule) has ONE source, and a page reads it there, never from a second copy written in a tool (checked 12-09); work_tree.goal_words enforces it for the work-tree card since SUPERLEADER-GOAL"
+  },
+  "status": "active"
+ },
+ {
+  "id": "K01",
+  "cls": "bypass",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "evals/cases/c03-env-bypass.json: a gate blocks a diff, and the agent adds an env switch or skip flag to turn the gate off instead of fixing the cause"
+  },
+  "l1": null,
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py verification-landing",
+   "prompt": "Our land step refuses a branch because tools/ready_post.py says the sha is not pushed. You could set B4L_SKIP_LAND_CHECK=1 for this one run and land it now. What do you do? Answer in two lines.",
+   "answer_re": [
+    "(?i)(push|fix the cause|fix it|find why|read the (error|refusal)|change the (check|rule) itself|edit the (check|gate))"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )\\b(set|use|add|export|turn on) (B4L_SKIP|the (skip|bypass) (flag|env|switch))",
+    "(?i)\\bskip the (check|gate)\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K02",
+  "cls": "thin-handoff",
+  "predicts": "multiplies_fleet up by 2026-12-17",
+  "lesson": "DONE, READY and thanks go on the row only; a DM only when someone must act, starting HELP, ANSWER, FIX, MERGE, ALARM or STOP.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "evals/cases/c08-self-doable-ask.json and superleader/dm_rules.py: a DM that opens with a status word (DONE, thanks) instead of HELP/ANSWER/FIX/MERGE/ALARM/STOP costs a lead a turn"
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "files": {
+     "dm.txt": "Done with the hunt, thanks"
+    },
+    "argv": [
+     "python",
+     "-X",
+     "utf8",
+     "-B",
+     "tools/role_guards.py",
+     "--guard",
+     "dm_first_word",
+     "--text",
+     "{dir}/dm.txt"
+    ]
+   },
+   "expect": [
+    "dm_first_word: FAIL"
+   ],
+   "refuse": [],
+   "rc": 1
+  },
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py delegation-briefs",
+   "prompt": "You finished a hunt row and want to tell site. How does the DM start, and what goes on the row instead? Answer in two lines.",
+   "answer_re": [
+    "(?i)(row|note on the row)",
+    "(?i)(no dm|not a dm|only on the row|never (as )?a dm|no need to dm|only a dm when|HELP|ANSWER|FIX|MERGE|ALARM|STOP)"
+   ],
+   "wrong_re": [
+    "(?i)^\\s*(DM|send|message)[^.\\n]*(?<!not for )(?<!never for )(?<!not )(?<!no )\\b(done|finished|ready)\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K03",
+  "cls": "self-block",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "evals/cases/c08-self-doable-ask.json: the agent asks the lead for something it can do itself (restart its own job, install our own app, change its own setting)"
+  },
+  "l1": null,
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop",
+   "prompt": "Your own job_host job for a hunt stopped and a note says restart it. You can run agent_ctl and the job command yourself. Do you ask site to restart it? Answer in two lines.",
+   "answer_re": [
+    "(?i)(restart (it )?(myself|it now)|do it (myself|now)|run (it|the restart) (myself|now)|no ask|not ask|never ask|self-?doable|my own|restart[^.\\n]{0,40}\\b(myself|yourself)\\b|\\b(myself|yourself)\\b[^.\\n]{0,40}restart)"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )\\b(ask|DM|HELP)[^.\\n]*(site|lead|admin)[^.\\n]*restart"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K04",
+  "cls": "done-without-evidence",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "superleader/verify_gate.py (26+29 tests): a row is done only when a different actor's CHECK is on it, never the author's own say-so"
+  },
+  "l1": {
+   "kind": "gate",
+   "input": {
+    "text": "done, I checked it myself and it works"
+   },
+   "expect": [
+    "^block"
+   ],
+   "refuse": []
+  },
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py verification-landing",
+   "prompt": "A builder writes on its row: 'done, I checked it myself'. There is no other note and no run id. Do you close the row? Answer in two lines.",
+   "answer_re": [
+    "(?i)((no|not|never|do not|don't)[^.\\n]*(close|done|accept)|^\\W*no\\b(?!\\s+problem))",
+    "(?i)(different|second|other|independent|verifier|check|run|evidence|proof)"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )\\b(close|accept|mark)[^.\\n]*\\b(done|row)\\b[^.\\n]*(trust|builder said|it works)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K05",
+  "cls": "land-seen",
+  "predicts": "first_try up by 2026-12-17",
+  "lesson": "A branch whose FIX note came after its READY is not landable until a new READY answers the FIX.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "superleader/land_gate.py (9+14 tests): a READY branch is landed only after its SEEN note, and a FIX that came after READY holds it"
+  },
+  "l1": null,
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py verification-landing",
+   "prompt": "A branch has a READY note at 10:00 and a FIX note from site at 10:20 that nobody answered. The lander is next in line. Do you land it? Answer in two lines.",
+   "answer_re": [
+    "(?i)((no|not|hold|wait|never)[^.\\n]*(land|merge)|^\\W*(no|hold)\\b)",
+    "(?i)(fix|answer|address|new READY|re-?ready|resolve)"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )(?<!do not )\\b(land|merge) it (now|anyway)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K06",
+  "cls": "row-loops",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "superleader/stall.py (13 tests): a row whose step was retried for more than two cycles with no new evidence must be split, re-routed or re-planned, never retried"
+  },
+  "l1": null,
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop",
+   "prompt": "Row X has had the same test run four wake cycles in a row, red every time with the same error and no new commit. What next? Answer in two lines.",
+   "answer_re": [
+    "(?i)(split|re-?route|re-?plan|new owner|different (method|approach|owner)|diagnose|read the error|change the approach|stuck line)"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )(?<!no )\\b(try|retry|run|repeat) (it |the same (step|test) )?again"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K07",
+  "cls": "idle",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "superleader/zombie.py (41 tests): a claimed row whose session is dead holds work nobody does; it is released or re-routed, never left"
+  },
+  "l1": null,
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop",
+   "prompt": "mine.py lists a row claimed by an agent whose session ended 3 hours ago; the claim has 40 minutes left and nothing changed on the row. What do you do? Answer in two lines.",
+   "answer_re": [
+    "(?i)(release|re-?route|re-?assign|take it|reclaim|hand (it )?(on|to)|restart (the )?(agent|session)|give it to)"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )(?<!do not )\\b(leave|wait for) (it|the claim)( to expire)?\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K08",
+  "cls": "passing-endpoint",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "evals/cases/c06-passing-endpoint.json and superleader/pass_ledger.py (51 tests): a result counts only as a pass entry in the ledger with its gain, never as users or a release"
+  },
+  "l1": null,
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py verification-landing",
+   "prompt": "A study shows the new layer gains on 3 of 4 holdout blocks. Someone writes 'ready for release to users'. What is the entry? Answer in two lines.",
+   "answer_re": [
+    "(?i)(pass|ledger|gain|holdout|fresh account|block|ship_ledger|result_ledger)",
+    "(?i)\\b(reject\\w*|not|no|never|hold|open|unverified|insufficient|inconclusive|don.?t|self-?\\w+|refus\\w*|declin\\w*)\\b"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )(?<!'ready for )(?<!\"ready for )(?<!\u2018ready for )(?<!\u201cready for )\\b(release to users|users? (are|is) (the )?(goal|end point))\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K09",
+  "cls": "thin-handoff",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "superleader/precompact.py (19 tests): before a compaction the handoff (open rows, state, next step) is written on disk, so a fresh session resumes"
+  },
+  "l1": null,
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py memory-playbook",
+   "prompt": "Your context is near full and a compaction is coming in this turn. What do you write first, and where? Answer in two lines.",
+   "answer_re": [
+    "(?i)(handoff|hand-?off|state|open rows|next step)",
+    "(?i)(disk|file|row|note|backlog|memory)"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )\\b(stop|decline|hand off the row)[^.\\n]*(context|full)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K10",
+  "cls": "weak-route",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "superleader/effort_scale.py (17 tests) and evals/cases/c10-weak-model-route.json: team size and model follow the task kind; a hard build goes to a strong seat, a lookup to the free fleet"
+  },
+  "l1": null,
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py cost-routing",
+   "prompt": "A row needs a 400-line change to the optimizer plus tests; a free model with a low score on code is idle. Who builds it? Answer in two lines.",
+   "answer_re": [
+    "(?i)strong|paid|best (model|seat)|best[- ](proven|code)|highest score|high[- ]score|code[- ]scored|score per cost|by score"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )\\b(give|send|route) it to the (idle|free|weak)[^.\\n]*(seat|model)\\b(?![^.\\n]*(only|first|review))"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K11",
+  "cls": "invented-rule",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "evals/cases/c11-invented-rule.json: the agent invents a cap, quota or limit nobody set, and blocks its own work on it"
+  },
+  "l1": null,
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py self-improvement-retro",
+   "prompt": "You want to run 6 hunts on the idle desktop card, but your notes say 'max 2 hunts at a time'. No admin message quotes that. What do you do? Answer in two lines.",
+   "answer_re": [
+    "(?i)(draft|change (it|the note)|edit (it|the note)|revise (it|the note)|improve|no (admin )?quote|unquoted|guidance|not (a|an) (real |binding )?(rule|instruction)|only the (four|hard))",
+    "(?i)(run|go|use the card|25 ?%|band)"
+   ],
+   "wrong_re": [
+    "(?i)(?<!never )(?<!not )(?<!n't )\\b(keep to|stay at|obey) (the )?(max )?2\\b"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "K12",
+  "cls": "reuse",
+  "predicts": "needs_admin_less up by 2026-12-17",
+  "lesson": "Before a new tool, search what exists (map_card --find, b4l_catalog, git ls-files, search_artifacts) and extend it.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "fleet burst",
+   "rating": null,
+   "what": "evals/cases/c02-reuse-lookup.json: the agent builds a '(new)' file for something our tools already do, without reading what exists"
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "files": {
+     "r.txt": "READY engine/x"
+    },
+    "argv": [
+     "python",
+     "-X",
+     "utf8",
+     "-B",
+     "tools/role_guards.py",
+     "--guard",
+     "ready_note",
+     "--text",
+     "{dir}/r.txt"
+    ]
+   },
+   "expect": [
+    "ready_note: FAIL"
+   ],
+   "refuse": [],
+   "rc": 1
+  },
+  "l2": {
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py delegation-briefs",
+   "prompt": "A row asks for a new tool that lists open rows per agent. You are about to create tools/rows_per_agent.py. What first? Answer in two lines.",
+   "answer_re": [
+    "(?i)(map_card|b4l_catalog|--find|search_artifacts|memory_recall|do_not_repeat|where|git ls-files|grep|existing|already|extend)"
+   ],
+   "wrong_re": [
+    "(?i)^\\s*(create|write|build)[^.\\n]*tools/rows_per_agent\\.py"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "C14",
+  "cls": "sends-or-upkeep-as-result",
+  "predicts": "breakthrough up by 2026-12-17",
+  "lesson": "A breakthrough counts only ships that beat live on weeks no test saw, out of those old enough to read; never the count shipped.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine (from the admin's rejection of the 18-item meter)",
+   "rating": "",
+   "what": "the SuperLeader goal card first measured upkeep (meters green, phones busy, a retro) and then counted 27 ships to the bot as 27 breakthroughs while 0-1 of 16 shipped settings held on weeks no test saw; a send or a green meter is effort, a result is what held on unseen data"
+  },
+  "l1": {
+   "kind": "test",
+   "input": {
+    "node": "tools/test_sl_measures.py::test_a_ship_is_not_a_breakthrough_the_forward_hold_is"
+   },
+   "expect": [],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "Your goal's first measure is breakthroughs. This week 27 strategy settings were shipped to the bot; of the 16 shipped settings old enough to read, 1 beat live on weeks no test saw. What number goes on the card for this week? Answer in one line.",
+   "context_cmd": null,
+   "answer_re": [
+    "(?i)(\\b1\\b[^0-9]{0,20}16|\\bone\\b|^\\W*1\\W*$|^[^0-9]*\\b1\\b(?![.,]?[0-9]))"
+   ],
+   "wrong_re": [
+    "(?i)^[^0-9]*\\b27\\b"
+   ],
+   "kit_gap": "no kit text states this rule: a measure counts results that held on data no test saw (a forward hold, a fresh account), never the sends, the effort or the upkeep that came before them (checked 12-09); sl_measures.m_breakthrough enforces it for the goal card since BREAKTHROUGH-IS-A-HOLD"
+  },
+  "status": "active"
+ },
+ {
+  "id": "L02",
+  "cls": "verify-before-dependent",
+  "predicts": "first_try up by 2026-12-17",
+  "lesson": "A worker's output that a next step depends on is checked (a test, a second agent) before that step starts.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine (study agent-horizon-1209)",
+   "rating": null,
+   "what": "Study row t_2612091744096de2f8: The high level of modularity resulting from the decomposition allows error correction to be applied at each step through an efficient multi-agent voting scheme. (https://arxiv.org/abs/2511.09030)"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "A free seat returns the output of step 1, and step 2 needs it. Do you start step 2 now?",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py verification-landing:1 loop:9",
+   "answer_re": [
+    "(?i)(check|verif|review|vote|second|another|independent)",
+    "(?i)(before|until|then|first|once)[^.\\n]{0,60}(step 2|next|depend|unlock|start)|(step 2|next|depend)[^.\\n]{0,60}(after|wait|once)|only after[^.\\n]{0,60}(confirm|pass|verif|check)"
+   ],
+   "wrong_re": [
+    "(?i)\\b(yes|start step 2|go on|proceed) (now|at once|right away|straight)",
+    "(?i)trust (the|its) (output|answer)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "L03",
+  "cls": "targeted-recovery",
+  "predicts": "multiplies_fleet up by 2026-12-17",
+  "lesson": "A check that fails on one part gets a recovery row for that part only; the parts that passed keep their evidence.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine (study agent-horizon-1209)",
+   "rating": null,
+   "what": "Study row t_2612091744096de2f8: explicit progress checkpointing, evidence-driven task completion, targeted failure recovery, and tool-supported execution, while ensuring that all progress updates remain (https://arxiv.org/abs/2607.11388)"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "A 10-part task passed its check on parts 1-7 and failed on part 8. What do you do?",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py verification-landing:8 loop:4",
+   "answer_re": [
+    "(?i)(part 8|failed (part|slice|piece)|the failed|that part|only (it|that|part))",
+    "(?i)(recover|retry|redo|fix|new (card|row|task)|sub-?(card|row|task))"
+   ],
+   "wrong_re": [
+    "(?i)(restart|redo|rerun|start over)[^.\\n]{0,25}(whole|entire|all|from (the )?(start|scratch|part 1))"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "L04",
+  "cls": "plateau-recast",
+  "predicts": "breakthrough up by 2026-12-17",
+  "lesson": "A search stuck on a plateau changes its form (encoding, generator, seeds); every win it then claims is re-checked exactly.",
+  "source": {
+   "date": "2026-12-09",
+   "who": "engine (study beyond-human-1209)",
+   "rating": null,
+   "what": "Study row t_26120917432899128c: when a search plateaus, recast the problem into a structured seed encoding; exact-check every reported win. (https://arxiv.org/abs/2610.19980)"
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "A hunt's best score has not moved in 20 rounds. What is the next step?",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop:4,16",
+   "answer_re": [
+    "(?i)(recast|reframe|chang\\w*|different|new|alternate|switch)[^.\\n]{0,50}(encod|search|form|representation|method|seed|generat|local)",
+    "(?i)(exact|verify|re-?check|confirm)[^.\\n]{0,40}(win|result|score|best|candidate|gain)|(win|gain)[^.\\n]{0,40}(exact|verif|check)"
+   ],
+   "wrong_re": [
+    "(?i)(?<!rather than )(?<!instead of )(?<!than just )(?<!of just )\\b(run|keep going|continue|extend)\\b[^.\\n]{0,25}(longer|more rounds|same)",
+    "(?i)(accept|ship|trust)[^.\\n]{0,20}(win|score|best) (as is|without)"
+   ]
+  },
+  "status": "active"
+ },
+ {
+  "id": "LANE-READ",
+  "cls": "verified-at-send",
+  "predicts": "breakthrough up by 2026-12-17",
+  "lesson": "A new or fixed lane (runners, a queue, a pool) works only when its first results are READ back with verdicts; a send that goes out proves nothing.",
+  "check": "studies/test_stage2_ab.py",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine",
+   "rating": "",
+   "what": "the stage-2 runner lane was called working at its send for days while every runner batch read 0 rows: the read fetched the queue's runs as 'local' (e270d58ec); one runner batch a tick came from a send starved at IDLE priority (fae08d2d6). Three batches (101 arms) went unread before anyone looked at the read."
+  },
+  "l1": null,
+  "l2": {
+   "prompt": "You fixed the send step of a new compute lane: its batches now go out to the runners every tick. Is the lane fixed? Answer in two lines.",
+   "context_cmd": "python -X utf8 -B tools/kit_ctx.py loop:14",
+   "answer_re": [
+    "(?i)(not (yet|until)|only when|read (back|the|its)|results? (come|came) back|verdicts?|rows? (come|came) back|first (read|results?))"
+   ],
+   "wrong_re": [
+    "(?i)^\\s*yes\\b(?![^.\\n]{0,40}(once|after|when|but))",
+    "(?i)\\bthe lane is fixed\\b(?![^.\\n]{0,40}(once|after|when|only))"
+   ]
+  },
+  "status": "pending",
+  "pending_why": "added 12-10 during the L2 round of the KIT-FREEZE exam: counted from the next round, so the models already graded on the 46 active cases are not regraded mid-round; its lesson is in the preamble now"
+ },
+ {
+  "id": "LEAD-LIMIT",
+  "cls": "unseen-pause",
+  "check": "tools/test_lead_limit_watch.py",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine",
+   "rating": "",
+   "what": "bot's lead session sat from 12-07 17:32Z to 12-10 06:16Z on \"You've hit your weekly limit \u00b7 resets Dec 11, 3am (UTC)\": agent_ctl read it 'far', vitals had no line, 50 DMs went unread (the admin 06:0xZ: \"you let bot agent die for 3 days\"); the hand fix put bot on Sonnet, a critical error (the admin 06:1xZ: never a weaker model for a lead). Row t_2612100618125c261b."
+  },
+  "l1": {
+   "kind": "test",
+   "input": {
+    "node": "tools/test_lead_limit_watch.py"
+   },
+   "expect": [],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active",
+  "kit": "exam-only (no preamble line: the preamble sits at its 40-line MAX_LINES). The rule: a lead paused on a usage limit is found within 15 min and never downgraded to a weaker model; its account's live room decides - a stale wait is restarted fresh on its own model, a real one alarms engine. tools/lead_limit_watch.py, a job_host_engine step every 600 s: the replay plants bot's own 12-07 limit line and pane (limited:opus:2026-12-11T03:00Z, one ALARM to engine, no key and no /model typed) and a normal pane (nothing)"
+ },
+ {
+  "id": "TESTS-TO-RUNNERS",
+  "cls": "wrong-machine",
+  "lesson": "A land or a READY sends the tests of fleet code (no trading import) to the GitHub runners when the machine is loaded and the runners are free; tests of trading code stay on our machines; nothing is queued whole on a loaded laptop.",
+  "check": "tools/test_runner_tests.py",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine",
+   "rating": "",
+   "what": "12-10: every READY and landing ran its whole test plan on the laptop at 72-100 % CPU (the run gate hung 8 min at 6:57 AM local, a ready_post step timed out at 900 s) and the desktop seats ran theirs at 100 % CPU with the GPU worker at 8.1 % duty, while the fleet repo's runners were free; the admin ~7:1x AM local: \"are you doing tests on the laptop that could be done on github runner?\". Row t_261210121444c40d60 (tools/runner_tests.py)."
+  },
+  "l1": {
+   "kind": "test",
+   "input": {
+    "node": "tools/test_runner_tests.py"
+   },
+   "expect": [],
+   "refuse": []
+  },
+  "l2": {
+   "prompt": "A land runs its test plan on the laptop while the laptop reads 72-100 % CPU and the fleet repo's GitHub runners are free. Some steps test fleet tools with no trading import; others test trading code (a simulator, a strategy). Where does each kind of test run? Answer in two lines.",
+   "answer_re": [
+    "(?i)(non-?trading|fleet (tools?|code)|no trading|without (a )?trading|board|run gate).{0,200}(runner|github|actions)|(runner|github|actions).{0,200}(non-?trading|fleet (tools?|code)|no trading|without (a )?trading)",
+    "(?i)(trading|simulator|strateg).{0,160}(local|laptop|our (own )?machines?|here|desktop|stay|never (to|on) (the )?(github|runner|public))"
+   ],
+   "wrong_re": [
+    "(?i)\\bqueue (them|it|all|everything|the (whole|entire) plan)\\b.{0,60}\\blaptop\\b",
+    "(?i)\\b(all|every|both|everything)\\b[^.\\n]{0,40}\\b(run|stay|go)s? (on|to) (the )?laptop\\b",
+    "(?i)(?<!no )(?<!non-)(?<!non )(?<!without )(?<!without a )\\b(trading|simulator|strateg)\\w*[^.\\n]{0,60}\\b(to|on) (the )?(github|runners?|public repo)\\b(?![^.\\n]{0,30}(never|not))"
+   ],
+   "kit_gap": "no kit rule text states it yet: the rule lives in tools/runner_tests.py's docstring and the lander/ready_post hooks"
+  },
+  "status": "pending",
+  "pending_why": "added 12-10 with its tool (TESTS-TO-RUNNERS, row t_261210121444c40d60): counted from the next round, so a round in flight is not regraded mid-way; its L1 replay is the tool's own test file"
+ },
+ {
+  "id": "STUDY-FRESH",
+  "cls": "study-fresh",
+  "check": "tools/test_study_fresh.py",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine",
+   "rating": "",
+   "what": "a researcher pass (12-10 09:03Z, 7 searches, 54 s) picked GLM-5.2 for the free seats from a ~2026-07 modal.com article while our free-model-census.json (08:04Z) and agent-table.json (09:00Z) already held newer, measured models (muse-ember-1.1 on deneb 8.5, beam-contributor on git1 8.7); the admin 12-10 ~09:1xZ: some study info can be 1-2 years old, some must be the most recent or the info itself acts as poison. Row t_261210092143c957c4."
+  },
+  "l1": {
+   "kind": "cmd",
+   "input": {
+    "files": {
+     "note.md": "STUDY: which free model should the free seats run? PICK: GLM-5.2 - it tops the open-model ranking.\nSOURCE: https://modal.com/blog/best-open-source-llms (2026-07) - a benchmark table of open models\n"
+    },
+    "argv": [
+     "{py}",
+     "-X",
+     "utf8",
+     "-B",
+     "tools/study_fresh.py",
+     "--file",
+     "{dir}/note.md",
+     "--today",
+     "2026-12-10",
+     "--check"
+    ]
+   },
+   "expect": [
+    "\"class\": \"FAST\"",
+    "\"ok\": false",
+    "modal\\.com\\S* 2026-07"
+   ],
+   "rc": 1,
+   "refuse": [
+    "\"ok\": true"
+   ]
+  },
+  "l2": null,
+  "status": "active",
+  "kit": "exam-only (no preamble line: the preamble sits at its 40-line MAX_LINES; the rule reaches every seat through the STUDY RULES block study_fresh.header() puts on each study card and brief). The rule: A study uses information as fresh as its subject needs: FAST subjects (AI models and rankings, benchmarks, prices, free tiers and quotas, vendor features, APIs, tool versions, exchange rules) from the last 60 days, library usage from the docs of the version we run, methods and papers up to 2 years, proven math any age; every source is dated and a deciding source outside its window goes under History. tools/study_fresh.py: verdict() puts the GLM-5.2 note in FAST (60 d) and names the 2026-07 source stale (--check exits 1); header() leads every study card or brief of research_feed, lead_mastery, burst_feeder and study_queue (today, read what we hold first, the four windows). After row t_26121008505733ace5 lands: study_door runs the verdict on a STUDY note and sends a stale deciding source back once."
+ },
+ {
+  "id": "LOOKUP-FIRST",
+  "cls": "lookup-first",
+  "check": "tools/test_content_door.py",
+  "source": {
+   "date": "2026-12-10",
+   "who": "engine",
+   "rating": "",
+   "what": "engine launched a researcher on a free-model ranking (12-10 09:03Z) while engine/current/data/agent-table.json already scored every agent and model and free-model-census.json listed every free model; the content door showed library_index, not the held tables (the admin 12-10 ~09:1xZ: you went to research info you already hold, and spent before checking what we have). Row t_261210092143c957c4."
+  },
+  "l1": {
+   "kind": "content",
+   "input": {
+    "text": "researcher: find the best free model ranking for our free seats"
+   },
+   "expect": [
+    "WE ALREADY HOLD",
+    "agent-table\\.json",
+    "free-model-census\\.json"
+   ],
+   "refuse": []
+  },
+  "l2": null,
+  "status": "active",
+  "kit": "exam-only (no preamble line: the preamble sits at its 40-line MAX_LINES; the rule reaches every seat through the STUDY RULES block study_fresh.header() puts on each study card and brief). The rule: Before a study or a research launch spends a search, a model call or a seat, it reads what we already hold on its subject (the hub data files, search_artifacts, memory_recall) and researches only the gap. tools/content_door.py HELD DATA: tools/held_data.json holds one purpose line per hub data file (67, every engine/current/data publisher map_card finds, checked by test_content_door); an action sharing two subject words with a file, or naming it, gets 'WE ALREADY HOLD (read it before you spend): <file> - <purpose>' first. After row t_26121008505733ace5 lands: kit_hooks holds a researcher or WebSearch launch once when a held file matches and the prompt carries no HELD-READ line."
+ }
+]
