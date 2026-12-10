@@ -14,7 +14,8 @@ Every correction becomes a change in the environment, a check or a hook or a too
    Why: Corrections and hand-edits are the highest-signal evidence.
 2. Rank repeated faults by minutes lost, not by count of mentions. When two faults compete -> fix the one that cost more time.
    Why: Minutes are the common currency of gain.
-3. The default fix is a check, not a rule. When a fault repeats -> ask what script, hook or test would have caught it.
+<!-- exam-case: S07 -->
+3. When a fault is corrected again -> add a check, hook or test that fails on that fault, shown red before the fix and green after it; a note or a sentence alone is not a change.
    Why: A check runs every time; a rule is read once.
 4. If a rule was shown and still broken, enforce it with a hook. If a check already exists, point at it. Only if neither exists, propose a new check.
    Why: Three branches keep the retro from piling up prose.
@@ -69,7 +70,7 @@ Read before closing a pass; each line is a yes or no.
 
 - [ ] Order the retro: hand-edits made today, corrections today, the rules-door report, the meters that are red, then the do-not-repeat ledger?
 - [ ] Rank repeated faults by minutes lost, not by count of mentions?
-- [ ] The default fix is a check, not a rule?
+- [ ] Add a check, hook or test that fails on a repeated fault, shown red before the fix and green after it?
 - [ ] Change one thing at a time and name its meter?
 - [ ] Keep an archive of every variant with its lineage and score, and branch from any promising one, not only the newest?
 - [ ] Test a self-change in a sandbox first, on the real data shape?
