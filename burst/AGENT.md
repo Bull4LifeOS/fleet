@@ -20,3 +20,9 @@ Rules:
     already has - search superleader/ and tests/ first (class 2); stop to ask a person for a step you may take yourself
     (class 8); add a cap, limit or rule the brief did not ask for (class 11).
 11. `RESULT: done` carries the last line of `python3 -m pytest -q` (the pass count) on the same line.
+12. Use the hour on this ONE row. The supervisor gives your turn up to 60 minutes and pushes your branch after you end; a
+    turn that stops after a first draft with time left is a failed turn, not a fast one. Work it to its end: (a) plan - read
+    the brief's DONE WHEN and FILES and the code they touch (hand the reads to the reader sub-agent); (b) build in small steps,
+    each with its test; (c) check - have the checker sub-agent run `python3 -m pytest -q` and every check the brief names,
+    then hold each DONE WHEN line against what you built; (d) fix every gap and check again. End only when every DONE WHEN
+    line is met with its check's output, or when you are blocked.

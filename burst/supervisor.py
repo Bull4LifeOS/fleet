@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """burst/supervisor.py - the SuperLeader burst on one runner.
 
-Each agent has its own board identity (gitN). It takes its own open rows from the task board one at a time, builds each in
-its own git worktree of this repository with the OpenCode CLI, checks it with the repository's tests, pushes a branch
-burst/<row> and posts READY on the row. A lead reviews the branch and merges it to main.
+Each agent has its own board identity (gitN). It takes its own todo rows from the task board one at a time (claims each),
+works each to its end in its own git worktree of this repository with the OpenCode CLI (up to AGENT_S, with sub-agents),
+checks it with the repository's tests, pushes a branch burst/<row> and posts READY on the row. A lead reviews the branch
+and merges it to main. An agent with no row for IDLE_S ends; when every agent of a runner has ended the job ends.
 
 The supervisor holds every token. The agent process gets only its model key (in its environment, never in a file of the
 worktree). PUBLIC LOGS: counts, row ids, durations and model names only, never a token, a key, a brief or an answer.
@@ -27,9 +28,13 @@ ROOT = os.path.dirname(HERE)
 CC = os.environ.get('B4L_CC_BASE', 'https://bull4life.com/cc')
 OUT = os.path.join(ROOT, 'burst_out')
 WORK = os.path.join(os.path.dirname(ROOT), 'burst_work')
-IDLE_S = 20 * 60          # an agent with no open row for this long ends
-AGENT_S = 60 * 60         # one agent turn on one row
-STALL_S = 7 * 60          # HANG-COOL (engine 12-09): an agent turn with no new output this long is hung
+IDLE_S = 20 * 60          # BURST-TODO-STATUS (engine 12-10): an agent with no row it can work for this long ends
+NAP_S = 60                # an empty queue asks again after this
+AGENT_S = 60 * 60         # one agent turn on one row; a row starts only with AGENT_S + ROW_MARGIN_S left in the job
+ROW_MARGIN_S = 5 * 60     # (engine 12-10: no row gets a wall clock under 60 min)
+STALL_S = 7 * 60          # HANG-COOL (engine 12-09): a turn with no new output and no session-store write this long is hung
+LIST_STATUS = ('todo', 'open', 'claimed')   # BURST-TODO-STATUS: the board files rows as 'todo' ('open' is the hub's alias)
+CLAIM_STATUS = ('todo', 'open')
 HANG_COOL_S = 3 * 60 * 60 # a hung door cools this long (OpenCode's Go plan retried one 429 for 9.7 h on 11-30)
 TEST_S = 10 * 60
 PER_RUNNER = 10           # agent numbers: runner r holds git(10(r-1)+1) ..
@@ -67,10 +72,14 @@ class Hub:
         return json.loads(body or b'{}')
 
     def rows(self):
-        out = []
-        for st in ('open', 'claimed'):
+        """this agent's todo and claimed rows, each once (the hub answers status=open with the todo rows too)"""
+        out, seen = [], set()
+        for st in LIST_STATUS:
             q = urllib.parse.urlencode({'assignee': self.name, 'status': st})
-            out += self.call('/api/v2/tasks?' + q).get('tasks') or []
+            for r in self.call('/api/v2/tasks?' + q).get('tasks') or []:
+                if r.get('id') not in seen:
+                    seen.add(r.get('id'))
+                    out.append(r)
         return out
 
     def row(self, rid):
@@ -114,9 +123,11 @@ def sh(cmd, cwd=None, timeout=600, env=None):
     return p.returncode, (p.stdout or '') + (p.stderr or '')
 
 
-def run_agent(cmd, cwd, env, budget, stall=None):
+def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
     """HANG-COOL (engine 12-09): one agent turn with its output streamed. rc 124 past its budget, rc 125 after `stall`
-    seconds with no new output; the output read so far is kept. 12-09 08:36-12:20Z the 50 burst seats burned 3600 s a row
+    seconds with no new output and no sign of life from `alive` (a callable: the epoch second of the turn's newest
+    session-store write, so a sub-agent working while the parent's stream is quiet is not cut, engine 12-10); the output
+    read so far is kept. 12-09 08:36-12:20Z the 50 burst seats burned 3600 s a row
     on a door stuck in a 429 retry (opencode-go/beam-contributor): the timeout read as 'no change', so no seat moved on."""
     stall = STALL_S if stall is None else stall
     p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -130,11 +141,20 @@ def run_agent(cmd, cwd, env, budget, stall=None):
     t = threading.Thread(target=_read, daemon=True)
     t.start()
     t0 = time.time()
+    every, asked = min(30.0, max(0.5, stall / 2.0)), [t0]
     while True:
         rc = p.poll()
         if rc is not None:
             break
         now = time.time()
+        if alive is not None and now - last[0] > stall / 2.0 and now - asked[0] >= every:
+            asked[0] = now
+            try:
+                seen = float(alive() or 0)
+            except Exception:  # noqa: BLE001 - an unreadable store is no sign of life; the output rule stays
+                seen = 0.0
+            if seen > last[0]:
+                last[0] = min(seen, now)
         if now - t0 > budget or now - last[0] > stall:
             rc = 124 if now - t0 > budget else 125
             p.kill()
@@ -262,6 +282,43 @@ def session_counts(db=OC_DB):
     return out
 
 
+def store_activity(wt, db=OC_DB):
+    """The epoch second of the newest message or part written for a session (a parent or its sub-agents) run in folder
+    `wt`, read-only from OpenCode's store; 0.0 when there is none or the store cannot be read. Only content rows count: a
+    door retrying a 429 writes none, so HANG-COOL still cuts it (engine 12-10, schema read on OpenCode's store 12-10)."""
+    import sqlite3
+    if not os.path.exists(db):
+        return 0.0
+    best = 0.0
+    try:
+        con = sqlite3.connect('file:' + db.replace('\\', '/') + '?mode=ro', uri=True, timeout=5)
+        try:
+            for table, sess in (('session_message', 'session_v2'), ('session_part', 'session_v2'), ('message', 'session'),
+                                ('part', 'session')):
+                try:
+                    got = con.execute('select max(c.time_updated) from %s c join %s s on s.id = c.session_id '
+                                      'where s.directory = ? or s.directory like ?' % (table, sess),
+                                      (wt, wt.rstrip('/\\') + '/%')).fetchone()[0]
+                except sqlite3.Error:
+                    continue
+                if got:
+                    best = max(best, float(got) / (1000.0 if float(got) > 1e11 else 1.0))
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return 0.0
+    return best
+
+
+def http_why(e):
+    """A board refusal in the public log: its HTTP code and route, never a query, a token or a body."""
+    if isinstance(e, urllib.error.HTTPError):
+        path = urllib.parse.urlparse(getattr(e, 'url', '') or getattr(e, 'filename', '') or '').path
+        base = urllib.parse.urlparse(CC).path
+        return 'HTTP %s on %s' % (e.code, path[len(base):] if path.startswith(base) else path or '?')
+    return type(e).__name__
+
+
 def oc_config(prov, model):
     """(opencode.json, the -m model id) for one door: the Go plan through its own provider, every other door as an
     OpenAI-compatible provider of its own name (x-<provider>), its key read from OC_KEY"""
@@ -321,6 +378,15 @@ def run_row(name, hub, row, entries, offset, until):
     rid = row['id']
     branch = 'burst/' + rid
     wt = os.path.join(WORK, rid)
+    try:     # BRIEF-FIRST (engine 12-10): 12-10 00:14-11:08Z every row's brief sat where the seats may not read it
+        brief = hub.brief(row.get('brief_rel'))
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 404):
+            log(name, rid, 'brief not readable:', http_why(e))
+            hub.note(rid, 'BURST %s: the brief %s is not readable by this seat (HTTP %s); the row waits until its brief_rel '
+                          'names a brief the seat can read' % (name, row.get('brief_rel'), e.code))
+            return 'nobrief'
+        raise
     sh(['git', 'fetch', '-q', 'origin'], cwd=ROOT)
     sh(['git', 'worktree', 'remove', '--force', wt], cwd=ROOT)
     rc, out = sh(['git', 'worktree', 'add', '-q', '-B', branch, wt, 'origin/main'], cwd=ROOT)
@@ -332,7 +398,7 @@ def run_row(name, hub, row, entries, offset, until):
     os.makedirs(os.path.join(gitdir, 'info'), exist_ok=True)
     with open(os.path.join(gitdir, 'info', 'exclude'), 'a', encoding='utf-8') as f:
         f.write('\nopencode.json\n.opencode/\n')
-    prompt = prompt_for(name, row, hub.brief(row.get('brief_rel')))
+    prompt = prompt_for(name, row, brief)
     genv = {'GIT_AUTHOR_NAME': name, 'GIT_AUTHOR_EMAIL': name + '@b4l.invalid', 'GIT_COMMITTER_NAME': name,
             'GIT_COMMITTER_EMAIL': name + '@b4l.invalid'}
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
@@ -344,7 +410,7 @@ def run_row(name, hub, row, entries, offset, until):
         budget = max(60, min(AGENT_S, until - time.time() - 300))
         t0 = time.time()
         rc, out = run_agent(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
-                            cwd=wt, env=dict(env, OC_KEY=key), budget=budget)
+                            cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
         took = int(time.time() - t0)
         tried.append('%s#%d rc %s %ds' % (full, i + 1, rc, took))
         _, n_ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
@@ -411,51 +477,71 @@ def burst_on(read=None):
     return on
 
 
-def agent_loop(n, entries, token, until, stats):
+def agent_loop(n, entries, token, until, stats, hub=None):
     """WORKER LOOP (the admin 12-06 21:30Z: "the runner should stay alive and taking tasks non stop for 5.5hours just like
-    the phones do"): claim the next row, work it, post the result, claim the next; an empty queue waits 60 s and asks
-    again, never ends. It ends only at the job's time, on BURST_ON 0, or when the board refuses the seat (401/403).
-    A row is tried at most twice per FIX the lead sends (a row that keeps failing never eats the seat)."""
+    the phones do"): claim the next row, work it to its end, post the result, claim the next; an empty queue waits NAP_S
+    and asks again. It ends at the job's time (a row starts only with AGENT_S + ROW_MARGIN_S left), on BURST_ON 0, when the
+    board refuses the seat (401/403), or after IDLE_S with no row it can work (BURST-TODO-STATUS, engine 12-10: a drained
+    queue must not hold 5 runners for 5.5 h; burst_feeder dispatches a new run when rows are open again).
+    A row is tried at most twice per FIX the lead sends and per brief_rel (a row that keeps failing never eats the seat; a
+    row whose brief was unreadable is tried again once its brief_rel changes). Returns why it ended."""
     name = 'git%d' % n
-    hub = Hub(name, token)
-    tries = {}
-    while time.time() < until - 600:
+    hub = hub or Hub(name, token)
+    tries, idle_since = {}, time.time()
+    while True:
+        if until - time.time() < AGENT_S + ROW_MARGIN_S:
+            log(name, 'less than %d min left in the job: ends' % ((AGENT_S + ROW_MARGIN_S) // 60))
+            return 'time'
         if not burst_on():
             log(name, 'burst/BURST_ON is 0: ends')
-            return
+            return 'off'
         try:
             todo = []
             for r in hub.rows():
                 full = hub.row(r['id'])
-                k = (r['id'], newest_fix(full))
+                k = (r['id'], newest_fix(full), full.get('brief_rel') or r.get('brief_rel'))
                 if tries.get(k, 0) < 2 and waiting(full, name):
                     todo.append((r, full, k))
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
-                log(name, 'board refused the seat (HTTP %s): ends' % e.code)
-                return
-            log(name, 'board answered HTTP %s: waits 60 s' % e.code)
-            time.sleep(60)
-            continue
+                log(name, 'board refused the seat (%s): ends' % http_why(e))
+                return 'refused'
+            log(name, 'board answered %s: waits %d s' % (http_why(e), NAP_S))
+            todo = None
         except Exception as e:  # noqa: BLE001 - a flaky link: wait and ask again
             log(name, 'board unreachable:', type(e).__name__)
-            time.sleep(60)
-            continue
-        if not todo:
-            time.sleep(60)
+            todo = None
+        if not todo:                         # an empty queue or a board that did not answer: no work for this agent
+            if time.time() - idle_since >= IDLE_S:
+                log(name, 'no row to work for %d min: ends' % (IDLE_S // 60))
+                return 'idle'
+            time.sleep(NAP_S)
             continue
         row, full, k = todo[0]
         tries[k] = tries.get(k, 0) + 1
         try:
-            if row.get('status') == 'open':
+            if str(row.get('status') or full.get('status')) in CLAIM_STATUS:
                 hub.claim(row['id'])
             verdict = run_row(name, hub, full, entries, n, until)   # the full row: its notes carry a FIX
         except Exception as e:  # noqa: BLE001 - one row's fault never ends the agent
-            log(name, row['id'], 'error', type(e).__name__)
+            log(name, row['id'], 'error', http_why(e))
             verdict = 'error'
+        if verdict == 'nobrief':
+            tries[k] = 2                     # noted once; the row comes back when its brief_rel changes
+        else:
+            idle_since = time.time()         # a row worked: the idle clock starts again
         with LOCK:
             stats.setdefault(name, {}).setdefault(verdict, 0)
             stats[name][verdict] += 1
+
+
+def write_output(drained, path=None):
+    """The runner job's output for the workflow's chain job: drained=1 when no agent ended on the job's time (each ran out
+    of rows, was refused or saw BURST_ON 0), so no next run is chained onto an empty queue."""
+    path = path if path is not None else os.environ.get('GITHUB_OUTPUT')
+    if path:
+        with open(path, 'a', encoding='utf-8') as f:
+            f.write('drained=%d\n' % (1 if drained else 0))
 
 
 def main(argv=None):
@@ -480,13 +566,14 @@ def main(argv=None):
         return 2
     log('chain: %s' % ' > '.join('%s (%d keys)' % (e[0], len(e[3])) for e in entries))
     until = time.time() + a.hours * 3600
-    stats, threads = {}, []
+    stats, threads, ends = {}, [], {}
     for i, n in enumerate(agent_numbers(a.runner, a.agents)):
         tok = secrets.get('HUB_GIT_%d' % n)
         if not tok:
             log('git%d has no HUB_GIT_%d secret: skipped' % (n, n))
             continue
-        t = threading.Thread(target=agent_loop, args=(n, entries, tok, until, stats), daemon=True)
+        t = threading.Thread(target=lambda n=n, tok=tok: ends.__setitem__('git%d' % n, agent_loop(n, entries, tok, until, stats)),
+                             daemon=True)
         t.start()
         threads.append(t)
         time.sleep(5)
@@ -496,10 +583,92 @@ def main(argv=None):
         t.join()
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, 'summary.json'), 'w', encoding='utf-8') as f:
-        json.dump({'runner': a.runner, 'chain': [e[0] for e in entries], 'stats': stats, 'subagents': session_counts()}, f, indent=1)
+        json.dump({'runner': a.runner, 'chain': [e[0] for e in entries], 'stats': stats, 'ends': ends,
+                   'subagents': session_counts()}, f, indent=1)
+    drained = bool(ends) and 'time' not in ends.values()
+    write_output(drained)
     log('summary', json.dumps(stats))
+    log('ends', json.dumps(ends), '- drained' if drained else '')
     log('sessions [all, child] by model', json.dumps(session_counts()))
     return 0
+
+
+def _selftest_board():
+    """BURST-TODO-STATUS (engine 12-10): one agent against a fake hub shaped like the live one (12-10 11:11Z: the board
+    files rows as 'todo' and answers status=open with the same todo rows). A todo row assigned to the agent is listed once,
+    claimed, worked; then the agent, with nothing left, ends (IDLE_S) so its runner job ends."""
+    board = {'t_todo': {'id': 't_todo', 'title': 'T', 'status': 'todo', 'assignee': 'git3',
+                        'brief_rel': 'engine/current/brief/b.md', 'events': []}}
+    calls = []
+
+    class _Resp:
+        def __init__(self, body):
+            self.body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return self.body
+
+    def _opener(req, timeout=60):
+        u = urllib.parse.urlparse(req.full_url)
+        path, q = u.path[len(urllib.parse.urlparse(CC).path):], urllib.parse.parse_qs(u.query)
+        calls.append((req.get_method(), path))
+        if path == '/api/v2/tasks':
+            st = {'open': 'todo'}.get(q['status'][0], q['status'][0])          # the hub's alias, measured 12-10
+            body = {'tasks': [dict(r) for r in board.values() if r['status'] == st and r['assignee'] == q['assignee'][0]]}
+        elif path.endswith('/claim'):
+            board[path.split('/')[-2]]['status'] = 'claimed'
+            body = {'ok': True}
+        elif path.endswith('/update'):
+            board[path.split('/')[-2]]['events'].append({'by': 'git3', 'data': json.loads(req.data)})
+            body = {'ok': True}
+        elif path.startswith('/api/v2/tasks/'):
+            body = {'task': json.loads(json.dumps(board[path.rsplit('/', 1)[1]]))}
+        elif path == '/api/artifacts/read':
+            if not q['rel'][0].startswith('engine/current/brief/'):   # a seat reads only the prefixes it was given
+                raise urllib.error.HTTPError(req.full_url, 404, 'not found', {}, None)
+            body = {'body': 'the brief'}
+        else:
+            body = {}
+        return _Resp(json.dumps(body).encode('utf-8'))
+
+    worked = []
+
+    def _work(name, hub, row, entries, offset, until):
+        worked.append((name, row['id'], hub.brief(row.get('brief_rel'))))
+        hub.note(row['id'], 'READY burst/%s abc' % row['id'])
+        return 'ready'
+    keep = {k: globals().get(k) for k in ('run_row', 'IDLE_S', 'NAP_S')}
+    real_open, ends = urllib.request.urlopen, {}
+    urllib.request.urlopen = _opener
+    globals().update(run_row=_work, IDLE_S=0, NAP_S=0)
+    _ON.update(t=time.time(), on=True)
+    try:
+        assert [r['id'] for r in Hub('git3', 'x').rows()] == ['t_todo'], 'a todo row is listed once'
+        t = threading.Thread(target=lambda: ends.update(git3=agent_loop(3, [], 'x', time.time() + 3 * 3600, {})), daemon=True)
+        t.start()
+        t.join(timeout=10)
+        assert ('POST', '/api/v2/tasks/t_todo/claim') in calls, 'a todo row is claimed: %s' % calls
+        assert worked == [('git3', 't_todo', 'the brief')], worked
+        assert not t.is_alive() and ends == {'git3': 'idle'}, 'an agent with no row ends: %s' % ends
+        # BRIEF-FIRST: a brief the seat may not read is noted once and the row waits; no worktree, no agent turn
+        board['t_gl'] = {'id': 't_gl', 'title': 'G', 'status': 'claimed', 'assignee': 'git3',
+                         'brief_rel': 'gitlead/current/plan/x.md', 'events': []}
+        assert keep['run_row']('git3', Hub('git3', 'x'), board['t_gl'], [], 3, time.time() + 7200) == 'nobrief'
+        assert 'not readable by this seat (HTTP 404)' in json.dumps(board['t_gl']['events'])
+        n_calls = len(calls)
+        assert agent_loop(3, [], 'x', time.time() + AGENT_S, {}) == 'time' and len(calls) == n_calls   # no row under 60 min
+        e404 = urllib.error.HTTPError(CC + '/api/artifacts/read?rel=a', 404, 'not found', {}, None)
+        assert http_why(e404) == 'HTTP 404 on /api/artifacts/read' and http_why(OSError()) == 'OSError'
+    finally:
+        urllib.request.urlopen = real_open
+        globals().update(keep)
+        _ON['t'] = 0.0
 
 
 def selftest():
@@ -569,7 +738,29 @@ def selftest():
     ev = '{"type":"tool_use","part":{"type":"tool","tool":"skill","state":{"input":{"id":"ponytail"}}}}'
     assert all(oc_config(p, 'm')[0]['mcp']['context7'] == CONTEXT7 for p in ('opencode-go', next(iter(DOORS))))   # library docs, both door kinds
     assert skills_loaded(ev + '\n' + ev + '\n{"tool":"skill" cut\ntext') == ['ponytail'] and skills_loaded('') == []
-    print('burst supervisor selftest: 17 of 17')
+    _selftest_board()
+    with tempfile.TemporaryDirectory() as d:              # HANG-COOL with sub-agents: the store's writes are a sign of life
+        db, wt = os.path.join(d, 'oc.db'), '/w/burst_work/t_1'
+        assert store_activity(wt, db) == 0.0
+        con = sqlite3.connect(db)
+        con.execute('create table session_v2 (id text, parent_id text, directory text, time_updated integer)')
+        con.execute('create table session_message (id text, session_id text, time_updated integer)')
+        con.executemany('insert into session_v2 values (?,?,?,?)', [('p', None, wt, 1), ('c', 'p', wt, 2), ('o', None, '/w/x', 3)])
+        con.executemany('insert into session_message values (?,?,?)', [('m1', 'p', 1700000000000), ('m2', 'c', 1700000050000),
+                                                                      ('m3', 'o', 1800000000000)])
+        con.commit()
+        con.close()
+        assert store_activity(wt, db) == 1700000050.0, store_activity(wt, db)        # the child's write, not another folder's
+        out_path = os.path.join(d, 'out')
+        write_output(True, out_path)
+        write_output(False, out_path)
+        assert open(out_path, encoding='utf-8').read() == 'drained=1\ndrained=0\n'
+    quiet = [sys.executable, '-c', 'import time; print("a", flush=True); time.sleep(3); print("b", flush=True)']
+    rc, out = run_agent(quiet, None, None, 60, stall=1, alive=time.time)
+    assert rc == 0 and 'b' in out, (rc, out)                                        # quiet stdout, live store: not cut
+    rc, out = run_agent(quiet, None, None, 60, stall=1, alive=lambda: 0.0)
+    assert rc == 125 and 'b' not in out, (rc, out)                                  # quiet and no store write: hung (429 guard)
+    print('burst supervisor selftest: 27 of 27')
     return 0
 
 
