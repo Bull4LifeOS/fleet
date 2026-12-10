@@ -70,7 +70,7 @@ Read before closing a pass; each line is a yes or no.
 
 - [ ] Order the retro: hand-edits made today, corrections today, the rules-door report, the meters that are red, then the do-not-repeat ledger?
 - [ ] Rank repeated faults by minutes lost, not by count of mentions?
-- [ ] Add a check, hook or test that fails on a repeated fault, shown red before the fix and green after it?
+- [ ] Add a check, hook or test that fails on a repeated fault, shown red before the fix and green after it, never only a note or a sentence?
 - [ ] Change one thing at a time and name its meter?
 - [ ] Keep an archive of every variant with its lineage and score, and branch from any promising one, not only the newest?
 - [ ] Test a self-change in a sandbox first, on the real data shape?
