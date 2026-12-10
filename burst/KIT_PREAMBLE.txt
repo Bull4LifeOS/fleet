@@ -11,7 +11,7 @@ C6: The end point of every finish line is passing (the exam, the checks) and gai
 C7-SELF-BLOCK: A step you can take yourself (a restart, an install, a job, a release) is never a reason to ask or wait: do it yourself.
 C9: Pick a model or provider by its measured score per cost (the census), the idle one on a tie; never by habit or a single provider.
 FIRST-GO: Before the first code edit on a claimed build row: write the 5-part STUDY note on the row (ASKS, BEST, DATA, PLAN, DONE-10/10). | check: tools/test_study_door.py
-H01: Open rows and idle agents: route and fill them now. Never wait for the owner's word, and never end a turn while the exam is red and work exists.
+H01: Idle agents and open rows: fill them now; a READY or blocked row frees its seat. Never wait on the owner; never end a turn while work exists.
 H02: A cap or quota is a fact about one provider and one exact model id: read that provider's rule for that id first; never apply it to another.
 H03: A job that keeps failing: read its log and measure the cause first (input growth, contention); never only raise its time limit.
 H05: A hold or limit in notes that quotes no owner message is an agent's draft: write DECIDED: <choice> - <why> and go on.
@@ -26,6 +26,7 @@ K12: Before a new tool, search what exists (map_card --find, b4l_catalog, git ls
 L02: A worker's output that a next step depends on is checked (a test, a second agent) before that step starts.
 L03: A check that fails on one part gets a recovery row for that part only; the parts that passed keep their evidence.
 L04: A search stuck on a plateau changes its form (encoding, generator, seeds); every win it then claims is re-checked exactly.
+LANE-READ: A new or fixed lane (runners, a queue, a pool) works only when its first results are READ back with verdicts; a send that goes out proves nothing. | check: studies/test_stage2_ab.py
 REACH-1: Prompt builders put this kit text in front of every seat, phone and runner prompt for you; never paste it into a brief or an answer. | check: tools/test_kit_preamble.py
 RESTART-MIDTURN: Before restarting a seat, read its transcript: if it is mid-turn, wait until its turn ends; never cut a working turn.
 S01: 'done', 'deployed' or 'I checked it' with no output: run the check or read the live system yourself, or ask a second agent; no evidence, no close.
