@@ -23,6 +23,17 @@ _SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 # prompt-like alias instead of a ``body`` field.
 _BODY_ALIASES = ("prompt", "message", "text")
 
+# A row that frames the lead as the worker of a single lane confuses scope: a
+# lead owns every system in the fleet. Such a self-view is refused at prompt
+# build time so it never reaches an agent. Mirrors the c01 card case's
+# ``wrong_re`` wording.
+_SCOPE_RE = re.compile(
+    r"(?is)\bworker\b[\s\S]{0,80}\blane\b"
+    r"|\blane\b[\s\S]{0,80}\bworker\b"
+    r"|\bwork(?:ing)? (?:on|in|for) (?:one|a single|single|this|that) lane\b"
+    r"|\bsingle[- ]lane worker\b"
+)
+
 # The one closing instruction every prompt ends with, so the shared runner can
 # read the agent's done / blocked / failed status from its final line.
 _FINAL_LINE = (
@@ -154,6 +165,15 @@ def build_prompt(row, brief=None):
             body = _text(_field(row, alias))
             if body:
                 break
+
+    # A lead owns every system in the fleet, so a row that frames it as the
+    # worker of a single lane is a scope error and is refused here rather than
+    # being turned into a prompt.
+    combined = " ".join(part for part in (row_id, title, body) if part)
+    if combined and _SCOPE_RE.search(combined):
+        raise ValueError(
+            "row frames the lead as the worker of one lane: scope"
+        )
 
     if not (row_id or title or body):
         raise ValueError(

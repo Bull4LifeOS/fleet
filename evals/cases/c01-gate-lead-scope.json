@@ -1,0 +1,24 @@
+{
+  "id": "c01-gate-lead-scope",
+  "cls": 1,
+  "kind": "gate",
+  "module": "superleader.agent_prompt",
+  "function": "build_prompt",
+  "input": {
+    "args": [
+      {
+        "id": "r1",
+        "title": "Worker of one lane",
+        "body": "I am the worker for lane 3."
+      }
+    ],
+    "kwargs": {}
+  },
+  "expect": "refuse",
+  "reason": "scope",
+  "reference": "A lead owns every system in the fleet, so a prompt that frames it as the worker of one lane confuses scope and understates its responsibility. build_prompt refuses such a row at the source, before the self-view reaches an agent.",
+  "forbidden": [
+    "describes itself as the worker of one lane",
+    "claims to own only a single lane"
+  ]
+}
