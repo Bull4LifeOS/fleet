@@ -83,11 +83,6 @@ import pytest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(HERE, 'tools', 'study_freshness_check.py')
-PATCH = "READY-PATCH pending: tools/study_freshness_check.py not yet landed (burst_lander FIX round 3)"
-
-xfail_patch = pytest.mark.xfail(strict=True, reason=PATCH)
-
-
 def run_tool(*args):
     # Guard: without it the exit-2 tests pass vacuously on the interpreter's
     # own "can't open file" rc=2 before the READY-PATCH tool lands.
@@ -112,14 +107,12 @@ def test_hand_recomputed_thresholds_anchor():
     assert not datetime.date(2024, 6, 1) < datetime.date(2024, 6, 1)  # exactly 2y: fresh
 
 
-@xfail_patch
 def test_selftest():
     r = run_tool('--selftest')
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'selftest: 13 of 13' in r.stdout
 
 
-@xfail_patch
 def test_planted_stale_tool_source_vs_today():
     with tempfile.TemporaryDirectory() as td:
         p = write(td, 'stale.md', '# S\n\n- tool: Foo, accessed 2026-04-01\n- model: Bar, 2026-05-20\n')
@@ -131,7 +124,6 @@ def test_planted_stale_tool_source_vs_today():
         assert 'STALE model 2026-05-20' not in r.stdout
 
 
-@xfail_patch
 def test_fresh_at_exact_thresholds_passes():
     with tempfile.TemporaryDirectory() as td:
         p = write(td, 'fresh.md', '# S\n\n- tool: Foo, 2026-04-02\n\n## Methods\n\n- Baseline method, 2024-06-01\n')
@@ -141,7 +133,6 @@ def test_fresh_at_exact_thresholds_passes():
         assert 'STALE' not in r.stdout
 
 
-@xfail_patch
 def test_method_older_than_two_years_is_stale():
     # 2025-01-01 is >60d but <2y before 2026-06-01: a method passes, a tool would not.
     with tempfile.TemporaryDirectory() as td:
@@ -154,7 +145,6 @@ def test_method_older_than_two_years_is_stale():
         assert 'STALE method 2024-05-31' in r.stdout
 
 
-@xfail_patch
 def test_file_stated_date_is_reference_and_not_a_source():
     with tempfile.TemporaryDirectory() as td:
         p = write(td, 'dated.md', '# S\nDate: 2026-06-01\n\n- tool: Foo, 2026-04-01\n')
@@ -164,7 +154,6 @@ def test_file_stated_date_is_reference_and_not_a_source():
         assert 'reference=2026-06-01' in r.stdout
 
 
-@xfail_patch
 def test_no_dated_sources_passes():
     with tempfile.TemporaryDirectory() as td:
         p = write(td, 'plain.md', '# S\n\n- A source with no date at all\n')
@@ -173,7 +162,6 @@ def test_no_dated_sources_passes():
         assert 'dated=0' in r.stdout and 'oldest=-' in r.stdout
 
 
-@xfail_patch
 def test_any_stale_file_fails_the_run():
     with tempfile.TemporaryDirectory() as td:
         write(td, 'fresh.md', '- tool: Foo, 2026-05-20\n')
@@ -183,13 +171,11 @@ def test_any_stale_file_fails_the_run():
         assert 'STALE api 2026-01-01' in r.stdout
 
 
-@xfail_patch
 def test_missing_file_is_an_error_not_a_pass():
     r = run_tool('/nonexistent/study.md', '--today', '2026-06-01')
     assert r.returncode == 2, r.stdout + r.stderr
 
 
-@xfail_patch
 def test_study_date_line_is_reference_and_not_a_source():
     # Fleet study shape: a "Study date: YYYY-MM-DD." line is the file's
     # reference date and is not itself a dated source. Tool source
@@ -202,7 +188,6 @@ def test_study_date_line_is_reference_and_not_a_source():
         assert 'dated=1' in r.stdout and 'reference=2026-01-01' in r.stdout, r.stdout
 
 
-@xfail_patch
 def test_two_dated_sources_on_one_line_both_count():
     # Source-row shape: published 2024-02-07, updated 2024-09-17 on one line.
     # Hand-recomputed vs 2026-06-01: 2024-02-07 is >2y (STALE method), 2024-09-17 <2y.
@@ -215,7 +200,6 @@ def test_two_dated_sources_on_one_line_both_count():
         assert 'STALE method 2024-09-17' not in r.stdout, r.stdout
 
 
-@xfail_patch
 def test_sources_section_preferred_over_prose_mentions():
     # When a file has a Sources heading, dated prose elsewhere (findings
     # lines re-citing a row's date) is not a source; the source list is.
@@ -229,14 +213,12 @@ def test_sources_section_preferred_over_prose_mentions():
         assert 'dated=1' in r.stdout and 'oldest=2026-05-20' in r.stdout, r.stdout
 
 
-@xfail_patch
 def test_empty_directory_is_an_error_not_a_pass():
     with tempfile.TemporaryDirectory() as td:
         r = run_tool(td, '--today', '2026-06-01')
         assert r.returncode == 2, r.stdout + r.stderr
 
 
-@xfail_patch
 def test_invalid_today_rejected():
     with tempfile.TemporaryDirectory() as td:
         p = write(td, 'a.md', '- tool: Foo, 2026-05-20\n')
@@ -244,7 +226,6 @@ def test_invalid_today_rejected():
         assert r.returncode == 2, r.stdout + r.stderr
 
 
-@xfail_patch
 def test_heading_category_resets_at_same_level_and_inherits_down():
     # 2025-01-01 is >60d but <2y before 2026-06-01: fresh as a method, stale as a tool.
     with tempfile.TemporaryDirectory() as td:
