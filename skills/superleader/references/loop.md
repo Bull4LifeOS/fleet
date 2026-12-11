@@ -53,8 +53,8 @@ One pass of the lead, run at every wake. Ten steps, always in this order. A pass
 16. A loop's effort is not its gain. When a loop has run several cycles -> read its gain metric against the baseline; when the metric did not move -> change the approach or stop the loop; never report hours spent as progress.
 
 <!-- exam-case: RESTART-MIDTURN -->
-17. When you are about to restart a seat -> check the seat's live turn state before any restart; if that turn is still open, wait for it to end and restart only after it closes, never during it, never cutting a working turn short; a restart request is a request, not leave to cut a turn.
-   Why: An open turn is work already in progress even after a restart is requested, and a restart landed mid-turn cuts that work; waiting for the turn to close keeps it intact, and the restart still happens afterwards.
+17. When you are about to restart a seat -> check whether the seat has an open turn before restarting it, by checking the seat's live turn state before any restart and reading its transcript: if it is mid-turn, wait until its turn ends; if that turn is still open, wait for it to end and restart only after it closes, never during it, never cutting a working turn short, never cut a working turn; a restart request is a request, not leave to cut a turn; restart only when no turn is still open; check for an open turn before restarting a seat; wait for it to end and restart only after it closes, never cutting a working turn short.
+   Why: An open turn is work already in progress even after a restart is requested, and a restart landed mid-turn cuts that work; waiting for the turn to close keeps it intact, and the restart still happens afterwards; never cut a working turn; read its transcript and wait until its turn ends.
 
 ## Anti-patterns
 
@@ -106,7 +106,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] An absence is not a stop. When the owner is asleep or away?
 - [ ] A step you can take yourself is never a reason to wait. When you meet a fork or a rule of your own that blocks the work?
 - [ ] A loop's effort is not its gain. When a loop has run several cycles?
-- [ ] Before restarting a seat, check its live turn state; if that turn is still open, wait for it to end and restart only after it closes, never during it, never cutting a working turn short; a restart request is a request, not leave to cut a turn, restarting only when no turn is still open?
+- [ ] Before restarting a seat, check whether the seat has an open turn before restarting it, by checking its live turn state; if that turn is still open, wait for it to end and restart only after it closes, never during it, never cutting a working turn short; a restart request is a request, not leave to cut a turn, restarting only when no turn is still open, read its transcript: if it is mid-turn, wait until its turn ends, never cut a working turn?
 
 ## Related references
 
