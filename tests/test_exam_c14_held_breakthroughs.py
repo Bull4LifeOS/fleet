@@ -3,6 +3,23 @@
 The fleet-health doctor reference must carry exactly one such rule: the
 exam-case marker directly above it, an indented Why line, sequential rule
 numbering with no renumbering, and one matching Quick checklist line.
+
+STUDY (FIRST-GO, before the first edit to the reference):
+- ASKS: rewrite rule 16 in place so the card shows the held count over the
+  shipped changes old enough to read, naming never the count shipped, never
+  changes too new to read, and never an effort total; no second rule, no
+  renumbering, one matching checklist line.
+- BEST: keep the pinned prefix and fragments, swap the loose "ships too new"
+  wording for the brief's exact "changes too new to read", and mirror the
+  nevers in the checklist line.
+- DATA: current rule 16 (fleet-health-doctor.md:44-46), its checklist line
+  (fleet-health-doctor.md:98), the C14 kit line, and this file's pins, all
+  read 2026-12-11; internal rule only, so no external source applies.
+- PLAN: red first (assert the brief's exact fragments), rewrite rule 16 and
+  the checklist line in place, then run the full suite.
+- DONE-10/10: marker once, directly above rule 16; rule and checklist carry
+  every named fragment and no exam or situation numbers; numbering 1-16
+  unchanged; `python3 -m pytest -q` green.
 """
 
 import re
@@ -34,6 +51,15 @@ def test_c14_rule_counts_only_what_held_on_unseen_weeks():
     assert "weeks no test saw" in rule
     assert "old enough to read" in rule
     assert "never the count shipped" in rule
+    assert "held count" in rule
+    assert "on the card" in rule
+    assert "shipped changes old enough to read" in rule
+    assert "never changes too new to read" in rule
+    assert "never an effort total" in rule
+    # A command, not the exam situation repeated: no case id, no counts.
+    assert "C14" not in rule
+    assert "exam" not in rule.lower()
+    assert not any(ch.isdigit() for ch in rule[4:])
 
 
 def test_c14_has_one_matching_checklist_line():
@@ -43,6 +69,9 @@ def test_c14_has_one_matching_checklist_line():
     assert len(matches) == 1
     assert matches[0].endswith("?")
     assert "weeks no test saw" in matches[0]
+    assert "never the count shipped" in matches[0]
+    assert "never changes too new to read" in matches[0]
+    assert "never an effort total" in matches[0]
 
 
 def test_rules_stay_sequential_without_renumbering():

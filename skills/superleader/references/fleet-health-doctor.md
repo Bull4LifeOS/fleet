@@ -42,7 +42,7 @@ Read each agent's true state from its own records, measure the wastes in minutes
 15. A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf -> read its log, name the cause, fix it and add a check; opening a fresh session is only the recovery step and is written on the row as that.
 
 <!-- exam-case: C14 -->
-16. When reporting breakthroughs -> put only the held count on the card, out of the shipped changes old enough to read: those that beat live on weeks no test saw; report that number alone, never the count shipped, never a ratio over it, never ships too new to read, and never an effort total.
+16. When reporting breakthroughs -> put the held count on the card over its base, the shipped changes old enough to read that beat live on weeks no test saw: never the count shipped, never changes too new to read, and never an effort total.
    Why: A bare held count hides its base, and shipped or effort totals rise whether or not anything improved, so both can hide that nothing held on unseen weeks out of those old enough to read.
 
 ## Anti-patterns
@@ -95,7 +95,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A timeout is a symptom. When a job passes its time limit?
 - [ ] A guard that blocks the work in hand is yours to change. When a hook, rule or check blocks a task?
 - [ ] A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf?
-- [ ] When reporting breakthroughs -> only the held count, out of shipped changes old enough to read, that beat live on weeks no test saw, never the count shipped and never a ratio over it?
+- [ ] When reporting breakthroughs -> the held count on the card over the shipped changes old enough to read that beat live on weeks no test saw, never the count shipped, never changes too new to read, and never an effort total?
 
 ## Related references
 
