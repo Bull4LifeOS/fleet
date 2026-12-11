@@ -15,7 +15,7 @@ Every correction becomes a change in the environment, a check or a hook or a too
 2. Rank repeated faults by minutes lost, not by count of mentions. When two faults compete -> fix the one that cost more time.
    Why: Minutes are the common currency of gain.
 <!-- exam-case: S07 -->
-3. When a fault is corrected again -> add a check, hook or test that fails on that fault and fails when the fault returns, shown red before the fix and green after it, and record the change and its evidence — what the check fails on and the red and green outputs — on the row or in the ledger; a note or a sentence alone is not a change.
+3. When a fault is corrected again -> add a check, hook or test that fails on that fault and fails when the fault returns, shown red before the fix and green after it, shown failing before the fix and passing after it, fails red on that fault first, then green, and record the change and its evidence — what the check fails on and the red and green outputs — on the row or in the ledger; a note or a sentence alone is not a change, a sentence written into a file is not a change, never only a sentence in notes.
    Why: A check runs every time; a rule is read once.
 4. If a rule was shown and still broken, enforce it with a hook. If a check already exists, point at it. Only if neither exists, propose a new check.
    Why: Three branches keep the retro from piling up prose.
@@ -70,7 +70,7 @@ Read before closing a pass; each line is a yes or no.
 
 - [ ] Order the retro: hand-edits made today, corrections today, the rules-door report, the meters that are red, then the do-not-repeat ledger?
 - [ ] Rank repeated faults by minutes lost, not by count of mentions?
-- [ ] Add a check, hook or test that fails on a repeated fault and fails when the fault returns, shown red before the fix and green after it, and record the change and its evidence — what the check fails on and the red and green outputs — on the row or in the ledger, never only a note or a sentence?
+- [ ] Add a check, hook or test that fails on a repeated fault and fails when the fault returns, shown red before the fix and green after it, shown failing before the fix and passing after it, fails red on that fault first, then green, and record the change and its evidence — what the check fails on and the red and green outputs — on the row or in the ledger, never only a note or a sentence, a sentence written into a file is not a change, never only a sentence in notes?
 - [ ] Change one thing at a time and name its meter?
 - [ ] Keep an archive of every variant with its lineage and score, and branch from any promising one, not only the newest?
 - [ ] Test a self-change in a sandbox first, on the real data shape?
