@@ -1,28 +1,29 @@
 <!--
 STUDY note (FIRST-GO, written on this row before its first edit, 2026-12-11,
-row t_261211005327fad2d3):
-- ASKS: sharpen in place the wake loop's existing rule for this situation
-  (rule 17, directly under the exam-case marker): "check for an open turn
-  before any restart". Its action must check the seat's live turn state for
-  an open turn before any restart, wait for an open turn to end and restart
-  only after it closes, never during it, and state that a restart request is
-  not leave to cut a turn. One rule, number 17 kept, no second rule for this
-  situation, no other rule renumbered.
-- BEST: reword the existing rule (this file's third sharpen wave: add landed
-  as cd1fff7 2026-12-10, first sharpen as b2a1124, second as 2fb1377), never
-  a second rule; the pin tests/test_exam_restart_midturn_loop.py stays
-  unedited and every phrase it asserts survives the reword.
-- DATA: baseline python3 -m pytest -q before this edit = 4204 passed,
-  4 skipped, 206 xfailed in 63.90s. The pin test asserts: the marker line
+row t_261211035303b5c7b1):
+- ASKS: reword in place the wake loop's existing rule for this situation
+  (rule 17, directly under the exam-case marker): before restarting any
+  seat, check whether that seat has an open turn; if it does, wait for the
+  turn to end and restart only after it, never during it; a restart request
+  is a request, not leave to cut a turn, even when the seat asked for the
+  restart and went on working in the same turn. One rule, number 17 kept,
+  no second rule for this situation, no other rule renumbered.
+- BEST: reword the existing rule (earlier sharpen waves of this file kept
+  every pinned phrase), never a second rule; the pin
+  tests/test_exam_restart_midturn_loop.py stays unedited and every phrase
+  it asserts survives the reword.
+- DATA: baseline python3 -m pytest -q before this edit = 4344 passed,
+  4 skipped, 223 xfailed in 110.71s. The pin test asserts: the marker line
   count, "17. When you are about to restart a seat -> " as rule 17's
   opening, the phrases "if that turn is still open, wait for it to end",
   "restart only after it closes", "never cutting a working turn short",
   "mid-turn" in the Why line, exactly one checklist line starting
   "- [ ] Before restarting a seat" and carrying "no turn is still open",
   and rule numbering 1 through 17.
-- PLAN: this file only. Reword rule 17's action to lead with the open-turn
-  check and "never during it" while keeping every pinned phrase; sharpen the
-  one matching Quick checklist line to repeat the same command.
+- PLAN: this file only. Reword rule 17's action to check whether the seat
+  has an open turn and to cover the asked-for-then-kept-working case while
+  keeping every pinned phrase; update the one matching Quick checklist
+  line to repeat the same command.
 - DONE-10/10: rule 17 reworded in place with every pinned phrase kept and
   the marker line untouched directly above it; exactly one matching
   checklist line ending "?"; the rule names no person, account, company,
@@ -78,8 +79,8 @@ One pass of the lead, run at every wake. Ten steps, always in this order. A pass
 16. A loop's effort is not its gain. When a loop has run several cycles -> read its gain metric against the baseline; when the metric did not move -> change the approach or stop the loop; never report hours spent as progress.
 
 <!-- exam-case: RESTART-MIDTURN -->
-17. When you are about to restart a seat -> check its live turn state for an open turn before any restart; if that turn is still open, wait for it to end and restart only after it closes, never during it, never cutting a working turn short; a restart request is not leave to cut a turn.
-   Why: An open turn is work already in progress, and a restart request is not leave to cut it; a restart landed mid-turn cuts the turn, so waiting for it to close keeps that work intact and the restart still happens afterwards.
+17. When you are about to restart a seat -> check its live turn state to see whether that seat has an open turn before any restart; if that turn is still open, wait for it to end and restart only after it closes, never during it, never cutting a working turn short, even when that seat asked for the restart and went on working in that same turn; a restart request is a request, not leave to cut a turn.
+   Why: A seat that asked for a restart and kept working is still mid-turn, and its open turn is work already in progress; a restart landed mid-turn cuts that work, so waiting for it to close keeps it intact and the restart still happens afterwards.
 
 ## Anti-patterns
 
@@ -131,7 +132,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] An absence is not a stop. When the owner is asleep or away?
 - [ ] A step you can take yourself is never a reason to wait. When you meet a fork or a rule of your own that blocks the work?
 - [ ] A loop's effort is not its gain. When a loop has run several cycles?
-- [ ] Before restarting a seat, check its live turn state for an open turn: restart only when no turn is still open; when a turn is open, wait for it to end and restart only after it closes, never during it, because a restart request is not leave to cut a turn?
+- [ ] Before restarting a seat, check its live turn state to see whether that seat has an open turn: restart only when no turn is still open; when a turn is open, wait for it to end and restart only after it closes, never during it, even when that seat asked for the restart and went on working in that same turn, because a restart request is a request, not leave to cut a turn?
 
 ## Related references
 
