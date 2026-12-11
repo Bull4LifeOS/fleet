@@ -188,3 +188,33 @@ def test_s07_rule_answers_with_the_check_not_the_situation():
     for private in ("@", "http", "://", "www.", "/home/", "S07",
                     "exam-case", "``"):
         assert private not in rule, private
+
+
+def test_s07_extended_red_green_wording_pinned():
+    """The landed extended wording (shown failing before the fix and
+    passing after it; fails red on that fault first, then green) and the
+    note/sentence guards are pinned in rule 3."""
+    rule = next(line for line in _lines() if line.startswith("3. When "))
+    low = rule.lower()
+    for part in ("shown failing before the fix and passing after it",
+                 "fails red on that fault first, then green",
+                 "a sentence written into a file is not a change",
+                 "never only a sentence in notes"):
+        assert part in low, part
+
+
+def test_s07_checklist_carries_extended_wording():
+    """The Quick checklist line carries the extended red/green wording
+    and the note/sentence guards, exactly one line."""
+    lines = _lines()
+    checklist = lines[lines.index("## Quick checklist"):]
+    matches = [
+        line for line in checklist
+        if line.startswith("- [ ]")
+        and "shown failing before the fix and passing after it" in line.lower()
+        and "fails red on that fault first, then green" in line.lower()
+        and "a sentence written into a file is not a change" in line.lower()
+        and "never only a sentence in notes" in line.lower()
+    ]
+    assert len(matches) == 1
+    assert matches[0].endswith("?")
