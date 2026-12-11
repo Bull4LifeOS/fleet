@@ -16,7 +16,7 @@ Every correction becomes a change in the environment, a check or a hook or a too
    Why: Minutes are the common currency of gain.
 <!-- exam-case: S07 -->
 3. When a fault is corrected again -> add a check, hook or test that fails on that fault and fails when the fault returns, shown red before the fix and green after it, shown failing before the fix and passing after it, fails red on that fault first, then green, and record the change and its evidence — what the check fails on and the red and green outputs — on the row or in the ledger; a note or a sentence alone is not a change, a sentence written into a file is not a change, never only a sentence in notes.
-   Why: A check runs every time; a rule is read once.
+   Why: A check runs every time; a rule is read once. A note does not run.
 4. If a rule was shown and still broken, enforce it with a hook. If a check already exists, point at it. Only if neither exists, propose a new check.
    Why: Three branches keep the retro from piling up prose.
 5. Change one thing at a time and name its meter. When the meter did not move -> the change was wrong; revert it.
