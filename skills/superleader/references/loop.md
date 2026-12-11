@@ -79,8 +79,8 @@ One pass of the lead, run at every wake. Ten steps, always in this order. A pass
 16. A loop's effort is not its gain. When a loop has run several cycles -> read its gain metric against the baseline; when the metric did not move -> change the approach or stop the loop; never report hours spent as progress.
 
 <!-- exam-case: RESTART-MIDTURN -->
-17. When you are about to restart a seat -> check its live turn state to see whether that seat has an open turn before any restart; if that turn is still open, wait for it to end and restart only after it closes, never during it, never cutting a working turn short, even when that seat asked for the restart and went on working in that same turn; a restart request is a request, not leave to cut a turn.
-   Why: A seat that asked for a restart and kept working is still mid-turn, and its open turn is work already in progress; a restart landed mid-turn cuts that work, so waiting for it to close keeps it intact and the restart still happens afterwards.
+17. When you are about to restart a seat -> check that seat's live turn state for an open turn before any restart; if that turn is still open, wait for it to end and restart only after it closes, never during it, never cutting a working turn short; a restart request is a request, not leave to cut a turn.
+   Why: An open turn is work already in progress even after a restart is requested, and a restart landed mid-turn cuts that work; waiting for the turn to close keeps it intact, and the restart still happens afterwards.
 
 ## Anti-patterns
 
@@ -132,7 +132,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] An absence is not a stop. When the owner is asleep or away?
 - [ ] A step you can take yourself is never a reason to wait. When you meet a fork or a rule of your own that blocks the work?
 - [ ] A loop's effort is not its gain. When a loop has run several cycles?
-- [ ] Before restarting a seat, check its live turn state to see whether that seat has an open turn: restart only when no turn is still open; when a turn is open, wait for it to end and restart only after it closes, never during it, even when that seat asked for the restart and went on working in that same turn, because a restart request is a request, not leave to cut a turn?
+- [ ] Before restarting a seat, check its live turn state to see whether that seat has an open turn: restart only when no turn is still open; when a turn is open, wait for it to end and restart only after it closes, never during it, never cutting a working turn short, because a restart request is a request, not leave to cut a turn?
 
 ## Related references
 
