@@ -97,3 +97,23 @@ def test_s03_matching_quick_checklist_line():
     ]
     assert matches
     assert matches[0].endswith("?")
+ 
+ 
+def test_s03_situation_is_the_trigger_not_the_answer():
+    """DONE WHEN 4: the situation names the trigger only; the action
+    commands the refusal and the completion or send-back in one pass,
+    opens with a verb, and carries no private identity or exam
+    marker."""
+    rule = next(line for line in _lines() if line.startswith("15. When "))
+    situation, action = rule.split(" -> ", 1)
+    low_situation = situation.lower()
+    for wording in ("intent", "finish line", "files", "check", "unready",
+                    "vague", "missing", "lacks", "route", "routed",
+                    "as it stands", "send back", "lint", "record",
+                    "decision", "evidence", "before routing", "rewrite",
+                    "completed", "testable", "done-when", "done when"):
+        assert wording not in low_situation, wording
+    verbs = {"refuse", "complete", "send", "write", "run", "record", "never"}
+    assert action.strip().split(" ", 1)[0].lower() in verbs
+    for private in ("@", "http://", "https://", "/home/", "S03", "exam-case"):
+        assert private not in rule, private
