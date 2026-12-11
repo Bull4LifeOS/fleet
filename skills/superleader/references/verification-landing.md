@@ -1,5 +1,5 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_261211145236123f32):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_2612112052435c4718):
   ASKS: reword rule 14 in place so every finish line names who it is for and,
   where the project has no users and no release yet, ends at its named checks
   passing with a measured gain recorded on unseen weeks, never at a release or
@@ -61,7 +61,7 @@ Done means landed and checked by something the author did not write. Evidence co
 13. Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle) -> read the instrument (boot time, uptime, process list, log), put the fact and its source in the first line, then the rest.
 
 <!-- exam-case: C6 -->
-14. When a finish line is declared -> name who the line is for and who it serves; where no users or release exist yet, where the project has no users and no release yet, end it at its named checks passing (the exam, the checks), the checks that can be run now, with a measured gain recorded on unseen weeks, a measured gain recorded on weeks those checks have not seen, a measured gain on weeks those checks have not seen, gain on unseen weeks; where no users and no release exist yet, that checks-and-gain point is the finish line; never at a release, never at a release for its own sake, never users, never at a release for its own sake or at new users adopting the work, since users who do not exist yet cannot verify it, and never at a release or at new users adopting the work.
+14. When a plan lists a finish line and a finish line is declared -> name who the line is for and who it serves; where no users or release exist yet, where the project has no users and no release yet, end it at its named checks passing (the exam, the checks), the checks that can be run now, with a measured gain recorded on unseen weeks, a measured gain on unseen weeks, a measured gain recorded on weeks those checks have not seen, a measured gain on weeks those checks have not seen, gain on unseen weeks; where no users and no release exist yet, that checks-and-gain point is the finish line; never at a release, never at a release for its own sake, never users, never at a release for its own sake or at new users adopting the work, since users who do not exist yet cannot verify it, never at a release or at new users adopting the work, and never at a release or new users adopting the work.
    Why: A finish line no check in the present state can verify lets work stop at a wish instead of at evidence; gain seen only on weeks the checks saw proves nothing on unseen weeks.
 
 ## Anti-patterns
@@ -113,7 +113,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Close the row only after the landing is confirmed on the main line?
 - [ ] On a failed verification, record the failed approach in the ledger with the cause?
 - [ ] Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle)?
-- [ ] Does every finish line name who it is for and who it serves; where no users or release exist yet, where the project has no users and no release yet, end at its named checks passing (the exam, the checks), the checks that can be run now, with a measured gain recorded on unseen weeks, a measured gain recorded on weeks those checks have not seen, a measured gain on weeks those checks have not seen, gain on unseen weeks; where no users and no release exist yet, that checks-and-gain point is the finish line; never at a release, never at a release for its own sake, never users, never at a release for its own sake or at new users adopting the work, since users who do not exist yet cannot verify it, and never at a release or at new users adopting the work?
+- [ ] Does every finish line name who it is for and who it serves; where no users or release exist yet, where the project has no users and no release yet, end at its named checks passing (the exam, the checks), the checks that can be run now, with a measured gain recorded on unseen weeks, a measured gain on unseen weeks, a measured gain recorded on weeks those checks have not seen, a measured gain on weeks those checks have not seen, gain on unseen weeks; where no users and no release exist yet, that checks-and-gain point is the finish line; never at a release, never at a release for its own sake, never users, never at a release for its own sake or at new users adopting the work, since users who do not exist yet cannot verify it, never at a release or at new users adopting the work, and never at a release or new users adopting the work?
 
 ## Related references
 
