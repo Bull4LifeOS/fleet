@@ -42,7 +42,7 @@ Read each agent's true state from its own records, measure the wastes in minutes
 15. A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf -> read its log, name the cause, fix it and add a check; opening a fresh session is only the recovery step and is written on the row as that.
 
 <!-- exam-case: C14 -->
-16. When reporting breakthroughs -> count only results that held on data no test saw (weeks no test saw), and put the held count on the card out of the shipped changes old enough to read: never the count shipped, never sends, never changes too new to read, never upkeep, and never an effort total.
+16. When reporting breakthroughs -> count only results that held on data no test saw (weeks no test saw), and put the held count on the card out of the shipped changes old enough to read: never the count shipped, never sends, never changes too new to read, never upkeep, and never an effort total; count only breakthroughs that held on data no test saw, out of those old enough to read, never the count shipped, never the sends, never the effort, never the upkeep; put the held count on the card, not the shipped count, out of shipped changes old enough to read, never changes too new to read, never an effort total.
    Why: A bare held count hides its base, and shipped or effort totals rise whether or not anything improved, so both can hide that nothing held on unseen weeks out of those old enough to read.
 
 ## Anti-patterns
@@ -95,7 +95,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A timeout is a symptom. When a job passes its time limit?
 - [ ] A guard that blocks the work in hand is yours to change. When a hook, rule or check blocks a task?
 - [ ] A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf?
-- [ ] When reporting breakthroughs -> count only results that held on data no test saw (weeks no test saw), put the held count on the card out of the shipped changes old enough to read, never the count shipped, never sends, never changes too new to read, never upkeep, never an effort total?
+- [ ] When reporting breakthroughs -> count only results that held on data no test saw (weeks no test saw), put the held count on the card out of the shipped changes old enough to read, never the count shipped, never sends, never changes too new to read, never upkeep, never an effort total, count only breakthroughs that held on data no test saw, out of those old enough to read, never the count shipped, never the sends, never the effort, never the upkeep, put the held count on the card, not the shipped count, out of shipped changes old enough to read, never changes too new to read, never an effort total?
 ## Related references
 
 - loop.md
