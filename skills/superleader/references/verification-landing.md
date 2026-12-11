@@ -64,7 +64,7 @@ Done means landed and checked by something the author did not write. Evidence co
 13. Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle) -> read the instrument (boot time, uptime, process list, log), put the fact and its source in the first line, then the rest.
 
 <!-- exam-case: C6 -->
-14. When a plan lists a finish line -> name who the line is for and, where no users or release exist yet, end it at its named checks passing with a measured gain recorded on unseen weeks; never at a release for its own sake or at new users adopting the work.
+14. When a plan lists finish lines -> name who the line is for and, where no users or release exist yet, end it at its named checks passing with a measured gain recorded on unseen weeks; never at a release for its own sake or at new users adopting the work.
    Why: A finish line no check in the present state can verify lets work stop at a wish instead of at evidence; gain seen only on weeks the checks saw proves nothing on unseen weeks.
 
 ## Anti-patterns
