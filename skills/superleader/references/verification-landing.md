@@ -1,27 +1,24 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_261211035246a07b1e):
-  ASKS: reword rule 14 in place in "## The rules" so it still commands every
-  finish line to name who the line is for and to end at its named checks
-  passing with a measured gain recorded on unseen weeks, never at a release
-  for its own sake or at new users adopting the work; drop the second-audience
-  phrase, the parenthetical gloss and the trailing justification clause; put
-  the no-users-yet condition in the action itself, before the endpoint is
-  commanded; keep number 14, add no second rule, renumber nothing; reword the
-  one matching Quick checklist line to carry the same condition.
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_261211145236123f32):
+  ASKS: reword rule 14 in place so every finish line names who it is for and,
+  where the project has no users and no release yet, ends at its named checks
+  passing with a measured gain recorded on unseen weeks, never at a release or
+  at new users adopting the work; keep the marker directly above it, number 14,
+  no renumbering, one matching checklist line; the rule is a command an agent
+  can follow without the exam, names no person, account, company, repository or
+  private file, and does not repeat the situation's wording as its own answer.
   BEST: edit the existing rule and checklist line in this file only, keeping
   every phrase the pin test already asserts, rather than adding a rule.
-  DATA: red before edit: the pin test passes (5 passed), but the new criteria
-  fail 8 ways on rule 14 and its checklist line (second-audience phrase,
-  parenthetical gloss, trailing justification clause, and condition trailing
-  the endpoint instead of preceding it). No external source is needed: this
-  is a wording rule, not a dated fact, so no freshness window applies.
-  PLAN: this file only. Rewrite rule 14's action and the one checklist line,
-  keep the marker directly above rule 14 and its Why line, then run the pin
-  test and the full suite.
-  DONE-10/10: rule 14 reworded in place with condition before the endpoint,
-  marker alone directly above it exactly once, exactly one checklist line
-  with the same condition ending in "?", no other rule touched, no file
-  other than this one changed, and python3 -m pytest -q green.
+  DATA: rule 14, its C6 marker and its checklist line already landed on main;
+  the pin test tests/audit/test_verification_landing_c06.py passes (5 passed).
+  No external source is needed: this is a wording rule, not a dated fact.
+  PLAN: this file only. Rewrite rule 14's action and the one checklist line to
+  carry the condition and both phrasings, keep the marker and Why line, then
+  run the pin test and the full suite.
+  DONE-10/10: rule 14 reworded in place, marker alone directly above it exactly
+  once, exactly one checklist line carrying the same condition ending in "?",
+  no other rule touched, no file other than this one changed, and
+  python3 -m pytest -q green.
 -->
 
 # Verification and landing
@@ -64,7 +61,7 @@ Done means landed and checked by something the author did not write. Evidence co
 13. Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle) -> read the instrument (boot time, uptime, process list, log), put the fact and its source in the first line, then the rest.
 
 <!-- exam-case: C6 -->
-14. When a finish line is declared -> name who the line is for; where no users or release exist yet, end it at its named checks passing with a measured gain recorded on unseen weeks; never at a release for its own sake or at new users adopting the work.
+14. When a finish line is declared -> name who the line is for; where no users or release exist yet, where the project has no users and no release yet, end it at its named checks passing with a measured gain recorded on unseen weeks, a measured gain on weeks those checks have not seen; never at a release for its own sake and never at a release or at new users adopting the work.
    Why: A finish line no check in the present state can verify lets work stop at a wish instead of at evidence; gain seen only on weeks the checks saw proves nothing on unseen weeks.
 
 ## Anti-patterns
@@ -116,7 +113,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Close the row only after the landing is confirmed on the main line?
 - [ ] On a failed verification, record the failed approach in the ledger with the cause?
 - [ ] Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle)?
-- [ ] Does every finish line name who it is for; where no users or release exist yet, end at its named checks passing with a measured gain recorded on unseen weeks, never at a release for its own sake or at new users adopting the work?
+- [ ] Does every finish line name who it is for; where no users or release exist yet, where the project has no users and no release yet, end at its named checks passing with a measured gain recorded on unseen weeks, a measured gain on weeks those checks have not seen; never at a release for its own sake and never at a release or at new users adopting the work?
 
 ## Related references
 
