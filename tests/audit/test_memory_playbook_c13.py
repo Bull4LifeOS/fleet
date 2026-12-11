@@ -112,3 +112,18 @@ def test_c13_exactly_one_matching_quick_checklist_line():
     ]
     assert len(matches) == 1
     assert matches[0].endswith("?")
+
+
+def test_c13_situation_is_the_trigger_not_the_answer():
+    """DONE WHEN 4: the situation names the trigger only; the action
+    commands the single-source read, opens with a verb, and carries no
+    private identity or exam marker."""
+    rule = next(line for line in _lines() if line.startswith("14. When "))
+    situation, action = rule.split(" -> ", 1)
+    low_situation = situation.lower()
+    for bad in ("copy", "source", "home", "displaying", "drift"):
+        assert bad not in low_situation, bad
+    verbs = {"read", "show", "make", "remove", "carry"}
+    assert action.strip().split(" ", 1)[0].lower() in verbs
+    for private in ("@", "http://", "https://", "/home/", "C13", "exam-case"):
+        assert private not in rule
