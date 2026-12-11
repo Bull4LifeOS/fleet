@@ -1,3 +1,33 @@
+<!--
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11):
+  ASKS: sharpen this file's existing rule 14 in place so every finish line
+  names who it is for and who it serves and ends at its named checks passing
+  with a measured gain recorded on unseen weeks, never at a release for its
+  own sake or at new users adopting the work; state plainly that where no
+  users and no release exist yet, that checks-and-gain point is the finish
+  line. Keep the exam-case marker directly above it, keep number 14, add no
+  second rule, renumber nothing, and reword the one matching checklist line.
+  BEST: reword the existing rule and its checklist line in this file only,
+  keeping every phrase the pin test already asserts, rather than adding a
+  second rule beside it or editing the pin test.
+  DATA: baseline before this edit: python3 -m pytest -q = 4218 passed,
+  4 skipped, 207 xfailed. The pin test (tests/audit/test_verification_landing_c06.py)
+  asserts rule numbering, the marker directly above rule 14 with its Why line,
+  the endpoint phrases, the verb opening of the action, no release or user in
+  the situation before the arrow, and exactly one matching checklist line
+  ending in "?". It passes on the old wording, but the old wording only says
+  users who do not exist yet cannot verify it; the plain conditional and the
+  checks-and-gain point as the finish line are the gap. No external source is
+  needed: this is a wording rule, not a dated fact.
+  PLAN: this file only. Add the conditional clause to rule 14's action and to
+  the one matching checklist line, keep the marker and Why line, then run the
+  pin test (red before, green after) and the full suite.
+  DONE-10/10: rule 14 reworded in place with the conditional stated, the marker
+  standing alone directly above it exactly once, exactly one matching checklist
+  line carrying the same conditional and ending in "?", no other rule touched,
+  no file other than this one changed, and python3 -m pytest -q green.
+-->
+
 # Verification and landing
 
 Done means landed and checked by something the author did not write. Evidence comes before the claim.
@@ -38,7 +68,7 @@ Done means landed and checked by something the author did not write. Evidence co
 13. Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle) -> read the instrument (boot time, uptime, process list, log), put the fact and its source in the first line, then the rest.
 
 <!-- exam-case: C6 -->
-14. When a plan lists a finish line -> name who the line is for and who it serves, and end it at its named checks passing, the checks that can be run now (the exam, the checks), with a measured gain recorded on unseen weeks; never at a release for its own sake or at new users adopting the work, since users who do not exist yet cannot verify it.
+14. When a plan lists a finish line -> name who the line is for and who it serves, and end it at its named checks passing, the checks that can be run now (the exam, the checks), with a measured gain recorded on unseen weeks; where no users and no release exist yet, that checks-and-gain point is the finish line; never at a release for its own sake or at new users adopting the work.
    Why: A finish line no check in the present state can verify lets work stop at a wish instead of at evidence; gain seen only on weeks the checks saw proves nothing on unseen weeks.
 
 ## Anti-patterns
@@ -90,7 +120,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Close the row only after the landing is confirmed on the main line?
 - [ ] On a failed verification, record the failed approach in the ledger with the cause?
 - [ ] Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle)?
-- [ ] Does every finish line name who it is for and who it serves, and end at its named checks passing, the checks that can be run now (the exam, the checks), with a measured gain recorded on unseen weeks, never at a release for its own sake or at new users adopting the work, since users who do not exist yet cannot verify it?
+- [ ] Does every finish line name who it is for and who it serves, and end at its named checks passing, the checks that can be run now (the exam, the checks), with a measured gain recorded on unseen weeks, where no users and no release exist yet that checks-and-gain point is the finish line, and never at a release for its own sake or at new users adopting the work?
 
 ## Related references
 
