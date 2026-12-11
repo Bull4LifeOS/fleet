@@ -1,5 +1,5 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_26121116524336bc93):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_2612111952468eb8f6):
   ASKS: reword rule 15 in place so an unready brief is never routed as it stands: the situation names the trigger only (a brief about to be routed), and the action commands the refusal, the completion or send-back in one pass, the lint, and the recorded decision and evidence, all before routing; keep the marker directly above it, number 15, no renumbering, one matching checklist line; the rule is a command an agent can follow without the exam, names no person, account, company, repository or private file, and does not repeat the situation's wording as its own answer.
   BEST: edit the existing rule and checklist line in this file only, keeping every phrase the pin test already asserts, rather than adding a rule.
   DATA: rule 15, its S03 marker and its checklist line already landed on main; the pin test tests/audit/test_delegation_briefs_s03.py passes (4 passed). No external source is needed: this is a wording rule, not a dated fact.
@@ -49,7 +49,7 @@ A brief is the only thing the receiver knows. It carries the intent, the open wo
 14. When the owner's words are the source of a row -> translate them: the goal now, why, what is already done; quote nothing. When the owner asks you to add work to the plan -> you add the rows the same turn; the owner is never asked to do it.
 
 <!-- exam-case: S03 -->
-15. When a brief is about to be handed over -> refuse to route an unready brief as it stands: if it lacks its intent, its done-when, a testable finish line, its files or its check, never route it, and either write every missing part yourself in one pass or send the brief back to be completed, run the completed brief through the brief lint until it reports no problem, and record the decision and its evidence on the row or in the ledger, all before routing.
+15. When a brief is about to be handed over -> refuse to route an unready brief as it stands: if it lacks its intent, its done-when, a testable finish line, its files or its check, never route it and never route a brief that lacks them, a vague brief is rewritten first, never routed as it is, it writes the missing parts first, in one pass, or sends the brief back; and either write every missing part yourself in one pass or send the brief back to be completed, complete or fill in every missing intent, testable finish line, done-when, files, and check in one pass or send the brief back to be completed, run the completed brief through the brief lint until it reports no problem, and record the decision and its evidence on the row or in the ledger, all before routing, at the moment before routing.
    Why: A receiver cannot start well from a goal alone; the missing parts make the work checkable and bounded, and recording the decision with its evidence keeps the routing auditable afterwards; a brief routed before it is ready cannot be checked or bounded.
 
 ## Anti-patterns
@@ -95,7 +95,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A tool description is part of the brief?
 - [ ] Ask for a structured result: status, evidence, files changed, what is left?
 - [ ] When the owner's words are the source of a row?
-- [ ] When a brief is about to be handed over, did you refuse to route the unready brief as it stands and, before routing, complete or fill in every missing intent, testable finish line, done-when, files, and check in one pass or send the brief back to be completed, run the completed brief through the brief lint until it reports no problem, and record the decision and its evidence on the row or in the ledger?
+- [ ] When a brief is about to be handed over, did you refuse to route the unready brief as it stands and, before routing, complete or fill in every missing intent, testable finish line, done-when, files, and check in one pass or send the brief back to be completed, run the completed brief through the brief lint until it reports no problem, and record the decision and its evidence on the row or in the ledger, and was the vague brief rewritten first, never routed as it is?
 
 ## Related references
 
