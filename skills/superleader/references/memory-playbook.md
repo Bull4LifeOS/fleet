@@ -38,8 +38,8 @@ What the lead knows must live outside the context, in small edited lines that re
 13. A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept -> write it in the plan or ledger file the same turn and read it at the next wake; never rebuild it from memory.
 
 <!-- exam-case: C13 -->
-14. When a tool shows a fact to a reader -> read that fact, including a goal's title and rule lines, from its one home source each time it is shown; never carry a copy in the displaying tool, and remove any copy that disagrees with its source instead of editing the copy by hand to match.
-   Why: Copies kept apart from their source drift out of date, so the display quietly disagrees with the fact it shows.
+14. When a tool shows a fact to a reader -> read that fact, including a goal's title and rule lines, from its one home source each time it is shown; never carry a copy in the displaying tool, and remove any copy that disagrees with its source instead of editing the copy by hand to match; a page shows the board's own goal title and rules, never a copy written in a tool's code; a copy written in a tool's code goes stale and shows the owner two goals; a fact the owner sees has one home source and every page reads it there.
+   Why: Copies kept apart from their source drift out of date, so the display quietly disagrees with the fact it shows; a copy written in a tool's code goes stale and shows the owner two goals.
 
 ## Anti-patterns
 
@@ -87,7 +87,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Keep memory small and live: only facts that are still true?
 - [ ] Before building, look up what is already known: the ledger of failed approaches, the memory, the artifacts?
 - [ ] A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept?
-- [ ] Does every tool that shows a fact to a reader, including a goal's title and rule lines, read that fact from its one home source each time it is shown, never carry a copy in the displaying tool, and remove any copy that disagrees with its source instead of editing the copy by hand to match?
+- [ ] Does every tool that shows a fact to a reader, including a goal's title and rule lines, read that fact from its one home source each time it is shown, never carry a copy in the displaying tool, and remove any copy that disagrees with its source instead of editing the copy by hand to match; and does every page show the board's own goal title and rules from one home source, never a copy written in a tool's code, so a copy written in a tool's code does not go stale and show the owner two goals, and every fact the owner sees has one home source and every page reads it there?
 
 ## Related references
 
