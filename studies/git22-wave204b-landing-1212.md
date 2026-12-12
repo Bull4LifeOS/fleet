@@ -317,10 +317,14 @@ SL-PLAN rows) beside the squash line.
 
 ## Check
 
-- Brief CHECK: `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git22-wave204b-landing-1212.md` (Done-when 1 carries >= 5)
-- Freshness: `python3 tools/study_freshness_check.py studies/git22-wave204b-landing-1212.md --today 2026-12-12` (must exit 0)
-- Suite: `python3 -m pytest -q` (must pass in full)
-- Scope: `git status --short` shows only `studies/git22-wave204b-landing-1212.md` added (harness `opencode.json` edit excluded, gates kept outside repo)
+Results on branch `burst/t_2612121703512fd3b9` (both commits add this file only;
+the pre-existing harness `opencode.json` edit stays unstaged and uncommitted):
+
+- Brief CHECK: `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git22-wave204b-landing-1212.md` -> `42` (Done-when 1 carries >= 5: 8 dated sources in the Sources table, 13 counted by the freshness tool)
+- Freshness: `python3 tools/study_freshness_check.py studies/git22-wave204b-landing-1212.md --today 2026-12-12` -> `dated=13 oldest=2026-12-12 reference=2026-12-12`, exit 0
+- Suite: `python3 -m pytest -q` -> `5093 passed, 4 skipped, 312 xfailed` (full suite green)
+- Scope: `git status --short` -> `?? studies/git22-wave204b-landing-1212.md` before commit; after `git add studies/git22-wave204b-landing-1212.md` and commit, only ` M opencode.json` (pre-existing harness edit) remains
+- Independent recomputation of every interval, offset, gap and sha claim by a second checker run: all matched (its three first-pass numeric mismatches — a mis-transcribed `fd86a4e` time, a 165 s vs 284 s gap and a 78 s vs ~1 s filing span — were fixed and re-verified on this branch)
 
 ## FILES
 
@@ -328,7 +332,13 @@ SL-PLAN rows) beside the squash line.
 
 ## READY line
 
-READY burst/t_2612121703512fd3b9 — branch above; LANDED sha recovered and
-verified in-clone `316dfb1632efdbd8dedc5cffdf12c9abcf5cf5a3` (subject row
-t_26121215153597d9c9); this file's commit sha and CHECK output recorded on the
-board note for this row.
+READY burst/t_2612121703512fd3b9 — this file ships on the branch head
+(study commit `ed4e284a058ae606bccf0e11a357d4ea65a4165b`, plus the follow-up
+commit adding this READY line and the Check results above). Subject-row LANDED
+sha, recovered by row-grep and verified in-clone:
+`316dfb1632efdbd8dedc5cffdf12c9abcf5cf5a3` (row t_26121215153597d9c9, hub done
+2026-12-12T16:59:07Z, clone committer 2026-12-12T16:56:14Z). CHECK output on
+this branch: `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}'` -> 42; freshness exit 0
+(dated=13, oldest=2026-12-12, reference=2026-12-12); `python3 -m pytest -q` ->
+5093 passed, 4 skipped, 312 xfailed; after both commits `git status --short`
+shows only the pre-existing `opencode.json` harness edit unstaged.
