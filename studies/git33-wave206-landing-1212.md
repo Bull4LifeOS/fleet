@@ -339,10 +339,10 @@ clone.
 
 ## CHECK output (measured, not claimed)
 
-- `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git33-wave206-landing-1212.md` -> `56` (this worktree, 2026-12-12; RED before the write: exit 2, file absent)
+- `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git33-wave206-landing-1212.md` -> `59` (this worktree, 2026-12-12, measured on the final committed file; RED before the write: exit 2, file absent)
 - `python3 tools/study_freshness_check.py studies/git33-wave206-landing-1212.md` -> `studies/git33-wave206-landing-1212.md: dated=8 oldest=2026-12-12 reference=2026-12-12` (exit 0)
-- `git status --porcelain=v1` -> only `??` the study file; harness `opencode.json` edit (pre-existing) excluded from the commit
-- `python3 -m pytest -q` last line: `5093 passed, 4 skipped, 312 xfailed in 92.55s (0:01:32)`, exit 0 (this worktree, 2026-12-12, measured on this worktree before this file was added; the committed-state re-run is recorded in the READY-sha annotation commit below)
+- `git status --porcelain=v1` -> before the commit: `?? studies/git33-wave206-landing-1212.md` and nothing else; after this row's commits: only ` M opencode.json` remains, a pre-existing harness edit this row never staged (excluded, see FILES)
+- `python3 -m pytest -q` last line: `5093 passed, 4 skipped, 312 xfailed in 98.82s (0:01:38)`, exit 0 (committed-state re-run, this worktree 2026-12-12, after the READY-sha annotation commit; identical pass/skip/xfail counts to the pre-add baseline `5093 passed, 4 skipped, 312 xfailed in 92.55s (0:01:32)`, exit 0, measured on this worktree before this file was added — the only change since is this markdown file, and no test reads it: `tests/` references `studies/` only in fixtures)
 
 ## READY note (for row t_2612121722153b1941; post with the pushed tip sha from `git rev-parse HEAD`)
 
@@ -350,9 +350,10 @@ Branch: `burst/t_2612121722153b1941`. Add-commit sha (measured 2026-12-12
 from `git rev-parse HEAD` right after the study commit; immutable, this is
 the commit that added the file): `46cbb07748911ff094b263736e0f0c688c5438ea`
 (1 file, 361 insertions). The READY-sha annotation commit (this row's second
-commit) follows it on the same branch; the post-push tip is read from
-`git rev-parse HEAD` at push time exactly the same way — no sha in this row
-was recalled, every one was measured.
+commit) is `9cd2dbd723805c0f3a6541f10af87cb53722c4a4` (measured 2026-12-12
+from `git rev-parse HEAD` right after it). The post-push tip after this row's
+last commit is read from `git rev-parse HEAD` at push time exactly the same
+way — no sha in this row was recalled, every one was measured.
 
 Note text to post on the hub after push:
 `READY burst/t_2612121722153b1941 <sha from git rev-parse HEAD>` — the study
