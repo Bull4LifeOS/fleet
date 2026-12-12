@@ -1,10 +1,10 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_2612120753021e55b4):
-ASKS: Reword rule 17 in place (directly under the exam-case marker) into one command: when about to restart a seat, first check its live turn state and, if that turn is still open, wait for it to end, then restart only after it closes, never cutting a working turn short. Marker exactly once directly above it, one matching checklist line repeating the command, no second rule, no renumbering.
-BEST: The landed sibling pattern in this file (read 2026-12-12): one marker directly above one numbered When-to-action rule, an indented Why line, and one matching checklist line ending in "?". Reword the existing rule in place; keep every fragment the pin test asserts.
-DATA: Read 2026-12-12: this file's rule 17, its Why line and its checklist line, and tests/test_exam_restart_midturn_loop.py, which asserts the opening "17. When you are about to restart a seat -> ", the fragments "if that turn is still open, wait for it to end", "restart only after it closes" and "never cutting a working turn short", "mid-turn" in the Why line, exactly one checklist line starting "- [ ] Before restarting a seat" containing "no turn is still open" and ending "?", and numbering 1-17; pin test green at baseline (5 passed), full suite green at baseline (5069 passed), and tools/test_study_door.py absent in this checkout. Gap measured today: the command itself and the checklist repeat already match, but the Why line still restates the open-turn situation ("a turn can still be running mid-turn") instead of stating the reason and its consequence only, so the rule repeats the situation as part of its own answer.
-PLAN: This STUDY note first; then reword the Why line of rule 17 in place to the reason only (a restart request does not pause the seat, so restarting mid-turn would cut that turn short) and tighten the one checklist line's trailing purpose clause to "so that", keeping the command wording, every pinned fragment, the marker position and sequential numbering unchanged; run the pin test, then the full suite.
-DONE-10/10: Marker exactly once directly above reworded rule 17; rule is one numbered When-to-action item followed by an indented Why line stating the reason only; exactly one matching checklist line repeating the command; rule and Why name no person, account, company, repository, exam case or private file and carry no marker, URL or path; full suite green with its pass count recorded; diff limited to this file.
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_261212114529714a8d):
+ASKS: Reword rule 17 in place (directly under the exam-case marker) into one command: when about to restart a seat, check its live turn state first, and, if that turn is still open, wait for it to end, then restart only after it closes, never cutting a working turn short. Marker exactly once directly above it, one matching checklist line repeating the command, no second rule, no renumbering. The situation is the trigger only; the action opens with a verb; no person, account, company, repository or private file leaks in.
+BEST: The landed sibling pattern (tests/audit/test_verification_landing_c06.py and tests/audit/test_self_improvement_retro_s07.py): pin by shape/keyword tests, never re-apply the patch and duplicate the marker. Move "first" after the verb so the action opens with "check", while keeping every fragment the pin test asserts and "mid-turn" in the Why line.
+DATA: Read 2026-12-12: this file's rule 17, its Why line and its checklist line, and tests/test_exam_restart_midturn_loop.py, which asserts the opening "17. When you are about to restart a seat -> ", the fragments "if that turn is still open, wait for it to end", "restart only after it closes" and "never cutting a working turn short", "mid-turn" in the Why line, exactly one checklist line starting "- [ ] Before restarting a seat" containing "no turn is still open" and ending "?", and numbering 1-17; full suite green at baseline (5069 passed, 4 skipped, 309 xfailed). The gap: the action opened with "first", not a verb, so a DONE WHEN 4 style check (action opens with a verb, situation is the trigger only) could fail; the Why line already states the reason only.
+PLAN: This STUDY note first; then move "first" after "check its live turn state" in rule 17 and its checklist line, keep the marker, Why line, fragments, numbering and checklist count unchanged; run the pin test, then the full suite.
+DONE-10/10: Marker exactly once directly above reworded rule 17; rule is one numbered When-to-action item whose action opens with a verb and whose situation is the trigger only, followed by an indented Why line stating the reason only; exactly one matching checklist line repeating the command; rule and Why name no person, account, company, repository, exam case or private file and carry no marker, URL or path; full suite green with its pass count recorded; diff limited to this file.
 -->
 
 # The wake loop
@@ -53,7 +53,7 @@ One pass of the lead, run at every wake. Ten steps, always in this order. A pass
 16. A loop's effort is not its gain. When a loop has run several cycles -> read its gain metric against the baseline; when the metric did not move -> change the approach or stop the loop; never report hours spent as progress.
 
 <!-- exam-case: RESTART-MIDTURN -->
-17. When you are about to restart a seat -> first check its live turn state and, if that turn is still open, wait for it to end, then restart only after it closes, never cutting a working turn short.
+17. When you are about to restart a seat -> check its live turn state first, and, if that turn is still open, wait for it to end, then restart only after it closes, never cutting a working turn short.
    Why: A restart request does not pause the seat, so restarting mid-turn would cut that turn short.
 
 ## Anti-patterns
@@ -106,7 +106,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] An absence is not a stop. When the owner is asleep or away?
 - [ ] A step you can take yourself is never a reason to wait. When you meet a fork or a rule of your own that blocks the work?
 - [ ] A loop's effort is not its gain. When a loop has run several cycles?
-- [ ] Before restarting a seat, first check its live turn state and, if that turn is still open, wait for it to end, then restart only after it closes, never cutting a working turn short, so that no turn is still open?
+- [ ] Before restarting a seat, check its live turn state first, and, if that turn is still open, wait for it to end, then restart only after it closes, never cutting a working turn short, so that no turn is still open?
 
 ## Related references
 
