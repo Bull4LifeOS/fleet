@@ -1,28 +1,29 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_26121121524049cd45):
-  ASKS: reword rule 14 in place for a plan that lists finish lines: each finish
-  line names who it is for and who it serves, and where no users or release
-  exist yet ends at its named checks passing with a measured gain on unseen
-  weeks, never at a release or new users adopting the work; marker directly
-  above it, number 14 kept, one matching checklist line; a followable command
-  naming no person, account, company, repository or private file, whose
-  situation is the trigger only, not its own answer.
-  BEST: reword the existing rule and its one checklist line in this file only,
-  keeping every phrase the pin test already asserts (house pattern of the
-  sibling exam rules), rather than adding rule 15 or renumbering.
-  DATA: rule 14, its marker and checklist line already landed; the pin test
-  tests/audit/test_verification_landing_c06.py passes (5 passed). Gap vs this
-  brief: the singular "a plan lists a finish line" and no "each finish line" /
-  "who it is for" in the rule itself. No external source is needed: this is a
-  wording rule, not a dated fact.
-  PLAN: this file only. Pluralise the trigger, put "each finish line" and
-  "who it is for" in rule 14 and its checklist line, keep marker, Why line and
-  all asserted phrases; run the row check red then green, the pin test, the
-  full suite. No other rule touched.
-  DONE-10/10: rule 14 reworded in place ("When ... -> name ..." plus indented
-  Why), marker alone directly above it exactly once, exactly one checklist
-  line carrying the same wording ending in "?", no renumbering, no other file
-  changed, and python3 -m pytest -q green.
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_26121204525855e141):
+  ASKS: rule 14 reworded in place ("When <situation> -> <action>." plus an
+  indented Why line) so a plan's finish lines name who each line is for and
+  end, where no users or release exist yet, at named checks passing with a
+  measured gain on unseen weeks, never at a release or new users adopting the
+  work; one marker line directly above it; exactly one matching checklist
+  line; a followable command naming no person, account, company, repository,
+  exam case or private file, whose situation is the trigger only.
+  BEST: keep the already-landed rule 14 and its one checklist line in this
+  file only, rather than adding a second rule, renumbering, or churning the
+  wording again (house pattern of the sibling exam rules).
+  DATA: rule 14, its marker and checklist line already landed; verified
+  before this edit: every asserted fragment is present ("finish line",
+  "name who the line is for", "named checks passing", "measured gain",
+  "unseen weeks", "never at a release", "new users adopting"), the action
+  begins "name", the situation carries neither "release" nor "user", and
+  tests/audit/test_verification_landing_c06.py passes (5 passed). No external
+  source is needed: this is a wording rule, not a dated fact.
+  PLAN: this file only. Renew this STUDY note for this row, keep rule 14, its
+  marker, its Why line and its checklist line unchanged, then run the pin
+  test and the full suite. No other rule touched.
+  DONE-10/10: rule 14 in place with its number kept, marker alone directly
+  above it exactly once, exactly one checklist line ending in "?", pin test
+  green with no edit to it, no file other than this one changed, and
+  python3 -m pytest -q green.
 -->
 
 # Verification and landing
