@@ -1,5 +1,5 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_2612120753087884b8):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_2612121130247be0bb):
 ASKS: One brief for exam case C14 (areas G and H): when the goal's first measure is breakthroughs, the number on the card is the count that held on data no test had seen, out of the shipped changes old enough to read, never the count shipped and never an effort total. The reference file already carries a rule for this situation, so the row rewords that existing rule in place into one command and adds no second rule.
 BEST: The pattern landed for this same case in earlier planner rounds: reword the existing rule in place under its marker, keep the fragments the existing pin test asserts, keep one matching checklist line, and hold the brief to the one reference file.
 DATA: Read 2026-12-12: skills/superleader/references/fleet-health-doctor.md carries the marker directly above rule 16 in "## The rules" and one matching line in "## Quick checklist"; the pin test tests/test_exam_c14_held_breakthroughs.py asserts the fragments, the marker position, no digits or case id in the rule, and sequential numbering 1-16. docs/next_rows held only README.md at read time, so no other open row changes this file.
@@ -51,7 +51,7 @@ Read each agent's true state from its own records, measure the wastes in minutes
 15. A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf -> read its log, name the cause, fix it and add a check; opening a fresh session is only the recovery step and is written on the row as that.
 
 <!-- exam-case: C14 -->
-16. When reporting breakthroughs -> put the held count on the card; count only breakthroughs that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total.
+16. When reporting breakthroughs -> put the held count on the card; count only those that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total.
    Why: A bare held count hides its base, and shipped or effort totals rise whether or not anything improved, so both can hide that nothing held on unseen weeks out of those old enough to read.
 
 ## Anti-patterns
@@ -104,7 +104,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A timeout is a symptom. When a job passes its time limit?
 - [ ] A guard that blocks the work in hand is yours to change. When a hook, rule or check blocks a task?
 - [ ] A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf?
-- [ ] When reporting breakthroughs -> put the held count on the card; count only breakthroughs that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total?
+- [ ] When reporting breakthroughs -> put the held count on the card; count only those that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total?
 
 ## Related references
 
