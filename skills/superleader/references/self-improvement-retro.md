@@ -1,5 +1,5 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_261212075314785ec8):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_2612120954462ca3e0):
   ASKS: a fault corrected twice this week with a retro running must end in a check, hook or test shown failing on that fault before the fix and passing after it, never a note or a sentence in a file; one existing rule in "## The rules" carries this as a "When <situation> -> <action>." command with an indented Why line, the S07 marker alone directly above it, one matching checklist line, no second rule and no renumbering.
   BEST: keep the already-landed rule 3 wording and pin it with the existing tests rather than re-applying the patch, which would duplicate the marker and the rule.
   DATA: measured 2026-12-12: rule 3 already stands in this file (line 27) as "When a fault is corrected again -> add a check, hook or test that fails on that fault ...", with the marker alone directly above it (line 26, exactly once), an indented Why line (line 28) and one matching checklist line (line 82); the pin test tests/audit/test_self_improvement_retro_s07.py passes at baseline today (7 passed). No external source is needed: this is a wording rule, not a dated fact.
