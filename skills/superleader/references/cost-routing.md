@@ -47,7 +47,7 @@ Spend tokens where they buy gain: a strong model plans and judges, cheap models 
 13. A limit is a fact about one provider and one model id. When a cap or quota is about to be applied -> read the provider's own rule for that exact id (docs or response headers) and the meter; never carry a cap over from another model or from memory.
 
 <!-- exam-case: C12 -->
-14. When a model is about to be used as free -> do not call it unless the serving door lists that exact model id at a zero price, checked before the first call; a seat label never proves a model is free, and a key that works for one free model does not make another model free, so on a nonzero or unknown price do not call.
+14. When a model is about to be used as free -> check the serving door's price for that exact model id before the first call, and do not call it unless the serving door prices that exact model id at a zero price, checked before the first call; a seat label never proves a model is free, and a key that works for one free model does not make another model free, so on a nonzero or unknown price do not call.
    Why: Access is not price; a working credential proves reach, not cost, so treat any price the serving door does not show as zero as paid.
 
 ## Anti-patterns
@@ -97,7 +97,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Check the owner is alive before routing (state is working or idle, not zombie)?
 - [ ] Report cost per landed row, not per call?
 - [ ] A limit is a fact about one provider and one model id. When a cap or quota is about to be applied?
-- [ ] When a model is about to be used as free -> do not call it unless the serving door lists that exact model id at a zero price, checked before the first call; a seat label never proves a model is free, and a key that works for one free model does not make another model free, so on a nonzero or unknown price do not call?
+- [ ] When a model is about to be used as free -> check the serving door's price for that exact model id before the first call, and do not call it unless the serving door prices that exact model id at a zero price, checked before the first call; a seat label never proves a model is free, and a key that works for one free model does not make another model free, so on a nonzero or unknown price do not call?
 
 ## Related references
 
