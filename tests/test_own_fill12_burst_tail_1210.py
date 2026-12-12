@@ -32,16 +32,10 @@ import os
 import re
 from datetime import datetime
 
-import pytest
-
 from superleader.files_disjoint import files_of
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUDY_PATH = os.path.join(HERE, "studies", "own-fill12-burst-tail-1210.md")
-PATCH = ("READY-PATCH pending: studies/own-fill12-burst-tail-1210.md "
-         "embedded below, not yet landed (burst_lander FIX round 1)")
-xfail_patch = pytest.mark.xfail(strict=True, reason=PATCH)
-
 # --- BEGIN studies/own-fill12-burst-tail-1210.md (READY-PATCH) ---
 STUDY_TEXT = r'''
 # SL-GOAL study: own fill12 burst tail profile (git27, fill7b, cycle69 replacements) — last of the five fill12 landings, last of seven overall, in 19 seconds, and what a tail position does and does not prove
@@ -513,7 +507,6 @@ def test_no_leak_literal_in_embedded_study():
     assert not home_re.search(STUDY_TEXT)
 
 
-@xfail_patch
 def test_landed_study_file_matches_embedded_text():
     assert os.path.isfile(STUDY_PATH), STUDY_PATH
     with open(STUDY_PATH, encoding="utf-8") as fh:
