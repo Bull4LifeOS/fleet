@@ -65,7 +65,7 @@ Done means landed and checked by something the author did not write. Evidence co
 13. Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle) -> read the instrument (boot time, uptime, process list, log), put the fact and its source in the first line, then the rest.
 
 <!-- exam-case: C6 -->
-14. When a plan lists finish lines -> name who the line is for and who it serves for each finish line, and where no one is yet meant to adopt it, end it at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work.
+14. When a plan lists finish lines -> name who the line is for and who it serves, and where no users or release exist yet, end it at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work.
    Why: A finish line no check in the present state can verify lets work stop at a wish instead of at evidence; gain seen only on weeks the checks saw proves nothing on unseen weeks.
 
 ## Anti-patterns
@@ -117,7 +117,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Close the row only after the landing is confirmed on the main line?
 - [ ] On a failed verification, record the failed approach in the ledger with the cause?
 - [ ] Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle)?
-- [ ] Does each finish line name who it is for and who it serves, ending at its named checks passing with a measured gain on unseen weeks where no one is yet meant to adopt it, never at a release or at new users adopting the work?
+- [ ] Does each finish line name who it is for and who it serves, ending, where no users or release exist yet, at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work?
 
 ## Related references
 
