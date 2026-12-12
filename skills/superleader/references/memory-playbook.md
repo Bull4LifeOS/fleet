@@ -38,8 +38,8 @@ What the lead knows must live outside the context, in small edited lines that re
 13. A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept -> write it in the plan or ledger file the same turn and read it at the next wake; never rebuild it from memory.
 
 <!-- exam-case: C13 -->
-14. When a tool shows a fact to a reader -> read the fact from its one home source each time it is shown and never carry a copy in the displaying tool.
-   Why: A copy kept apart from its source drifts stale, so readers see two versions of the same fact.
+14. When a tool shows a fact to a reader -> read that fact from its one home source each time it is shown, including a goal's title and its rule lines from the board, and never carry a copy in the displaying tool, since a copy written in a tool's code goes stale and shows two goals.
+   Why: A copy kept in a tool's code drifts stale, so a reader sees two versions of the same goal; the board's own title and rules are the one source.
 
 ## Anti-patterns
 
@@ -87,7 +87,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Keep memory small and live: only facts that are still true?
 - [ ] Before building, look up what is already known: the ledger of failed approaches, the memory, the artifacts?
 - [ ] A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept?
-- [ ] Does a tool that shows a fact to a reader read it from its one home source each time it is shown, never carrying a copy in the displaying tool?
+- [ ] Does a tool that shows a fact to a reader read it from its one home source each time it is shown, including a goal's title and its rule lines from the board, never carrying a copy in the displaying tool?
 
 ## Related references
 
