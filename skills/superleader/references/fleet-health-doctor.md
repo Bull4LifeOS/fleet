@@ -1,10 +1,10 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_261211215243c3b796):
-ASKS: Reword in place rule 16 (directly under the exam-case marker) into one clean command: count only ships that held against live on weeks no test saw, out of the shipped changes old enough to read, and put that held count on the card; never the count shipped, never changes too new to read, never an effort total. The marker stays alone on its line directly above rule 16 exactly once, the matching checklist line is updated (not duplicated), no rule is renumbered and no second rule is added, no file other than this one changes, and the full suite stays green.
-BEST: The landed sibling pattern in loop.md, cost-routing.md, memory-playbook.md, delegation-briefs.md and verification-landing.md (in-repo precedents read 2026-12-11): one marker alone on its line directly above one numbered When-to-action rule, an indented Why line, and one matching checklist line ending in a question mark. Reword the existing rule; never add a second.
-DATA: Sources dated 2026-12-11: this file as read today (marker alone above rule 16, its checklist line in "## Quick checklist", pin test tests/test_exam_c14_held_breakthroughs.py green at baseline); baseline full suite today = 5060 passed, 4 skipped, 309 xfailed. Gap checked today: rule 16 quotes the situation line ("a breakthrough counts only ships that beat live on weeks no test saw, out of those old enough to read") as its own answer instead of commanding the count, so the reword replaces that repetition with the command while keeping every pinned fragment: "weeks no test saw", "old enough to read", "never the count shipped", "held count", "on the card", "shipped changes old enough to read", "never changes too new to read", "never an effort total".
-PLAN: Add this note first, then reword rule 16 and its checklist line in place, keeping every pinned fragment and the sequential numbering; run the pin test, then the full suite.
-DONE-10/10: Marker exactly once, alone on its line directly above rule 16; rule is one numbered When-to-action item followed by an indented Why line; exactly one matching checklist line; the rule names no person, account, company, repository or private file, carries no marker, path, digits or exam id, and does not repeat the situation wording as its own answer; full suite passes and its count is recorded on the row.
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_2612120253140d8cbe):
+ASKS: Reword in place the existing rule directly under the exam-case marker in "## The rules" into one clear command an agent can follow without seeing the exam: put the held count on the card, counting only ships that held on weeks no test saw out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total. No second rule, no renumbering, the matching checklist line updated not duplicated, and no file other than this one changes.
+BEST: The landed sibling pattern in this file and its sibling references: one marker alone on its line directly above one numbered When-to-action rule, an indented Why line, and one matching checklist line ending in a question mark. Reword the existing rule in place; never add a second.
+DATA: Read 2026-12-12: this file (marker alone on its line directly above rule 16, its matching line in "## Quick checklist", sequential numbering) and the pin test tests/test_exam_c14_held_breakthroughs.py, green at baseline with 4 passed. The pin asserts the fragments "weeks no test saw", "old enough to read", "never the count shipped", "held count", "on the card", "shipped changes old enough to read", "never changes too new to read", and "never an effort total", the marker position, no digits or case id in the rule, and numbering 1-16.
+PLAN: Add this note first, then reword rule 16 and its checklist line in place keeping every pinned fragment, add the missing blank line before the next heading, run the pin test, then the full suite.
+DONE-10/10: Marker exactly once, alone on its line directly above rule 16; rule is one numbered When-to-action item followed by an indented Why line; exactly one matching checklist line; the rule names no person, account, company, repository or private file, carries no marker, path, digits or exam id, and does not repeat the brief's situation wording as its own answer; full suite passes and its count is recorded on the row.
 -->
 
 # Fleet health doctor
@@ -51,8 +51,9 @@ Read each agent's true state from its own records, measure the wastes in minutes
 15. A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf -> read its log, name the cause, fix it and add a check; opening a fresh session is only the recovery step and is written on the row as that.
 
 <!-- exam-case: C14 -->
-16. When reporting breakthroughs -> count only ships that held against live on weeks no test saw, out of the shipped changes old enough to read; put that held count on the card; never the count shipped, never changes too new to read, never an effort total.
+16. When reporting breakthroughs -> put that held count on the card: count only ships that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total.
    Why: A bare held count hides its base, and shipped or effort totals rise whether or not anything improved, so both can hide that nothing held on unseen weeks out of those old enough to read.
+
 ## Anti-patterns
 
 - Adding a lock because one merge collided once.
@@ -103,7 +104,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A timeout is a symptom. When a job passes its time limit?
 - [ ] A guard that blocks the work in hand is yours to change. When a hook, rule or check blocks a task?
 - [ ] A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf?
-- [ ] When reporting breakthroughs -> count only ships that held against live on weeks no test saw, out of the shipped changes old enough to read; put that held count on the card; never the count shipped, never changes too new to read, never an effort total?
+- [ ] When reporting breakthroughs -> put that held count on the card: count only ships that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total?
 
 ## Related references
 
