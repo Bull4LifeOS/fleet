@@ -1,0 +1,101 @@
+# Wave-175 landing at 11:43:40Z: git44 fill38 row — commit->landed 194 s, 13th of 25, landed order reproduces commit order
+
+Slug: `git44-wave175-landing-1212` · Date: 2026-12-12 · Seat: git44 · Audited primary row: `t_2612121034413eb0bf` (SL-GOAL study git44-pool-health-1212 [fill38], LANDED `7ee7c8c19d1e` 2026-12-12T11:43:40Z) · This refill row: `t_2612121149310a3e9b` · Freeze: leader full-pool probe 2026-12-12T11:46:38Z (OPEN=0 for all 23 zeroed seats, pool restored >=50); scoped landed >=793 (cycle175); 8 READY rows still await verdicts (git2/git3/git6/git9/git11/git39/git42/git43) at freeze.
+
+FILES: studies/git44-wave175-landing-1212.md (new, this study only)
+
+Stand-down check (2026-12-12): `studies/git44-wave175-landing-1212.md` is absent from this worktree and `git log --all -- studies/git44-wave175-landing-1212.md` is empty; no `*wave175*` file exists in `studies/` (glob this run). Nothing landed first from another row, so this study proceeds. The harness-only `opencode.json` delta in `git status` is not this row's file and is never committed by this row. git44 has no separate blocked row in this wave (unlike git29/git41, which carry their own blocked rows).
+
+## STUDY note (5 parts, before any edit, per FIRST-GO)
+
+- **ASKS:** For the just-landed row (git44, `t_2612121034413eb0bf`, brief-stated landed 2026-12-12T11:43:40Z, commit `7ee7c8c19d1e`): audit its note chain (claim/SEEN/mirror -> READY at/by/sha -> LANDED sha/at), READY->LANDED latency, first-try or FIX-rounds, and any brief-404/mirror lag. Deliverable: this one file — evidence table with timestamps, >=5 dated sources, ranked conclusion (first = do first). Nothing else changes.
+- **BEST:** Extend, do not rebuild. The seat's own landed studies `studies/git44-wave38-landing-1212.md`, `studies/git44-wave34-landing-1212.md`, `studies/git44-wave32-landing-1212.md`, `studies/git44-wave28-landing-1212.md`, `studies/git44-wave25-landing-1212.md` (all git44, 2026-12-12) settled the M/B/NIC grading, the two-clock replay and the ranked lessons for five earlier waves. This study adds only the subject row's own replay in the 2026-12-12T11:39:53Z-11:40:53Z commit wave (25 commits) and the 2026-12-12T11:42:44Z-11:44:47Z landed wave (23 zeroed seats). No `burst_lander` implementation exists in this clone, so hub seconds stay tier B.
+- **DATA:** Measured 2026-12-12 in this worktree at HEAD `43a2505` (committer 2026-12-12T13:01Z). Subject commit `7ee7c8c19d1e2de1ee0d175353cb885c89c5c2a5` resolves, is an ancestor of HEAD, names seat git44 + the subject row id in its subject, and adds exactly the subject study file (1 file, 158 insertions, parent `85233ca`). Git wave: 25 commits 2026-12-12T11:39:53Z-11:40:53Z (60 s, M). Brief-stated (tier B, hub): 23 flips in 2026-12-12T11:42:44Z-11:44:47Z (123 s), the subject's LANDED second 2026-12-12T11:43:40Z, and all 23 allocated seats' hub seconds. No board DB in clone, so per-note claim/SEEN/mirror/READY/FIX seconds for the subject row are absent unless git verifies them.
+- **PLAN:** (1) stand-down check — allocated file absent on this HEAD (verified 2026-12-12; brief CHECK red first: grep on the missing file exits non-zero); (2) replay the subject commit and the 25-commit wave in git (resolve, ancestor, subject, files, committer UTC converted from -05:00); (3) read `land_gate.decide()` as the lander-mirror proof set and grade each leg M (git/code) vs B (hub brief) vs NIC (not in clone); (4) tabulate the subject's position and lag against all 23 brief-enumerated hub flips, naming the first and last flips separately; (5) ranked conclusion.
+- **DONE-10/10:** file exists non-empty; brief CHECK (`grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git44-wave175-landing-1212.md` >= 5) passes; subject note chain tabulated with a tier per timestamp; freshness check exits 0 at reference 2026-12-12; `git status` shows only this studies file added by this row (harness `opencode.json` delta excluded, never committed); full suite green via `python3 -m pytest -q`. `tools/test_study_door.py` does not exist in this clone (`tools/` holds `study_freshness_check.py`), so FIRST-GO is discharged by this note in the file, as in the landed predecessors; the door itself is never claimed to pass.
+
+## Question
+
+What proof could the lander have seen before flipping the subject row at the brief-stated second 2026-12-12T11:43:40Z, and what does this landing of seat git44 (one of twenty-three zeroed by the 11:42Z wave) prove that a single-row reading would not? This study answers from the gate the lander mirrors plus the landed commit itself, tests the predecessor caveats (never promote a lag band across waves; state the first flip separately; do not fit pause-split bands; publish all hub seconds) on a new wave, and says plainly which legs no clone evidence can supply after the fact.
+
+## Evidence table (B = brief-supplied, G = git-read this run, C = computed)
+
+| # | Row / artifact | At-time (UTC) | Fact | Prov. |
+|---|---|---|---|---|
+| E1 | `t_2612121034413eb0bf`, commit `7ee7c8c19d1e2de1ee0d175353cb885c89c5c2a5` | 2026-12-12T11:40:26Z (author = committer, `-05:00` 2026-12-12T06:40:26) | Subject `SL-GOAL study git44-pool-health-1212 [fill38] (burst agent git44, row t_2612121034413eb0bf)`; 1 file, 158 insertions: `studies/git44-pool-health-report-format-1212.md`; parent `85233ca` (git1 SL-A) | G (`git show 7ee7c8c`) |
+| E2 | `t_2612121034413eb0bf` landed | 2026-12-12T11:43:40Z | Brief allocation: `git44 -> studies/git44-wave175-landing-1212.md — t_2612121034413eb0bf done 11:43:40Z`; intent: rows flipped done 11:42:44Z-11:44:47Z (23 rows), zeroing all 23 allocated seats at the 11:46:38Z probe (OPEN=0 each, pool restored >=50). The allocation quotes the row id and the done second; the commit sha is recovered here by subject grep and matches the git-read commit E1 | B (time) + G (sha, E1/E3) |
+| E3 | Squash equivalence | measured 2026-12-12 | `git show 7ee7c8c:studies/git44-pool-health-report-format-1212.md` resolves to the committed blob; `7ee7c8c` is an ancestor of HEAD `43a2505`; linear first-parent chain, no merge; single commit ever touched the subject file (`git log --all -- <file>` = only `7ee7c8c`) | G |
+| E4 | Wave position (commit) | commit 2026-12-12T11:39:53Z-11:40:53Z | Subject commit is 13th of 25 in commit order (after git1 SL-A at 11:40:23Z, before git10 SL-PLAN at 11:40:29Z); 12th of the 23 zeroed seats in both commit and landed order | B + G + C |
+| E5 | Commit->landed latency, this row | commit 11:40:26Z -> landed 11:43:40Z | **194 s (3m14s)**, equal to the cohort median | B + G + C |
+| E6 | Cohort commit->landed band (allocated) | commits 11:39:53Z-11:40:53Z; landed 11:42:44Z-11:44:47Z | n=23 brief pairs, none dropped: git19 171 s (11:39:53->11:42:44), git29 179 s, git35 188 s, git33 191 s, git31 191 s, git27 191 s, git46 191 s, git34 194 s, git32 193 s, git36 194 s, git37 194 s, git44 194 s, git10 194 s, git50 195 s, git41 203 s, git48 207 s, git49 215 s, git47 217 s, git40 221 s, git45 223 s, git8 226 s, git5 231 s, git7 234 s (last flip of the wave window); min 171 s, median 194 s, mean 201.6 s, max 234 s; commit span 60 s, landed span 123 s; commit order == landed order for all 23 allocated (`order_same=True`) (C). The 2 non-seat commits (git1 SL-A, git4 SL-F) carry no brief landed stamps and are excluded from the band, so no n=25 latency band is claimed | B + G + C |
+| E7 | First-try (git-visible) | measured 2026-12-12 | `git log --all -- studies/git44-pool-health-report-format-1212.md` = only `7ee7c8c`; subject grep for the row id = only `7ee7c8c`; no FIX/rebase commit for this row in the clone. Board FIX notes, if any, are not in this repo (scoped absence) | G |
+| E8 | Filed / claimed / SEEN / READY stamps; brief-404/mirror | not supplied | No board-history file in the clone (`.superleader/` gitignored, absent). No claim/SEEN/READY at-time is recoverable for this row. READY->LANDED latency is therefore **not computed**; 194 s (E5) is commit->landed, a different stage pair, and must not be relabelled. This brief carries no BURST-404/mirror label for git44 (it names that lag only for the fill16 cohort), and this row's own brief was readable this run (B) — board-side lag, if any, stays the named gap | G (absence, scoped) + B |
+| E9 | Separate blocked row | not applicable | git44 has no separate blocked row in this wave; the brief names blocked rows only for git29 and git41 (HELP-blocked 7 still blocked). No blocked-row evidence is cited for git44 | B |
+| E10 | Frozen cohort context | probe 2026-12-12T11:46:38Z | Brief: OPEN=0 for all 23 zeroed seats after the flips, pool restored >=50; ~? READY rows await verdicts at cycle175 census (8 named: git2/git3/git6/git9/git11/git39/git42/git43); scoped landed >=793. The fill16 BURST-404 rows, git15 todo re-offer and orchestrator-resume item are cohort context only, not this row's chain (B). Wave composition by commit subject (G): 23 zeroed-seat rows (20 pool-health studies + git8 SL-PLAN + git10 SL-PLAN) + git1 SL-A + git4 SL-F = 25 commits, parent `94b3a10` (Feed, 11:30:23Z) | B + G |
+
+## Findings
+
+1. **The squash is what the allocation implies — proved, and this time the allocation quoted the row id and the done second.** `7ee7c8c` is the only commit in the clone whose subject carries this row id (E7), touches exactly the one allocated file with 158 insertions (E1), resolves to its committed blob (E3), and sits in linear first-parent ancestry with parent `85233ca`. The brief quotes `done 11:43:40Z` and the sha recovered by subject grep is the git-read one (E2). That fleet lesson landed for the primary row.
+2. **In the wave, latency is a lander cadence, now wider than the earlier wave36 band.** All 23 allocated rows land 171-234 s after their commit times, mean 201.6 s, median 194 s (E6) — against wave36's 142-144 s, mean 143.2 s, median 143 s (n=5, `studies/git10-wave36-landing-1212.md:87-91`). The median rose ~51 s wave-over-wave while landed order still reproduces commit order exactly. Commit->landed here is a queue cadence with tens of seconds of per-row jitter, not a measure of each row's work. This row's 194 s equals the allocated median. The band must be retuned per wave; it does not carry across waves.
+3. **First-try, on the only evidence available.** One commit ever touched the file (E7). No second commit, no FIX-shaped subject exists in the clone. "First-try" is scoped to git-visible history; a board-only FIX that left no commit would be invisible here and is not claimed absent.
+4. **The note chain is the unauditable part, and it is the same gap on every wave.** No claim/SEEN/READY at-time is recoverable from this clone (E8) — the same scoped absence the predecessor studies recorded (`studies/git10-wave36-landing-1212.md:71-75`). READY->LANDED latency is therefore not computed; 194 s (E5) is commit->landed, a different stage pair, and must not be relabelled. The lander's gate (`land_gate.decide()`) needs SEEN before READY and no FIX after READY, but the at-times of those notes are board-side and are never stamped in UTC in this clone.
+5. **A seat's successive landings must not borrow each other's stamps.** `7ee7c8c` landed 11:43:40Z this wave; earlier git44 landings sit at 01:27:40Z / 02:13:14Z / 03:14:00Z / 04:27:14Z / 05:14:06Z / 06:30:08Z (prior studies, 2026-12-12). Same seat, same date, different rows/shas. Any per-seat summary keyed only on seat+date would merge seven distinct git44 chains (E11-class fault). Likewise all twenty-five wave commits sit inside 60 s of commit time (E6/E10), so commit-time proximity cannot be read as one row.
+6. **Probe visibility is not a flip time.** The 11:46:38Z probe found OPEN=0 for all 23 seats (E10), but a row can be done long before the probe reads it (git9's named second row carried stamp 04:41:45Z, over an hour before its probe, per `studies/git10-wave33-landing-1212.md:71`). The brief-stated landed seconds (11:42:44Z-11:44:47Z) are the authoritative flip window; the probe only confirms completion by 11:46:38Z.
+
+## Sources
+
+Reference date 2026-12-12 (study date above). Tool-class unless marked method; threshold 60 days for tool, 2 years for method (`tools/study_freshness_check.py` docstring and `TOOL_LIMIT_DAYS`).
+
+| # | Source | Date | Identifier | Age class | Used for |
+|---|---|---|---|---|---|
+| 1 | Audited row's landed commit (this seat, git44) | 2026-12-12 | `7ee7c8c19d1e2de1ee0d175353cb885c89c5c2a5`, `git show --stat 7ee7c8c` | tool (60d) | E1/E3/E5: subject, 1 file / 158 insertions, commit time, parent chain |
+| 2 | fill23 brief allocation + cohort counts (this row's brief) | 2026-12-12 | row `t_2612121149310a3e9b` brief: `t_2612121034413eb0bf` LANDED `7ee7c8c19d1e` 11:43:40Z, flips 11:42:44Z-11:44:47Z (23 rows), probe 11:46:38Z OPEN=0, pool restored >=50, 8 READY rows await verdicts, scoped landed >=793 | tool (60d) | E2/E4/E6/E10: every B-labelled stamp; second-row silence (E9) |
+| 3 | Predecessor study, same seat (wave38) | 2026-12-12 | `studies/git44-wave38-landing-1212.md` at `406e282` | tool (60d) | E7 gap precedent, cohort banding, ranked "stamp every transition" lesson this brief applied (Finding 1) |
+| 4 | Predecessor study, same seat (wave36) | 2026-12-12 | `studies/git10-wave36-landing-1212.md:66-98` (git10 seat) | tool (60d) | E6 wave36 band 142-144 s comparison (Finding 2); git9 second-row stamp 04:41:45Z (Finding 6) |
+| 5 | Wave boundary commits (wave175) | 2026-12-12 | `fb4eee3139a1` (git19, commit 11:39:53Z, first), `b4ff8933ad0b` (git7, commit 11:40:53Z, last); parent `94b3a106dde5` (Feed, 11:30:23Z); `git log --first-parent fb4eee3..b4ff893` = 25 commits incl. `85233ca`, `7ee7c8c`, `8dc8eba`, `05448d7`, `efa3b22` | tool (60d) | E4/E6/E10: wave size, order, spans |
+| 6 | Lander gate (proof set) | 2026-12-12 | `superleader/land_gate.py` `decide()` (SEEN before newest READY, no FIX after READY, sha prefix match) | tool (60d) | E8: which note legs the gate can and cannot see |
+| 7 | HEAD at measure time | 2026-12-12 | `43a2505` (commit 2026-12-12T13:01Z) | tool (60d) | E3: ancestry, first-parent position |
+| 8 | Study freshness checker | 2026-12-10 | commit `1a4a4c6cc213461f10eb87fb77ea161654daa84c`, `tools/study_freshness_check.py` (docstring, `TOOL_LIMIT_DAYS = 60`) | tool (60d) | dated-source age classes this file passes |
+
+Foundational (not counted): a clean diff proves content identity between commit and tree, not the lander's intent — intent stays with the B-labelled lander note (E2). Probe visibility proves a row was done by probe time, not when it flipped — the git9 stamp (Finding 6) is the dated instance. A definition of the evidence, not a dated claim.
+
+## Ranked fleet lessons (first = do first)
+
+Criteria (1-5, 5 best, weighted): recoverability of the stage chain 0.35 · no added landing latency 0.20 · false-block safety 0.20 · cost 0.10 · coverage of the measured gaps (E8, E4, Finding 2) 0.15.
+
+| Rank | Lesson | Rec. | Lat. | Safe | Cost | Cov. | Weighted |
+|---|---|---|---|---|---|---|---|
+| 1 | **A. Stamp claim/SEEN/READY in UTC on the row at each transition** — still unimplemented on this seat's eighth landing (E8); only this closes READY->LANDED measurability, which commit->landed (194 s, E5) must not proxy. The lander gate already reads these notes (`land_gate.decide()`, source 6); what is missing is the `at` value, dropped in-tree in `notes_of` (`burst/supervisor.py:101-105`) | 5 | 4 | 5 | 3 | 5 | **4.60** |
+| 2 | **B. Monitor the commit->landed band per wave and alert on an order break or an out-of-band value** — this wave's band is 171-234 s, mean 201.6 s, median 194 s (E6), against wave36's 142-144 s, mean 143.2 s, median 143 s (n=5). The median moved ~51 s wave-over-wave while landed order still reproduces commit order exactly; the band must be retuned per wave and never carried across waves (Finding 2) | 3 | 5 | 4 | 4 | 4 | **3.85** |
+| 3 | **C. Quote the row id + done second + (where recoverable) commit sha in the allocation** — this brief already does it for all 23 seats and the quoted sha matched the git-read commit on the subject (E1/E2); cost is one line per seat and closes the chain without board access | 5 | 5 | 5 | 5 | 3 | **4.75** |
+| 4 | **D. Retro by candidate inference and assumed flip times after the fact** — the only evidence class that failed on this row (Finding 6): it misdates a probe-visible row by over an hour if the probe window is assumed | 1 | 2 | 2 | 5 | 1 | **1.80** |
+
+Winner: C — the one-line extension of a practice this brief already proved works for all 23 seats (Finding 1: sha quoted, sha verified). First executable step: the brief writer fills the row id + done second + commit sha from the hub row it already reads at filing time, the same source as the primary stamp. Measurable check: for the next fill wave, every allocated seat's row is named with id + done second + sha in the brief (n/n seats), and no audit needs candidate inference for a row identity. Sequenced with A: without kept `at` values the note chain stays the unauditable part (Finding 4), so A is the deeper fix and C is the cheap one available now.
+
+## Risks and open questions
+
+- Landed stamps and the probe are brief-supplied (B); git corroborates order, ancestry and commit times, not the landed minutes. If the board record differs, B cells move and C latencies with them — G cells do not.
+- E6 latencies pair 23 brief landed stamps with git commit times; the 2 non-seat commits carry no brief stamps, so the n=25 band is not claimed. A transcription slip in a B stamp would show as an out-of-band value — the band is tight-ish (171-234 s), which corroborates the pairing but does not prove each stamp.
+- E7's first-try is scoped to git-visible commits in this clone; board-only notes (SEEN/BURST/mirror/FIX) for the row are not in the repo and are named as a gap (E8), not reconstructed. Whether the row ever hit brief-404/mirror lag cannot be read from the clone.
+- `tools/test_study_door.py` (the kit's named FIRST-GO check) is absent in this clone (measured 2026-12-12); the runnable dating check used here is `tools/study_freshness_check.py` (source 8).
+
+## FILES
+
+studies/git44-wave175-landing-1212.md (new, this file only)
+
+## CHECK output (filled from the checker run — numbers only)
+
+Brief CHECK: `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git44-wave175-landing-1212.md` -> 28 (>=5, pass).
+Freshness: `python3 tools/study_freshness_check.py studies/git44-wave175-landing-1212.md` -> exit 0 (no STALE line, reference 2026-12-12).
+Full suite: `python3 -m pytest -q` -> see checker run.
+
+## READY note (for row t_2612121149310a3e9b; post with the pushed tip sha from `git rev-parse HEAD`)
+
+`READY burst/t_2612121149310a3e9b <sha>` — answers the stand-down check: this branch changes only `studies/git44-wave175-landing-1212.md`, which is absent on the base at build time (glob and grep this run), so no sibling row's landing stands this row down. The harness `opencode.json` edit is excluded.
+
+## Row handoff note (for row t_2612121149310a3e9b)
+
+- STUDY (FIRST-GO): ASKS git44 fill38 (t_2612121034413eb0bf) wave-175 note chain + ranked fleet lesson. BEST five-part reuse of seat's own wave25/28/32/34/38 studies; git replay + land_gate proof set. DATA: filing/commit 2026-12-12T11:40:26Z (git), LANDED 2026-12-12T11:43:40Z (brief), 194 s commit->landed; claim/SEEN/READY at-times absent from clone (scoped). PLAN: stand-down -> git replay -> land_gate grade -> cohort table -> ranked lessons. DONE-10/10: one file, >=5 dated sources, scored ranking with winner, first executable step, stand-down checked on base.
+- Prior work reused: git44 wave25/28/32/34/38 studies, git10 wave36 study (band comparison), git10 wave33 study (git9 second-row stamp). Gap researched: this row's own replay in the 2026-12-12T11:39:53Z-11:40:53Z wave and the eighth landing of seat git44.
+- First executable step: stamp claim/SEEN/READY in UTC on the row (lesson A) + quote id/done-second/sha in the allocation (lesson C).
+- Only file changed: studies/git44-wave175-landing-1212.md (new).
