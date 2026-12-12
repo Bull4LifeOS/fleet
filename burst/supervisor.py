@@ -385,9 +385,9 @@ def door_failed(rc, out, took):
     return rc != 0 and (took < DOOR_S or any(w in low for w in REFUSED))
 
 
-def attempts(entries, offset, now=None):
+def attempts(entries, offset, now=None, limit=ATTEMPTS):
     """the (full, prov, model, key index, key) order for one row: each entry's keys from this agent's offset, cooled pairs
-    left out, at most ATTEMPTS"""
+    left out, at most `limit` (ATTEMPTS)"""
     now = time.time() if now is None else now
     out = []
     for full, prov, model, keys in entries:
@@ -396,9 +396,39 @@ def attempts(entries, offset, now=None):
             if COOL.get((full, i), 0) > now:
                 continue
             out.append((full, prov, model, i, keys[i]))
-            if len(out) >= ATTEMPTS:
+            if len(out) >= limit:
                 return out
     return out
+
+
+def walk_doors(entries, offset, slow, limit=60):
+    """LIVE-COOL (12-12): the doors one row walks, each picked when the one before has ended, so a key another agent on this
+    runner cooled in the meantime is skipped (12-12 10:53Z: ten agents each sat 7 min on three keys of one hung door, 21 min
+    a row, because the list was taken once at the row's start). Only slow tries count against ATTEMPTS (the caller adds 1 to
+    slow[0] for a try that took DOOR_S or more): a refusal that comes in seconds is cooled and costs nothing, so the walk goes
+    on down the chain (12-12: six tries on two doors that refused in 2 s ended rows 'no change after 2 s' with working doors
+    below them)."""
+    seen = set()
+    while len(seen) < limit and slow[0] < ATTEMPTS:
+        nxt = next((a for a in attempts(entries, offset, limit=limit) if (a[0], a[3]) not in seen), None)
+        if nxt is None:
+            return
+        seen.add((nxt[0], nxt[3]))
+        yield nxt
+
+
+def tried_text(tried, n=400):
+    """the doors tried for a row's note: all of them up to 6, else the first 3, the count left out and the last 3 (a walk down
+    the chain can be long and the note cut at n characters hid the doors that ended it)"""
+    t = tried if len(tried) <= 6 else tried[:3] + ['... %d more ...' % (len(tried) - 6)] + tried[-3:]
+    return ', '.join(t)[:n]
+
+
+def refusal_words(out):
+    """the fixed REFUSED words found in a door's output, comma-joined, else 'none': why a door failed, for the public log
+    (the words of our own list only, never a line of the output)"""
+    low = (out or '').lower()
+    return ','.join(w for w in REFUSED if w in low) or 'none'
 
 
 def skills_loaded(out):
@@ -445,8 +475,8 @@ def run_row(name, hub, row, entries, offset, until):
     genv = {'GIT_AUTHOR_NAME': name, 'GIT_AUTHOR_EMAIL': name + '@b4l.invalid', 'GIT_COMMITTER_NAME': name,
             'GIT_COMMITTER_EMAIL': name + '@b4l.invalid'}
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
-    rc, out, took, model, tried = 1, '', 0, '', []
-    for full, prov, mname, i, key in attempts(entries, offset):
+    rc, out, took, model, tried, slow = 1, '', 0, '', [], [0]
+    for full, prov, mname, i, key in walk_doors(entries, offset, slow):
         cfg, model = oc_config(prov, mname)
         with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
             json.dump(cfg, f)
@@ -455,6 +485,7 @@ def run_row(name, hub, row, entries, offset, until):
         rc, out = run_agent(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
                             cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
         took = int(time.time() - t0)
+        slow[0] += took >= DOOR_S
         tried.append('%s#%d rc %s %ds' % (full, i + 1, rc, took))
         _, n_ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
         _, dirty = sh(['git', 'status', '--porcelain', '--', '.', ':!opencode.json'], cwd=wt)
@@ -462,7 +493,8 @@ def run_row(name, hub, row, entries, offset, until):
             break
         with LOCK:
             COOL[(full, i)] = time.time() + (HANG_COOL_S if rc in (124, 125) else COOL_S)                  # this door refused: the next one, and no agent here for COOL_S
-        log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', rc, 'in', took, 's: the next door')
+        log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', rc, 'in', took, 's: the next door (%d bytes out, why: %s)' %
+            (len(out or ''), refusal_words(out)))
     else:
         if not tried:
             hub.note(rid, 'BURST %s: every door of the chain is cooling on this runner; the row waits' % name)
@@ -478,7 +510,7 @@ def run_row(name, hub, row, entries, offset, until):
     log(name, rid, 'skills loaded:', ', '.join(skills_loaded(out)) or 'none')
     if not ahead:
         hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s); the row stays open for the lead'
-                 % (name, took, rc, ', '.join(tried)[:400]))
+                 % (name, took, rc, tried_text(tried)))
         return 'nothing'
     trc, tout = sh([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider'], cwd=wt, timeout=TEST_S)
     tail = [ln for ln in tout.strip().splitlines() if ln.strip()][-1:] or ['no test output']
@@ -860,7 +892,33 @@ def selftest():
     assert rc == 0 and 'b' in out, (rc, out)                                        # quiet stdout, live store: not cut
     rc, out = run_agent(quiet, None, None, 60, stall=1, alive=lambda: 0.0)
     assert rc == 125 and 'b' not in out, (rc, out)                                  # quiet and no store write: hung (429 guard)
-    print('burst supervisor selftest: 29 of 29')
+    # LIVE-COOL (12-12): a door another agent on this runner cooled while this one waited is skipped, never walked again, and a
+    # refusal that comes fast costs no try (12-12 10:53Z: ten agents each sat 7 min on three keys of one hung door, 21 min a row;
+    # then six tries spent on two doors that refused in 2 s ended rows 'no change after 2 s' with working doors below them)
+    COOL.clear()
+    walk = walk_doors(ents, 1, [0])
+    assert next(walk)[3] == 1                                                   # the first door of the order
+    COOL[('openrouter/stealth/tinsel-alpha', 0)] = time.time() + 60             # a sibling agent cooled the next key meanwhile
+    assert [(o[0], o[3]) for o in walk] == [('opencode-go/beam-contributor', 0)], 'the cooled key must be skipped'
+    COOL.clear()
+    ten = [('p/m%d' % n, 'p', 'm%d' % n, ['k']) for n in range(10)]
+    got, slow = [], [0]
+    for e in walk_doors(ten, 0, slow):
+        got.append(e[0])
+        COOL[(e[0], e[3])] = time.time() + COOL_S                               # refused in 2 s: cooled, and no slow try
+    assert len(got) == 10 and len(set(got)) == 10, got                           # the walk goes past the old cap of ATTEMPTS
+    COOL.clear()
+    got, slow = [], [0]
+    for e in walk_doors(ten, 0, slow):
+        got.append(e[0])
+        slow[0] += 1                                                            # a hung door: DOOR_S or more
+        COOL[(e[0], e[3])] = time.time() + HANG_COOL_S
+    assert len(got) == ATTEMPTS, got                                            # ATTEMPTS slow tries end the walk
+    COOL.clear()
+    assert refusal_words('HTTP 429 Too Many Requests; Rate limit hit') == '429,rate limit' and refusal_words('') == 'none'
+    assert refusal_words("Error: 'sk-live-abc' is secret text") == 'none'         # only the fixed words, never the text
+    assert tried_text(['a', 'b']) == 'a, b' and tried_text([str(n) for n in range(10)]) == '0, 1, 2, ... 4 more ..., 7, 8, 9'
+    print('burst supervisor selftest: 32 of 32')
     return 0
 
 
