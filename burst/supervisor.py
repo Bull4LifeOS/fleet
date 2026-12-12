@@ -106,8 +106,22 @@ def notes_of(row):
     return out or list(row.get('notes') or [])
 
 
+SEND_BACK = ('FIX', 'RELEASE', 'RE-DISPATCH')   # a lead's word that the row is work again (PICKUP-RELEASE, below)
+
+
+def sent_back(text, who, name):
+    """True when this note sends the row back to the seat: a FIX, or a RELEASE / RE-DISPATCH from anyone but the seat itself.
+    PICKUP-RELEASE (engine_helper 12-12, t_2612121716471d753e): 7 rows RELEASEd at 14:07Z sat todo for 3 h because only a note
+    starting FIX reopened a row after the seat's READY; a lander HELP ('HELP: 3 FIX rounds failed') starts with HELP and a
+    RELEASE with RELEASE, so the seat's READY stayed the last word and the seat ended 'no row to work'."""
+    text = text.lstrip()
+    if text.startswith('FIX'):
+        return True
+    return text.startswith(SEND_BACK[1:]) and who != name
+
+
 def waiting(row, name):
-    """a row this agent should work now: no READY of its own after the newest FIX"""
+    """a row this agent should work now: no READY of its own after the newest FIX, RELEASE or RE-DISPATCH"""
     state = True
     for n in notes_of(row):
         text = str(n.get('note') or n.get('text') or '') if isinstance(n, dict) else str(n)
@@ -116,7 +130,7 @@ def waiting(row, name):
             state = False
         elif who == name and text.startswith('BURST %s: %s' % (name, WF_MARK)):
             state = False          # this seat reported the change as a diff: it never pushes, so it never retries
-        elif text.startswith('FIX'):
+        elif sent_back(text, who, name):
             state = True
     return state
 
@@ -211,12 +225,13 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
     return rc, ''.join(buf)
 
 
-def newest_fix(row):
-    """the lead's newest FIX note on the row, or '' (a FIX sends the row back with what to change)"""
+def newest_fix(row, name=None):
+    """the lead's newest FIX (or RELEASE / RE-DISPATCH) note on the row, or '' (it sends the row back with what to change)"""
     fix = ''
     for n in notes_of(row):
         text = str(n.get('note') or n.get('text') or '') if isinstance(n, dict) else str(n)
-        if text.startswith('FIX'):
+        who = n.get('by') if isinstance(n, dict) else ''
+        if sent_back(text, who, name):
             fix = text
         elif text.startswith('READY '):
             fix = ''
@@ -238,7 +253,7 @@ def prompt_for(name, row, brief, kit_path=os.path.join(HERE, 'KIT_PREAMBLE.txt')
     kit = kit_text(kit_path)
     if kit:
         rules = kit + '\n\n' + rules
-    fix = newest_fix(row)
+    fix = newest_fix(row, name)
     return (rules.replace('{name}', name) + '\n\n' + DELEGATE + '\n\n## Your row\n%s %s\n\n## Its brief\n%s\n' %
             (row.get('id'), row.get('title'), brief or '(no brief: the title is the whole task)') +
             ('\n## The lead sent it back: do this first\n%s\n' % fix if fix else ''))
@@ -573,7 +588,7 @@ def agent_loop(n, entries, token, until, stats, hub=None):
             todo = []
             for r in hub.rows():
                 full = hub.row(r['id'])
-                k = (r['id'], newest_fix(full), full.get('brief_rel') or r.get('brief_rel'))
+                k = (r['id'], newest_fix(full, name), full.get('brief_rel') or r.get('brief_rel'))
                 if tries.get(k, 0) < 2 and waiting(full, name):
                     todo.append((r, full, k))
         except urllib.error.HTTPError as e:
@@ -755,6 +770,16 @@ def _selftest_board():
         t.start()
         t.join(timeout=10)
         assert ('git3', 't_403', 'the brief') in worked and ends == {'git3': 'idle'}, (worked, ends)
+        # PICKUP-RELEASE: the live stall - a todo row whose newest seat note is READY, then the lead's RELEASE, is worked again
+        board['t_rel'] = {'id': 't_rel', 'title': 'R', 'status': 'todo', 'assignee': 'git3', 'brief_rel': 'engine/current/brief/r.md',
+                          'events': [{'by': 'git3', 'data': {'note': 'READY burst/t_rel abc'}},
+                                     {'by': 'engine', 'data': {'note': 'HELP: 3 FIX rounds failed: the last reason: outside FILES'}},
+                                     {'by': 'engine', 'data': {'note': 'RELEASE (engine 14:07Z): status back to todo'}}]}
+        mode['claim'], ends = 'ok', {}
+        t = threading.Thread(target=lambda: ends.update(git3=agent_loop(3, [], 'x', time.time() + 3 * 3600, {})), daemon=True)
+        t.start()
+        t.join(timeout=10)
+        assert ('git3', 't_rel', 'the brief') in worked and ends == {'git3': 'idle'}, (worked, ends)
         e404 = urllib.error.HTTPError(CC + '/api/artifacts/read?rel=a', 404, 'not found', {}, None)
         assert http_why(e404) == 'HTTP 404 on /api/artifacts/read' and http_why(OSError()) == 'OSError'
     finally:
@@ -776,6 +801,21 @@ def selftest():
     ev = {'events': [{'by': 'git1', 'data': {'note': 'READY burst/x abc'}}, {'by': 'engine', 'data': {'note': 'FIX: rebuild'}}]}
     assert waiting(ev, 'git1') and 'FIX: rebuild' in prompt_for('git1', dict(ev, id='t', title='T'), 'B')
     assert not waiting({'events': [{'by': 'git1', 'data': {'note': 'READY burst/x abc'}}]}, 'git1')
+    # PICKUP-RELEASE (engine_helper 12-12, t_2612121716471d753e): a row the lead RELEASEd or RE-DISPATCHed after the seat's READY is
+    # work again. The live shape (git28, 12-11 04:00Z .. 12-12 16:42Z): READY, 28 'HELP: 3 FIX rounds failed' notes (they start
+    # with HELP, not FIX), a BLOCKER note, RELEASE, RE-DISPATCH. Before: the READY stayed the last word and 7 rows sat 3 h.
+    rel = [{'by': 'git28', 'data': {'note': 'READY burst/t_x b01994eb604b'}}] + \
+          [{'by': 'engine', 'data': {'note': 'HELP: 3 FIX rounds failed: the last reason: changed files outside the brief'}}] * 3 + \
+          [{'by': 'engine_helper2', 'data': {'note': 'BLOCKER NAMED (engine_helper2 11:2xZ): the lander refused'}}]
+    assert not waiting({'events': rel}, 'git28'), 'a HELP and a BLOCKER note alone send nothing back'
+    rel.append({'by': 'engine', 'data': {'note': 'RELEASE (engine 14:07Z): status back to todo: re-run the tests, post SEEN then READY'}})
+    assert waiting({'events': rel}, 'git28') and 'RELEASE (engine 14:07Z)' in newest_fix({'events': rel}), 'RELEASE sends the row back'
+    assert 'RELEASE (engine 14:07Z)' in prompt_for('git28', {'id': 't_x', 'title': 'T', 'events': rel}, 'B')
+    ev2 = rel + [{'by': 'git28', 'data': {'note': 'READY burst/t_x 0123456789ab'}}]
+    assert not waiting({'events': ev2}, 'git28'), 'the seat READY after a RELEASE closes it again'
+    assert waiting({'events': ev2 + [{'by': 'gitlead', 'data': {'note': 'RE-DISPATCH (gitlead cycle203): still unclaimed'}}]}, 'git28')
+    assert not waiting({'events': [{'by': 'git28', 'data': {'note': 'READY burst/t_x abc'}},
+                                   {'by': 'git28', 'data': {'note': 'RELEASE: my own words'}}]}, 'git28'), 'the seat cannot release itself'
     _ON['t'] = 0.0
     assert burst_on(lambda: '0\n') is False and burst_on(lambda: '1') is False   # cached for 10 min
     _ON['t'] = 0.0
