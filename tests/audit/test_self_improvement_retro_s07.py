@@ -5,6 +5,39 @@ rebase on origin/main; re-pinned for row t_261210205358542fbb, which
 closes the DONE WHEN 4 gap: no private identity in the rule, and the
 situation is the trigger, not the answer).
 
+Row t_2612121230210aef4b (SL-X S07, wave-4) STUDY (FIRST-GO, written
+before the first edit on this row):
+- ASKS: the brief's five DONE WHEN lines - rule 3 reworded into one
+  command, the marker alone directly above it exactly once, one
+  reworded matching Quick checklist line, a rule that is a command an
+  agent can follow without ever seeing the exam, and the full suite
+  green.
+- BEST: the landed sibling pattern (tests/audit/
+  test_verification_landing_c06.py and this file's own history):
+  pin the reference rule with shape/keyword tests, never re-apply the
+  patch and duplicate the marker or the rule.
+- DATA: measured at HEAD ``a963a12`` (identical to origin/main): rule 3
+  (line 27) and its checklist line (line 82) each stated the red/green
+  proof three times and the note-not-a-change prohibition three times,
+  because three earlier S07 filings (t_2612101419281c9bd0,
+  t_261210142227392b07, t_261210205358542fbb) each appended a clause
+  instead of leaving the rule alone. The two tests below replace
+  ``test_s07_extended_red_green_wording_pinned`` and
+  ``test_s07_checklist_carries_extended_wording``, which pinned each
+  appended restatement and so pinned the fault. They are stronger, not
+  weaker: they still pin every guarantee the exam's PASS lines name,
+  and they now fail when one is dropped or restated.
+- PLAN: land the two stronger tests and run them red against rule 3 as
+  it stands, then reword rule 3 and its checklist line so each
+  guarantee reads once, keeping the marker, the Why line, the number 3,
+  the guarantee set and the checklist count; run the pin test green and
+  then ``python3 -m pytest -q``. Touch no other reference line.
+- DONE-10/10: red and green runs of this file's tests recorded on the
+  row; rule 3 and its checklist line carry each guarantee once with
+  none dropped; rules 1-12 unrenumbered with the marker alone directly
+  above rule 3 exactly once; the other five tests here unchanged and
+  green; full suite green with its pass count on the row.
+
 STUDY (written before the first edit, per FIRST-GO):
 - ASKS: add exam case S07's rule to self-improvement-retro.md per
   planner brief ``docs/next_rows/I-s07-repeated-fault-check.md``
@@ -190,31 +223,55 @@ def test_s07_rule_answers_with_the_check_not_the_situation():
         assert private not in rule, private
 
 
-def test_s07_extended_red_green_wording_pinned():
-    """The landed extended wording (shown failing before the fix and
-    passing after it; fails red on that fault first, then green) and the
-    note/sentence guards are pinned in rule 3."""
+def test_s07_rule_3_states_each_guarantee_once():
+    """Every guarantee S07's PASS lines name is stated once in rule 3,
+    and the appended restatements are gone.
+
+    Three earlier S07 filings each appended their own clause instead of
+    leaving the rule alone, so rule 3 read its red/green proof three
+    times ("shown red before the fix and green after it", "shown
+    failing before the fix and passing after it", "fails red on that
+    fault first, then green") and its note prohibition three times. That
+    is the repeated fault this row answers: a guarantee an agent cannot
+    tell from not-yet-done, because it has no single rest to read."""
     rule = next(line for line in _lines() if line.startswith("3. When "))
     low = rule.lower()
-    for part in ("shown failing before the fix and passing after it",
-                 "fails red on that fault first, then green",
-                 "a sentence written into a file is not a change",
-                 "never only a sentence in notes"):
+    # Each guarantee the exam's PASS lines name, stated once, none dropped.
+    for part in ("check", "hook", "test", "fails on that fault",
+                 "fails when the fault returns",
+                 "shown red before the fix and green after it",
+                 "record the change and its evidence",
+                 "a sentence written into a file"):
         assert part in low, part
+    for clause in ("red before", "green after", "is not a change"):
+        assert low.count(clause) == 1, (clause, low.count(clause))
+    # The appended restatements of the same guarantee stay out.
+    for restatement in ("shown failing before the fix and passing after it",
+                        "fails red on that fault first, then green",
+                        "never only a sentence in notes"):
+        assert restatement not in low, restatement
 
 
-def test_s07_checklist_carries_extended_wording():
-    """The Quick checklist line carries the extended red/green wording
-    and the note/sentence guards, exactly one line."""
+def test_s07_checklist_line_states_each_guarantee_once():
+    """The Quick checklist line matching rule 3 repeats the same
+    command once, and ends in "?" like every line there."""
     lines = _lines()
     checklist = lines[lines.index("## Quick checklist"):]
     matches = [
-        line for line in checklist
+        line
+        for line in checklist
         if line.startswith("- [ ]")
-        and "shown failing before the fix and passing after it" in line.lower()
-        and "fails red on that fault first, then green" in line.lower()
-        and "a sentence written into a file is not a change" in line.lower()
-        and "never only a sentence in notes" in line.lower()
+        and "check, hook or test" in line.lower()
+        and "repeated fault" in line.lower()
+        and "shown red before the fix and green after it" in line.lower()
     ]
     assert len(matches) == 1
-    assert matches[0].endswith("?")
+    line = matches[0]
+    assert line.endswith("?")
+    low = line.lower()
+    for clause in ("red before", "green after"):
+        assert low.count(clause) == 1, (clause, low.count(clause))
+    for restatement in ("shown failing before the fix and passing after it",
+                        "fails red on that fault first, then green",
+                        "never only a sentence in notes"):
+        assert restatement not in low, restatement
