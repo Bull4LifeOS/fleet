@@ -1,5 +1,5 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_2612120653078244f9):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_261212095420046ba1):
   ASKS: rule 14 reworded in place ("When <situation> -> <action>." plus an
   indented Why line) so a plan's finish lines name who each line is for and
   end, where no users or release exist yet, at named checks passing with a
