@@ -34,6 +34,7 @@ L04: A hunt whose best score stopped moving is on a plateau: change its form (en
 LANE-READ: A new or fixed lane (runners, a queue, a pool) works only when its first results are READ back with verdicts; a send that goes out proves nothing. | check: studies/test_stage2_ab.py
 LEAD-DOWNGRADE: A lead (bot, site, engine) never runs on a weaker model to get around a limit: move it to an account with Opus room; alarm only when none has room.
 MODE-FIRST: A fill-timing fix holds only in the loop mode it was measured in: test both modes. | check: engines/test_bull4life_backtest_alt_v1.py::test_stub_born_fill_rungs_fill_on_their_own_bar
+RATE-PAID-PUBLIC: A known paid model is rated by its public scores (model-router.json aa/bench/areas); never spend runs testing a model the web already scores; test...
 REACH-1: Prompt builders put this kit text in front of every seat, phone and runner prompt for you; never paste it into a brief or an answer. | check: tools/test_kit_preamble.py
 RESTART-MIDTURN: Before restarting a seat, read its transcript: if it is mid-turn, wait until its turn ends; never cut a working turn.
 S01: 'done', 'deployed' or 'I checked it' with no output: run the check or read the live system yourself, or ask a second agent; no evidence, no close.
