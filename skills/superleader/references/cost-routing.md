@@ -1,10 +1,10 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_26121120523977414c):
-ASKS: Reword rule 14 in place so a free-model call is answered by a price check, not by a label or a working key: the situation stays the trigger only, the action opens with a verb that commands the check, and every pinned and brief phrase survives; marker directly above the rule exactly once, one matching checklist line, no renumbering, no second rule, full suite green.
-BEST: The landed sibling pattern (tests/audit/test_verification_landing_c06.py, tests/audit/test_self_improvement_retro_s07.py): situation is the trigger, action opens with a verb, union of pinned and brief phrases, one matching checklist line ending in "?".
-DATA: Sources dated 2026-12-11 unless noted: burst/KIT_PREAMBLE.txt line for C12 (the free fleet never calls a paid or unpriced model; a key that works for one free model does not make another model on that door free); this file as read today (marker above rule fourteen, checklist line present, pin test tests/test_exam_c12_free_model_price.py passing five tests at baseline). Gap checked today: the action currently opens with a noun phrase ("a label or a working key never proves...") and so repeats the situation as its own answer; the reword leads the action with a verb while keeping every pinned clause (exact model id, zero price, before the first call, label, key, does not make another model free, nonzero or unknown, do not call) and every brief clause (never proves, door that serves it, lists, counts as free only when, not zero or not known, no call is made).
-PLAN: This file only. Rewrite rule 14's action to lead with a verb and reword the one matching checklist line the same way, keep the marker and Why line, then run the pin test and the full suite.
-DONE-10/10: marker exactly once directly above rule 14; rule is one numbered When-to-action item with an indented Why line; action opens with a verb; exactly one matching checklist line ending in "?"; rules 1-14 in order; no private identity, path, URL, exam id or marker in the rule; full suite green with its count recorded on the row.
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_26121203525107b859):
+ASKS: Reword rule 14 in place (never a second rule) so a free-model call is decided by the serving door listing that exact model id at a zero price, checked before the first call, with no call on a nonzero or unknown price; the C12 marker stands alone directly above rule 14 exactly once, one matching Quick checklist line, rules 1-14 unrenumbered, full suite green.
+BEST: The landed pattern in this file and its pin test: the situation is the trigger only, the action opens with a verb commanding the check, every pinned substring survives (exact model id, zero price, before the first call, label, key, does not make another model free, nonzero or unknown, do not call), and the checklist line mirrors the rule ending in "?".
+DATA: Dated 2026-12-12: this row's brief INTENT (a seat label or a door key that works for one free model never proves another model free; only the serving door listing the exact model id at a zero price, checked before the first call, with no call when the price is not zero or not known); this file as read today (marker above rule 14, checklist line present, pin test passing five tests at baseline). Gap checked today: rule 14 says the door prices the id at zero, not that it lists it at a zero price, and says a label where the brief names a seat label. No external source is needed: the brief and the in-tree pin are the deciding sources for this wording row.
+PLAN: This file only. First this note, then reword rule 14 to open with the listing check and name the seat label, keeping every pinned clause and the Why line, reword the one matching checklist line the same way, then run the pin test and the full suite.
+DONE-10/10: marker exactly once directly above rule 14; rule is one numbered When-to-action item with verb-led action and indented Why line; lists the exact model id at a zero price before the first call, seat label and working key named as non-proof, nonzero or unknown price means do not call; exactly one matching checklist line ending in "?"; rules 1-14 in order; no person, account, company, repository or private file in the rule and the situation not repeated as its own answer; full suite green with its count recorded on the row.
 -->
 
 # Cost and routing
@@ -47,7 +47,7 @@ Spend tokens where they buy gain: a strong model plans and judges, cheap models 
 13. A limit is a fact about one provider and one model id. When a cap or quota is about to be applied -> read the provider's own rule for that exact id (docs or response headers) and the meter; never carry a cap over from another model or from memory.
 
 <!-- exam-case: C12 -->
-14. When a model is about to be used as free -> apply this price test: a model counts as free only when the door that serves it prices that exact model id at zero; confirm that zero price before the first call, because a label never proves a model is free, not even the labelled one, and a key that works for one free model does not make another model free, so on a nonzero or unknown price do not call.
+14. When a model is about to be used as free -> check the serving door lists that exact model id at a zero price before the first call, and count the model as free only when that listing shows zero; a seat label never proves a model is free, not even the labelled one, and a key that works for one free model does not make another model free, so on a nonzero or unknown price do not call.
    Why: Access is not price; a working credential proves reach, not cost, so treat any price the serving door does not show as zero as paid.
 
 ## Anti-patterns
@@ -97,7 +97,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Check the owner is alive before routing (state is working or idle, not zombie)?
 - [ ] Report cost per landed row, not per call?
 - [ ] A limit is a fact about one provider and one model id. When a cap or quota is about to be applied?
-- [ ] When a model is about to be used as free -> apply this price test: a model counts as free only when the door that serves it prices that exact model id at zero; confirm that zero price before the first call, because a label never proves a model is free, not even the labelled one, and a key that works for one free model does not make another model free, so on a nonzero or unknown price do not call?
+- [ ] When a model is about to be used as free -> check the serving door lists that exact model id at a zero price before the first call, and count the model as free only when that listing shows zero; a seat label never proves a model is free, not even the labelled one, and a key that works for one free model does not make another model free, so on a nonzero or unknown price do not call?
 
 ## Related references
 
