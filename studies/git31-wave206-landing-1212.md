@@ -356,9 +356,9 @@ survive this cut. The per-row lags decline structurally, not by reordering:
 the identity lag-step = note gap - commit gap holds on all 14 measurable
 consecutive pairs (the 4 unmeasurable steps are exactly the two that touch the
 n/p rows), e.g. git8->git38: 3 s - 9 s = the -6 s step; git37->git8: 3 s - 2 s
-= the +1 s uptick. The audited row's 213 s is 5th of the seat's eight-cut
-series (250, 229, 216, 213, 212, 191, 155, 150) — back at the series median,
-not a new best.
+= the +1 s uptick. The audited row's 213 s is 5th of the seat's eight-cut series
+ordered fastest first (150, 155, 191, 212, 213, 216, 229, 250 s) — back at the
+series median, not a new best.
 
 **F3 — READY->LANDED is boundable only: bracket [213, 9451] s, ninth
 consecutive cut, blocker unchanged (E4, stage table).** The payload's READY
