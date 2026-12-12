@@ -1,0 +1,44 @@
+# GATES — t_26121217005717e83b (SL-GOAL study git43-wave204-landing-1212 [fill10])
+
+Reference date: 2026-12-12. One deliverable: `studies/git43-wave204-landing-1212.md` (new file only).
+
+- [ ] G1 stand-down: slug absent at start; no sibling owns the subject row's landing
+  - CHECK: `git log --all --oneline -- studies/git43-wave204-landing-1212.md | wc -l` -> `0`; `grep -rl '16:59:04Z' studies/ | wc -l` -> `0`
+  - EXPECT: 0
+  - EVIDENCE: pending
+- [ ] G2 evidence table: subject row id + note-chain legs with timestamps + LANDED sha, provenance per cell, freeze times stated
+  - CHECK: `grep -c 't_26121213480875c30c' studies/git43-wave204-landing-1212.md` >= 3; `grep -c '276d5b2' studies/git43-wave204-landing-1212.md` >= 2; `grep -c '16:59:04Z' studies/git43-wave204-landing-1212.md` >= 1
+  - EXPECT: (counts printed, all >= thresholds)
+  - EVIDENCE: pending
+- [ ] G3 >=5 dated sources, in class (60d tool / 2y method), stated with the count
+  - CHECK: `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git43-wave204-landing-1212.md` >= 5 (the brief CHECK)
+  - EXPECT: >= 5
+  - EVIDENCE: pending
+- [ ] G4 freshness tool exits 0, no STALE line
+  - CHECK: `python3 tools/study_freshness_check.py studies/git43-wave204-landing-1212.md; echo rc=$?`
+  - EXPECT: rc=0 and no "STALE"
+  - EVIDENCE: pending
+- [ ] G5 full suite green (a new markdown file cannot change it; run for evidence)
+  - CHECK: `python3 -m pytest -q` last line
+  - EXPECT: `passed` with 0 failed
+  - EVIDENCE: pending
+- [ ] G6 git status shows only this one studies file added by this row (opencode.json edit is pre-existing, left uncommitted)
+  - CHECK: `git status --porcelain` -> ` M opencode.json` plus `?? studies/git43-wave204-landing-1212.md` before commit; after commit `git diff --name-only HEAD~1 HEAD` -> exactly `studies/git43-wave204-landing-1212.md`
+  - EXPECT: studies/git43-wave204-landing-1212.md
+  - EVIDENCE: pending
+- [ ] G7 READY note section: branch + sha description + CHECK output
+  - CHECK: `grep -n '^READY' studies/git43-wave204-landing-1212.md | head -1`
+  - EXPECT: READY burst/t_26121217005717e83b
+  - EVIDENCE: pending
+- [ ] G8 every derived number recomputed with stdlib datetime in one script run, matching the file's tables
+  - CHECK: recompute script output vs the file's stated offsets/lags (manual compare, recorded)
+  - EXPECT: all match
+  - EVIDENCE: pending
+- [ ] G9 no invented numbers: every clock carries G/B/D provenance; n/p where not published
+  - CHECK: `grep -nE 'NIC|n/p' studies/git43-wave204-landing-1212.md | wc -l` >= 3 (honest negatives present)
+  - EXPECT: >= 3
+  - EVIDENCE: pending
+- [ ] G10 commit made with row-id message
+  - CHECK: `git log --oneline -1` contains `t_26121217005717e83b`
+  - EXPECT: t_26121217005717e83b
+  - EVIDENCE: pending
