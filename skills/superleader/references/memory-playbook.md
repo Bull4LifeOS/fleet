@@ -38,8 +38,8 @@ What the lead knows must live outside the context, in small edited lines that re
 13. A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept -> write it in the plan or ledger file the same turn and read it at the next wake; never rebuild it from memory.
 
 <!-- exam-case: C13 -->
-14. When a tool shows a fact to a reader -> read that fact, including a goal's title and rule lines, from its one home source each time it is shown; never carry a copy in the displaying tool, and remove any copy that disagrees with its source instead of editing the copy by hand to match; give every fact a reader sees one home source and make each displaying tool read it there instead of carrying a copy; a goal lives on the board with its title and its rule lines, and a page shows the board's own goal title and rules for the same goal, never a copy written in a tool's code, not even a shorter title, not even a shorter title written inside the tool's own code, not a shorter title written in a tool's own code; a copy kept in code drifts stale and presents two versions of the same goal; a copy written in a tool's code goes stale and shows the owner two goals; a fact the owner sees has one home source and every page reads it there; one goal, one source; never carrying a copy in the displaying tool.
-   Why: Copies kept apart from their source drift out of date, so the display quietly disagrees with the fact it shows; a shorter title written in a tool's code goes stale and shows the owner two goals; a copy kept in code drifts stale and presents two versions of the same goal; one goal, one source.
+14. When a tool shows a fact to a reader -> read that fact from its one home source each time it is shown; never carry a copy in the displaying tool.
+   Why: A copy kept apart from its source drifts stale, so readers see two versions of the same fact.
 
 ## Anti-patterns
 
@@ -87,7 +87,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Keep memory small and live: only facts that are still true?
 - [ ] Before building, look up what is already known: the ledger of failed approaches, the memory, the artifacts?
 - [ ] A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept?
-- [ ] When a tool shows a fact to a reader -> read that fact, including a goal's title and rule lines, from its one home source each time it is shown; never carry a copy in the displaying tool, and remove any copy that disagrees with its source instead of editing the copy by hand to match; give every fact a reader sees one home source and make each displaying tool read it there instead of carrying a copy; a goal lives on the board with its title and its rule lines, and a page shows the board's own goal title and rules for the same goal, never a copy written in a tool's code, not even a shorter title, not even a shorter title written inside the tool's own code, not a shorter title written in a tool's own code; a copy kept in code drifts stale and presents two versions of the same goal; a copy written in a tool's code goes stale and shows the owner two goals; a fact the owner sees has one home source and every page reads it there; one goal, one source; never carrying a copy in the displaying tool?
+- [ ] When a tool shows a fact to a reader -> read that fact from its one home source each time it is shown; never carry a copy in the displaying tool?
 
 ## Related references
 
