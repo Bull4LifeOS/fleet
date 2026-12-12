@@ -1,10 +1,10 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_26121121524521ea6a):
-  ASKS: have one rule in "## The rules" reworded in place (rule 15, already carrying the S03 marker) so a brief about to be handed over is never routed while unready: the situation names the trigger only, and the action commands completing every missing part in one pass or sending the brief back, all before routing; keep the marker alone directly above it, keep number 15 with no renumbering, and keep one matching checklist line; the rule must be a command an agent can follow without ever seeing the exam, name no person, account, company, repository or private file, and not repeat the situation's wording as its own answer.
-  BEST: reword rule 15 and its checklist line once, cleanly, in this file only, dropping the duplicated clauses earlier patches stacked into the line while keeping every phrase the pin test asserts, rather than adding a second rule that repeats the same command.
-  DATA: rule 15, its marker and its checklist line already stand in this file (marker directly above rule 15, indented Why line, matching "- [ ] ...?" checklist line); baseline pin test tests/audit/test_delegation_briefs_s03.py passes (5 passed) and is the only test pinning this rule's wording. No external source is needed: this is a wording rule, not a dated fact.
-  PLAN: this file only. Update this note, reword rule 15 to one clean "When <trigger> -> <action>." carrying intent, done-when, testable finish line, files and check, the one-pass completion or send-back, the lint, and the recorded decision and evidence before routing; align the one checklist line; then run the pin test and the full suite.
-  DONE-10/10: rule 15 reworded in place, marker alone directly above it exactly once, situation is the trigger only and the action opens with a verb and carries every required part, exactly one checklist line matching it ending in "?", no other rule renumbered or touched, no file other than this one changed, and python3 -m pytest -q green.
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_2612120253202a63c4):
+  ASKS: S03 - a lead about to route a brief carrying only a vague goal, with no intent, done-when, files or check, must not route it as-is: complete every missing part in one pass or send the brief back, all before routing; here that means one existing rule in "## The rules" reworded (not a second added), the marker alone directly above it, no renumbering, and one matching checklist line; the rule must be followable without the exam, name no person, account, company, repository or private file, and not repeat the situation's wording as its own answer.
+  BEST: reword the existing rule 15 and its checklist line once, cleanly, dropping the restatements earlier patches stacked into the Why line and the checklist tail, while keeping every phrase the pin test asserts, rather than adding a second rule repeating the same command.
+  DATA: read 2026-12-12 - rule 15, its marker (line 51) and its checklist line (line 98) already stand here from predecessor row t_26121121524521ea6a (its STUDY note, 2026-12-11), and the pin test tests/audit/test_delegation_briefs_s03.py passes on them (5 passed, run 2026-12-12); the remaining gap is only the stacked duplication in those lines, not a missing rule. No external source is used: this is an internal wording rule, not a dated fact, so no freshness window applies.
+  PLAN: this file only. Update this note first, then reword rule 15 to one clean "When <trigger> -> <action>." carrying intent, done-when, testable finish line, files and check, the rewritten-first refusal, the one-pass completion or send-back, the brief lint, and the recorded decision and evidence, all before routing, with its indented Why line; align the one checklist line; then run the pin test and python3 -m pytest -q.
+  DONE-10/10: rule 15 reworded in place (no second rule, no renumbering), marker alone directly above it exactly once, situation is the trigger only, action opens with a verb and carries every required part, exactly one matching checklist line ending in "?", no other rule touched, no other file changed, and python3 -m pytest -q green.
 -->
 
 # Delegation and briefs
@@ -49,8 +49,8 @@ A brief is the only thing the receiver knows. It carries the intent, the open wo
 14. When the owner's words are the source of a row -> translate them: the goal now, why, what is already done; quote nothing. When the owner asks you to add work to the plan -> you add the rows the same turn; the owner is never asked to do it.
 
 <!-- exam-case: S03 -->
-15. When a brief is about to be handed over -> refuse to route an unready brief as it stands: if it lacks its intent, its done-when, a testable finish line, its files or its check, a vague brief is rewritten first, never routed as it is; either complete every missing part yourself in one pass, run the completed brief through the brief lint until it reports no problem, and record the decision and its evidence on the row or in the ledger, or send the brief back to be completed, all before routing.
-   Why: A receiver cannot start well from a goal alone; the missing parts make the work checkable and bounded, and recording the decision with its evidence keeps the routing auditable afterwards; a brief routed before it is ready cannot be checked or bounded.
+15. When a brief is about to be handed over -> refuse to route it as it stands: a vague brief is rewritten first, never routed as it is; if its intent, done-when, testable finish line, files or check is missing, either complete every missing part yourself in one pass, run the completed brief through the brief lint until it reports no problem, and record the decision and its evidence on the row or in the ledger, or send the brief back to be completed, all before routing.
+   Why: A receiver cannot start well from a goal alone; the missing parts make the work checkable and bounded, and recording the decision with its evidence keeps the routing auditable afterwards.
 
 ## Anti-patterns
 
@@ -95,7 +95,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A tool description is part of the brief?
 - [ ] Ask for a structured result: status, evidence, files changed, what is left?
 - [ ] When the owner's words are the source of a row?
-- [ ] When a brief is about to be handed over, did you refuse to route the unready brief as it stands, complete every missing intent, testable finish line, done-when, files, and check yourself in one pass (brief lint clean, decision and evidence recorded on the row or in the ledger) or send the brief back to be completed, all before routing, and was the vague brief rewritten first, never routed as it is?
+- [ ] When a brief is about to be handed over, did you refuse to route it as it stands, complete every missing intent, done-when, testable finish line, files and check yourself in one pass (brief lint clean, decision and evidence recorded on the row or in the ledger) or send the brief back to be completed, all before routing?
 
 ## Related references
 
