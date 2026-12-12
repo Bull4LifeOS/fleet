@@ -388,9 +388,11 @@ invented timestamp.
   studies/git38-wave206-landing-1212.md` → `dated=16 oldest=2026-12-09
   reference=2026-12-12`, exit 0, no STALE line, measured on the committed file by the
   checker sub-agent.
-- Full suite: `python3 -m pytest -q` → `5093 passed, 4 skipped, 312 xfailed in
-  108.44s` (exit 0), run by the checker sub-agent on the final committed state —
-  identical counts to the carrier's own recorded run at its row (E10).
+- Full suite: `python3 -m pytest -q` → `5093 passed, 4 skipped, 312 xfailed`
+  (exit 0), run three times this session — first at the first-add commit (108.44 s),
+  then twice by the checker sub-agent on the final committed state (104.02 s and
+  111.65 s) with identical counts — matching the carrier's own recorded run at its
+  row (E10). The wall-clock duration varies run to run; the counts do not.
 - Carrier re-verification (E10), this session: the carrier file's own recorded CHECK = 48
   and freshness `dated=15 oldest=2026-12-09 reference=2026-12-12` exit 0 both re-measure
   exactly.
@@ -408,8 +410,8 @@ READY: branch `burst/t_2612121722200ca197`; first-add sha
 back in the commit that follows it. CHECK (checker sub-agent runs each on the final
 committed state): brief CHECK `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}'` on this file =
 48 (>= 5 required); freshness `study_freshness_check.py` exit 0, no STALE line, every
-dated source inside threshold; full suite last line `5093 passed, 4 skipped, 312
-xfailed in 108.44s` (exit 0).
+dated source inside threshold; full suite `5093 passed, 4 skipped, 312
+xfailed` (exit 0; three runs this session, identical counts).
 
 ## FILES
 
