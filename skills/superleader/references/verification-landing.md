@@ -1,29 +1,39 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_261212095420046ba1):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_26121214004357aded):
   ASKS: rule 14 reworded in place ("When <situation> -> <action>." plus an
-  indented Why line) so a plan's finish lines name who each line is for and
-  end, where no users or release exist yet, at named checks passing with a
-  measured gain on unseen weeks, never at a release or new users adopting the
-  work; one marker line directly above it; exactly one matching checklist
-  line; a followable command naming no person, account, company, repository,
-  exam case or private file, whose situation is the trigger only.
-  BEST: keep the already-landed rule 14 and its one checklist line in this
-  file only, rather than adding a second rule, renumbering, or churning the
-  wording again (house pattern of the sibling exam rules).
-  DATA: rule 14, its marker and checklist line already landed; verified
-  before this edit: every asserted fragment is present ("finish line",
-  "name who the line is for", "named checks passing", "measured gain",
-  "unseen weeks", "never at a release", "new users adopting"), the action
-  begins "name", the situation carries neither "release" nor "user", and
-  tests/audit/test_verification_landing_c06.py passes (5 passed). No external
-  source is needed: this is a wording rule, not a dated fact.
-  PLAN: this file only. Renew this STUDY note for this row, keep rule 14, its
-  marker, its Why line and its checklist line unchanged, then run the pin
-  test and the full suite. No other rule touched.
-  DONE-10/10: rule 14 in place with its number kept, marker alone directly
-  above it exactly once, exactly one checklist line ending in "?", pin test
-  green with no edit to it, no file other than this one changed, and
-  python3 -m pytest -q green.
+  indented Why line) into one clear command: a plan's finish lines each
+  name who the line is for and end, where no users or release exist yet,
+  at their named checks passing with a measured gain on unseen weeks,
+  never at a release or at new users adopting the work; one marker line
+  directly above it; exactly one matching quick-checklist line; number 14
+  kept, nothing renumbered, no second rule for this situation.
+  BEST: reword the already-landed rule 14 in place and renew this note in
+  its slot - the reword arm this file itself carries (row t_26121121524049cd45
+  landed dd02060 as a second-generation reword of the same rule;
+  studies/git3-sle-landing-1212.md and tests/test_reference_conflicts_1210.py
+  document the pattern read 2026-12-12) - rather than adding a second rule,
+  renumbering, or restating the endpoint inside the situation.
+  DATA: measured this run 2026-12-12 before the edit: pin test
+  tests/audit/test_verification_landing_c06.py green (5 passed) and the full
+  suite green (5093 passed, 4 skipped, 312 xfailed); rule 14, its marker and
+  its one checklist line already landed on this branch (ed41d45 reworded by
+  row t_261212095420046ba1). Red proof this run: with "measured gain"
+  removed from rule 14 the pin test fails (AssertionError: measured gain);
+  the file was restored before this edit. The clause "who it serves" repeats
+  "who the line is for" - the brief's asserted fragments and the C6 exam
+  case's reference both name only who the line is for - so the reword drops
+  it. No external dated source is needed: this is a wording rule, not a
+  dated fact, so the source freshness window does not apply.
+  PLAN: this file only. Renew this STUDY note; reword rule 14 to one command
+  without the repeated clause; reword the one matching quick-checklist line
+  to ask that command as a yes/no question; keep the marker, the Why line,
+  the number and every other line unchanged. Run the pin test, then the full
+  suite, then prove the diff is this file alone before committing.
+  DONE-10/10: rule 14 in place with number 14 kept, marker alone directly
+  above it exactly once, exactly one matching checklist line, the situation
+  the trigger only (no "release", no "user") and the action opening with a
+  verb, pin test green with no edit to it, no file other than this one
+  changed, and python3 -m pytest -q green.
 -->
 
 # Verification and landing
@@ -66,7 +76,7 @@ Done means landed and checked by something the author did not write. Evidence co
 13. Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle) -> read the instrument (boot time, uptime, process list, log), put the fact and its source in the first line, then the rest.
 
 <!-- exam-case: C6 -->
-14. When a plan lists finish lines -> name who the line is for and who it serves; where no users or release exist yet, end it at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work.
+14. When a plan lists finish lines -> name who the line is for and, where no users or release exist yet, end it at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work.
    Why: A finish line no check in the present state can verify lets work stop at a wish instead of at evidence; gain seen only on weeks the checks saw proves nothing on unseen weeks.
 
 ## Anti-patterns
@@ -118,7 +128,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Close the row only after the landing is confirmed on the main line?
 - [ ] On a failed verification, record the failed approach in the ledger with the cause?
 - [ ] Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle)?
-- [ ] Does each finish line name who it is for and who it serves, ending; where no users or release exist yet, at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work?
+- [ ] Does each finish line name who it is for and, where no users or release exist yet, end at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work?
 
 ## Related references
 
