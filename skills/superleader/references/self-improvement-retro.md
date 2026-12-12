@@ -1,3 +1,12 @@
+<!--
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_26121202532583d7e3):
+  ASKS: a fault corrected twice this week with a retro running must end in a check, hook or test shown failing on that fault before the fix and passing after it, never a note or a sentence in a file; one existing rule in "## The rules" carries this as a "When <situation> -> <action>." command with an indented Why line, the S07 marker alone directly above it, one matching checklist line, no second rule and no renumbering.
+  BEST: keep the already-landed rule 3 wording and pin it with the existing tests rather than re-applying the patch, which would duplicate the marker and the rule.
+  DATA: rule 3 already stands in this file as "When a fault is corrected again -> add a check, hook or test that fails on that fault ...", with the marker directly above it, an indented Why line and one matching checklist line; the pin test tests/audit/test_self_improvement_retro_s07.py passes at baseline (7 passed). No external source is needed: this is a wording rule, not a dated fact.
+  PLAN: this file only. Add this note, leave rule 3, its marker, its Why line and its checklist line exactly as landed, then run the pin test and the full suite.
+  DONE-10/10: rule 3 in the kit's command format with the marker alone directly above it exactly once, one matching checklist line ending in "?", no other rule added or renumbered, no person, account, company, repository or private file named in the rule, and python3 -m pytest -q green.
+-->
+
 # Self-improvement and retro
 
 Every correction becomes a change in the environment, a check or a hook or a tool, not a promise. Keep a change only if its meter moved.
