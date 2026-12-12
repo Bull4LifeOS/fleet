@@ -15,6 +15,7 @@ worktree). PUBLIC LOGS: counts, row ids, durations and model names only, never a
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -113,6 +114,8 @@ def waiting(row, name):
         who = n.get('by') if isinstance(n, dict) else ''
         if text.startswith('READY ') and who in (name, '', None):
             state = False
+        elif who == name and text.startswith('BURST %s: %s' % (name, WF_MARK)):
+            state = False          # this seat reported the change as a diff: it never pushes, so it never retries
         elif text.startswith('FIX'):
             state = True
     return state
@@ -121,6 +124,46 @@ def waiting(row, name):
 def sh(cmd, cwd=None, timeout=600, env=None):
     p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
     return p.returncode, (p.stdout or '') + (p.stderr or '')
+
+
+WF_DIR, WF_MARK, WF_DIFF_CHARS = '.github/workflows/', 'WORKFLOW-PATCH', 6000
+
+
+def workflow_files(names):
+    """the paths of a `git diff --name-only -z` text that sit under .github/workflows/. GitHub refuses a push of one of them
+    by the job's own token (it holds no workflows permission and the permissions: key cannot grant it): row t_261210102432740d25
+    pushed rc 1 five times in a row with the cause thrown away at the push (FIX row t_261212021054a428f4, 12-12)"""
+    return [n for n in str(names).replace('\r', '').replace('\0', '\n').split('\n') if n.strip().startswith(WF_DIR)]
+
+
+def workflow_note(name, rid, files, diff):
+    """the row's note when a branch changes a workflow file: no push, the diff for a lead who holds the fleet token"""
+    head = ('BURST %s: %s: %s changes %s; the runner token cannot push files under %s (GitHub refuses it), so no branch was '
+            'pushed. A lead with the fleet token applies this diff with git apply and lands it; this seat takes its next row.\n'
+            % (name, WF_MARK, rid, ', '.join(files), WF_DIR))
+    return head + (diff if len(diff) <= WF_DIFF_CHARS else diff[:WF_DIFF_CHARS] + '\n... (diff cut at %d chars)' % WF_DIFF_CHARS)
+
+
+def scrub(text, n=240):
+    """the tail of a command's output for a hub note: one line, nothing shaped like a token"""
+    one = ' '.join(str(text).split())
+    return re.sub(r'(?:gh[pousr]_|github_pat_)\w+', '***', one)[-n:]
+
+
+def push_branch(name, hub, rid, branch, wt):
+    """push the worktree's HEAD as branch. None when it is pushed; else the verdict the row ends with, the cause on its note:
+    'workflow' (a change under .github/workflows is reported as a diff, never pushed) or 'error' (the push said why)"""
+    _, names = sh(['git', 'diff', '--name-only', '-z', '--no-renames', 'origin/main..HEAD'], cwd=wt)
+    wf = workflow_files(names)
+    if wf:
+        _, diff = sh(['git', 'diff', '--no-renames', 'origin/main..HEAD'], cwd=wt)
+        hub.note(rid, workflow_note(name, rid, wf, diff))
+        return 'workflow'
+    prc, pout = sh(['git', 'push', '-q', '-f', 'origin', 'HEAD:refs/heads/' + branch], cwd=wt)
+    if prc:
+        hub.note(rid, 'BURST %s: the push of %s failed (rc %s): %s' % (name, branch, prc, scrub(pout)))
+        return 'error'
+    return None
 
 
 def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
@@ -440,10 +483,9 @@ def run_row(name, hub, row, entries, offset, until):
     trc, tout = sh([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider'], cwd=wt, timeout=TEST_S)
     tail = [ln for ln in tout.strip().splitlines() if ln.strip()][-1:] or ['no test output']
     _, sha = sh(['git', 'rev-parse', 'HEAD'], cwd=wt)
-    prc, _ = sh(['git', 'push', '-q', '-f', 'origin', 'HEAD:refs/heads/' + branch], cwd=wt)
-    if prc:
-        hub.note(rid, 'BURST %s: the push of %s failed (rc %s)' % (name, branch, prc))
-        return 'error'
+    pushed = push_branch(name, hub, rid, branch, wt)
+    if pushed:
+        return pushed
     if trc == 0:
         hub.note(rid, 'SEEN: pytest on the branch: %s (agent %d s, model %s)' % (tail[0][:160], took, model))
         hub.note(rid, 'READY %s %s' % (branch, sha.strip()[:12]))
@@ -534,8 +576,8 @@ def agent_loop(n, entries, token, until, stats, hub=None):
         except Exception as e:  # noqa: BLE001 - one row's fault never ends the agent
             log(name, row['id'], 'error', http_why(e))
             verdict = 'error'
-        if verdict == 'nobrief':
-            tries[k] = 2                     # noted once; the row comes back when its brief_rel changes
+        if verdict in ('nobrief', 'workflow'):
+            tries[k] = 2                     # noted once; the row comes back when its brief_rel changes or a FIX comes
         else:
             idle_since = time.time()         # a row worked: the idle clock starts again
         with LOCK:
@@ -773,12 +815,52 @@ def selftest():
         write_output(True, out_path)
         write_output(False, out_path)
         assert open(out_path, encoding='utf-8').read() == 'drained=1\ndrained=0\n'
+    # WORKFLOW-PATCH (FIX row t_261212021054a428f4, 12-12): GitHub refuses a push of .github/workflows by the job's own
+    # token, so a branch that changes one is reported on the row as a patch, never pushed and retried; a push that fails says why
+    assert workflow_files('tools/a.py\0.github/workflows/x.yml\0') == ['.github/workflows/x.yml']
+    assert workflow_files('tools/a.py\0.github/CODEOWNERS\0') == [] and workflow_files('') == []
+    wnote = {'by': 'git15', 'note': workflow_note('git15', 't_1', ['.github/workflows/x.yml'], 'diff --git a b')}
+    assert not waiting({'notes': [wnote]}, 'git15') and waiting({'notes': [wnote]}, 'git16')      # the seat that reported it moves on
+    assert waiting({'notes': [wnote, {'by': 'lead', 'note': 'FIX: use the other file'}]}, 'git15')  # a FIX opens it again
+    assert len(workflow_note('git15', 't_1', ['.github/workflows/x.yml'], 'x' * 20000)) < 7000
+    assert '***' in scrub('remote: refused ghs_AbC123 and github_pat_Zz9') and 'ghs_' not in scrub('x ghs_AbC123')
+    assert len(scrub('a' * 1000)) == 240 and '\n' not in scrub('a\nb')
+    with tempfile.TemporaryDirectory() as d:
+        class _Hub:
+            notes = []
+            def note(self, rid, text):
+                self.notes.append((rid, text))
+        gen = dict(os.environ, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@b4l.invalid', GIT_COMMITTER_NAME='t', GIT_COMMITTER_EMAIL='t@b4l.invalid')
+        origin, seed, wt2 = (os.path.join(d, x) for x in ('origin.git', 'seed', 'wt'))
+        for cmd, cwd in ((['git', 'init', '-q', '--bare', '-b', 'main', origin], d), (['git', 'clone', '-q', origin, seed], d)):
+            assert sh(cmd, cwd=cwd, env=gen)[0] == 0
+        open(os.path.join(seed, 'a.txt'), 'w').write('a')
+        for cmd in (['git', 'checkout', '-q', '-b', 'main'], ['git', 'add', '-A'], ['git', 'commit', '-q', '-m', 'a'], ['git', 'push', '-q', 'origin', 'main']):
+            assert sh(cmd, cwd=seed, env=gen)[0] == 0, cmd
+        assert sh(['git', 'clone', '-q', origin, wt2], cwd=d, env=gen)[0] == 0
+        hub = _Hub()
+        os.makedirs(os.path.join(wt2, '.github', 'workflows'))
+        open(os.path.join(wt2, '.github', 'workflows', 'x.yml'), 'w').write('name: x\n')
+        for cmd in (['git', 'add', '-A'], ['git', 'commit', '-q', '-m', 'wf']):
+            assert sh(cmd, cwd=wt2, env=gen)[0] == 0
+        assert push_branch('git15', hub, 't_1', 'burst/t_1', wt2) == 'workflow'
+        assert sh(['git', 'ls-remote', origin, 'refs/heads/burst/t_1'])[1].strip() == ''         # nothing pushed
+        assert 'WORKFLOW-PATCH' in hub.notes[-1][1] and '.github/workflows/x.yml' in hub.notes[-1][1] and 'name: x' in hub.notes[-1][1]
+        assert sh(['git', 'reset', '-q', '--hard', 'origin/main'], cwd=wt2)[0] == 0
+        open(os.path.join(wt2, 'b.txt'), 'w').write('b')
+        for cmd in (['git', 'add', '-A'], ['git', 'commit', '-q', '-m', 'b']):
+            assert sh(cmd, cwd=wt2, env=gen)[0] == 0
+        assert push_branch('git15', hub, 't_2', 'burst/t_2', wt2) is None                      # an ordinary change still pushes
+        assert sh(['git', 'ls-remote', origin, 'refs/heads/burst/t_2'])[1].strip() != ''
+        assert sh(['git', 'remote', 'set-url', 'origin', os.path.join(d, 'nowhere.git')], cwd=wt2)[0] == 0
+        assert push_branch('git15', hub, 't_3', 'burst/t_3', wt2) == 'error'
+        assert 'failed (rc' in hub.notes[-1][1] and 'nowhere' in hub.notes[-1][1], hub.notes[-1]    # the refusal text is on the note
     quiet = [sys.executable, '-c', 'import time; print("a", flush=True); time.sleep(3); print("b", flush=True)']
     rc, out = run_agent(quiet, None, None, 60, stall=1, alive=time.time)
     assert rc == 0 and 'b' in out, (rc, out)                                        # quiet stdout, live store: not cut
     rc, out = run_agent(quiet, None, None, 60, stall=1, alive=lambda: 0.0)
     assert rc == 125 and 'b' not in out, (rc, out)                                  # quiet and no store write: hung (429 guard)
-    print('burst supervisor selftest: 28 of 28')
+    print('burst supervisor selftest: 29 of 29')
     return 0
 
 
