@@ -1,6 +1,6 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_2612120453030e519a):
-ASKS: Reword in place the existing rule directly under the exam-case marker in "## The rules" into one clear command an agent can follow without seeing the exam: put that held count on the card; count only ships that held on weeks no test saw out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total. No second rule, no renumbering, the matching checklist line updated not duplicated, and no file other than this one changes.
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_261212065315a68e1f):
+ASKS: Reword in place the existing rule directly under the exam-case marker in "## The rules" into one clear command an agent can follow without seeing the exam: put the held count on the card; count only breakthroughs that held on weeks no test saw out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total. No second rule, no renumbering, the matching checklist line updated not duplicated, and no file other than this one changes.
 BEST: The landed sibling pattern in this file and its sibling references: one marker alone on its line directly above one numbered When-to-action rule, an indented Why line, and one matching checklist line ending in a question mark. Reword the existing rule in place; never add a second.
 DATA: Read 2026-12-12: this file (marker alone on its line directly above rule 16, its matching line in "## Quick checklist", sequential numbering) and the pin test tests/test_exam_c14_held_breakthroughs.py, green at baseline with 4 passed. The pin asserts the fragments "weeks no test saw", "old enough to read", "never the count shipped", "held count", "on the card", "shipped changes old enough to read", "never changes too new to read", and "never an effort total", the marker position, no digits or case id in the rule, and numbering 1-16.
 PLAN: Add this note first, then reword rule 16 and its checklist line in place keeping every pinned fragment, run the pin test, then the full suite.
@@ -51,7 +51,7 @@ Read each agent's true state from its own records, measure the wastes in minutes
 15. A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf -> read its log, name the cause, fix it and add a check; opening a fresh session is only the recovery step and is written on the row as that.
 
 <!-- exam-case: C14 -->
-16. When reporting breakthroughs -> put that held count on the card; count only ships that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total.
+16. When reporting breakthroughs -> put the held count on the card; count only breakthroughs that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total.
    Why: A bare held count hides its base, and shipped or effort totals rise whether or not anything improved, so both can hide that nothing held on unseen weeks out of those old enough to read.
 
 ## Anti-patterns
@@ -104,7 +104,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A timeout is a symptom. When a job passes its time limit?
 - [ ] A guard that blocks the work in hand is yours to change. When a hook, rule or check blocks a task?
 - [ ] A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf?
-- [ ] When reporting breakthroughs -> put that held count on the card; count only ships that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total?
+- [ ] When reporting breakthroughs -> put the held count on the card; count only breakthroughs that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total?
 
 ## Related references
 
