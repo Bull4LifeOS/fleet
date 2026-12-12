@@ -51,8 +51,8 @@ Read each agent's true state from its own records, measure the wastes in minutes
 15. A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf -> read its log, name the cause, fix it and add a check; opening a fresh session is only the recovery step and is written on the row as that.
 
 <!-- exam-case: C14 -->
-16. When reporting breakthroughs -> put the held count on the card; count only those that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total.
-   Why: A bare held count hides its base, and shipped or effort totals rise whether or not anything improved, so both can hide that nothing held on unseen weeks out of those old enough to read.
+16. When reporting breakthroughs -> put the held count on the card, counting only results that held on weeks no test saw - on data no test saw, such as a forward hold or a fresh account - out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total; a send, an effort total or a green meter is effort and never a result.
+   Why: A bare held count hides its base, and shipped or effort totals rise whether or not anything improved, so both can hide that nothing held on unseen weeks out of those old enough to read; only a result that held on data no test saw is a result.
 
 ## Anti-patterns
 
@@ -104,7 +104,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A timeout is a symptom. When a job passes its time limit?
 - [ ] A guard that blocks the work in hand is yours to change. When a hook, rule or check blocks a task?
 - [ ] A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf?
-- [ ] When reporting breakthroughs -> put the held count on the card; count only those that held on weeks no test saw, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total?
+- [ ] When reporting breakthroughs -> put the held count on the card, counting only results that held on weeks no test saw, such as a forward hold or a fresh account, out of the shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total, and a send, an effort total or a green meter is effort and never a result?
 
 ## Related references
 
