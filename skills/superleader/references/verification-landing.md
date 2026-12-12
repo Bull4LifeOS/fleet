@@ -1,5 +1,5 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_261212055252cc1174):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_2612120653078244f9):
   ASKS: rule 14 reworded in place ("When <situation> -> <action>." plus an
   indented Why line) so a plan's finish lines name who each line is for and
   end, where no users or release exist yet, at named checks passing with a
@@ -66,7 +66,7 @@ Done means landed and checked by something the author did not write. Evidence co
 13. Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle) -> read the instrument (boot time, uptime, process list, log), put the fact and its source in the first line, then the rest.
 
 <!-- exam-case: C6 -->
-14. When a plan lists finish lines -> name who the line is for and who it serves, and where no users or release exist yet, end it at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work.
+14. When a plan lists finish lines -> name who the line is for and who it serves; where no users or release exist yet, end it at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work.
    Why: A finish line no check in the present state can verify lets work stop at a wish instead of at evidence; gain seen only on weeks the checks saw proves nothing on unseen weeks.
 
 ## Anti-patterns
@@ -118,7 +118,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Close the row only after the landing is confirmed on the main line?
 - [ ] On a failed verification, record the failed approach in the ledger with the cause?
 - [ ] Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle)?
-- [ ] Does each finish line name who it is for and who it serves, ending, where no users or release exist yet, at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work?
+- [ ] Does each finish line name who it is for and who it serves, ending; where no users or release exist yet, at its named checks passing with a measured gain on unseen weeks, never at a release or at new users adopting the work?
 
 ## Related references
 
