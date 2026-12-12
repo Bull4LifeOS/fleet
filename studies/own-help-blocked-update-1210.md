@@ -420,3 +420,116 @@ blocked frees the seat, not the assignee.
 READY burst/t_26121200484947d669 - git41 stand-down addendum on the
 landed git13 study; sha and CHECK output in the row note for this
 commit; branch pushed by the supervisor.
+
+## Addendum (git5, rebase round 2, 2026-12-12): stand-down + own-row update
+
+This section is appended on top of the landed study above, which it
+does not edit. Winner: seat git13, row `t_2612120048385ea68d`, commit
+`8bb5549187695d34e16449f0e4067ad527b669ab` — measured 2026-12-12 as an
+ancestor of `origin/main` (`a6c08562fa2b758de345c1724e3ec9a5197e8ae5`).
+Round 2 note: git41's addendum above landed on `origin/main` in commit
+`e6120e826a01c66d9982c3ec752798f12c27043f` (2026-12-12T02:09:31Z) after
+git5's first rebase round (commit `e61e76f`, 2026-12-12T02:11:31Z, base
+`73d1955`), so the lander's round-2 conflict on this file resolves by
+keeping git41's addendum byte-intact and appending this section after
+it — the same stand-down-in-guard-form, one round later.
+**Done-when 0 stand-down (git5):** the same slug was allocated to
+git5, git13 and git41 in the fill19 brief (E8 above). git13 landed
+first, so git5 stands down as file owner: its competing commits
+`8881fb2` (2026-12-12, own 370-line version on branch
+`burst/t_261212004828d58736`) and `73effcb` (its READY line) are
+dropped in this rebase, and this addendum is the stand-down note in
+guard form — naming the winner row+sha, never an empty commit
+(`studies/duplicate-race-outcomes-1210.md:163-167,222,235-240`).
+What follows is only what the winner's text does not hold: git5's
+own HELP r7 timeline, and the release order applied to that row.
+
+- **ASKS:** seat git5, row `t_261212004828d58736` — its own blocked
+  row is HELP round 7 (latest 11:29:16Z, brief-supplied) and still
+  blocked at the 2026-12-12T00:47:00Z census; grounds + release
+  evidence needed, ranked.
+- **BEST:** reuse the winner's ranked recipe above (Option A, 4.80:
+  quote ground -> parser recompute -> gate-class route); git5's
+  dropped version independently scored the same winner first (4.70,
+  count+kind verdict then gate branch), with one git5-only twist in
+  H8 below: r7 sits below the brief's rounds 11-15 FILES band, so
+  the count+kind read is not optional before the recompute.
+- **DATA:** measured 2026-12-12 at HEAD `a6c0856` in this worktree:
+  winner commit and git41 addendum commit `e6120e8` are ancestors of
+  `origin/main`; every git5 interval
+  below recomputed with `python3` `datetime` arithmetic on the cited
+  timestamps; `files_of` re-run this run (H8). Freeze: census
+  2026-12-12T00:47:00Z (brief-supplied); no board export is in this
+  checkout and no in-tree carrier names git5's HELP ground, so the
+  verbatim ground for git5's row is not quoted or invented.
+- **PLAN:** (1) stand-down check + rebase onto `origin/main`;
+  (2) append git5-only timeline; (3) adopt the winner's Option A
+  order for this row with its first step named; (4) brief CHECK +
+  freshness + full suite via checker sub-agent; commit this file only.
+- **DONE-10/10:** winner text byte-intact above; this addendum names
+  winner row+sha; >= 5 dated sources in H-table below; ranked
+  conclusion with first step; diff vs `origin/main` is this one file;
+  suite green (Check lines below).
+
+### Evidence (git5 own row only)
+
+| # | Row / artifact | At-time (UTC) | Evidence | Source kind |
+|---|---|---|---|---|
+| H1 | `t_261212004828d58736` (this row, seat git5, fill19) | filed 2026-12-12T00:48:28Z (row-id decoding, derived label) | Allocation: this slug only; "HELP r7 11:29:16Z still blocked at census 00:47Z; grounds + release evidence needed ranked" | prompt-supplied hub brief, 2026-12-12 |
+| H2 | git5's own blocked row, HELP round 7 | latest 11:29:16Z read as 2026-12-11 (date inference labelled, census ordering) | 55 s after git13 r14 (11:28:21Z) and 16 s after git41 (11:29:00Z) — three same-slug rows re-fired inside one minute (computed) | brief-supplied clock (E8 above) + computed intervals, 2026-12-12 |
+| H3 | Own row at census | 2026-12-12T00:47:00Z | Still HELP-blocked; HELP -> census = 47864 s = 13h17m44s (computed, conditional on H2 date reading); a human-only 24 h clock (git16 ladder) would fire 2026-12-12T11:29:16Z, 38536 s = 10h42m16s after the census — conditional, kinds 1-2 never count (winner text, git16 clauses) | brief-supplied census + computed intervals, 2026-12-12 |
+| H4 | git4 same-wave control | HELP 2026-12-11T11:23:39Z -> READY 2026-12-11T12:44:28Z sha `914304e9b5e3` | HELP -> READY = 4849 s = 1h20m49s (computed); git5's HELP came 337 s after git4's HELP, and git5 was still blocked 47864 s later = 9.87x git4's release latency (computed) — real grounds release by repair, parser grounds do not need a seat push at all | brief-supplied (E2 above) + computed intervals, 2026-12-12 |
+| H5 | Coded gate (winner E6, re-read 2026-12-12) | read 2026-12-12 | `land_gate.decide` waits on READY/SEEN/FIX/sha only; HELP is prose it never reads — a HELP row with a landable READY releases by DECIDED + re-pass, one without releases by repair + fresh READY | in-tree code, 2026-12-12 (`superleader/land_gate.py:110-159`, `superleader/ready_note.py:96-104`) |
+| H6 | Sibling stand-down precedent (git41) | 2026-12-12T02:09:31Z | Same slug, same Done-when 0, resolved as winner-naming addendum landed on `origin/main` in commit `e6120e8` (present at HEAD `a6c0856`), competing commit dropped — the form this addendum copies, preserved byte-intact above | in-tree artifact dated 2026-12-12 (`studies/duplicate-race-outcomes-1210.md:163-167`) |
+| H7 | In-tree carriers for git5's own ground | searched 2026-12-12 | Repo grep for `11:29:16` and for this row id across `tests/` and `superleader/`: 0 hits — the r7 ground text is not in this checkout and stays unknown until quoted off the row (winner Finding 1, applied here) | measured artifact, this run, 2026-12-12 |
+| H8 | `files_of` live re-measure, HEAD `a6c0856` | 2026-12-12 | Prose FILES shape -> `['One']`; seat-prefixed allocation `- git5 -> studies/...` -> `['git5']`; plain path -> `['studies/own-help-blocked-update-1210.md']`. Method: `python3` importing `superleader/files_disjoint.py` with a `## FILES` section per shape. Git5 twist: r7 is below the brief's rounds 11-15 band (E2 above), so the FILES inference is weaker for this row than for the winner's r14 — count+kind verdict first, recompute second | measured artifact, this run, 2026-12-12 |
+
+Dated sources for this addendum (>= 5): (1) 2026-12-12 fill19 brief,
+census 2026-12-12T00:47:00Z, git5 r7 11:29:16Z, git4 flip sha
+`914304e9b5e3` (H1-H4); (2) 2026-12-12 winner study above, E2/E6/E8
+and Option A 4.80 (H2, H5, H8); (3) 2026-12-12 live `files_of` +
+`git merge-base` measurement at HEAD `a6c0856` (H6-H8, winner and
+git41 ancestry); (4) 2026-12-12T02:09:31Z git41 stand-down addendum
+commit `e6120e8` on the same slug (H6); (5) 2026-12-11 `studies/duplicate-race-outcomes-1210.md:163-167,222,235-240`
+guard-form stand-down (stand-down para); (6) 2026-12-11
+`studies/help-release-outcomes-1210.md` DECIDED + re-pass precedent
+(H5 path, winner E7). Age classes at the 2026-12-12 reference: tool
+= 60 days, method = 2 years (`tools/study_freshness_check.py`); all
+six are tool class, in threshold.
+
+### Ranked conclusion for git5's row (first = do first)
+
+Adopt the winner's Option A order above (weighted 4.80 there; git5's
+dropped version reached the same winner first under its own
+criteria, 4.70 = count+kind verdict, then gate branch). Applied to
+`t_261212004828d58736`: **first, read the newest notes and quote the
+ground + count/kind verdict + gate triple** (verbatim HELP ground
+and at-times; kinds 3-5 counted unrepaired since last repair; newest
+READY/sha, SEEN before it, no FIX after, head vs READY sha —
+`superleader/land_gate.py:110-159` `decide`, note kinds
+READY/LANDED/SEEN/FIX only), **then the `files_of` recompute (H8)
+against `git diff --name-only`**; then DECIDED + lander re-pass if
+the triple passes (git36 shape), or seat repair + fresh READY
+answering the FIX if it fails (git4 shape, H4, K05: a new READY must
+answer a FIX that came after the old one). Two git5-specific guards:
+r7 is below the rounds 11-15 FILES band (H8), so do not assume a
+parser ground before the quote; and the 13h17m44s blocked clock
+(H3) fires no ladder verdict by itself — it bounds the decision, it
+does not substitute for the count. A same-sha re-push is not release
+evidence: it changes no gate input (H4: git4 released in 4849 s by a
+repair, git5 stayed blocked 47864 s with none). Falsifier: release
+only after a sha-changing push, with no parser recompute and no
+DECIDED note before it, refutes the A-path for this row — rescore,
+do not re-word. The seat stays refilled meanwhile by this row
+itself (H01): blocked frees the seat, not the assignee.
+
+### Check lines (addendum, measured 2026-12-12 after this append)
+
+- Brief CHECK: `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/own-help-blocked-update-1210.md` -> `80` (exit 0; >= 5 required; checker sub-agent run).
+- Freshness: `python3 tools/study_freshness_check.py studies/own-help-blocked-update-1210.md` -> `dated=20 oldest=2026-12-10 reference=2026-12-12`, exit 0, no STALE (checker sub-agent run).
+- Full suite: `python3 -m pytest -q` -> `5069 passed, 4 skipped, 309 xfailed in 108.31s` (exit 0; checker sub-agent run; this row adds no code).
+- Rebase scope: `git diff origin/main --name-only` -> this file only.
+
+READY burst/t_261212004828d58736 - git5 stand-down addendum on the
+landed git13 study; sha and CHECK output in the row note for this
+commit; branch pushed by the supervisor.
