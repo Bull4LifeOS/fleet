@@ -6,9 +6,11 @@
 # the next; an empty queue waits), and the chain job starts the next run with the same inputs while BURST_ON reads 1.
 # DRAINED (engine 12-10): an agent with no row for 20 min ends; a runner whose agents all ended so reports drained=1, and a
 # run where every runner drained chains no next run (burst_feeder dispatches one when the board has rows again).
+# TOP-UP (engine_helper 12-12, t_2612121716471d753e): a run that is still in progress after one runner drained (runner3 ended 17:30Z,
+# its seats' rows waited to 21:31Z) gets a second run with only=<runner> and hours=<what is left of the first>; it never chains.
 # MODELS: burst/model_chain.json in order on every key of its door (free models only; free_models.txt is the money guard).
 name: SuperLeader Burst
-run-name: SuperLeader Burst ${{ inputs.runners }} x ${{ inputs.agents }} (${{ inputs.model }})
+run-name: ${{ inputs.only != '' && format('SuperLeader Burst top-up of runner {0}', inputs.only) || format('SuperLeader Burst {0} x {1}', inputs.runners, inputs.agents) }} (${{ inputs.model }})
 on:
   workflow_dispatch:
     inputs:
@@ -28,6 +30,10 @@ on:
         description: hours per job (at most 5.5)
         default: '5.5'
         required: true
+      only:
+        description: 'TOP-UP: run only these runner numbers (for example 3 or 2,3) beside a run still in progress; empty = runners 1 to the runners input'
+        default: ''
+        required: false
 permissions:
   contents: write
 jobs:
@@ -40,7 +46,7 @@ jobs:
           test "$(tr -d ' \r\n' < burst/BURST_ON)" = 1 || { echo "burst/BURST_ON is not 1, so no burst"; exit 1; }
   runner1:
     needs: gate
-    if: ${{ fromJSON(inputs.runners) >= 1 }}
+    if: ${{ (inputs.only == '' && fromJSON(inputs.runners) >= 1) || (inputs.only != '' && contains(format(',{0},', inputs.only), ',1,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     outputs:
@@ -97,7 +103,7 @@ jobs:
           retention-days: 7
   runner2:
     needs: gate
-    if: ${{ fromJSON(inputs.runners) >= 2 }}
+    if: ${{ (inputs.only == '' && fromJSON(inputs.runners) >= 2) || (inputs.only != '' && contains(format(',{0},', inputs.only), ',2,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     outputs:
@@ -154,7 +160,7 @@ jobs:
           retention-days: 7
   runner3:
     needs: gate
-    if: ${{ fromJSON(inputs.runners) >= 3 }}
+    if: ${{ (inputs.only == '' && fromJSON(inputs.runners) >= 3) || (inputs.only != '' && contains(format(',{0},', inputs.only), ',3,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     outputs:
@@ -211,7 +217,7 @@ jobs:
           retention-days: 7
   runner4:
     needs: gate
-    if: ${{ fromJSON(inputs.runners) >= 4 }}
+    if: ${{ (inputs.only == '' && fromJSON(inputs.runners) >= 4) || (inputs.only != '' && contains(format(',{0},', inputs.only), ',4,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     outputs:
@@ -268,7 +274,7 @@ jobs:
           retention-days: 7
   runner5:
     needs: gate
-    if: ${{ fromJSON(inputs.runners) >= 5 }}
+    if: ${{ (inputs.only == '' && fromJSON(inputs.runners) >= 5) || (inputs.only != '' && contains(format(',{0},', inputs.only), ',5,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     outputs:
@@ -325,7 +331,7 @@ jobs:
           retention-days: 7
   chain:
     needs: [gate, runner1, runner2, runner3, runner4, runner5]
-    if: ${{ !cancelled() && needs.gate.result == 'success' }}
+    if: ${{ !cancelled() && needs.gate.result == 'success' && inputs.only == '' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
