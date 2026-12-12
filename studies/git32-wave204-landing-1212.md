@@ -319,7 +319,7 @@ hub-side was re-measured in this clone.
 
 ## CHECK output (measured, not claimed)
 
-- `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git32-wave204-landing-1212.md` -> `50` (checker run, 2026-12-12; RED before the write: exit 2, file absent)
+- `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git32-wave204-landing-1212.md` -> `52` (checker run, 2026-12-12; RED before the write: exit 2, file absent)
 - `python3 tools/study_freshness_check.py studies/git32-wave204-landing-1212.md` -> `studies/git32-wave204-landing-1212.md: dated=13 oldest=2026-12-10 reference=2026-12-12` (exit 0; checker run, 2026-12-12)
 - `python3 -m pytest -q` last line: `5093 passed, 4 skipped, 312 xfailed in 92.79s (0:01:32)` (checker run, 2026-12-12; this study-only file adds no code)
 
@@ -333,4 +333,7 @@ CHECK output section above. Stand-down check (done-when 0): the file did
 not exist on any of the 233 refs at claim time and no sibling row landed
 this slug first, so no stand-down. The sha is read live from the pushed
 tip at push time (`git rev-parse HEAD`), never copied forward, so this
-note never carries a stale sha.
+note never carries a stale sha. Branch tip measured at READY write time
+(after this study's first commit, 2026-12-12):
+`af0671866be80210c051e73aedfbdd45e32a86ba` (committer 2026-12-12T19:02:45Z,
+1 file, 336 insertions — this study only).
