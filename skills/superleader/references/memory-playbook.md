@@ -1,3 +1,12 @@
+<!--
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_26121214004918acb2):
+ASKS: Reword this file's existing rule for this situation (rule 14) in place - never a second rule, never a renumber - into one command an agent can follow without ever seeing the exam: the situation names only the trigger (a tool shows a fact to a reader) and the action opens with a verb commanding the single-source read, keeping every fragment the pin test asserts ("tool shows a fact", "reader", "one home source", "each time it is shown", "never carry a copy", "displaying tool"); the marker stands alone directly above that rule exactly once, one matching Quick checklist line, rules 1-14 unrenumbered, and the full suite green.
+BEST: The landed sibling pattern on this reference family (cost-routing.md rule 14, reworded at b80953c; loop.md rule 17): the situation carries only the trigger and none of the answer's own words, the action opens with a verb, every pinned fragment survives exactly once with no doubled ending, the Why line states the reason only, and the checklist line mirrors the rule as one question ending in "?".
+DATA: Read 2026-12-12: this file at HEAD (marker directly above rule 14, one matching checklist line, Why line present) and the pin test tests/audit/test_memory_playbook_c13.py, which passes today (five tests) and asserts rules 1-14 in order, the marker placement, the fragments, the checklist shape, the words the situation must not carry ("copy", "source", "home", "displaying", "drift"), the verb-led action and the absence of exam or private identity in the rule. The gap: rule 14's action restates its own situation ("read that fact, a fact a reader sees such as a goal") and pads its ending ("and make every page read it there, so every page reads it there"), so a reader is handed the situation twice and never one clean command; the goal's title and its rule lines from the board are the concrete instance of the fact every page shows. No external source is needed: the brief and the in-tree pin are the deciding sources.
+PLAN: This note first; then reword rule 14 to "When a tool shows a fact to a reader -> read it from its one home source each time it is shown, including the goal's title and its rule lines from the board; never carry a copy in the displaying tool or in its own code." keeping the marker, the Why line, rules 1-14 and the checklist count; mirror it in the one matching checklist line ending in "?"; then run the pin test and the full suite.
+DONE-10/10: marker exactly once directly above rule 14; one numbered When-to-action item, verb-led action opening with "read", situation carrying none of "copy", "source", "home", "displaying" or "drift", indented Why line stating the reason only; every pinned fragment present exactly once with no doubled ending and no restatement of the situation; exactly one matching checklist line ending in "?"; rules 1-14 in order; no person, account, company, repository, exam-case id or private file in the rule; full suite green with its pass count recorded; the diff limited to this one file.
+-->
+
 # Memory and playbook
 
 What the lead knows must live outside the context, in small edited lines that reach the agent at the moment it acts.
@@ -38,7 +47,7 @@ What the lead knows must live outside the context, in small edited lines that re
 13. A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept -> write it in the plan or ledger file the same turn and read it at the next wake; never rebuild it from memory.
 
 <!-- exam-case: C13 -->
-14. When a tool shows a fact to a reader -> read that fact, a fact a reader sees such as a goal, from its one home source each time it is shown, including the goal's title and its rule lines from the board, and make every page read it there, so every page reads it there; never carry a copy in the displaying tool or in a tool's own code, since a copy written in a tool's code goes stale and shows two goals.
+14. When a tool shows a fact to a reader -> read it from its one home source each time it is shown, including the goal's title and its rule lines from the board; never carry a copy in the displaying tool or in its own code.
    Why: A copy kept in a tool's code drifts stale, so a reader sees two versions of the same goal; the board's own title and rules are the one source.
 
 ## Anti-patterns
@@ -87,7 +96,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Keep memory small and live: only facts that are still true?
 - [ ] Before building, look up what is already known: the ledger of failed approaches, the memory, the artifacts?
 - [ ] A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept?
-- [ ] Does a tool that shows a fact to a reader read it, a fact a reader sees such as a goal, from its one home source each time it is shown, including the goal's title and its rule lines from the board, so every page reads it there, never carrying a copy in the displaying tool or in a tool's own code?
+- [ ] Does a tool that shows a fact to a reader read it from its one home source each time it is shown, including the goal's title and its rule lines from the board, and carry no copy in the displaying tool or in its own code?
 
 ## Related references
 
