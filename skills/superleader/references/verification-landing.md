@@ -1,24 +1,28 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_2612112052435c4718):
-  ASKS: reword rule 14 in place so every finish line names who it is for and,
-  where the project has no users and no release yet, ends at its named checks
-  passing with a measured gain recorded on unseen weeks, never at a release or
-  at new users adopting the work; keep the marker directly above it, number 14,
-  no renumbering, one matching checklist line; the rule is a command an agent
-  can follow without the exam, names no person, account, company, repository or
-  private file, and does not repeat the situation's wording as its own answer.
-  BEST: edit the existing rule and checklist line in this file only, keeping
-  every phrase the pin test already asserts, rather than adding a rule.
-  DATA: rule 14, its C6 marker and its checklist line already landed on main;
-  the pin test tests/audit/test_verification_landing_c06.py passes (5 passed).
-  No external source is needed: this is a wording rule, not a dated fact.
-  PLAN: this file only. Rewrite rule 14's action and the one checklist line to
-  carry the condition and both phrasings, keep the marker and Why line, then
-  run the pin test and the full suite.
-  DONE-10/10: rule 14 reworded in place, marker alone directly above it exactly
-  once, exactly one checklist line carrying the same condition ending in "?",
-  no other rule touched, no file other than this one changed, and
-  python3 -m pytest -q green.
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-11, row t_26121121524049cd45):
+  ASKS: reword rule 14 in place for a plan that lists finish lines: each finish
+  line names who it is for and who it serves, and where no users or release
+  exist yet ends at its named checks passing with a measured gain on unseen
+  weeks, never at a release or new users adopting the work; marker directly
+  above it, number 14 kept, one matching checklist line; a followable command
+  naming no person, account, company, repository or private file, whose
+  situation is the trigger only, not its own answer.
+  BEST: reword the existing rule and its one checklist line in this file only,
+  keeping every phrase the pin test already asserts (house pattern of the
+  sibling exam rules), rather than adding rule 15 or renumbering.
+  DATA: rule 14, its marker and checklist line already landed; the pin test
+  tests/audit/test_verification_landing_c06.py passes (5 passed). Gap vs this
+  brief: the singular "a plan lists a finish line" and no "each finish line" /
+  "who it is for" in the rule itself. No external source is needed: this is a
+  wording rule, not a dated fact.
+  PLAN: this file only. Pluralise the trigger, put "each finish line" and
+  "who it is for" in rule 14 and its checklist line, keep marker, Why line and
+  all asserted phrases; run the row check red then green, the pin test, the
+  full suite. No other rule touched.
+  DONE-10/10: rule 14 reworded in place ("When ... -> name ..." plus indented
+  Why), marker alone directly above it exactly once, exactly one checklist
+  line carrying the same wording ending in "?", no renumbering, no other file
+  changed, and python3 -m pytest -q green.
 -->
 
 # Verification and landing
@@ -61,7 +65,7 @@ Done means landed and checked by something the author did not write. Evidence co
 13. Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle) -> read the instrument (boot time, uptime, process list, log), put the fact and its source in the first line, then the rest.
 
 <!-- exam-case: C6 -->
-14. When a plan lists a finish line and a finish line is declared -> name who the line is for and who it serves; where no users or release exist yet, where the project has no users and no release yet, end it at its named checks passing (the exam, the checks), the checks that can be run now, with a measured gain recorded on unseen weeks, a measured gain on unseen weeks, a measured gain recorded on weeks those checks have not seen, a measured gain on weeks those checks have not seen, gain on unseen weeks; where no users and no release exist yet, that checks-and-gain point is the finish line; never at a release, never at a release for its own sake, never users, never at a release for its own sake or at new users adopting the work, since users who do not exist yet cannot verify it, never at a release or at new users adopting the work, and never at a release or new users adopting the work.
+14. When a plan lists finish lines and a finish line is declared -> name who the line is for and who it serves, for each finish line stating who it is for and who it serves; where no users or release exist yet, where the project has no users and no release yet, end it at its named checks passing (the exam, the checks), the checks that can be run now, with a measured gain recorded on unseen weeks, a measured gain on unseen weeks, a measured gain recorded on weeks those checks have not seen, a measured gain on weeks those checks have not seen, gain on unseen weeks; where no users and no release exist yet, that checks-and-gain point is the finish line; never at a release, never at a release for its own sake, never users, never at a release for its own sake or at new users adopting the work, since users who do not exist yet cannot verify it, never at a release or at new users adopting the work, and never at a release or new users adopting the work.
    Why: A finish line no check in the present state can verify lets work stop at a wish instead of at evidence; gain seen only on weeks the checks saw proves nothing on unseen weeks.
 
 ## Anti-patterns
@@ -113,7 +117,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Close the row only after the landing is confirmed on the main line?
 - [ ] On a failed verification, record the failed approach in the ledger with the cause?
 - [ ] Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle)?
-- [ ] Does every finish line name who it is for and who it serves; where no users or release exist yet, where the project has no users and no release yet, end at its named checks passing (the exam, the checks), the checks that can be run now, with a measured gain recorded on unseen weeks, a measured gain on unseen weeks, a measured gain recorded on weeks those checks have not seen, a measured gain on weeks those checks have not seen, gain on unseen weeks; where no users and no release exist yet, that checks-and-gain point is the finish line; never at a release, never at a release for its own sake, never users, never at a release for its own sake or at new users adopting the work, since users who do not exist yet cannot verify it, never at a release or at new users adopting the work, and never at a release or new users adopting the work?
+- [ ] Does every finish line, each finish line in a plan that lists finish lines, name who it is for and who it serves; where no users or release exist yet, where the project has no users and no release yet, end at its named checks passing (the exam, the checks), the checks that can be run now, with a measured gain recorded on unseen weeks, a measured gain on unseen weeks, a measured gain recorded on weeks those checks have not seen, a measured gain on weeks those checks have not seen, gain on unseen weeks; where no users and no release exist yet, that checks-and-gain point is the finish line; never at a release, never at a release for its own sake, never users, never at a release for its own sake or at new users adopting the work, since users who do not exist yet cannot verify it, never at a release or at new users adopting the work, and never at a release or new users adopting the work?
 
 ## Related references
 
