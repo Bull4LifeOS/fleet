@@ -609,15 +609,17 @@ graded above; no number rests on an invented timestamp.
 ## READY note (for row t_261212172213833f54)
 
 READY: branch `burst/t_261212172213833f54`, sha = the first commit carrying
-this file complete (recorded in the follow-up commit, the wave35/wave175/wave191
-precedent: the line and the sha it names are never the same object). Only
-`studies/git31-wave206-landing-1212.md` added by this row. CHECK output: brief
-CHECK `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git31-wave206-landing-1212.md`
-= COUNT (>= 5); freshness
+this file complete (`0f845f6`, recorded in this follow-up commit, the
+wave35/wave175/wave191 precedent: the line and the sha it names are never the
+same object). Only `studies/git31-wave206-landing-1212.md` added by this row.
+CHECK output: brief CHECK
+`grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git31-wave206-landing-1212.md`
+= 73 (>= 5); freshness
 `python3 tools/study_freshness_check.py studies/git31-wave206-landing-1212.md`
-exit 0 (`dated=NDATED oldest=2026-12-10 reference=2026-12-12`, no STALE line);
-full suite `python3 -m pytest -q` last line: `PASSLINE` (exit 0). Payload
-re-run: 61 / dated=16 / same suite counts.
+exit 0 (`dated=18 oldest=2026-12-10 reference=2026-12-12`, no STALE line; 18
+date occurrences on 15 source lines); full suite `python3 -m pytest -q` last
+line: `5093 passed, 4 skipped, 312 xfailed` (exit 0). Payload re-run: 61 /
+dated=16 / the same suite counts.
 
 ## Row handoff note (for row t_261212172213833f54)
 
