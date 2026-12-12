@@ -346,15 +346,18 @@ clone.
 
 ## READY note (for row t_2612121722153b1941; post with the pushed tip sha from `git rev-parse HEAD`)
 
-Branch: `burst/t_2612121722153b1941`. Add-commit sha and tip sha are measured
-after the commits land and are recorded verbatim by the READY-sha annotation
-commit (this row's second commit); the placeholders are filled from
-`git rev-parse HEAD` output, never recalled.
+Branch: `burst/t_2612121722153b1941`. Add-commit sha (measured 2026-12-12
+from `git rev-parse HEAD` right after the study commit; immutable, this is
+the commit that added the file): `46cbb07748911ff094b263736e0f0c688c5438ea`
+(1 file, 361 insertions). The READY-sha annotation commit (this row's second
+commit) follows it on the same branch; the post-push tip is read from
+`git rev-parse HEAD` at push time exactly the same way — no sha in this row
+was recalled, every one was measured.
 
 Note text to post on the hub after push:
 `READY burst/t_2612121722153b1941 <sha from git rev-parse HEAD>` — the study
-file `studies/git33-wave206-landing-1212.md` added on this branch (one file
-changed; harness `opencode.json` edit excluded, see FILES). The brief CHECK,
+file `studies/git33-wave206-landing-1212.md` added on this branch by commit
+`46cbb07` (one file changed; harness `opencode.json` edit excluded, see FILES). The brief CHECK,
 freshness tool and full-suite outputs are pasted in the CHECK output section
 above. Stand-down check (done-when 0): the file did not exist on this base
 (whole-tree `wave206` scan = 0 hits), so no sibling row's landing stands this
