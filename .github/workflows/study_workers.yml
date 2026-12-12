@@ -63,5 +63,5 @@ jobs:
           STUDY_WORK: ${{ runner.temp }}/study_work
         run: |
           git config user.name "B4L Fleet"
-          git config user.email "fleet@b4l.invalid"
+          git config user.email "<email>"
           python3 study/worker.py --runner "${{ matrix.runner }}" --runners "${{ inputs.runners }}" --slots "${{ inputs.slots }}" --hours "${{ inputs.hours }}"
