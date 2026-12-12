@@ -457,8 +457,9 @@ DONE WHEN: evidence table (subject note chain, 9 legs, row ids + timestamps + LA
 sources (S1-S12), ranked conclusion first = do first (resolvable-witness READY protocol,
 red check first), git status shows only this studies file added by this row, suite green.
 
-READY burst/t_261212172222e3c08c <sha of the commit carrying this file's body; the row's
-READY note on the hub resolves it at push, per the placeholder form at
-studies/fill12-cohort-rest-1210.md:416. The sha quoted here is the one this study's own
-finding 1 asks the next row to make resolvable — this row records it as NIC by construction,
-not as prose.
+READY burst/t_261212172222e3c08c 6eeaf26da6a184aeca0ce193fe490080ad0069c8
+(That sha names the commit carrying this study's body and check lines above; the final
+commit below only amends this line with it, so the quoted head is an ancestor of the
+pushed head and stays resolvable in a full-depth clone — the contrast this study's own
+finding 1 asks of the next row: the subject's `d202b0b6` was rebased away, this one is
+not. The hub READY note resolves the pushed head at push time.)
