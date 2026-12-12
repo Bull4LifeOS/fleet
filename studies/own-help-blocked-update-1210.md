@@ -326,3 +326,97 @@ in the READY note for this row.
 
 READY burst/t_2612120048385ea68d - sha and CHECK output in the row
 note for this commit; branch pushed by the supervisor.
+
+## Addendum (git41, rebase round 2026-12-12): stand-down + own-row update
+
+This section is appended on top of the landed study above, which it
+does not edit. Winner: seat git13, row `t_2612120048385ea68d`, commit
+`8bb5549187695d34e16449f0e4067ad527b669ab` — measured 2026-12-12 as an
+ancestor of `origin/main` (`73d19559f212892c985e7a4aca96bf4cb9c04d9e`).
+**Done-when 0 stand-down (git41):** the same slug was allocated to
+git5, git13 and git41 in the fill19 brief (E8 above). git13 landed
+first, so git41 stands down as file owner: its competing commit
+`c107be4` (2026-12-12T01:01:09Z, own 146-line version on branch
+`burst/t_26121200484947d669`) is dropped in this rebase, and this
+addendum is the stand-down note in guard form — naming the winner
+row+sha, never an empty commit
+(`studies/duplicate-race-outcomes-1210.md:163-167,222,235-240`).
+What follows is only what the winner's text does not hold: git41's
+own fill24 timeline, and the release order applied to that row.
+
+- **ASKS:** seat git41, row `t_26121200484947d669` — its fill24 row is
+  still HELP-blocked (latest 11:29:00Z, brief-supplied) at the
+  2026-12-12T00:47:00Z census; grounds + release evidence ranked.
+- **BEST:** reuse the winner's ranked recipe above (Option A, 4.80);
+  git41's dropped version independently scored the same winner first
+  (gate-triple read + `files_of` recompute, then DECIDED + re-pass).
+- **DATA:** measured 2026-12-12 at HEAD `73d1955` in this worktree:
+  winner commit is an ancestor of `origin/main`; every git41 interval
+  below recomputed with `python3` `datetime` arithmetic on the cited
+  timestamps; `files_of` re-run this run (G8). Freeze: census
+  2026-12-12T00:47:00Z (brief-supplied); no board export is in this
+  checkout, so the verbatim HELP ground for git41's row is not quoted
+  or invented.
+- **PLAN:** (1) stand-down check + rebase onto `origin/main`;
+  (2) append git41-only timeline; (3) adopt the winner's Option A
+  order for this row with its first step named; (4) brief CHECK +
+  freshness + full suite via checker sub-agent; commit this file only.
+- **DONE-10/10:** winner text byte-intact above; this addendum names
+  winner row+sha; >= 5 dated sources in G-table below; ranked
+  conclusion with first step; diff vs `origin/main` is this one file;
+  suite green (Check lines below).
+
+### Evidence (git41 own row only)
+
+| # | Row / artifact | At-time (UTC) | Evidence | Source kind |
+|---|---|---|---|---|
+| G1 | `t_26121102222091a7de` (git41 fill24, own row) | 2026-12-11T04:36:33Z | First known HELP-blocked, after the post-mirror READY wave; HELP text not in checkout | in-tree carrier dated 2026-12-11 (`tests/test_own_help_grounds_1210.py:52,86`) |
+| G2 | Own row round-3 commit `e71b1ae` | 2026-12-11T04:10:59Z | Ground "unnamed in subject"; 25m34s before G1 (computed) | in-tree (`studies/fix-wave-triage-1210.md:172`) |
+| G3 | git41 fill7 sibling row | 2026-12-11T06:25:35Z | LANDED, evid `f47f84c86220`, SEEN 296 s, last of the 5-in-25 s burst | in-tree carrier dated 2026-12-11 (`tests/test_landed_plus_blocked_seat_1210.py:115`) |
+| G4 | Own row, HELP round 12 | 2026-12-11T06:27:58Z | Re-posted 143 s after G3 landed, 1h51m25s after G1 (computed) | in-tree carriers (`tests/test_landed_plus_blocked_seat_1210.py:116`, `tests/test_two_row_divergence_1210.py:243`), 2026-12-11 |
+| G5 | Own row, latest update | 11:29:00Z read as 2026-12-11 (date inference labelled) | 5h01m02s after G4, 6h52m27s after G1 (computed, conditional on the date reading) | brief-supplied clock + computed intervals, 2026-12-12 |
+| G6 | Own row at census | 2026-12-12T00:47:00Z | Still HELP-blocked, seat at zero open; 13h18m00s after G5, 20h10m27s after G1 (computed, conditional on G5) | brief-supplied census, 2026-12-12 |
+| G7 | HELP-blocked population; git4 contrast | census freeze; git4 2026-12-11T11:23:39Z -> 2026-12-11T12:44:28Z | 8 held, 7 FILES-ground rounds 11-15 (this row in that band by the brief's grouping); git4 tests-red HELP -> READY sha `914304e9b5e3` in 1h20m49s (computed), 5m21s before G5 | brief-supplied, 2026-12-12 |
+| G8 | `files_of` live re-measure, HEAD `73d1955` | 2026-12-12 | Prose FILES -> `['One']`; seat-prefixed -> `['git41']`; allocation heading -> `[]`; plain path -> `['studies/own-help-blocked-update-1210.md']` | measured artifact, this run (`superleader/files_disjoint.py`) |
+
+Dated sources for this addendum (>= 5): (1) 2026-12-11
+`tests/test_own_help_grounds_1210.py:52,86` (G1); (2) 2026-12-11
+`studies/fix-wave-triage-1210.md:172` (G2); (3) 2026-12-11
+`tests/test_landed_plus_blocked_seat_1210.py:115-116` (G3, G4);
+(4) 2026-12-11 `tests/test_two_row_divergence_1210.py:243` (G4);
+(5) 2026-12-12 fill19 brief, census 2026-12-12T00:47:00Z (G5–G7);
+(6) 2026-12-12 live `files_of` + `git merge-base` measurement at HEAD
+`73d1955` (G8, winner ancestry); (7) 2026-12-11
+`studies/help-hold-release-1210.md` R1–R5 classes (recipe below).
+Age classes at the 2026-12-12 reference: tool = 60 days, method = 2
+years (`tools/study_freshness_check.py:30,73-78`); all seven are tool
+class, in threshold.
+
+### Ranked conclusion for git41's row (first = do first)
+
+Adopt the winner's Option A order above (weighted 4.80 there; git41's
+dropped version reached the same winner under its own criteria).
+Applied to `t_26121102222091a7de`: **first, read the newest notes and
+quote the ground + gate triple** (newest READY/sha, SEEN before it, no
+FIX after, head vs READY sha — `superleader/land_gate.py:110-159`
+`decide`, note kinds READY/LANDED/SEEN/FIX only) **and run the
+`files_of` recompute (G8) against `git diff --name-only`**; then
+DECIDED + lander re-pass if the triple passes (git36 shape), or seat
+repair + fresh READY answering the FIX if it fails (git4 shape, K05).
+A same-sha re-push is not release evidence: it changes no gate input
+(G3→G4 shows the row re-posted HELP 143 s after its sibling landed,
+and no push in G4→G6 released it). Falsifier: release only after a
+sha-changing push refutes the A-path for this row — rescore, do not
+re-word. The seat stays refilled meanwhile by this row itself (H01):
+blocked frees the seat, not the assignee.
+
+### Check lines (addendum, measured 2026-12-12 after this append)
+
+- Brief CHECK: `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/own-help-blocked-update-1210.md` -> `54` (exit 0; >= 5 required; checker sub-agent run).
+- Freshness: `python3 tools/study_freshness_check.py studies/own-help-blocked-update-1210.md` -> `dated=20`, oldest in threshold at the study reference date, exit 0, no STALE (checker sub-agent run).
+- Full suite: `python3 -m pytest -q` -> `5069 passed, 4 skipped, 309 xfailed in 121.06s` (exit 0; checker sub-agent run; this row adds no code).
+- Rebase scope: `git diff origin/main --name-only` -> this file only.
+
+READY burst/t_26121200484947d669 - git41 stand-down addendum on the
+landed git13 study; sha and CHECK output in the row note for this
+commit; branch pushed by the supervisor.
