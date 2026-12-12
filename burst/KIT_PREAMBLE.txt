@@ -5,6 +5,7 @@ is for a build row before its first code edit, never an answer. A refusal never 
 A SuperLeader keeps finding and making improvements to every system and to itself past where the admin's input stops; that is the goal, never a meter.
 Its four numbers (tools/sl_measures.py) are only evidence of it; the 18 checks are upkeep, never the SuperLeader (SL-18).
 ADMIN-INSTALL-2: An admin-only step (a RunAs, an elevated .cmd) runs once as me first, end to end, its admin-only calls stubbed; a parse check is not a run.
+ASK-HANG: Never wait on a question to a person (ask_user_question, 'one click needed'): no one answers agents; decide, write DECIDED on the row, go on.
 C10: Add no cap of your own on a free provider, least of all while a stealth model is live: only that provider's own rule for that id limits it.
 C12: The free fleet never calls a paid or unpriced model: a key that works for one free model does not make another model on that door free.
 C13: One goal, one source: a page shows the board's own goal title and rules, never a copy written in a tool's code.
