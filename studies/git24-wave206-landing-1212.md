@@ -426,10 +426,15 @@ note, and were measured on the file's final content.
   shows only this file (the pre-existing `opencode.json` edit is left unstaged and
   uncommitted).
 
-READY burst/t_26121217221063e484 <sha12-this-row>
+READY burst/t_26121217221063e484 6dacbf2dacbe
+
+The sha above resolves in this clone (`git cat-file -e 6dacbf2dacbe` rc=0), so this
+row's own READY line is not in the ghost class Finding 4 measures for the audited
+rows: the class is object availability in the landing repo, not the note's spelling.
 
 The sha above is this study's content commit, appended after it exists (the
-follow-up commit carries this line), per the wave174/wave206 cohort precedent; the
+follow-up commit carries this line), per the cohort pattern measured in this clone
+(`1b189d3` "record CHECK output and READY line for the wave204 study"); the
 hub READY note for this row is the gate's input and is not in this clone. The LANDED
 sha this study names for the audited row is the verified squash
 `a487ff915ee54f691cf412e9f6fa05887a9b4a6f`, never a READY-named sha - the READY-named
