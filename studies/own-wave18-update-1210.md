@@ -6,7 +6,8 @@ Study date: 2026-12-12
 
 Provenance labels: BRIEF = this row's fill19 brief allocation (hub-side, not in this clone);
 GIT = git object read in this clone; DISK = file in HEAD. No BRIEF number is upgraded to measured.
-Freeze times: clone HEAD `bdd9f42` measured 2026-12-12 (this run); census freeze
+Freeze times: clone HEAD `bdd9f42` measured 2026-12-12 (git17 run); rebase freeze
+origin/main `73d1955` measured 2026-12-12 (git14 rebase round, appendix below); census freeze
 2026-12-12T00:47Z (BRIEF only — zero hits for `00:47Z`/`claimed55`/`claimed0`/`todo31`
 in this clone, measured 2026-12-12); wave windows below are stated per evidence row.
 
@@ -20,13 +21,13 @@ This update therefore treats the subject row as a drain-20 land immediately
 before wave18, and says so wherever the brief's shorthand is quoted.
 
 The same slug is also allocated in this brief to git14 (fill7 row, LANDED
-05:43:54Z BRIEF) — a different subject row under one filename. Stand-down
-(Done-when 0) checked 2026-12-12: the file is absent and
-`git log --all -- studies/own-wave18-update-1210.md` is empty, so nothing has
-landed first; this file covers only the git17 evid `263c8a5e2728` timeline and
-does not merge git14's fill7 timeline. If git14's row lands first under the
-same slug, the lead keeps the first landed file and this timeline is the
-update appendix, not a silent overwrite.
+05:43:54Z BRIEF) — a different subject row under one filename. Originally
+checked 2026-12-12 (file absent, no git history); since then this git17
+version landed first on origin/main (`16ffac0`, in `73d1955`). Resolution on
+the git14 rebase round (burst_lander FIX, 2026-12-12): git17's file above
+stays intact as the base, and git14's fill7 timeline is appended below as
+its update appendix — first landed file wins, no silent overwrite (Done-when
+0 as realised by landing order: git17 first, git14 appendix second).
 
 ## STUDY note (FIRST-GO, 5 parts, written before the first edit on this row)
 
@@ -155,8 +156,9 @@ E8, BRIEF) no refill reached git17 before the census.
 - F4 (slug collision is a filing defect, not a timeline fact): git14 and
   git17 share this slug in one brief for two different subject rows
   (05:43:54Z BRIEF vs evid `263c8a5e2728` GIT). Stand-down (Done-when 0)
-  is the only guard; checked 2026-12-12 the file was absent with no git
-  history, so this update proceeds for the git17 evid timeline only.
+  is the only guard; this git17 version landed first (`16ffac0` on
+  origin/main `73d1955`, 2026-12-12), so git14's timeline survives as the
+  appendix below on its rebase round, not as a competing file.
 
 ## Ranked refill rules (first = do first)
 
@@ -184,8 +186,10 @@ rule for the pre-landing leg S1 already ranked.
   "no refill recorded" reading (E8 would still hold; the cause would differ).
 - A git object or note placing evid `263c8a5e2728` inside the
   05:27:27Z-05:28:19Z window would falsify F1 and the E5/E6 placement.
-- The git14 row landing this same slug first would trigger Done-when 0:
-  this file then stands down and survives only as an update appendix.
+- The git14 row landing this same slug first would have triggered
+  Done-when 0 in mirror image: that file would stand down and survive
+  only as an update appendix (realised in reverse 2026-12-12: git17
+  landed first, git14 appended below).
 
 ## Sources
 
@@ -219,3 +223,101 @@ date. Proven math (interval subtraction) is any-age and not counted.
 
 READY burst/t_2612120048438fb181 — branch above; sha and CHECK output on
 the board note for row t_2612120048438fb181.
+
+---
+
+## Appendix (git14 fill19 rebase round, 2026-12-12): own wave18 update
+
+Seat: git14 · Row (this study): t_2612120048395b90af · Subject row:
+t_261211044942a77b1d (fill7, `wave-0424-composition-1210`). Prior git14
+commit `da90282` (2026-12-12, base `bdd9f42`) conflicted add/add with the
+git17 file above on origin/main; this appendix is that commit rebased onto
+origin/main `73d1955`, git17 base preserved above except the collision-note
+updates recording that landing order.
+
+STUDY note (FIRST-GO, git14, written before its first edit):
+
+- ASKS: seat timeline between fill7 LANDED 2026-12-11T05:43:54Z (brief) and
+  zero open at the 2026-12-12T00:47Z census (brief); ranked refill rules.
+- BEST: reuse-after-audit — landed predecessor
+  `tests/test_fill7_cohort_completion_1210.py` already owns the 05:43:54Z
+  land (filed->LANDED 3252 s, push->land +165 s); update only the
+  post-landing delta (two refills, then the zero gap).
+- DATA: brief instants labelled BRIEF above; git instants (push `d4de2fa`
+  2026-12-11T05:41:09Z, commits `8c3a3df` 11:45:54Z, `2c83d5f` 12:30:40Z)
+  measured in-clone 2026-12-12; filing instants row-id-derived, labelled.
+- PLAN: timeline table with source class per row; separate the three
+  morning waves; rank refill rules on stated criteria; brief CHECK +
+  freshness + full suite.
+- DONE-10/10: timeline with row ids + timestamps; >=5 dated sources;
+  ranked conclusion (first = do first); only this studies file changed.
+
+### Git14 seat timeline (2026-12-11 to the census)
+
+| # | Instant (UTC) | Row / artifact | Source | Fact |
+|---|---------------|----------------|--------|------|
+| T3 | git 2026-12-11T04:22:09Z; hub 04:24:30Z | `2c58c5d`, t_2612110245501fd19b (fill23) | clone + brief | LANDED (lag 141 s derived); zeroed the seat — git14 in "7 seats then hold zero OPEN" |
+| T4 | 2026-12-11T04:49:42Z (derived) | t_261211044942a77b1d (fill7, subject) filed | row-id derived | 1512 s after T3 hub land — refill #1 |
+| T5 | git 2026-12-11T05:41:09Z; hub 05:43:54Z | `d4de2fa`, subject row | clone push + brief | push->land 165 s; filed->LANDED 3252 s (derived); 4th of 7 in 05:43:45Z-05:44:04Z burst; 46 s before 05:44:40Z freeze; NOT wave-18 proper (05:27:27Z-05:28:19Z, closed 935 s earlier, derived) |
+| T6 | 2026-12-11T05:49:13Z (derived) | t_2612110549134e10b7 (cycle69) filed | row-id derived | 319 s after T5 land — refill #2 |
+| T7 | 2026-12-11T11:45:54Z | `8c3a3df`, t_2612110549134e10b7 | clone | cycle69 commit; filed->commit 21401 s (derived); hub LANDED instant not in clone — unstated |
+| T8 | filed 2026-12-11T11:53:30Z (derived); commit 12:30:40Z | `2c83d5f`, t_26121111533069ecc5 (SL-PLAN r20) | clone | filed->commit 2230 s (derived); last git14 commit in-tree at 2026-12-12 scan |
+| T9 | 2026-12-12T00:47:00Z | census | brief | git14 zero open (1 of 19); 44180 s after T8, 68586 s after T5 (derived) |
+
+Refill latency after a zeroing land: 1512 s -> 319 s -> >44180 s (no refill
+after T8 before the census). The 05:18 drain (git17, above), wave-18 proper
+05:27:27Z-05:28:19Z and the 05:43 burst are three distinct windows; this
+row's 05:43:54Z land sits 935 s after wave-18 proper closed (derived).
+
+### Git14 findings
+
+1. Refilled twice, not continuously zero since 05:43:54Z: two further rows
+   landed by commits at 11:45:54Z and 12:30:40Z (T7/T8); jumping from
+   05:43:54Z to the census erases 24406 s of seat work (derived).
+2. The zero gap is the third refill cycle and is qualitatively different:
+   no filing wave followed the last land (T9/T10 scan) — a missing sweep,
+   not a slow seat (T8 filed->commit 2230 s was its fastest leg).
+3. Zero here came from landing, not lease expiry: every terminal event is
+   a land; no git14 expiry flip appears in-tree. Fleet expiry mechanics
+   (sibling git2 allocation) explain other seats, not this one.
+4. "Wave18" in the slug is the brief's cohort label: quoting this row as a
+   wave-18-proper land misplaces it by 935 s (derived, T5 vs S3 below).
+5. Deciding instants (census, hub LANDED) are brief-only; clone confirms
+   the push/commit side and agrees where both clocks exist (lags 141 s,
+   165 s). Brief-labelled facts are never upgraded to measured.
+
+### Git14 ranked refill rules (first = do first)
+
+Criteria before scoring: C1 zero-gap minimised (0.35), C2 evidenced here
+(0.25), C3 falsifiable at next census (0.20), C4 reuses existing sweeps, no
+new cap (0.10), C5 brief/clone clocks kept separate (0.10).
+
+| Rule | Weighted | Why |
+|------|----------|-----|
+| A. Landing-sweep refill + census check: the sweep that lands a seat's last row files its replacement in the same sweep; re-read zero seats at any census instant (winner) | **4.90** (5/5/5/4/5) | Matches both fast refills (1512 s, 319 s); names the missing T8->T9 sweep |
+| B. Wait for the next cycle's filing wave (status quo) | 2.95 (2/3/3/5/4) | Refuted by the 44180 s gap |
+| D. Seat self-refiles / claims any todo to avoid zero | 2.75 (3/2/3/3/3) | No in-tree instance; rows were leader-filed |
+| C. Lease-expiry sweep creates the refill | 2.55 (2/1/4/5/3) | Refuted for this seat by Finding 3 (landings, not expiries) |
+
+Winner order: (1) file replacements in the landing sweep that zeroes a
+seat; (2) re-read and file zero seats at each census instant; (3) split
+landed-zero from expired-zero before acting; (4) quote wave windows beside
+row instants. Falsifier: any git14 commit <=2026-12-11T12:30:40Z missing
+from T3-T8, or a hub LANDED instant for T7/T8 before 05:43:54Z, refutes
+this timeline's ordering.
+
+### Git14 appendix sources
+
+| # | Source | Date | Used for |
+|---|--------|------|----------|
+| A1 | tests/test_wave_0424_composition_1210.py (fill23 hub LANDED 2026-12-11T04:24:30Z, commit `2c58c5d`) | 2026-12-11 | T3 zeroing land |
+| A2 | tests/test_fill7_cohort_completion_1210.py (subject LANDED 2026-12-11T05:43:54Z, 3252 s, 05:44:40Z freeze) | 2026-12-11 | T4/T5 predecessor |
+| A3 | tests/test_fastest_seen_to_land_1210.py (wave-18 proper 05:27:27Z-05:28:19Z) | 2026-12-11 | three-wave separation |
+| A4 | tests/test_own_claim_to_land_latency_1210.py (git17 05:18:39Z evid `263c8a5e2728`, above) | 2026-12-11 | 05:18 drain distinctness |
+| A5 | studies/wave-landing-order-1210.md (git14 commit `2836db5` 2026-12-10T23:12:05Z) | 2026-12-11 | timeline head, two clocks |
+| A6 | Fill19 brief allocation + census 2026-12-12T00:47Z (git14 zero, same-slug git17) | 2026-12-12 | T9 census, brief-labelled |
+| A7 | git log scan 2026-12-12 (`8c3a3df`, `2c83d5f`, no later git14 commit) | 2026-12-12 | T7/T8 end-state |
+
+Appendix READY (git14): branch `burst/t_2612120048395b90af` rebased on
+origin/main `73d1955`; sha and CHECK output on the board note for row
+t_2612120048395b90af. This appendix changes no code, queue or provider rule.
