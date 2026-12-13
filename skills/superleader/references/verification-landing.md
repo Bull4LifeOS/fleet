@@ -1,5 +1,5 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_26121309312874222e):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_261213104638117db4):
   ASKS: exam case C6 in this file's "## The rules": one rule for a plan's
   finish lines ("When <situation> -> <action>." plus an indented Why line)
   whose end point, where the project has no users or release yet, is its
@@ -11,25 +11,35 @@ STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, 
   reworded d70e0c0/d07ad54, "install" pinned cf4b68b), so renew this note
   in its slot and re-prove the pin bites - rather than adding a second
   rule, renumbering, or restating the endpoint inside the situation.
-  DATA: read 2026-12-13: rule 14, its marker, its one checklist line and
-  the pin test tests/audit/test_verification_landing_c06.py already
-  satisfy every DONE WHEN line (pin green, 5 passed). Red proof this run:
-  with ", where the project has no users or release yet" removed from
-  rule 14 and the checklist line, the pin test failed 2 of 5
-  (test_c06_rule_14_commands_finish_line_endpoint and
-  test_c06_exactly_one_matching_quick_checklist_line); the file was
-  restored byte-identical (git diff empty) and the pin returned to 5/5.
-  No external dated source is needed: this is a wording rule, not a dated
-  fact, so the source freshness window does not apply.
-  PLAN: renew this STUDY note for this row; keep the rule text, the
-  marker, the Why line, the number, the checklist line and every other
-  line unchanged; have the checker run the pin test and the full suite;
-  commit this file only.
-  DONE-10/10: rule 14 unchanged with number 14 kept, marker alone directly
-  above it exactly once, exactly one matching checklist line ending in "?",
-  the situation the trigger only (no "release", no "user") and the action
-  opening with a verb, the pin test proven red without the conditional
-  phrase and green with it, and python3 -m pytest -q green.
+  DATA: read 2026-12-13 on this branch: rule 14, its marker alone
+  directly above it, its one quick-checklist line and the pin
+  tests/audit/test_verification_landing_c06.py already satisfy every
+  DONE WHEN line (pin green, 5 passed; full suite green, 5093 passed,
+  4 skipped, 312 xfailed). Red proof this run - each mutation applied to
+  the rule, checklist line, marker or numbering, then restored
+  byte-identical (git diff empty) with the pin back to 5/5 each time:
+  (1) drop ", where the project has no users or release yet" from rule 14
+  only -> 1 red of 5 (test_c06_rule_14_commands_finish_line_endpoint);
+  (2) the same drop in rule 14 and the checklist line -> 2 red of 5 (that
+  test plus test_c06_exactly_one_matching_quick_checklist_line); (3) put
+  the endpoint wording in the situation -> test_c06_situation_is_the_trigger_not_the_answer
+  red; (4) add a second rule for this situation ->
+  test_rules_1_to_14_present_in_order red; (5) a blank line between the
+  marker and rule 14 ->
+  test_c06_marker_directly_above_rule_14_with_why red; (6) renumber rule
+  14 to 15 -> 4 red of 5. No external dated source is needed: this is a
+  wording rule, not a dated fact, so the source freshness window does
+  not apply.
+  PLAN: renew this STUDY note for this row and re-prove the pin bites in
+  the six mutations above; keep the rule text, the marker, the Why line,
+  the number, the checklist line and every other line unchanged; have
+  the checker run the pin test and the full suite; commit this file only.
+  DONE-10/10: rule 14 unchanged with number 14 kept and no second rule for
+  this situation, the marker alone directly above it exactly once,
+  exactly one matching checklist line ending in "?", the situation the
+  trigger only (no "release", no "user") and the action opening with a
+  verb, the pin proven red on all six mutations and green after each
+  restore, and python3 -m pytest -q green.
 -->
 
 # Verification and landing
