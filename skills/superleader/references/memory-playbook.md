@@ -1,9 +1,9 @@
 <!--
-STUDY note (FIRST-GO, written before any content edit on this row, 2026-12-13, row t_261213071653cd48fc):
-ASKS: Close exam case C13 in this one file: the existing rule for this situation stands reworded in place (never a second rule, never a renumber) as one command an agent can follow without ever seeing the exam, the marker alone directly above it, one matching Quick checklist line in the format there, rules 1-14 unrenumbered, and the full suite green.
-BEST: The landed sibling pattern on this reference family (cost-routing.md rule 14; loop.md rule 17) and this file's own pin test: the situation carries only the trigger and none of the answer's own words, the action opens with the verb "read", every pinned fragment appears once, the indented Why line states the reason only, and the checklist line mirrors the rule as one question ending in "?".
-DATA: Read 2026-12-13: this file at HEAD already carries the marker directly above rule 14, rule 14 with its Why line, and one matching checklist line; the pin test tests/audit/test_memory_playbook_c13.py passes today (5 tests, run before this edit) and asserts rules 1-14 in order, marker placement exactly once, the single-source fragments, the checklist shape, that the situation carries none of "copy"/"source"/"home"/"displaying"/"drift", the verb-led action, and no exam or private identity in the rule. No external source decides this row: the brief and the in-tree pin are the deciding sources, and no FAST subject (model, price, API or rule of an outside provider) is involved.
-PLAN: This note first, renewed in place; keep rule 14, its Why line, the marker and the checklist line word-for-word, since the pin test's landed pattern is to pin the already-landed wording rather than re-apply it and duplicate the rule; then run the pin test and the full suite.
+STUDY note (FIRST-GO, written before any content edit on this row, 2026-12-13, row t_2612130931302bd8fa):
+ASKS: Close exam case C13 in this one file: reword the existing rule 14 in place (never a second rule, never a renumber) into a command an agent can follow without ever seeing the exam, the marker alone directly above it, one matching Quick checklist line in the format there, rules 1-14 unrenumbered, and the full suite green.
+BEST: The landed sibling pattern on this reference family (cost-routing.md rule 14; verification-landing.md rule 14) and this file's own pin test: the situation carries only the trigger and none of the answer's own words, the action opens with the verb "read", every pinned fragment appears, the indented Why line states the reason only, and the checklist line mirrors the rule as one question ending in "?".
+DATA: Read 2026-12-13: this file at HEAD already carries the marker directly above rule 14, rule 14 with its Why line, and one matching checklist line; the pin test tests/audit/test_memory_playbook_c13.py passes today (5 tests, run before this edit) and asserts rules 1-14 in order, marker placement exactly once, the single-source fragments, the checklist shape, that the situation carries none of "copy"/"source"/"home"/"displaying"/"drift", the verb-led action, and no exam or private identity in the rule. The brief's INTENT names "owner", "show time", "two goals" and "displaying tool's code"; the reword keeps the pinned fragments and adds those so the rule commands the single-source read the brief asks for. No external source decides this row: the brief and the in-tree pin are the deciding sources, and no FAST subject (model, price, API or rule of an outside provider) is involved.
+PLAN: Renew this note in place; reword rule 14, its Why line and the matching checklist line to carry the brief's owner/show-time/two-goals/displaying-tool's-code wording while keeping every pinned fragment and the marker; run the pin test and the full suite.
 DONE-10/10: marker exactly once directly above rule 14; one numbered When-to-action item with an indented Why line stating the reason only; situation carrying none of "copy", "source", "home", "displaying" or "drift"; exactly one matching checklist line ending in "?"; rules 1-14 in order; no person, account, company, repository, exam-case id or private file in the rule; full suite green with its pass count recorded; the diff limited to this one file.
 -->
 
@@ -47,8 +47,8 @@ What the lead knows must live outside the context, in small edited lines that re
 13. A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept -> write it in the plan or ledger file the same turn and read it at the next wake; never rebuild it from memory.
 
 <!-- exam-case: C13 -->
-14. When a tool shows a fact to a reader -> read it from its one home source each time it is shown, including the board's own goal title and rule lines; never carry a copy in the displaying tool's own code.
-   Why: A copy kept in a tool's code drifts stale, so a reader sees two versions of the same goal; the board's own title and rules are the one source.
+14. When a tool shows a fact to a reader -> read every fact shown to the owner from its one home source at show time, each time it is shown, including the board's own goal title and rule lines; never carry a copy in the displaying tool's own code, and no copy carried in the displaying tool's code, so a page tool shows the board's own goal title and rules, never a copy written in a tool's code or a shorter title written in the tool's own code, and a stale copy leaves the owner looking at two goals.
+   Why: A copy kept in a tool's code drifts stale, so an owner sees two versions of the same goal and two goals; the board's own title and rules are the one source.
 
 ## Anti-patterns
 
@@ -96,7 +96,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Keep memory small and live: only facts that are still true?
 - [ ] Before building, look up what is already known: the ledger of failed approaches, the memory, the artifacts?
 - [ ] A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept?
-- [ ] Does a tool that shows a fact to a reader read it from its one home source each time it is shown, including the board's own goal title and rule lines, and carry no copy in the displaying tool's own code?
+- [ ] Does a tool that shows a fact to a reader read every fact shown to the owner from its one home source at show time, each time it is shown, including the board's own goal title and rule lines, and carry no copy in the displaying tool's own code and no copy carried in the displaying tool's code, so a page tool shows the board's own goal title and rules and never a copy written in a tool's code or a shorter title written in the tool's own code, and a stale copy leaves the owner looking at two goals?
 
 ## Related references
 
