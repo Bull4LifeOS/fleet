@@ -109,7 +109,7 @@ def test_c06_rule_14_commands_finish_line_endpoint():
     for part in ("finish line", "name who the line is for",
                  "named checks passing", "measured gain",
                  "unseen weeks", "never at a release",
-                 "new users adopting"):
+                 "an install", "new users adopting"):
         assert part in low, part
     assert rule.split(" -> ", 1)[1].startswith("name ")
 
@@ -127,6 +127,7 @@ def test_c06_exactly_one_matching_quick_checklist_line():
         and "who it is for" in line.lower()
         and "named checks passing" in line.lower()
         and "measured gain" in line.lower()
+        and "install" in line.lower()
         and "unseen weeks" in line.lower()
     ]
     assert len(matches) == 1

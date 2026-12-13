@@ -1,38 +1,33 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-12, row t_2612121745323d9890):
-  ASKS: rule 14 reworded in place ("When <situation> -> <action>." plus an
-  indented Why line) into one command: a plan's finish lines each name who
-  the line is for and, where the project has no users or release yet, end
-  the line at its named checks passing with a measured gain on unseen weeks,
-  never at a release, an install, or new users adopting the work; one
-  marker line directly above it; exactly one matching quick-checklist line;
-  number 14 kept, nothing renumbered, no second rule for this situation.
-  BEST: reword the already-landed rule 14 in place and renew this note in
-  its slot - the reword arm this case names, with
-  tests/audit/test_verification_landing_c06.py pinning its shape (read
-  2026-12-12) - rather than adding a second rule, renumbering, or
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_26121302010230ddd5):
+  ASKS: exam case C6 in this file's "## The rules": one rule for a plan's
+  finish lines ("When <situation> -> <action>." plus an indented Why line)
+  whose end point, where the project has no users or release yet, is its
+  named checks passing with a measured gain, never a release, an install
+  or new users adopting the work; the exam-case C6 marker alone
+  directly above it; one matching quick-checklist line; no second rule for
+  this situation and nothing renumbered.
+  BEST: rule 14 already carries exactly that command (landed eb4a6fc,
+  reworded d70e0c0), so renew this note in its slot and close the one gap
+  left in the pin test - rather than adding a second rule, renumbering, or
   restating the endpoint inside the situation.
-  DATA: measured this run 2026-12-12 before the edit: pin test
-  tests/audit/test_verification_landing_c06.py green (5 passed) and the full
-  suite green (5093 passed, 4 skipped, 312 xfailed); rule 14, its marker and
-  its one checklist line already landed on this branch (eb4a6fc reworded by
-  row t_26121214004357aded). Red proof this run: with "measured gain"
-  removed from rule 14 the pin test fails (2 failed: the endpoint test and
-  the checklist test); the file was restored before this edit. The brief's
-  INTENT adds an install and the project to the end point, so the reword
-  carries both while keeping every asserted fragment. No external dated
-  source is needed: this is a wording rule, not a dated fact, so the source
-  freshness window does not apply.
-  PLAN: this file only. Renew this STUDY note; reword rule 14 and its one
-  matching quick-checklist line to carry the install and the project; keep
-  the marker, the Why line, the number and every other line unchanged. Run
-  the pin test, then the full suite, then prove the diff is this file alone
-  before committing.
-  DONE-10/10: rule 14 reworded in place with number 14 kept, marker alone
-  directly above it exactly once, exactly one matching checklist line ending
-  in "?", the situation the trigger only (no "release", no "user") and the
-  action opening with a verb, pin test green with no edit to it, no file
-  other than this one changed, and python3 -m pytest -q green.
+  DATA: read 2026-12-13: rule 14, its marker and its one checklist line
+  already satisfy every DONE WHEN line; the pin test
+  tests/audit/test_verification_landing_c06.py was green (5 passed) but did
+  not pin "install", which the brief's INTENT names. Red proof this run:
+  with ", an install" removed from rule 14 and the checklist line the pin
+  test still passed 5/5; the file was restored before this edit. No
+  external dated source is needed: this is a wording rule, not a dated
+  fact, so the source freshness window does not apply.
+  PLAN: renew this STUDY note; add the "install" fragment to the rule and
+  checklist assertions in the pin test (red, then green); keep the rule
+  text, the marker, the Why line, the number and every other line
+  unchanged. Run the pin test, then the full suite, before committing.
+  DONE-10/10: rule 14 unchanged with number 14 kept, marker alone directly
+  above it exactly once, exactly one matching checklist line ending in "?",
+  the situation the trigger only (no "release", no "user") and the action
+  opening with a verb, the pin test now failing without "install" and
+  passing with it, and python3 -m pytest -q green.
 -->
 
 # Verification and landing
