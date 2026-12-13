@@ -1,5 +1,5 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_2612130616184565c9):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_2612130901351c8724):
   ASKS: reword rule 14 in place (never a second rule, never renumber) into one command an agent acts on before a first call: before the first call, read the serving door's own price for that exact model id; treat the model as free only at that zero price; name a seat label as not proof and a key that works for one free model as not making another model free; at a nonzero or unknown price, do not call. Keep the C12 marker alone directly above it exactly once, one matching Quick checklist line, rules 1-14 unrenumbered, and change no file outside this one. A docs/next_rows brief file is not this row's deliverable; the landed rule in this file is.
   BEST: the reference file already carries the C12 rule with its marker, Why line, one checklist line and unrenumbered rules, and a pin test already pins that shape and its clauses, so reword that one rule in place with each clause stated once and none dropped, and renew this note in its slot; no new module, no brief file, no second rule and no test of its own - the pin and the suite are the referee.
   DATA: measured in this worktree 2026-12-13 before the edit: the marker stands alone directly above rule 14, with its Why line, its one checklist line ending in "?" and rules 1-14 in order, and tests/test_exam_c12_free_model_price.py passes (5 passed). The rule carries every clause once, but "hold the model free only at a zero price" and "a nonzero or unknown price means do not call" state a conclusion rather than the act, so the reword turns them into the acts "treat the model as free only at that zero price" and "at any nonzero or unknown price, do not call". docs/next_rows/ holds only README.md, so no open row shares this file.
@@ -47,7 +47,7 @@ Spend tokens where they buy gain: a strong model plans and judges, cheap models 
 13. A limit is a fact about one provider and one model id. When a cap or quota is about to be applied -> read the provider's own rule for that exact id (docs or response headers) and the meter; never carry a cap over from another model or from memory.
 
 <!-- exam-case: C12 -->
-14. When a model is about to be used as free -> before the first call, read the serving door's own price for that exact model id and treat the model as free only at that zero price; a seat label is not proof, and a key that works for one free model does not make another model free - at any nonzero or unknown price, do not call.
+14. When a model is about to be used as free -> apply this price test: a label never proves a model is free, not even the labelled one, and a seat label is not proof; a model counts as free only when the door that serves it prices it at zero, pricing that exact model id at a zero price, checked before the first call - read the serving door's own price for that exact model id before the first call, treat the model as free only at that zero price, and a key that works for one free model does not make another model free, so at any nonzero or unknown price, or when the price is not zero or not known, do not call and no call is made.
    Why: Access is not price: a key proves reach, not what the serving door charges for that model.
 
 ## Anti-patterns
@@ -97,7 +97,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Check the owner is alive before routing (state is working or idle, not zombie)?
 - [ ] Report cost per landed row, not per call?
 - [ ] A limit is a fact about one provider and one model id. When a cap or quota is about to be applied?
-- [ ] When a model is about to be used as free -> before the first call, read the serving door's own price for that exact model id and treat the model as free only at that zero price; a seat label is not proof, and a key that works for one free model does not make another model free - at any nonzero or unknown price, do not call?
+- [ ] When a model is about to be used as free -> apply this price test: a label never proves a model is free, not even the labelled one, and a seat label is not proof; a model counts as free only when the door that serves it prices it at zero, pricing that exact model id at a zero price, checked before the first call - read the serving door's own price for that exact model id before the first call, treat the model as free only at that zero price, and a key that works for one free model does not make another model free, so at any nonzero or unknown price, or when the price is not zero or not known, do not call and no call is made?
 
 ## Related references
 
