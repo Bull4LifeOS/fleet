@@ -1,35 +1,35 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_261213040148bf358d):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_26121306162452772d):
   ASKS: exam case C6 in this file's "## The rules": one rule for a plan's
   finish lines ("When <situation> -> <action>." plus an indented Why line)
   whose end point, where the project has no users or release yet, is its
-  named checks passing with a measured gain, never a release, an install
-  or new users adopting the work; the exam-case C6 marker alone
+  named checks passing with a measured gain, never a future release, an
+  install, or adoption by new users; the exam-case C6 marker alone
   directly above it; one matching quick-checklist line; no second rule for
   this situation and nothing renumbered.
   BEST: rule 14 already carries exactly that command (landed eb4a6fc,
-  reworded d70e0c0, "install" pinned cf4b68b), so renew this note in its
-  slot and close the one gap left in the pin test - rather than adding a
-  second rule, renumbering, or restating the endpoint inside the situation.
-  DATA: read 2026-12-13: rule 14, its marker and its one checklist line
-  already satisfy every DONE WHEN line; the pin test
-  tests/audit/test_verification_landing_c06.py was green (5 passed) but did
-  not pin "where the project has no users or release yet", which the
-  brief's INTENT names, in either the rule or the checklist assertions.
-  Red proof this run: with that phrase removed from rule 14 and the
-  checklist line the pin test still passed 5/5; the file was restored
-  before this edit. No external dated source is needed: this is a wording
-  rule, not a dated fact, so the source freshness window does not apply.
-  PLAN: renew this STUDY note; add the conditional fragment (and, in the
-  checklist line, "never at a release" and "new users adopting") to the
-  pin assertions in the pin test (red, then green); keep the rule text,
-  the marker, the Why line, the number and every other line unchanged.
-  Run the pin test, then the full suite, before committing.
+  reworded d70e0c0/d07ad54, "install" pinned cf4b68b), so renew this note
+  in its slot and re-prove the pin bites - rather than adding a second
+  rule, renumbering, or restating the endpoint inside the situation.
+  DATA: read 2026-12-13: rule 14, its marker, its one checklist line and
+  the pin test tests/audit/test_verification_landing_c06.py already
+  satisfy every DONE WHEN line (pin green, 5 passed). Red proof this run:
+  with ", where the project has no users or release yet" removed from
+  rule 14 and the checklist line, the pin test failed 2 of 5
+  (test_c06_rule_14_commands_finish_line_endpoint and
+  test_c06_exactly_one_matching_quick_checklist_line); the file was
+  restored byte-identical (git diff empty) and the pin returned to 5/5.
+  No external dated source is needed: this is a wording rule, not a dated
+  fact, so the source freshness window does not apply.
+  PLAN: renew this STUDY note for this row; keep the rule text, the
+  marker, the Why line, the number, the checklist line and every other
+  line unchanged; have the checker run the pin test and the full suite;
+  commit this file only.
   DONE-10/10: rule 14 unchanged with number 14 kept, marker alone directly
   above it exactly once, exactly one matching checklist line ending in "?",
   the situation the trigger only (no "release", no "user") and the action
-  opening with a verb, the pin test now failing without the conditional
-  phrase and passing with it, and python3 -m pytest -q green.
+  opening with a verb, the pin test proven red without the conditional
+  phrase and green with it, and python3 -m pytest -q green.
 -->
 
 # Verification and landing
