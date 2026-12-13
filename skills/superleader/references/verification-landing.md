@@ -1,5 +1,5 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_26121306162452772d):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_2612130646275e1368):
   ASKS: exam case C6 in this file's "## The rules": one rule for a plan's
   finish lines ("When <situation> -> <action>." plus an indented Why line)
   whose end point, where the project has no users or release yet, is its
