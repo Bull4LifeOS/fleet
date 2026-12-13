@@ -1,10 +1,10 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_261213093133d8272b):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_2612131131338a83d5):
   ASKS: exam case S07 in this file's "## The rules": rule 3 reworded in place into one command ("When <situation> -> <action>." plus an indented Why line), keeping number 3 with rules 1-12 sequential and no second rule, every guarantee stated exactly once, the exam-case S07 marker alone directly above it exactly once, one matching "## Quick checklist" line updated not duplicated, a rule an agent can follow without ever seeing the exam (trigger only, action opening with a verb that ships a check that fails when the fault returns, no digit beyond its own number, no case id or exam word, no person, account, company, repository or private file), and python3 -m pytest -q green with no file other than this one changed.
-  BEST: the rule, its marker, its Why line and its checklist line already carry exactly the command the pin test asserts (tests/audit/test_self_improvement_retro_s07.py, 7 passed), so renew this note in its slot and re-prove the pin bites on a scratch mutation rather than re-applying any patch, which would duplicate the marker or the rule.
-  DATA: measured 2026-12-13 in this clone: rule 3 reads "When a fault is corrected again -> add a check, hook or test that fails on that fault and fails when the fault returns, shown red before the fix and green after it, and record the change and its evidence on the row or in the ledger; a sentence written into a file alone is not a change." with the marker alone directly above it (exactly once), an indented Why line, rules numbered 1-12 in order, and one matching checklist line (ending in "?"). The pin test measured 7 passed before this edit. No external dated source is needed: a wording rule, not a dated fact, so the FAST and 2-year windows do not apply.
-  PLAN: renew this STUDY note for this row; keep the rule text, the marker, the Why line, the number, the checklist line and every other line unchanged; prove the pin bites red on a scratch mutation that drops one guarantee, restore byte-identical and confirm green; have the checker run the pin test and the full suite; commit this file only.
-  DONE-10/10: rule 3 unchanged with number 3 kept, marker alone directly above it exactly once, exactly one matching checklist line ending in "?", every guarantee stated once with no restatement, the pin test proven red on the scratch mutation and green once restored, and python3 -m pytest -q green with its pass count; git shows only this file changed.
+  BEST: the rule, its marker, its Why line and its checklist line already landed and pass the pin test (tests/audit/test_self_improvement_retro_s07.py, 7 passed); the one delta left is to make the trigger name the recurrence ("the same fault") and point the file's Enforced-by section at the pin that now bites, which is rule 4's "if a check already exists, point at it", not a second rule for this situation.
+  DATA: measured 2026-12-13 in this clone: rule 3 read "When a fault is corrected again -> add a check, hook or test ..." with the marker alone directly above it (exactly once), an indented Why line, rules numbered 1-12 in order, and one matching checklist line (ending in "?"). The pin test measured 7 passed and the full suite 5094 passed, 4 skipped, 312 xfailed before this edit. No external dated source is needed: a wording rule, not a dated fact, so the FAST and 2-year windows do not apply.
+  PLAN: renew this STUDY note for this row; reword only the rule's trigger to "the same fault is corrected again"; add one Enforced-by pointer to the existing pin test; keep the marker, number, Why line, checklist line and every guarantee unchanged; prove the pin bites red on a scratch mutation that drops one guarantee, restore and confirm green; have the checker run the pin test and the full suite; commit this file only.
+  DONE-10/10: rule 3 in the command format with "the same fault" and number 3 kept, marker alone directly above it exactly once, exactly one matching checklist line ending in "?", every guarantee stated once with no restatement, the pin test proven red on the scratch mutation and green once restored, the Enforced-by section names the pin, and python3 -m pytest -q green with its pass count; git shows only this file changed.
 -->
 
 # Self-improvement and retro
@@ -24,7 +24,7 @@ Every correction becomes a change in the environment, a check or a hook or a too
 2. Rank repeated faults by minutes lost, not by count of mentions. When two faults compete -> fix the one that cost more time.
    Why: Minutes are the common currency of gain.
 <!-- exam-case: S07 -->
-3. When a fault is corrected again -> add a check, hook or test that fails on that fault and fails when the fault returns, shown red before the fix and green after it, and record the change and its evidence on the row or in the ledger; a sentence written into a file alone is not a change.
+3. When the same fault is corrected again -> add a check, hook or test that fails on that fault and fails when the fault returns, shown red before the fix and green after it, and record the change and its evidence on the row or in the ledger; a sentence written into a file alone is not a change.
    Why: A check runs every time; a rule is read once. A note does not run.
 4. If a rule was shown and still broken, enforce it with a hook. If a check already exists, point at it. Only if neither exists, propose a new check.
    Why: Three branches keep the retro from piling up prose.
@@ -65,6 +65,7 @@ Every correction becomes a change in the environment, a check or a hook or a too
 
 - retro (scripts/superleader/retro.py): ranks repeated faults by minutes lost; `python <skill>/scripts/sl.py retro FILE`.
 - ledger (superleader/ledger.py): the failed-approach ledger. (built: the kit package superleader/ at the root of the fleet kit repository)
+- S07 rule 3: pinned by tests/audit/test_self_improvement_retro_s07.py - the marker, the command wording, the red-then-green proof and the one matching checklist line.
 - Not yet enforced: keep-or-revert by meter with a lineage archive - see docs/next_rows/H-pass-ledger.md.
 - Not yet enforced: the eval runner that scores the lead itself - see docs/next_rows/H-eval-runner.md.
 
