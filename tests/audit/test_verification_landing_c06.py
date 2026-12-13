@@ -107,6 +107,7 @@ def test_c06_rule_14_commands_finish_line_endpoint():
     rule = next(line for line in _lines() if line.startswith("14. When "))
     low = rule.lower()
     for part in ("finish line", "name who the line is for",
+                 "where the project has no users or release yet",
                  "named checks passing", "measured gain",
                  "unseen weeks", "never at a release",
                  "an install", "new users adopting"):
@@ -125,9 +126,12 @@ def test_c06_exactly_one_matching_quick_checklist_line():
         if line.startswith("- [ ]")
         and "finish line" in line.lower()
         and "who it is for" in line.lower()
+        and "where the project has no users or release yet" in line.lower()
         and "named checks passing" in line.lower()
         and "measured gain" in line.lower()
-        and "install" in line.lower()
+        and "an install" in line.lower()
+        and "never at a release" in line.lower()
+        and "new users adopting" in line.lower()
         and "unseen weeks" in line.lower()
     ]
     assert len(matches) == 1

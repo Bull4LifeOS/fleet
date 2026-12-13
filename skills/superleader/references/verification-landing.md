@@ -1,5 +1,5 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_26121302010230ddd5):
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, row t_261213040148bf358d):
   ASKS: exam case C6 in this file's "## The rules": one rule for a plan's
   finish lines ("When <situation> -> <action>." plus an indented Why line)
   whose end point, where the project has no users or release yet, is its
@@ -8,26 +8,28 @@ STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-13, 
   directly above it; one matching quick-checklist line; no second rule for
   this situation and nothing renumbered.
   BEST: rule 14 already carries exactly that command (landed eb4a6fc,
-  reworded d70e0c0), so renew this note in its slot and close the one gap
-  left in the pin test - rather than adding a second rule, renumbering, or
-  restating the endpoint inside the situation.
+  reworded d70e0c0, "install" pinned cf4b68b), so renew this note in its
+  slot and close the one gap left in the pin test - rather than adding a
+  second rule, renumbering, or restating the endpoint inside the situation.
   DATA: read 2026-12-13: rule 14, its marker and its one checklist line
   already satisfy every DONE WHEN line; the pin test
   tests/audit/test_verification_landing_c06.py was green (5 passed) but did
-  not pin "install", which the brief's INTENT names. Red proof this run:
-  with ", an install" removed from rule 14 and the checklist line the pin
-  test still passed 5/5; the file was restored before this edit. No
-  external dated source is needed: this is a wording rule, not a dated
-  fact, so the source freshness window does not apply.
-  PLAN: renew this STUDY note; add the "install" fragment to the rule and
-  checklist assertions in the pin test (red, then green); keep the rule
-  text, the marker, the Why line, the number and every other line
-  unchanged. Run the pin test, then the full suite, before committing.
+  not pin "where the project has no users or release yet", which the
+  brief's INTENT names, in either the rule or the checklist assertions.
+  Red proof this run: with that phrase removed from rule 14 and the
+  checklist line the pin test still passed 5/5; the file was restored
+  before this edit. No external dated source is needed: this is a wording
+  rule, not a dated fact, so the source freshness window does not apply.
+  PLAN: renew this STUDY note; add the conditional fragment (and, in the
+  checklist line, "never at a release" and "new users adopting") to the
+  pin assertions in the pin test (red, then green); keep the rule text,
+  the marker, the Why line, the number and every other line unchanged.
+  Run the pin test, then the full suite, before committing.
   DONE-10/10: rule 14 unchanged with number 14 kept, marker alone directly
   above it exactly once, exactly one matching checklist line ending in "?",
   the situation the trigger only (no "release", no "user") and the action
-  opening with a verb, the pin test now failing without "install" and
-  passing with it, and python3 -m pytest -q green.
+  opening with a verb, the pin test now failing without the conditional
+  phrase and passing with it, and python3 -m pytest -q green.
 -->
 
 # Verification and landing
