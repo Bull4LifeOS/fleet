@@ -47,7 +47,7 @@ What the lead knows must live outside the context, in small edited lines that re
 13. A decision made yesterday is a file today. When a decision changes where something runs, who owns it or what is kept -> write it in the plan or ledger file the same turn and read it at the next wake; never rebuild it from memory.
 
 <!-- exam-case: C13 -->
-14. When a tool shows a fact to a reader -> read everything the owner sees from its one home source each time it is shown, including the board's own goal title and rule lines; never carry a copy in the displaying tool.
+14. When a tool shows a fact to a reader -> read from its one home source each time it is shown, never carry a copy in the displaying tool.
    Why: A copy kept in a tool's code drifts stale, so the owner sees two goals where there is one.
 
 ## Anti-patterns
