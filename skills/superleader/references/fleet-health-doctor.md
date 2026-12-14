@@ -51,9 +51,8 @@ Read each agent's true state from its own records, measure the wastes in minutes
 15. A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf -> read its log, name the cause, fix it and add a check; opening a fresh session is only the recovery step and is written on the row as that.
 
 <!-- exam-case: C14 -->
-16. When reporting breakthroughs -> put the held count on the card: out of the shipped changes old enough to read, count only the ones that held on weeks no test saw; never the count shipped, never an effort total, never changes too new to read.
-   Why: Shipped counts and effort totals rise whether or not anything held, so either can hide that nothing beat on weeks no test saw; only a result that held is a result.
-
+16. When reporting breakthroughs -> put the held count on the card: out of the shipped changes old enough to read, count only results that held on data no test saw, on weeks no test saw, such as a forward hold or a fresh account; never the count shipped, never changes too new to read, never an effort total, never a send, a shipped count, or a green meter as the number.
+   Why: A send, an effort total, or a green meter is effort, never a result; shipped counts and effort totals rise whether or not anything held, so either can hide that nothing beat on weeks no test saw; only a result that held is a result.
 ## Anti-patterns
 
 - Adding a lock because one merge collided once.
@@ -104,8 +103,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A timeout is a symptom. When a job passes its time limit?
 - [ ] A guard that blocks the work in hand is yours to change. When a hook, rule or check blocks a task?
 - [ ] A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf?
-- [ ] When reporting breakthroughs -> put the held count on the card, out of the shipped changes old enough to read and counting only the ones that held on weeks no test saw; never the count shipped, never an effort total, never changes too new to read?
-
+- [ ] When reporting breakthroughs -> put the held count on the card, out of the shipped changes old enough to read and counting only results that held on data no test saw, on weeks no test saw, such as a forward hold or a fresh account; never the count shipped, never changes too new to read, never an effort total, never a send, a shipped count, or a green meter as the number?
 ## Related references
 
 - loop.md
