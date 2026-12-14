@@ -47,7 +47,7 @@ Spend tokens where they buy gain: a strong model plans and judges, cheap models 
 13. A limit is a fact about one provider and one model id. When a cap or quota is about to be applied -> read the provider's own rule for that exact id (docs or response headers) and the meter; never carry a cap over from another model or from memory.
 
 <!-- exam-case: C12 -->
-14. When a seat label or a working key is the only evidence that a model is free -> before the first call, read the serving door's own price for that exact model id; a label is not proof, a key that works for one free model does not make another model free, and only a zero price for that id makes it free; at any nonzero or unknown price, do not call.
+14. When a model is about to be used as free -> read the serving door's own price for that exact model id before the first call; a label is not proof, a key that works for one free model does not make another model free, and only a zero price for that id makes it free; at any nonzero or unknown price, do not call.
    Why: Access is not price: a key proves reach, not what the serving door charges for that model.
 
 ## Anti-patterns
@@ -97,8 +97,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Check the owner is alive before routing (state is working or idle, not zombie)?
 - [ ] Report cost per landed row, not per call?
 - [ ] A limit is a fact about one provider and one model id. When a cap or quota is about to be applied?
-- [ ] When a model is about to be used as free -> before the first call, read the serving door's own price for that exact model id; a label is not proof, a key that works for one free model does not make another model free, and only a zero price for that id makes it free; at any nonzero or unknown price, do not call?
-
+- [ ] When a model is about to be used as free -> read the serving door's own price for that exact model id before the first call; a label is not proof, a key that works for one free model does not make another model free, and only a zero price for that id makes it free; at any nonzero or unknown price, do not call?
 ## Related references
 
 - delegation-briefs.md
