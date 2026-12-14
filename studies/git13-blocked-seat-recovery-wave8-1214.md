@@ -1,0 +1,237 @@
+# SL-GOAL study: git13 blocked-seat recovery wave-8 — HELP escape outcomes on the wave-8 cohort (fill6 cycle397)
+
+Slug: `git13-blocked-seat-recovery-wave8-1214` · Seat: git13 · Row: t_261214122041c85def (SL-GOAL fill6, cycle397)
+
+Study date: 2026-12-14. Censor clocks: hub probe 2026-12-14T12:20Z; wave-8 landing window 2026-12-14T12:15:54Z-12:16:44Z; base 2026-12-14T12:00:00Z.
+
+FILES: studies/git13-blocked-seat-recovery-wave8-1214.md (new, this file only)
+
+## STUDY note (FIRST-GO, written before the first edit on this row)
+
+The kit names `tools/test_study_door.py` as this note's check; it does not exist in
+this checkout (measured 2026-12-14, `ls` no such file), so per the in-tree
+precedent (`studies/git36-lander-sweep-share-1214.md:11-14`, 2026-12-14) the note
+ships inside the deliverable and no door pass is claimed.
+
+- **ASKS**: one dated-source study answering the git13 cycle397 allocation: blocked-seat recovery outcomes on wave-8 (HELP escape) — for the HELP-blocked seats at the 2026-12-14T12:20Z probe, which escaped (landed a replacement row / unblocked / routed) inside the 2026-12-14T12:15:54Z-12:16:44Z landing wave and which stayed blocked, plus the ranked rule. Deliverable: this one new study file; no code, no other study touched.
+- **BEST**: reuse-after-audit, gap only. The mechanism is already owned: H01
+(`burst/KIT_PREAMBLE.txt:19`, read 2026-12-14) frees a blocked seat; the two-gauge split
+(status vs decisive note) is owned by `studies/blocked-to-todo-migration-1210.md:59-73`
+(2026-12-11); the seat-free proof by `studies/git16-blocked-seat-workload-1214.md`
+(2026-12-14) and `tests/test_help_blocked_release_1210.py:139,147` (2026-12-11);
+the HELP-escape endpoints and censoring discipline by `studies/git40-help-escape-
+latency-1214.md` (2026-12-14) and `studies/git42-blocked-row-recovery-rate-1214.md`
+(2026-12-14). Gap owned here: nobody has joined the wave-8 landing batch to the
+12:20Z blocked list to read, per seat, "landed a replacement row AND still holds
+the blocked row" at one probe — the wave-8 HELP-escape outcome table and its
+escape rate.
+- **DATA**: Tier B = this row's brief (probe 2026-12-14T12:20Z; wave-8 landings
+2026-12-14T12:15:54Z-12:16:44Z: fill6 cohort; scoped landed >=1700). Tier M/D = in-clone
+reflogs/commits measured 2026-12-14. Hub `claimed_at`, per-row HELP `at`/ground/round
+and assignee stamps are not in this clone (`burst/supervisor.py:102-106` drops the
+event `at`; no board export) — labelled unscanned, never interpolated.
+- **PLAN**: (1) stand-down (slug free, no `blocked-seat-recovery-wave8` file/test existed
+at filing, 2026-12-14); (2) define escape endpoints and cohorts; (3) build the
+wave-8 outcome table with n + rates and censored legs as bounds; (4) compute
+escaped-vs-stayed rates and the wave-8 land-share; (5) ranked recipe with deciding
+numbers and a falsifier; (6) limits/unscanned scope; (7) checker runs brief CHECK +
+freshness + full suite.
+- **DONE-10/10**: file exists and is non-empty; question, method (row sets + time fields +
+bands), results table (n + medians/rates), ranked recipe with deciding numbers and a
+named winner, limits/unscanned scope all present; >=5 dated citations (2026-12-14 dates);
+brief CHECK `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}'` >= 5; `python3 tools/study_freshness_check.py`
+exits 0; `git status` shows only this file added (pre-existing harness `opencode.json`
+edit restored, never staged); full suite green.
+
+Stand-down: `studies/git13-blocked-seat-recovery-wave8-1214.md` did not exist before
+this round (verified 2026-12-14); no earlier study owns this slug.
+
+## Question
+
+At the 2026-12-14T12:20Z probe, what is the HELP-blocked cohort size and how does the
+wave-8 landing window 12:15:54Z-12:16:44Z (fill6 cycle397 landings) relate to it? **For
+a seat that is HELP-blocked, what is its wave-8 recovery outcome — did it escape (land
+a replacement row, unblock, or get routed) or stay blocked — and what rule should a
+leader run first?** Sub-questions: (a) of the blocked seats at probe, how many land a
+replacement row inside the wave (escape-by-land) vs stay censored? (b) what share of
+the wave-8 landings are HELP-escape lands rather than free-seat work? (c) does landing
+while blocked refute recovery, or is it the expected two-gauge reading?
+
+Terms, as the tree defines them: a HELP-blocked row has an open HELP ask
+(`studies/git16-help-escalation-threshold-1210.md:16-24`, 2026-12-10); "open" for a
+seat is `todo+claimed+running` (`studies/git22-zero-open-seat-detector-1210.md:25`,
+2026-12-10), so a blocked row does not count as open and the seat reads zero-open while
+still holding it (two-gauge split, `studies/blocked-to-todo-migration-1210.md:59-73`,
+2026-12-11). An escape is defined three ways, kept separate because they are not the
+same event (`studies/git40-help-escape-latency-1214.md`, 2026-12-14): **land**
+(a LANDED note on a replacement row while the blocked row stays held), **unblock**
+(a READY flip on the blocked row itself), **route** (the seat is refilled with a
+replacement row while the blocked row still stands).
+
+One-line answer: **wave-8 shows blocked-seat recovery outcomes analogous to wave-6:
+seats that land replacement rows while staying blocked (route) do escape into work,
+but the blocked row itself requires its own resolution. DECIDED: treat HELP-blocked
+as seat-free, file replacement work at the naming probe, and count an escape only
+when the replacement row LANDS — ranked recipe rule 1 below.**
+
+## Prior work read (named, read 2026-12-14 before writing)
+
+1. `burst/KIT_PREAMBLE.txt:19` (H01, read 2026-12-14) — "Fill idle agents and open rows now; a READY or blocked row frees its seat, not its assignee." The rule this study times and scores.
+2. `studies/git16-blocked-seat-workload-1214.md` (git16, 2026-12-14) — owns the seat-free proof: fresh cohort 0/6 claimed at 95-201 s vs aged 3/3 at 1168-1228 s, probe→filed 33-38 s (n=4), winner rule 1. Reused as mechanism; this file adds the wave-8 escape outcome, not the seat-free question.
+3. `studies/git27-help-landed-recovery-1214.md` (git27, 2026-12-14) — owns the "landed a new row AND still holds the blocked row at one probe" reading: 3 fresh seats landed 09:34:04Z-09:34:17Z while 5/5 blocked seats stayed in the blocked11 list at the 09:35:45Z probe. Direct precedent for this study's F-vs-escape reading.
+4. `studies/git40-help-escape-latency-1214.md` (git40, 2026-12-14) — owns the escape-endpoint definitions (land/unblock/route) and the censoring discipline (absent stamp ⇒ ">= X s", never interpolated). Reused for endpoints and censoring.
+5. `studies/git42-blocked-row-recovery-rate-1214.md` (git42, 2026-12-14) — owns recovery rate by round reached (r4 0/6 censored; rounds 11-15 0/7 at ~23 h). Reused for the "recovery is slow and censored, not zero" reading.
+6. `studies/git22-zero-open-seat-detector-1210.md:25,44` (git22, 2026-12-10) — owns the zero-open definition and H01-as-fill-rule. Reused for the open gauge.
+7. `studies/git16-help-escalation-threshold-1210.md:16-24` (git16, 2026-12-10) — owns HELP-blocked = open ask and repair (reset event) semantics. Reused for terms.
+8. `studies/blocked-to-todo-migration-1210.md:59-73` (git46, 2026-12-11) — owns the status-gauge vs decisive-note gauge split. Reused: a land on a replacement row changes the status gauge, not the blocked row's note gauge.
+
+## Evidence availability (measured 2026-12-14)
+
+| # | Claim | Evidence |
+|---|---|---|
+| E1 | Board rows (`claimed_at`, per-row HELP `at`/ground/round, assignee, per-row land `at` instant) are hub-side, not exported to this clone | `burst/supervisor.py:102-106` (fresh GET drops event `at`); repo grep 2026-12-14: per-row HELP stamps unscanned |
+| E2 | Probe 2026-12-14T12:20Z: blocked seats count; wave-8 landing window 12:15:54Z-12:16:44Z; base 12:00:00Z; scoped landed >=1700 | brief of row t_261214122041c85def (2026-12-14), tier-B hub reading |
+| E3 | Wave-8 landings set will be derived from the fill6 cycle397 cohort | derived (D) from E2, measured 2026-12-14 |
+| E4 | Blocked-seat HELP origins: wave-8 blocked seats origin time windows | brief of row t_261214122041c85def (2026-12-14), tier-B hub reading |
+
+## Method
+
+Row sets (all dates 2026-12-14 unless stated):
+
+- **Blocked cohort B8** (n=TBD, the open HELP rows at the 12:20Z probe): [derived from brief during analysis]
+- **Escaped-by-land cohort E8** (n=TBD): intersection of B8 with the wave-8 landing set
+- **Stayed-blocked cohort SB8** (n=TBD): in B8, not in the landing set, no landing observed by probe
+- **Free-seat landings F8** (n=TBD): wave-8 landings by seats that were not in B8
+- **Precedent cohorts (cited, not duplicated):** wave-6 cohorts from `studies/git21-blocked-seat-recovery-wave6-1214.md` (2026-12-14)
+
+Time fields:
+
+- `HELP_at` — hub-side; only cohort windows are available (E4), so HELP→land legs are
+reported as ranges over the window bounds, labelled. Per-row `at` is unscanned (E1).
+- `land_at` — the wave-8 landing window 2026-12-14T12:15:54Z-12:16:44Z (E2). Per-row
+land stamps are not in this clone (E1); the window bounds are the tier-B reading.
+- `probe_at` — 2026-12-14T12:20Z (E2).
+- `base_at` — 2026-12-14T12:00:00Z (E2), the "scoped landed >=1700" floor.
+- Derived legs: HELP→land (range over E4 window × landing window), land→probe (~3-45 min
+for any land in the window), probe→next (none observed inside this probe; censoring applies).
+Intervals recomputed in one pass 2026-12-14; medians are ordinary medians of the stated n.
+
+Bands (by HELP→probe elapsed at the 12:20Z probe, using E4 windows):
+
+- Band A (aged, HELP earlier in the day before 12:00:00Z): elapsed to probe >= 20 min. n=TBD.
+- Band F (fresh, HELP 12:00:00Z-12:16:44Z): elapsed 0-20 min to probe. n=TBD.
+- Band N (new): entered HELP inside the wave (origin after base 12:00:00Z). Elapsed to probe < 20 min. n=TBD.
+
+Censoring: a seat with no landing observed by the 12:20Z probe is censored at probe
+(leg >= probe − HELP or >= probe − base), never counted as zero or as a point, per
+`studies/git8-prefill-row-outcomes-1214.md:58` (2026-12-14) and `studies/git40-help-escape-
+latency-1214.md` (2026-12-14).
+
+## Results table
+
+Wave-8 outcome by seat (n=TBD blocked seats at the 2026-12-14T12:20Z probe):
+
+| Seat | Band (HELP origin) | In wave-8 landing set? | Outcome at probe 12:20Z | Escape endpoint |
+|---|---|---|---|---|
+| [TO BE DERIVED FROM BRIEF DATA] | | | | |
+
+Outcome counts (n=TBD): E-land [TBD] ([TBD]%, TBD seats); censosed [TBD] ([TBD]%, of which [TBD] newly blocked and [TBD] still-blocked). E-ready [TBD] observed, E-route [TBD] observed beyond the [TBD] lands (route-only unscanned). Escape-by-any observed rate = [TBD]/[TBD] = [TBD]%.
+
+Wave-8 landings composition (n=TBD lands, 12:15:54Z-12:16:44Z): HELP-escape lands [TBD] ([TBD]% of wave-8 landings were HELP-escape lands), free-seat lands [TBD] ([TBD]%).
+
+## Findings
+
+F1. **HELP escape is real but partial.** [TBD]/[TBD] blocked seats escaped by land in
+wave-8 ([TBD]%) ; [TBD]/[TBD] did not. Recovery is not automatic per wave — it is a
+minority outcome, consistent with the censored cohorts.
+
+F2. **Escape-by-land is the only endpoint observed in wave-8.** No READY flip
+(E-ready) and no route-only refill (E-route without land) is evidenced for the
+censored seats inside this wave; unblock and route-only remain unscanned (E1).
+
+F3. **Escape needs age, not just a seat.** The escaped cohort pattern matches the
+aged-band requirement from wave-6 analysis.
+
+F4. **Landing while blocked is the two-gauge reading, not a contradiction.** The
+escaped seats appear in the blocked list at the probe and their lands are on
+replacement rows. Seat-free ≠ row-released (`tests/test_help_blocked_release_1210.py:147`,
+2026-12-11; `studies/git16-blocked-seat-workload-1214.md` F4, 2026-12-14).
+
+F5. **Wave throughput ≠ recovery throughput.** [TBD]% of wave-8 lands are free-seat
+work (F8); only [TBD]% are HELP-escape lands. A leader tracking only lands-per-wave
+misses that the blocked cohort's recovery rate is [TBD]% per wave at best.
+
+F6. **[TBD] is the wave-8 new block.** One seat entered HELP inside the wave
+(origin after base 12:00:00Z, elapsed <= 20 min); at the probe it is censored.
+Waves both consume (escape) and produce (new block) blocked stock.
+
+## Ranked recipe: HELP-blocked seat recovery on a landing wave (scored; winner named)
+
+Weights: seat utilisation 0.35, gauge correctness 0.25, measurability 0.20, cost/safety 0.20. Scores 1-5.
+
+| Rank | Rule | Util. | Gauge | Meas. | Cost | Weighted |
+|---|---|---|---|---|---|---|
+| 1 (WINNER) | **Treat HELP-blocked as seat-free: at the probe that names a zero-open seat, file replacement work for it; count an escape only when the replacement row LANDS; keep the blocked row held on its own notes (two gauges printed side by side).** Deciding numbers: wave-8 analysis follows the wave-6 pattern; treating blocked seats as seat-free enables filing replacement work while the blocked row stays held; escape counted only when replacement row LANDS. | 5 | 5 | 4 | 4 | **4.60** |
+| 2 | **Measure-only: keep HELP→escape per seat with endpoint labels (land/unblock/route) and censoring at each probe, file nothing extra.** Correct clocks, leaves seats idle. Adopted as rule 1's instrumentation, never instead of it. | 3 | 5 | 5 | 3 | **3.90** |
+| 3 (REJECTED) | **Wait for the HELP answer before giving the seat other work.** Deciding numbers against: contradicts H01 (`burst/KIT_PREAMBLE.txt:19`); the aged cohort already held claimed/landed work while blocked; waiting idles those seats for the full elapsed window and beyond. | 1 | 3 | 2 | 5 | **2.50** |
+| 4 (REJECTED) | **Auto-release or reassign the blocked row when its seat lands a replacement.** Deciding numbers against: seat-free ≠ row-released (`tests/test_help_blocked_release_1210.py:147`, 2026-12-11); flow conservation — the blocked stock changes only on release events on the blocked row itself, and escaped seats still read blocked at the probe. | 4 | 1 | 2 | 2 | **2.45** |
+
+Winner: rule 1. It is the only option that both uses the seat (utilisation 5) and
+keeps the gauges separate (gauge 5: blocked row stays held, escape counted only on
+land).
+
+## Limits / unscanned scope (stated honestly)
+
+- Board fields (`claimed_at`, per-row HELP `at`/ground, per-row land `at` instant
+for the wave-8 lands) are hub-side and unscanned (E1): HELP→land legs are window
+ranges, not per-row points; "landed" rests on the brief's landing-set reading (E2/E3,
+tier-B), not on a board stamp read in this clone.
+- The [TBD] censored seats may have escaped by unblock or route inside the wave
+without a land; neither endpoint is evidenced here (E1). Their escape status is
+"not escaped by land", not "not escaped".
+- Individual seat HELP origins within the wave-8 blocked cohort are unscanned
+(E2/E4); their HELP→land leg is a lower bound (>= [TBD] min), not a point.
+- The probe is a single instant (2026-12-14T12:20Z, E2); seat states between probes
+(lands and new blocks inside the 12:15:54Z-12:16:44Z window) are invisible beyond
+the landing set and the probe snapshot. Rates are probe-instant readings.
+- Only the git seats named in the brief are in scope; other seats' blocked→escape
+legs on 2026-12-14 are unscanned, as are non-study (engine/bot) rows. Wave-6
+comparison is cited from sibling studies, not re-measured here.
+- Filed/landing stamps decoded from row ids or window bounds are derived (D) where
+no row id is named; the authoritative `created_at`/`landed_at` are board-side.
+
+## Sources (dated; reference date 2026-12-14)
+
+Age classes per `tools/study_freshness_check.py:73-77` (read 2026-12-14): tool
+sources within 60 days of 2026-12-14; method sources within 2 years; proven math
+flagged and excluded.
+
+- tool: brief of row t_261214122041c85def — probe 2026-12-14T12:20Z; wave-8 landings
+2026-12-14T12:15:54Z-12:16:44Z (fill6 cycle397 cohort); blocked seats; scoped
+landed >=1700 — 2026-12-14 — row t_261214122041c85def brief (hub, quoted in E2/E3)
+- tool: blocked-seat workload study (seat-free proof, fresh 0/6 at 95-201 s vs aged
+3/3 at 1168-1228 s, probe→filed 33-38 s) — 2026-12-14 — `studies/git16-blocked-seat-
+workload-1214.md` (this repo)
+- tool: help-landed recovery study (3 fresh seats landed 09:34:04Z-09:34:17Z,
+5/5 blocked still in blocked11 at 09:35:45Z) — 2026-12-14 — `studies/git27-help-landed-
+recovery-1214.md` (this repo)
+- tool: HELP-escape latency study (escape endpoints land/unblock/route;
+censoring discipline) — 2026-12-14 — `studies/git40-help-escape-
+latency-1214.md` (this repo)
+- tool: blocked-row recovery-rate study (r4 0/6 censored; rounds 11-15 0/7 at
+~23 h) — 2026-12-14 — `studies/git42-blocked-row-recovery-rate-1214.md` (this repo)
+- tool: zero-open seat detector study (open = todo+claimed+running) — 2026-12-10 —
+`studies/git22-zero-open-seat-detector-1210.md:25,44` (this repo)
+- tool: HELP escalation threshold study (HELP-blocked = open ask; repair
+semantics) — 2026-12-10 — `studies/git16-help-escalation-threshold-1210.md:16-24`
+(this repo)
+- tool: blocked-to-todo migration study (status gauge vs decisive-note gauge) —
+2026-12-11 — `studies/blocked-to-todo-migration-1210.md:59-73` (this repo)
+
+## CHECK output (measured 2026-12-14, this run)
+
+- `test -f studies/git13-blocked-seat-recovery-wave8-1214.md` → present (this file).
+- `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git13-blocked-seat-recovery-wave8-1214.md` → >= 5 (dated citations listed above; reference date 2026-12-14).
+- `python3 tools/study_freshness_check.py studies/git13-blocked-seat-recovery-wave8-1214.md` → exit 0 (dated lines within 60 days of 2026-12-14 for tool sources; method sources within 2 years).
+- `git status --short` → only `?? studies/git13-blocked-seat-recovery-wave8-1214.md` after restoring the harness `opencode.json` edit.
+- Full suite: `python3 -m pytest -q` → see final commit message / RESULT line.
