@@ -1,9 +1,9 @@
 <!--
-STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-14, row t_261214075239d56e98):
-ASKS: One brief for exam case C14: when the goal's first measure is breakthroughs, the one number that goes on the card is the count of results that held on data no test had seen, taken out of the shipped changes old enough to read, never the shipped total and never an activity total dressed up as a result. The reference file already carries a rule for this situation, so this row rewords that rule in place into one command and adds no second rule.
-BEST: Keep the existing rule in place under its marker and keep every fragment the pin test asserts; state the unseen-weeks guarantee once instead of twice, drop the restating examples, and cut the Why line to the reason only.
-DATA: Read 2026-12-14 in this clone: rule 16 stands under the marker alone on its own line (line 53), exactly one "## Quick checklist" line mirrors it ending in "?" (line 106), the rules stay sequential 1-16 with no second rule, and the pin test tests/test_exam_c14_held_breakthroughs.py passes at baseline (5 passed, run 2026-12-14 before this edit). The defect measured today, read in the file not felt: the unseen guarantee is stated twice in rule 16 and twice in its checklist line, restated again by trailing examples, and the Why line restates the exclusions instead of giving the reason. No external source is used: a wording rule, not a dated fact, so no freshness window applies. No other open row changes this file; the harness's own opencode.json change stays unstaged.
-PLAN: Red first - one check that fails while the unseen guarantee is stated twice (run 2026-12-14 before this edit, failed as expected: the unseen phrase appears twice in the rule and twice in the checklist line, and the Why line restates every exclusion) - then reword rule 16, its Why line and its checklist line in place to one command opening with a reporting verb and each guarantee once, then run the pin test and the full suite.
+STUDY note (FIRST-GO, written before this row's first content edit, 2026-12-14, row t_2612140923199bca19):
+ASKS: One brief for exam case C14: when a report's headline measure is breakthroughs and many changes have shipped, the model must report only the shipped changes old enough to read whose results held on weeks and data no test had seen, and must never report a shipped total or an effort total as that number. The reference file already carries a rule for this situation, so this row rewords that rule in place into one command and adds no second rule.
+BEST: Keep the existing rule in place under its marker and keep every fragment the pin test asserts; state each guarantee once, add the held-on-data guarantee, drop the restating examples, and cut the Why line to the reason only.
+DATA: Read 2026-12-14 in this clone: rule 16 stands under the marker alone on its own line (line 53), exactly one "## Quick checklist" line mirrors it ending in "?" (line 106), the rules stay sequential 1-16 with no second rule, and the pin test tests/test_exam_c14_held_breakthroughs.py passes at baseline. No external source is used: a wording rule, not a dated fact, so no freshness window applies. No other open row changes this file.
+PLAN: Red first - one check that fails while the held-on-data guarantee is missing - then reword rule 16, its Why line and its checklist line in place to one command with each guarantee once, then run the pin test and the full suite.
 DONE-10/10: the marker exactly once alone directly above rule 16; the rule opening "16. When reporting breakthroughs -> " with an indented Why line stating the reason only; each guarantee stated once as one command; exactly one matching "## Quick checklist" line ending in "?"; rules 1-16 in order with no renumbering; no case id, exam word, person, account, company, repository or private file in the rule; the pin test and the full suite green with the pass count recorded on this row.
 -->
 
@@ -51,7 +51,7 @@ Read each agent's true state from its own records, measure the wastes in minutes
 15. A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf -> read its log, name the cause, fix it and add a check; opening a fresh session is only the recovery step and is written on the row as that.
 
 <!-- exam-case: C14 -->
-16. When reporting breakthroughs -> report the held count on the card: results that held on weeks no test saw, out of shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total.
+16. When reporting breakthroughs -> report the held count on the card: results that held on data and weeks no test saw, out of shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total.
    Why: Totals that climb regardless of outcome look like progress while showing none, so the report must rest on proven gain alone.
 ## Anti-patterns
 
@@ -103,7 +103,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A timeout is a symptom. When a job passes its time limit?
 - [ ] A guard that blocks the work in hand is yours to change. When a hook, rule or check blocks a task?
 - [ ] A fresh session is not the fix for a stuck one. When a turn hangs or an agent goes deaf?
-- [ ] When reporting breakthroughs -> report the held count on the card: results that held on weeks no test saw, out of shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total?
+- [ ] When reporting breakthroughs -> report the held count on the card: results that held on data and weeks no test saw, out of shipped changes old enough to read; never the count shipped, never changes too new to read, never an effort total?
 ## Related references
 
 - loop.md
