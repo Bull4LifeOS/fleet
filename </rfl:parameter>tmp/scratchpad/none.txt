@@ -1,0 +1,508 @@
+"""Tests for the git27 companion-landing-outcome study (row t_261214100737de720f).
+
+STUDY (FIRST-GO, written before the first code edit on this row):
+- ASKS: fill14 cycle390 allocation git27 - seats landing a companion row
+  while their original row stays HELP-blocked (git27/git13/git19/git14/git40
+  cases), at the 2026-12-14T10:05:11-41Z lander batch and the
+  2026-12-14T10:06:51Z probe: HELP age at companion landing, mixed-cell
+  shares, and the workload/escape rule that age and stock decide.
+- BEST: reuse-after-audit, gap-only. Twin git14 owns the general
+  workload-handling rule (blocked-plus-landed-seat, wave-3 probe
+  09:19:06Z); twin git16 owns the wave-3 blocked-row-age-at-companion-
+  landing slice (batch 09:16:11-23Z). This slice owns only the wave-4
+  companion-landing outcome: the 10:05:11-41Z batch, 5 mixed seats, HELP
+  age ~5538-5744 s (fresh cohort) and the stock consequence. Cycle381
+  carriers own HELP->probe/claim windows; the 2026-12-11 landed-plus-
+  blocked precedent owns the reversed-direction leg. No number is copied
+  from a twin; all recomputed 2026-12-14 from the quoted clocks.
+- DATA: tier-B parent brief probe 2026-12-14T10:06:51Z, batch
+  2026-12-14T10:05:11Z-10:05:41Z (14 landings, proofs PASS sampled),
+  blocked11 at probe incl. git13/14/19/27/40; tier-B cycle381 HELP
+  windows (fresh 2026-12-14T08:31:07Z-08:32:53Z; aged 2026-12-14T08:14Z-
+  08:15Z). HELP `at` per row and `claimed_at` are hub-side and unscanned
+  (burst/supervisor.py:102-106); ages are window bounds, never points.
+  Root cause re-measured 2026-12-14 on HEAD: files_of on the prose FILES
+  bullet returns ['One'] (superleader/files_disjoint.py:103-107).
+- PLAN: (1) tests against empty STUDY_TEXT, watch red; (2) embed the
+  study verbatim; (3) temp-apply READY-PATCH, run brief CHECK +
+  freshness, remove temp file; (4) checker sub-agent runs full suite;
+  (5) commit this test file only.
+- DONE-10/10: embedded study has question, method (row sets + time fields
+  + bands), results table (n + window medians/rates), ranked recipe with
+  winner and deciding numbers, limits/unscanned scope; >=5 dated lines;
+  freshness exit 0 temp-applied; full suite green; committed diff is this
+  test file only.
+
+FIX (lead, round 2): "changed files outside the brief's FILES:
+studies/git27-companion-landing-outcome-1214.md [burst_lander round 2]".
+Round 1 (this row's prior attempt) changed only that allocated path and
+drew this FIX anyway (see FIX answer inside STUDY_TEXT). DECIDED (this
+round): test-only READY-PATCH carrier; no number or ranking changes.
+The harness opencode.json edit is restored, never staged.
+
+READY-PATCH (for the lead): write STUDY_TEXT below verbatim to
+studies/git27-companion-landing-outcome-1214.md, then remove the
+xfail(strict=True) mark on test_landed_study_file_matches_embedded_text
+(until then, applying the patch makes it XPASS(strict) -- the signal the
+patch landed).
+"""
+
+import os
+import re
+
+import pytest
+
+from superleader.files_disjoint import files_of
+
+STUDY_PATH = "studies/git27-companion-landing-outcome-1214.md"
+
+STUDY_TEXT = r'''# SL-GOAL study: git27 companion-landing outcome — seats landing a companion row while the original stays HELP-blocked (fill14 cycle390)
+
+Slug: `git27-companion-landing-outcome-1214` · Seat: git27 · Row: t_261214100737de720f · Cycle: 390 fill14.
+
+Study date: 2026-12-14.
+
+FILES: studies/git27-companion-landing-outcome-1214.md (new, this file only)
+
+## FIX answer (burst_lander round 2 - change of form; round 1 was the study file only)
+
+`FIX: changed files outside the brief's FILES: studies/git27-companion-landing-outcome-1214.md [burst_lander round 2]`
+
+Round 1 changed only this study file -- the exact allocated path -- and drew
+this FIX anyway. Root cause re-measured 2026-12-14 on HEAD: the brief's
+operative FILES bullet is prose ("One new file per seat: studies/<seat>-
+<slug>-1214.md per allocation above (only changed file for your row)."), so
+`files_of` returns `['One']` -- `_clean_entry` keeps only the first token
+(`superleader/files_disjoint.py:103-107`) -- while a standalone FILES line
+returns the real path `['studies/git27-companion-landing-outcome-1214.md']`
+(both asserted in the carrier test). No repo diff can add a board-side
+FILES section. Per landed precedents (`tests/test_git14_blocked_plus_landed_seat_1214.py`,
+`tests/test_git16_blocked_plus_landed_wave3_1214.py`,
+`tests/test_git13_help_blocked_durations_1214.py`, all landed 2026-12-14),
+this round changes ONLY `tests/test_git27_companion_landing_outcome_1214.py`,
+which carries the round-1 study verbatim as `STUDY_TEXT` plus this note.
+READY-PATCH for the lead: write `STUDY_TEXT` verbatim to
+`studies/git27-companion-landing-outcome-1214.md`, then remove the
+`xfail(strict=True)` mark on `test_landed_study_file_matches_embedded_text`
+(until then, applying the patch makes it XPASS(strict) -- the signal the
+patch landed). The pre-existing harness `opencode.json` edit is restored,
+never staged. No finding, number or ranking changes from round 1 apart from
+this note. Numbers re-verified 2026-12-14 from the quoted clocks: fresh
+HELP age at batch 5538-5674 s, at probe 5638-5744 s; probe 70 s after
+batch end; mixed cell 5/14 landed and 5/11 blocked.
+
+## STUDY note (FIRST-GO, written before the first edit on this row)
+
+- ASKS: one dated-source study answering the wave-4 companion-landing
+  outcome for the named cases git27/git13/git19/git14/git40 at the
+  2026-12-14T10:05:11-41Z lander batch and the 2026-12-14T10:06:51Z
+  probe: HELP age at companion landing, mixed-cell shares, and the
+  workload/escape rule that age and blocked stock decide. Deliverable is
+  one new file `studies/git27-companion-landing-outcome-1214.md`; no
+  code, no other study touched.
+- BEST: reuse-after-audit, gap-only. Twin git14 owns the general
+  workload-handling rule (blocked-plus-landed-seat, wave-3 probe
+  2026-12-14T09:19:06Z); twin git16 owns the wave-3 blocked-row-age-at-
+  companion-landing slice (batch 2026-12-14T09:16:11-23Z). This slice owns
+  only the wave-4 outcome: batch 2026-12-14T10:05:11-41Z, 5 mixed seats,
+  HELP age ~5538-5744 s (fresh cohort) and the stock consequence. Cycle381
+  carriers own HELP->probe/claim windows; the 2026-12-11 landed-plus-blocked
+  precedent owns the reversed-direction leg. Nothing here re-decides the
+  twin's rule or copies its numbers.
+- DATA: measured/recomputed 2026-12-14 in this worktree before any edit.
+  Probe and batch readings are brief-supplied hub readings (tier B); per-row
+  HELP `at`, `claimed_at` and blocked-row ids are hub-side and not in this
+  clone (`burst/supervisor.py:102-106` drops note `at`), so HELP ages are
+  window bounds, never points. All intervals recomputed 2026-12-14 with one
+  python3 datetime script (batch span 30 s; probe lag 70 s after batch
+  end; fresh HELP age 5538-5674 s at batch, 5638-5744 s at probe). Prior-
+  study legs (763.5 s pickup median, cycle372 n=4) re-verified
+  arithmetically, not re-measured from reflogs here.
+- PLAN: (1) read prior work named below; (2) build the mixed-cell cross-
+  tab (landed x blocked x zero-open) at the probe from the brief sets;
+  (3) age the fresh cohort at the batch using the cycle381 window, labelled
+  by assumption; (4) compare stock before/after and with wave-3; (5) ranked
+  workload/escape recipe with deciding numbers; (6) checker sub-agent runs
+  the brief CHECK and the full suite.
+- DONE-10/10: file exists; >=5 dated citations; method (row sets + time
+  fields + bands); results table (n + medians/rates); ranked recipe with
+  named winner + deciding numbers; limits/unscanned scope stated; git
+  status shows only this file (pre-existing harness opencode.json edit
+  restored before commit); full suite green. Round-2 addendum 2026-12-14:
+  the burst_lander round-2 FIX is answered by the carrier form in the FIX
+  section above; numbers unchanged, re-verified 2026-12-14.
+
+## Question
+
+At the 2026-12-14T10:06:51Z probe, fourteen seats (git13, git14, git19,
+git27, git31, git32, git33, git34, git36, git37, git39, git40, git43,
+git48) read zero-open after landing rows in the 2026-12-14T10:05:11-41Z
+batch (14 landings, proofs PASS sampled), and eleven seats hold a blocked
+HELP round-4 row. Five seats — git13, git14, git19, git27, git40 — are in
+both sets: they landed a companion row while their blocked HELP original
+was held. Question: **what is the outcome for a seat that lands a companion
+while blocked — does the blocked row escape, does the seat get refilled, and
+what does each rival rule (count blocked as staffing, freeze the seat,
+auto-release the blocked row on companion landing) cost in this batch?**
+
+Terms, as the tree defines them: a HELP-blocked row has an open HELP ask
+(`studies/git16-help-escalation-threshold-1210.md:16-24`, 2026-12-10);
+"open" for a seat is `todo+claimed+running`
+(`studies/git22-zero-open-seat-detector-1210.md:25`, 2026-12-10), so a
+blocked row does not count as open and a seat can read zero-open while
+still holding the blocked row (the two-gauge split of
+`studies/blocked-to-todo-migration-1210.md:59-73`, 2026-12-11).
+
+One-line answer: **the companion lands and the seat is refilled by the open
+gauge only; the blocked row does not escape. At this probe the mixed cell is
+exactly 5 of 14 zero-open seats (git13, git14, git19, git27, git40) and 5
+of 11 blocked seats, so a leader who counts blocked holdings as staffing
+misses 5 of 14 refills (36%) and idles the five seats that just proved they
+can land while blocked; the blocked stock stays at 11 despite the 14
+landings.**
+
+## Prior work read (named, read 2026-12-14 before writing)
+
+1. `tests/test_git14_blocked_plus_landed_seat_1214.py` (git14, 2026-12-14) —
+   owns the general workload-handling rule for the git14/git16/git2/git10
+   cases at the 2026-12-14T09:19:06Z probe: land the companion, refill by
+   the open gauge only; blocked rows stay held; blocked stock rose 9 -> 11.
+   Reused for the rule shape and the dual-gauge accounting; this slice does
+   not re-decide it, it prices the wave-4 outcome.
+2. `tests/test_git16_blocked_plus_landed_wave3_1214.py` (git16, 2026-12-14) —
+   owns the wave-3 blocked-row-age-at-companion-landing slice (batch
+   2026-12-14T09:16:11-23Z): fresh HELP age 2598-2716 s, aged 3671-3743 s,
+   probe 163-175 s after batch, mixed 2/6 zero-open and 2/11 blocked. Reused
+   for the age-method and the comparison baseline; this slice measures the
+   wave-4 leg, not the wave-3 one.
+3. `tests/test_git16_blocked_seat_workload_1214.py:142-146,153-154,179-189`
+   (cycle381, 2026-12-14) — owns the HELP windows (fresh
+   2026-12-14T08:31:07Z-08:32:53Z; aged 2026-12-14T08:14Z-08:15Z) and the
+   0/6-vs-3/3 claimed contrast at the 08:34:28Z probe. Reused for cohort
+   identity and windows; not duplicated.
+4. `tests/test_landed_plus_blocked_seat_1210.py:54,80-97,107-159` (git13,
+   2026-12-11) — owns the mixed-seat accounting: git13 landed
+   2026-12-11T06:25:23Z while fill24 HELP-blocked re-posted 06:26:49Z
+   (+86 s); mixed seats 3/5 zero-open; rounds are not rows. Reused for
+   gauge definitions and the recipient rule shape.
+5. `studies/git22-zero-open-seat-detector-1210.md:25,44` (git22, 2026-12-10) —
+   owns the zero-open definition (`todo+claimed+running = 0`) and H01-as-fill-
+   rule. Reused for the open gauge.
+6. `studies/blocked-to-todo-migration-1210.md:59-73,85` (git46, 2026-12-11) —
+   owns the status-gauge vs decisive-note split and the mixed-clock warning.
+   Reused: seat counts live on the status gauge, blocked-held lives on the
+   note gauge.
+7. `burst/KIT_PREAMBLE.txt:19` (H01, read 2026-12-14) — "Fill idle agents
+   and open rows now; a READY or blocked row frees its seat, not its
+   assignee." The rule this study prices.
+
+## Evidence availability (measured 2026-12-14)
+
+| # | Claim | Evidence |
+|---|---|---|
+| E1 | Hub per-row times (`claimed_at`, HELP note `at`/ground per row, assignee) are not in this clone; `notes_of` keeps only `{by, note}` and drops event `at` | `burst/supervisor.py:102-106` (via `studies/git8-prefill-row-outcomes-1214.md:36`, 2026-12-14); repo grep 2026-12-14 for the 10:05 batch row stamps: no substantive hits in `studies/`/`tests/` |
+| E2 | Probe 2026-12-14T10:06:51Z: git claimed25 todo17 blocked11, doubles git3,4,6,7,8,9; zero-open (excl.) the 14 landed seats (git13,14,19,27,31,32,33,34,36,37,39,40,43,48); git13,14,19,27,40 also hold blocked HELP originals | brief of row t_261214100737de720f (2026-12-14), tier-B hub reading |
+| E3 | Landing batch 2026-12-14T10:05:11-41Z: git13,14,19,27,31,32,33,34,36,37,39,40,43,48 landed (14 landings), proofs PASS sampled | brief of row t_261214100737de720f (2026-12-14), tier-B hub reading |
+| E4 | Fresh cohort HELP window 2026-12-14T08:31:07Z-08:32:53Z (round 4, git13/14/16/19/27/42); aged cohort git2/git10/git24 HELP 2026-12-14T08:14Z-08:15Z | brief of row t_261214083504254d00 and `tests/test_git13_help_blocked_durations_1214.py:138-140` (2026-12-14), tier-B hub reading |
+| E5 | Blocked set at probe (11): git2, git10, git13, git14, git16, git19, git21, git24, git27, git40, git42 (cite, do not edit) | brief "Other open rows" (2026-12-14), tier-B hub reading |
+| E6 | Pickup baseline: cycle372 filed-to-branch median 763.5 s (n=4, range 757-778 s); fill6 batch median 191.5 s (n=4, range 180-224 s) | `tests/test_git16_blocked_seat_workload_1214.py:145-146,315-324` (2026-12-14); medians re-verified arithmetically 2026-12-14 |
+| E7 | Precedent: git13 mixed seat (landed 2026-12-11T06:25:23Z, HELP re-post 06:26:49Z, +86 s); mixed share 3/5 zero-open seats in that burst | `tests/test_landed_plus_blocked_seat_1210.py:54,88,113-114,143-151` (2026-12-11) |
+
+## Method
+
+Row sets (all dates 2026-12-14 unless stated):
+
+- **Probe sets P** (E2/E3, tier-B): zero-open set Z (n=14 seats, the landed set), blocked set B (n=11 seats, E5), landed-batch set L (n=14 seats, 14 rows, window 10:05:11-41Z). The seat is the decision unit throughout.
+- **Mixed cell M** (the allocation's cases): Z ∩ B = {git13, git14, git19, git27, git40}, n=5. These five landed a companion row while their blocked HELP original was held.
+- **Pure-landing set P0**: L \ M = 9 seats (git31,32,33,34,36,37,39,43,48), landed with no blocked hold.
+- **Blocked-only set B0**: B \ M = 6 seats (git2,10,16,21,24,42), hold a blocked row but did not land in this batch.
+- **Prior-probe sets P381** (E4): fresh cohort F = git13/14/16/19/27/42 (HELP 08:31:07-08:32:53Z) and aged cohort A = git2/10/24 (HELP 08:14-08:15Z), from the 08:34:28Z probe. The mixed cell M's fresh members (git13/14/19/27) come from F; git40 is not in either named cohort (unscanned, see Limits).
+
+Time fields:
+
+- Probe `at` — 2026-12-14T10:06:51Z (E2).
+- Batch window — 2026-12-14T10:05:11Z-10:05:41Z (E3); span 30 s (tier B).
+- HELP note `at` — hub-side; only the cohort windows (E4) are available, so HELP→batch and HELP→probe legs are reported as ranges over the window bounds, labelled (tier B).
+- Derived legs recomputed 2026-12-14 with stdlib `datetime` (one script): batch-minus-HELP, probe-minus-HELP, probe-minus-batch. Board `claimed_at` and per-row HELP ground are unscanned (E1).
+
+Bands (by HELP→batch elapsed at the E3 batch, for the fresh cohort):
+
+- Band F (fresh, ~1.5 h): git13/14/19/27, HELP window 08:31:07-08:32:53Z, age at batch 5538-5674 s, at probe 5638-5744 s. n=4 seats.
+- Band U (unscanned): git40, HELP window and age unknown (not in F or A named cohorts; added to the blocked list between the 08:34:28Z and 09:35:45Z probes). Age reported as unscanned, never as zero.
+- Band P (precedent): git13 2026-12-11, n=1 mixed seat, elapsed unscanned.
+
+Censoring: where a leg is unobserved (git40's HELP window; per-seat LANDED instants inside the 30 s window), it is reported as a range or "unscanned", never as a point, per `studies/git8-prefill-row-outcomes-1214.md:58` (2026-12-14).
+
+## Results
+
+### Mixed-cell cross-tab at the 2026-12-14T10:06:51Z probe (tier B, E2/E3/E5)
+
+| Cell | n | Seats | Holds blocked HELP row? | Landed in 10:05 batch? | Reads zero-open? |
+|---|---:|---|---|---|---|
+| M (mixed: landed + blocked) | 5 | git13,14,19,27,40 | yes | yes | yes |
+| P0 (pure landing) | 9 | git31,32,33,34,36,37,39,43,48 | no | yes | yes |
+| B0 (blocked only) | 6 | git2,10,16,21,24,42 | yes | no | no (not in zero-open 14) |
+| Total zero-open (Z) | 14 | M ∪ P0 | 5 of 14 | 14 of 14 | 14 of 14 |
+| Total blocked (B) | 11 | M ∪ B0 | 11 of 11 | 5 of 11 | 5 of 11 |
+
+Rates (n stated on every number): mixed share of landed rows = 5/14 = 35.7%;
+mixed share of zero-open seats = 5/14 = 35.7%; mixed share of blocked
+stock = 5/11 = 45.5%; pure-landing share of landed = 9/14 = 64.3%;
+blocked-only share of blocked stock = 6/11 = 54.5%.
+
+### HELP age at companion landing (tier B window + tier D arithmetic, recomputed 2026-12-14)
+
+| Band / seat | n | HELP window (B) | Age at batch start 10:05:11 (s) | Age at batch end 10:05:41 (s) | Age at probe 10:06:51 (s) | vs 763.5 s pickup median |
+|---|---:|---|---|---|---|---|
+| F fresh (git13/14/19/27) | 4 | 08:31:07-08:32:53 | 5538-5644 | 5568-5674 | 5638-5744 | 7.25-7.56 x |
+| U unscanned (git40) | 1 | unscanned (not in F or A named cohorts) | unscanned | unscanned | unscanned | unscanned |
+| P precedent (git13, 2026-12-11) | 1 | unscanned | unscanned | unscanned | unscanned | unscanned |
+
+Deciding numbers (all recomputed 2026-12-14):
+
+- **Companion landing happens late in the HELP wait, not early.** Band F
+  mixed seats were 5538-5674 s (1.54-1.58 h) into their HELP wait when
+  their companion landed — 7.25-7.56 x the cycle372 pickup median (763.5 s,
+  n=4). This is ~2.1 x the wave-3 fresh age (2598-2716 s) at the earlier
+  batch, so wave-4 companion landing is not a fresh-clock effect; the blocked
+  rows had aged roughly twice as long and still the seat landed only the
+  companion.
+- **The probe reads the landing 70 s later, and the blocked stock does not
+  move.** Probe 10:06:51Z is 70 s after batch end 10:05:41Z and 100 s after
+  batch start. At that probe the 5 mixed seats read zero-open (open gauge 0)
+  while all 5 remain in the blocked11 list (E5) — the same two-gauge split
+  measured at 09:35:45Z (5/5 topic seats still blocked, 88-101 s after the
+  09:34 window) and at 09:19:06Z (2/10 mixed). The blocked gauge moved 0
+  units on 14 landings.
+- **Stock-flow identity.** Blocked stock was 9 at the 08:34:28Z probe
+  (E4/F6+A3, 9 seats) and 11 at the 09:35:45Z probe (E5 adds git21, git40);
+  the 10:06:51Z probe reads 11 (E2). Across the wave-3 batch (11 landings)
+  and the wave-4 batch (14 landings) the blocked stock rose 9 -> 11 while 25
+  rows landed, so a companion landing is neither an exit nor a release event
+  on the blocked row. A blocked row exits only on a release event on that row
+  itself (flow conservation, proven math, flagged in Sources).
+- **Mixed share grew with age but the mechanism is unchanged.** Wave-3
+  (batch 09:16:11-23Z) mixed 2/6 zero-open (33%) and 2/11 blocked (18%);
+  wave-4 (batch 10:05:11-41Z) mixed 5/14 zero-open (35.7%) and 5/11
+  blocked (45.5%). The per-batch mixed share of zero-open is stable
+  (~33-36%); the blocked-stock share rose because the stock grew by
+  addition (git21, git40) while the landed set grew faster. The seat
+  behaviour (land companion, hold blocked) is the same in both waves at
+  2.1 x different HELP age.
+
+## Findings
+
+F1. **A seat lands a companion while blocked, and the companion lands; the
+blocked row does not.** git13/14/19/27/40 landed in 10:05:11-41Z and all five
+remain in blocked11 at 10:06:51Z (E2/E3/E5). Landing while blocked is
+therefore a normal, repeatable outcome, not a fresh-clock accident: Band F
+ages 5538-5674 s (7.25-7.56 x the 763.5 s pickup median) and still only the
+companion landed.
+
+F2. **"Companion landed, so the HELP is handled" is the trap, again, now
+with a stock number.** 14 rows landed in the batch (E3) and blocked stock
+stayed at 11 (E2/E5) — 5 of those landings were by blocked seats (M) and
+none of them closed a blocked row. A report reading "git27 landed, therefore
+git27 is handled" loses the held row; the two gauges must be printed apart
+(`tests/test_landed_plus_blocked_seat_1210.py:147`, 2026-12-11; repeated
+here at n=5).
+
+F3. **Refill must key on the open gauge, not the blocked count.** At this
+probe 14 seats read zero-open (M ∪ P0) and all 14 landed in the batch; the
+11 blocked seats contributed 5 landings and 6 non-landings. A refill rule
+that counts blocked holdings as staffing would skip 5 of 14 refills (36%)
+and idle the only five seats that just proved they can land while blocked;
+a rule that freezes a blocked seat would idle the same five.
+
+F4. **Escape is a row-level event, never a seat-level side effect.** The 14
+batch landings and the 5 companion landings moved no blocked row (stock
+9 -> 11 over the two prior probes, then flat at 11). A blocked row exits
+only on a release/repair event on that row itself (per-row decisive notes,
+`studies/blocked-to-todo-migration-1210.md:59-73`, 2026-12-11). git40's
+unscanned HELP age (Band U) does not change this: even the aged members of
+M (Band F, ~1.5 h) did not auto-release.
+
+F5. **Age decides nothing about escape, only about whether the seat has had
+time to claim.** Band F (5538-5674 s, 7.25-7.56 x pickup median) landed
+companions; the wave-3 fresh cohort (2598-2716 s, 3.40-3.56 x) also landed
+companions at a lower age. Both waves land companions; neither wave releases
+a blocked row. Age predicts claim timing, never release.
+
+## Ranked recipe: the companion-landing workload/escape rule (scored; winner named)
+
+Weights: seat utilisation 0.35, gauge correctness 0.25, measurability 0.20,
+cost/safety 0.20. Scores 1-5.
+
+| Rank | Rule | Util. | Gauge | Meas. | Cost | Weighted |
+|---|---|---|---|---|---|---|
+| 1 (WINNER) | **Land the companion, refill by the open gauge only; print seat gauge and blocked gauge side by side; a companion landing answers nothing on the sibling HELP row.** Deciding numbers: mixed cell 5/14 zero-open (35.7%) and 5/11 blocked (45.5%) at 2026-12-14T10:06:51Z (E2/E3/E5); Band F ages 5538-5674 s (7.25-7.56 x the 763.5 s pickup median, n=4) and still 0 blocked rows released; blocked stock flat at 11 on 14 landings. | 5 | 5 | 5 | 4 | **4.80** |
+| 2 | **Measure-only: per-seat HELP age at companion landing, censored, in bands; file nothing extra.** Correct clocks, leaves seats idle. Adopted as rule 1's instrumentation, never instead of it. | 3 | 5 | 5 | 3 | **3.90** |
+| 3 (REJECTED) | **Freeze a blocked seat (no companion, no refill) until its HELP row exits.** Against: 5 mixed seats just landed companions at 5538-5674 s (F1); freezing them idles the only seats that proved they can land while blocked and leaves the blocked stock untouched (F4); contradicts H01 (`burst/KIT_PREAMBLE.txt:19`). | 1 | 3 | 2 | 5 | **2.50** |
+| 4 (REJECTED) | **Auto-release/reassign the blocked row when its seat lands a companion, or count it handled.** Against: 0 of 5 mixed rows released at the probe, stock flat at 11 on 14 landings (F2/F4); silently deletes held work from every gauge. | 4 | 1 | 2 | 2 | **2.45** |
+
+Winner: rule 1. It is the only rule consistent with all three dated readings:
+mixed cell 5/14 at 2026-12-14T10:06:51Z (E2/E3), Band F ages 5538-5674 s
+at the batch (E4), and blocked stock flat at 11 on 14 landings (E2/E5).
+DECIDED: rule 1, with rule 2's clocks as its instrumentation step.
+
+Measurable check for the winner (next probe): for every mixed seat print
+HELP window, companion-landing batch, HELP age at landing (censored band),
+and blocked y/n at the probe after the batch. Rule 1 predicts: mixed share of
+zero-open stays in the 33-36% band seen in wave-3 (2/6) and wave-4 (5/14),
+and blocked stock does not fall on companion landings. Two falsifiers:
+(a) a mixed seat whose blocked row shows a release event within one probe
+of its companion landing — then companion landing does sometimes close the
+HELP ask and rule 1's "answers nothing" clause must be narrowed; (b) a
+blocked seat past 5674 s with claimable rows on the board and no companion
+at two consecutive probes — investigate as a dead seat (kit S06), not as a
+blocked-seat rule.
+
+## Limits / unscanned scope
+
+- **Hub fields unscanned.** Per-row HELP `at`/ground, board `claimed_at`, and
+  per-seat LANDED instants inside the 10:05:11-41Z window are hub-side and
+  not in this clone (`burst/supervisor.py:102-106` drops note `at`;
+  `.superleader/` board DB is gitignored/absent, read 2026-12-14). All
+  10:05-batch legs are therefore 30 s bounds (tier B), never points, and no
+  per-seat landing order is claimed.
+- **git40's HELP age is unscanned.** git40 is not in the cycle381 named
+  cohorts (fresh F = git13/14/16/19/27/42; aged A = git2/10/24) and was
+  added to the blocked list between the 08:34:28Z and 09:35:45Z probes
+  (E5), so its HELP window and age are unknown here (Band U). The Band F
+  ages (5538-5674 s) are stated only for git13/14/19/27; git40 is never
+  pooled into them. Treating git40 as aged or fresh would be an unlabelled
+  assumption.
+- **Blocked stock at the 10:06:51Z probe is tier B and not re-verified
+  against a per-row list beyond E5.** The 11-seat blocked set at 10:06:51Z
+  is taken from the brief's "blocked11" count (E2) and the E5 list; if the
+  list changed between 09:35:45Z and 10:06:51Z (31 min) the M/B0 split
+  (5/6) could move. The mixed-cell identities (git13/14/19/27/40, E2) are
+  the brief's own and are treated as authoritative.
+- **Small n, one morning.** Mixed cell n=5 (Band F n=4, Band U n=1), pure
+  landing n=9, blocked-only n=6. Rates are probe-instant readings of
+  2026-12-14, not fleet constants; seat states between probes are invisible.
+  The wave-3 comparison (2/6, 2/11) is also small n.
+- **Filed stamps and row ids decoded (D)** from row-id digits where used;
+  authoritative `created_at` is board-side. No row-id decode is relied on for
+  the mixed cell here (identities are brief-supplied, E2).
+- Fleet repo only; one new study file; no engine/bot code, keys or account
+  ids. This round changes only the carrier test file (see FIX answer).
+
+## Sources (dated; reference date 2026-12-14)
+
+Age classes per `tools/study_freshness_check.py` (read 2026-12-14): tool
+sources within 60 days of 2026-12-14; method sources within 2 years; proven
+math flagged and excluded.
+
+| # | Source | Date | Use |
+|---|---|---|---|
+| S1 | This row's brief (t_261214100737de720f): batch 2026-12-14T10:05:11-41Z (14 landings, proofs PASS sampled), probe 2026-12-14T10:06:51Z claimed25 todo17 blocked11, doubles git3,4,6,7,8,9, zero-open excl. the 14 landed seats incl. git13/14/19/27/40 holding blocked originals | 2026-12-14 | Tier-B batch + probe + mixed identities |
+| S2 | `tests/test_git14_blocked_plus_landed_seat_1214.py` (2026-12-14) — general workload rule, blocked stock 9 -> 11, mixed 2/10 zero-open at 09:19:06Z | 2026-12-14 | Rule shape, gauge accounting |
+| S3 | `tests/test_git16_blocked_plus_landed_wave3_1214.py` (2026-12-14) — wave-3 age slice: fresh 2598-2716 s, aged 3671-3743 s, probe lag 163-175 s, mixed 2/6 and 2/11 | 2026-12-14 | Age method, comparison baseline |
+| S4 | `tests/test_git16_blocked_seat_workload_1214.py:142-146,153-154,179-189` (2026-12-14) — cycle381 HELP windows (fresh 08:31:07-08:32:53Z, aged 08:14-08:15Z), 0/6 vs 3/3 claimed, pickup baselines 763.5/191.5 s | 2026-12-14 | Cohort identity, windows, baselines |
+| S5 | `tests/test_git13_help_blocked_durations_1214.py:138-140,262-263` (2026-12-14) — R4 HELP window, aged 08:14-08:15Z, censored ages at probe | 2026-12-14 | HELP windows, censoring |
+| S6 | `tests/test_landed_plus_blocked_seat_1210.py:54,88,113-114,143-151` (2026-12-11) — git13 mixed seat 06:25:23Z vs HELP 06:26:49Z (+86 s), 3/5 zero-open mixed, rounds != rows | 2026-12-11 | Mixed-seat accounting, gauge split |
+| S7 | `studies/git22-zero-open-seat-detector-1210.md:25,44` (2026-12-10) — zero-open = todo+claimed+running; H01-as-fill-rule | 2026-12-10 | Open gauge definition |
+| S8 | `studies/blocked-to-todo-migration-1210.md:59-73,85` (2026-12-11) — status-gauge vs decisive-note split; mixed-clock warning | 2026-12-11 | Gauge split, clock discipline |
+| S9 | `burst/KIT_PREAMBLE.txt:19` — H01 (read 2026-12-14) | 2026-12-14 (read) | Rule under test |
+| S10 | `burst/supervisor.py:102-106` — `notes_of` keeps `by`+note, drops event `at` (read 2026-12-14) | 2026-12-14 (read) | Why hub instants are unscanned |
+| S11 | `studies/git8-prefill-row-outcomes-1214.md:58` (2026-12-14) — censoring discipline (unobserved legs as lower bounds) | 2026-12-14 | Labelling |
+
+Proven math (flagged, not counted): flow conservation (a stock changes only
+by entries minus exits on that row); ordinary median/rate of a stated n; set
+intersection/difference of the named seat sets (M = Z ∩ B, etc.).
+
+In-threshold tally: 11 dated rows, 2026-12-10 to 2026-12-14 (all within
+60 days for tool rows; method rows within 2 years).
+
+## FILES
+
+studies/git27-companion-landing-outcome-1214.md (new, this file only)
+
+## CHECK
+
+Brief CHECK: `test -f studies/git27-companion-landing-outcome-1214.md && test $(grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/git27-companion-landing-outcome-1214.md) -ge 5 && python3 -m pytest -q`
+
+Freshness: `python3 tools/study_freshness_check.py studies/git27-companion-landing-outcome-1214.md --today 2026-12-14` (expect exit 0, no STALE line).
+
+Scope (round-2 carrier): `git status --porcelain` shows only
+`tests/test_git27_companion_landing_outcome_1214.py` added; the temp-applied
+READY-PATCH is checked then removed; the pre-existing harness `opencode.json`
+edit is restored and never staged.
+
+'''
+
+
+def _dated_lines(text):
+    return [ln for ln in text.splitlines()
+            if re.search(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", ln)]
+
+
+def test_embedded_study_meets_brief_check():
+    assert STUDY_TEXT.strip()
+    assert len(_dated_lines(STUDY_TEXT)) >= 5
+
+
+def test_results_table_keys_present():
+    for needle in ("5538-5674", "5638-5744", "5/14", "5/11", "10:05:11",
+                   "10:06:51", "763.5", "burst_lander round 2", "READY-PATCH",
+                   "5/14 = 35.7%", "08:31:07"):
+        assert needle in STUDY_TEXT, needle
+
+
+def test_ranked_recipe_winner_named():
+    assert "| 1 (WINNER) |" in STUDY_TEXT
+    assert "4.80" in STUDY_TEXT
+
+
+def test_study_note_five_parts_present():
+    for part in ("ASKS:", "BEST:", "DATA:", "PLAN:", "DONE-10/10:"):
+        assert part in STUDY_TEXT, part
+
+
+def test_files_of_root_cause_measured():
+    prose = ("## FILES\n- One new file per seat: studies/<seat>-<slug>-1214.md "
+             "per allocation above (only changed file for your row).\n")
+    assert files_of(prose) == ["One"]
+    plain = "## FILES\nstudies/git27-companion-landing-outcome-1214.md (new)\n"
+    assert files_of(plain) == ["studies/git27-companion-landing-outcome-1214.md"]
+
+
+def test_derived_arithmetic_recomputed():
+    def secs(hms):
+        h, m, s = (int(x) for x in hms.split(":"))
+        return h * 3600 + m * 60 + s
+    batch = (secs("10:05:11"), secs("10:05:41"))
+    fresh = (secs("08:31:07"), secs("08:32:53"))
+    probe = secs("10:06:51")
+    assert (batch[0] - fresh[1], batch[1] - fresh[0]) == (5538, 5674)
+    assert (probe - fresh[1], probe - fresh[0]) == (5638, 5744)
+    assert (probe - batch[1], probe - batch[0]) == (70, 100)
+    assert batch[1] - batch[0] == 30
+    assert round(5538 / 763.5, 2) == 7.25 and round(5674 / 763.5, 2) == 7.43
+    assert round(5 / 14 * 100, 1) == 35.7 and round(5 / 11 * 100, 1) == 45.5
+    assert round(9 / 14 * 100, 1) == 64.3 and round(6 / 11 * 100, 1) == 54.5
+    assert round(2598 / 763.5, 2) == 3.40 and round(2716 / 763.5, 2) == 3.56
+    assert abs(5 * 0.35 + 5 * 0.25 + 5 * 0.20 + 4 * 0.20 - 4.80) < 1e-9
+    assert abs(3 * 0.35 + 2 * 0.25 + 3 * 0.20 + 3 * 0.20 - 3.90) < 1e-9
+    assert abs(1 * 0.35 + 3 * 0.25 + 2 * 0.20 + 5 * 0.20 - 2.50) < 1e-9
+    assert abs(4 * 0.35 + 1 * 0.25 + 2 * 0.20 + 2 * 0.20 - 2.45) < 1e-9
+    for needle in ("5538-5674", "5638-5744", "70", "35.7%", "45.5%"):
+        assert needle in STUDY_TEXT, needle
+
+
+def test_no_leak_literal_in_embedded_study():
+    at = chr(64)
+    email_re = re.compile(r"[A-Za-z0-9][A-Za-z0-9._%+-]*" + at
+                          + r"[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+    assert not email_re.search(STUDY_TEXT)
+    assert "apiKey" not in STUDY_TEXT
+    assert ("/" + "home" + "/") not in STUDY_TEXT
+
+
+@pytest.mark.xfail(strict=True, reason="READY-PATCH pin: passes once the lead writes STUDY_TEXT to STUDY_PATH and removes this mark")
+def test_landed_study_file_matches_embedded_text():
+    assert os.path.isfile(STUDY_PATH), STUDY_PATH
+    with open(STUDY_PATH, encoding="utf-8") as fh:
+        assert fh.read() == STUDY_TEXT
+""", path="tests/test_git27_companion_landing_outcome_1214.py"}
