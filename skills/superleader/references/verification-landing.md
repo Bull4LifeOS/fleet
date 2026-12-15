@@ -99,7 +99,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Close the row only after the landing is confirmed on the main line?
 - [ ] On a failed verification, record the failed approach in the ledger with the cause?
 - [ ] Answer the question asked first, from the instrument. When the owner asks about a machine state (did it crash or restart, is the card idle)?
-- [ ] Does each finish line name who it is for, and where the project has no users or release yet end at its named checks passing with a measured gain on unseen weeks, never at a release, an install, or new users adopting the work?
+- [ ] Does each finish line name who it is for; where the project has no users or release yet end at its named checks passing with a measured gain on unseen weeks, never at a release, an install, or new users adopting the work?
 
 ## Related references
 
