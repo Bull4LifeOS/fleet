@@ -96,7 +96,11 @@ def _open_rows_gap(open_rows):
     if open_rows is None:
         return True
     if isinstance(open_rows, (list, tuple)):
-        return False
+        # An empty list is the explicit "I looked, nothing else is open" statement; a
+        # non-empty list whose every item is blank says nothing at all, which is the
+        # unstated field in the shape a board round-trip emits (``null`` in a list), so
+        # it reads blank with the same test the other four fields already use.
+        return bool(open_rows) and all(_is_blank(item) for item in open_rows)
     return _text(open_rows).lower() not in _NONE_STATED and _is_blank(open_rows)
 
 

@@ -54,6 +54,18 @@ xfail(strict=True) mark on test_landed_study_file_matches_embedded_text
 the suite fails - that is the signal the patch landed). Separately,
 the ranked winner in STUDY_TEXT (handoff_gate list-branch fix) makes
 test_open_rows_list_of_nones_is_a_gap XPASS(strict).
+
+UPDATE 2026-12-15 (row t_2612150910481003d6, SL-GOAL fill17 cycle515, seat
+git16): the rank-1 fix landed - ``_open_rows_gap``'s list branch at
+superleader/handoff_gate.py:98-99 now reads a non-empty all-blank list as
+unstated. Both pins below were flipped with it: the leaky assertions in
+test_list_of_nones_gaps_for_blank_fields_but_not_open_rows became gap
+assertions, and the xfail(strict=True) on
+test_open_rows_list_of_nones_is_a_gap was removed, so this carrier is now a
+regression guard for the landed fix. The study READY-PATCH itself (writing
+STUDY_TEXT verbatim to studies/git16-handoff-gate-none-sentinel-1215.md) is
+still pending and still xfailed below; this round's own study is
+studies/git16-handoff-gate-open-rows-statement-fix-1215.md.
 """
 
 import os
@@ -313,17 +325,20 @@ def test_none_per_field_is_its_own_gap():
         assert problems[0].startswith(field + ":"), (field, problems)
 
 
-def test_list_of_nones_gaps_for_blank_fields_but_not_open_rows():
+def test_list_of_nones_gaps_for_every_field_including_open_rows():
     # Measured 2026-12-15: _is_blank makes [None] blank for the four
-    # scalar fields; open_rows is the leak (list branch, :98-99).
+    # scalar fields; open_rows was the leak (list branch, :98-99) until the
+    # rank-1 fix landed in row t_2612150910481003d6 (fill17 cycle515), so it
+    # now gaps too and this assertion reads as a regression guard.
     for field in ("intent", "done_when", "files", "check"):
         broken = dict(COMPLETE, **{field: [None]})
         problems = gate(**broken)
         assert len(problems) == 1, (field, problems)
         assert problems[0].startswith(field + ":"), (field, problems)
-    # Current (leaky) behaviour, pinned until the rank-1 fix lands:
-    assert gate(**dict(COMPLETE, open_rows=[None])) == []
-    assert gate(**dict(COMPLETE, open_rows=[""])) == []
+    for shape in ([None], [""], [None, None]):
+        problems = gate(**dict(COMPLETE, open_rows=shape))
+        assert len(problems) == 1, (shape, problems)
+        assert problems[0].startswith("open_rows:"), (shape, problems)
 
 
 def test_explicit_empty_open_rows_is_a_statement():
@@ -359,13 +374,10 @@ def test_landed_study_file_matches_embedded_text():
         assert fh.read() == STUDY_TEXT
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="rank-1 fix pending: _open_rows_gap list branch at "
-           "superleader/handoff_gate.py:98-99 must gap a non-empty "
-           "all-blank list (measured leak 2026-12-15); XPASS(strict) "
-           "is the signal the fix landed")
 def test_open_rows_list_of_nones_is_a_gap():
+    """Regression guard for the rank-1 fix, which landed 2026-12-15 in row
+    t_2612150910481003d6 (fill17 cycle515): the ``xfail(strict=True)`` mark was
+    removed with it, so this test now runs for real."""
     problems = gate(**dict(COMPLETE, open_rows=[None]))
     assert len(problems) == 1
     assert problems[0].startswith("open_rows:")
