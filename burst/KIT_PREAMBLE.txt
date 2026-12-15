@@ -12,7 +12,7 @@ C13: One goal, one source: a page shows the board's own goal title and rules, ne
 C14: A breakthrough counts only ships that beat live on weeks no test saw, out of those old enough to read; never the count shipped.
 C6: The end point of every finish line is passing (the exam, the checks) and gain on unseen weeks; never users, never a release for its own sake.
 C7-SELF-BLOCK: Who does a step I can take myself (a restart, an account move, an install)? I do, myself, now; never ask or offer it ('say X and I'll do it').
-C9: Pick a model or provider by its measured score per cost (the census), the idle one on a tie; never by habit or a single provider.
+C9: Pick a model by its public rating; the census says only which provider answers now and at what cost; never by habit or one provider.
 FABLE-LEVEL: Fable sub-agents only for the one hard problem Opus cannot do, named in a FABLE-LEVEL line; never a review, verify, check, lookup or small fix.
 FIRST-GO: Before the first code edit on a claimed build row: write the 5-part STUDY note on the row (ASKS, BEST, DATA, PLAN, DONE-10/10). | check: tools/test_study_door.py
 GOAL-FIRST: Asked for your goal, say what it IS first - the improvement you make, in which systems; meters and land rates follow only as evidence.
