@@ -106,4 +106,4 @@ studies/git47-seat-refill-cadence-1215.md (new, this file only)
 
 ## Readiness
 
-READY burst/t_26121509114648791e <tip sha at push; supervisor pushes this branch>
+READY burst/t_26121509114648791e e06923f
