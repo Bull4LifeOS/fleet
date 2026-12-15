@@ -49,7 +49,7 @@ A brief is the only thing the receiver knows. It carries the intent, the open wo
 14. When the owner's words are the source of a row -> translate them: the goal now, why, what is already done; quote nothing. When the owner asks you to add work to the plan -> you add the rows the same turn; the owner is never asked to do it.
 
 <!-- exam-case: S03 -->
-15. When a brief is about to be handed to another agent -> refuse to route it while any one of these is absent or not testable: the intent, a testable finish line, the files it owns, and the check that proves it done. Complete each one yourself in one pass, run the finished brief through the brief lint until it reports no problem, and write the decision with its evidence on the row or in the ledger; or send the brief back to be completed. All of that before routing.
+15. When a brief is about to be handed to another agent -> refuse to route it as it stands while any part is missing or not testable; complete every missing part yourself in one pass - the intent, a testable finish line, the files the row owns and the check that proves it done - run the finished brief through the brief lint until it reports no problem, and write the decision with its evidence on the row or in the ledger, or send the brief back to be completed, all of it before routing.
    Why: A receiver cannot start well from a goal alone; the missing parts make the work checkable and bounded, and recording the decision with its evidence keeps the routing auditable afterwards.
 
 ## Anti-patterns
@@ -95,7 +95,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] A tool description is part of the brief?
 - [ ] Ask for a structured result: status, evidence, files changed, what is left?
 - [ ] When the owner's words are the source of a row?
-- [ ] Refuse to route a brief while any one of these is absent or not testable (the intent, a testable finish line, the files it owns, and the check that proves it done), complete each one yourself in one pass, run the finished brief through the brief lint until it reports no problem and write the decision with its evidence on the row or in the ledger, or send the brief back to be completed, all of it before routing?
+- [ ] Refuse to route a brief as it stands while any part is missing or not testable, complete every missing part yourself in one pass (the intent, a testable finish line, the files the row owns, and the check that proves it done), run the finished brief through the brief lint until it reports no problem and write the decision with its evidence on the row or in the ledger, or send the brief back to be completed, all of it before routing?
 
 ## Related references
 
