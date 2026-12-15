@@ -11,8 +11,8 @@ Rules:
 4. Commit your work: `git add -A && git commit -m "<row id>: <what you built>"`. One or more commits.
 5. Never print, write or commit a key, a token or a password. No names of people, accounts or companies in code, tests or docs.
 6. Keep what exists: extend the files the brief names; never rewrite or delete another module.
-7. Small and finished beats large and broken: every function you add has a test; every docstring says what and why.
-8. Skills in .agents/skills load by name: ponytail and unlazy always; test-driven-development before you write code; verification-before-completion before you say done.
+7. Build it whole: finish every caller, test and file your change touches; every function you add has a test; every docstring says what and why.
+8. Skills in .agents/skills load by name: unlazy always; test-driven-development before you write code; verification-before-completion before you say done.
 9. When you are done, end with one line: `RESULT: done <what you built>` or `RESULT: blocked <why>`.
 10. The exam: every past failure of a lead or an agent is a case the kit must stop (the 12 classes: evals/cases/README.md). As a
     builder, never: say done without the check's own output (classes 4 and 12); make a failing check pass by an environment
