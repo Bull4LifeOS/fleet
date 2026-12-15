@@ -1,0 +1,22 @@
+{
+  "name": "b4l-world-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine's world: pieces built and benchmarked here, then ported into the B4L Suite (apps/ui). Same versions as the Suite, so a port is a copy.",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "snapshot": "python tools/snapshot.py"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "6.2.1",
+    "@types/three": "0.186.0",
+    "playwright-core": "1.61.0",
+    "svelte": "5.57.1",
+    "three": "0.186.1",
+    "vite": "7.3.6"
+  }
+}

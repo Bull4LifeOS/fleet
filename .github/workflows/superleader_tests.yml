@@ -2,9 +2,9 @@
 name: SuperLeader Tests
 on:
   push:
-    paths: ['superleader/**', 'tests/**', 'burst/**', 'pytest.ini']
+    paths: ['superleader/**', 'tests/**', 'burst/**', 'pytest.ini', 'world_lab/**']
   pull_request:
-    paths: ['superleader/**', 'tests/**', 'burst/**', 'pytest.ini']
+    paths: ['superleader/**', 'tests/**', 'burst/**', 'pytest.ini', 'world_lab/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,3 +20,18 @@ jobs:
       - run: python -m pip install -q pytest
       - run: python -m pytest -q
       - run: python burst/supervisor.py --selftest
+  world_lab:
+    # WORLD-LAB (engine 12-15): the world's contract, snapshot and pieces, tested with node's own runner (no test package)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: world_lab/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: world_lab
+      - run: node --test "test/*.test.mjs"
+        working-directory: world_lab

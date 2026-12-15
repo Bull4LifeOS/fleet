@@ -17,6 +17,7 @@ by our landing tool or our engine, and each one ends with a pass or a fail.
 | **Suite CI** | `suite_ci.yml` | the B4L Suite's tests and Windows build (a clean install walk on `windows-latest`) | the lander | planned |
 | **SuperLeader Tests** | `superleader_tests.yml` | the test suite of the SuperLeader kit (`superleader/`, `tests/`, `burst/`), this repository's own project, on every push | GitHub, on push | installed 2026-12-06 |
 | **SuperLeader Burst** | `superleader_burst.yml` | AI agents build and test the SuperLeader kit itself: each agent takes one board row, works on its own branch `burst/<row>`, runs the kit's tests, and a lead reviews and merges | the engine, by hand, only while the file `burst/BURST_ON` on `main` reads 1 | installed 2026-12-06 |
+| **World Lab** | `superleader_tests.yml` (job `world_lab`) and `superleader_burst.yml` | engine's world: the pieces of a strategy-game view of the fleet (`world_lab/`), each tested and benchmarked on a privacy-scrubbed snapshot, then ported into the B4L Suite | GitHub, on push; SuperLeader Burst agents | installed 2026-12-15 |
 
 ## What does NOT run here, and where it runs instead
 
@@ -25,7 +26,7 @@ So that no one has to guess where a part of the system lives:
 | Official name | What it is | Where it runs |
 |---|---|---|
 | **Engine Optimizer** | the strategy search (parameter hunts on the backtest simulator) | our own machines (two GPU computers) |
-| **AI Research Fleet** | the research and coding agents that write and review the Suite's and the Engine's code | our own machines and the AI providers' own services (the one exception: SuperLeader Burst agents work here, and only on this repository's own SuperLeader kit) |
+| **AI Research Fleet** | the research and coding agents that write and review the Suite's and the Engine's code | our own machines and the AI providers' own services (the one exception: SuperLeader Burst agents work here, and only on this repository's own SuperLeader kit and its World Lab) |
 | **Live Bot** | the trading bot | its own private server |
 
 ## Limits we hold ourselves to

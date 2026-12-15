@@ -1,0 +1,4969 @@
+{
+ "schema": "b4l-world/1",
+ "at": "2026-12-15T19:34:26Z",
+ "sources": {
+  "units": {
+   "name": "agent table",
+   "at": "2026-12-15T19:31:27Z"
+  },
+  "meters": {
+   "name": "vitals",
+   "at": "2026-12-15T18:43:52Z"
+  },
+  "machines": {
+   "name": "machines feed",
+   "at": "2026-12-10T22:09:52Z"
+  },
+  "jobs": {
+   "name": "job table",
+   "at": ""
+  },
+  "quests": {
+   "name": "board (open rows)",
+   "at": "2026-12-15T19:34:26Z"
+  }
+ },
+ "regions": [
+  {
+   "id": "R1",
+   "key": "engine",
+   "name": "Engine and hunts"
+  },
+  {
+   "id": "R2",
+   "key": "bot",
+   "name": "The bot and the fund (read only)"
+  },
+  {
+   "id": "R3",
+   "key": "suite",
+   "name": "The Suite and the site"
+  },
+  {
+   "id": "R4",
+   "key": "seats",
+   "name": "The free fleet seats"
+  },
+  {
+   "id": "R5",
+   "key": "phones",
+   "name": "The phones"
+  },
+  {
+   "id": "R6",
+   "key": "runners",
+   "name": "The GitHub runners"
+  },
+  {
+   "id": "R7",
+   "key": "machines",
+   "name": "The machines"
+  },
+  {
+   "id": "R8",
+   "key": "board",
+   "name": "The board and the plan"
+  },
+  {
+   "id": "R9",
+   "key": "models",
+   "name": "Models and keys (names only)"
+  },
+  {
+   "id": "R10",
+   "key": "hq",
+   "name": "HQ: engine itself"
+  }
+ ],
+ "units": [
+  {
+   "id": "altair",
+   "region": "R4",
+   "kind": "free_seat",
+   "harness": "opencode",
+   "machine": "desktop",
+   "model": "muse-ember-1.1",
+   "rating": 8,
+   "alive": "working",
+   "full_power": false,
+   "why": "variant default, not max",
+   "held": "152/189",
+   "row_now": "idle after HUNT-WORLD A6 done t_261215190433dc8690",
+   "score": 6.3,
+   "fail_rate": 0.056,
+   "done_7d": 194,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "antares",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "opencode",
+   "machine": "desktop",
+   "model": "muse-ember-1.1",
+   "rating": 7,
+   "alive": "working",
+   "full_power": false,
+   "why": "not full burn: 0 sub-agent/workflow calls in 24 h for 7 rows claimed (2007 tool calls); full burn = a study fan-out and a review + verify pa",
+   "held": "228/253",
+   "row_now": "idle: last landed rsi_meter AUDIT-FIX af8696e7756f; waiting for routed row",
+   "score": 6.3,
+   "fail_rate": 0.011,
+   "done_7d": 180,
+   "subagents": true,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "atlas",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "hermes",
+   "machine": "laptop",
+   "model": "deepseek-v4.1-flash-1017",
+   "rating": 7,
+   "alive": "working",
+   "full_power": false,
+   "why": "its profile was raised after it started: restart it; answered by a fallback (qwen3.8-flash, effort xhigh), not the first choice meta/muse-em",
+   "held": "168/184",
+   "row_now": "t_2612151240481d3e23 AUDIT-FIX app_engine: both findings fixed and pinned (7 tes",
+   "score": 4.9,
+   "fail_rate": 0.029,
+   "done_7d": 46,
+   "subagents": true,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "bot",
+   "region": "R2",
+   "kind": "lead",
+   "harness": "server",
+   "machine": "server",
+   "model": "claude-opus-5-5",
+   "rating": 10,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (server)",
+   "held": "0/0",
+   "row_now": "R3.8 money review of the Suite (apps/bot, s1/slice 4b090eebaf), publish ~21:30Z",
+   "score": 9.1,
+   "fail_rate": null,
+   "done_7d": 22,
+   "subagents": null,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "capella",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "opencode",
+   "machine": "desktop",
+   "model": "muse-ember-1.1",
+   "rating": 7,
+   "alive": "working",
+   "full_power": false,
+   "why": "not full burn: 5 sub-agent/workflow calls in 24 h for 19 rows claimed (2084 tool calls); full burn = a study fan-out and a review + verify p",
+   "held": "230/264",
+   "row_now": "idle - AUDIT-FIX fan_series selftest_model READY e2d13dbfe awaiting lander (FULL",
+   "score": 6.3,
+   "fail_rate": 0.091,
+   "done_7d": 241,
+   "subagents": true,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "deneb",
+   "region": "R4",
+   "kind": "free_seat",
+   "harness": "claude",
+   "machine": "laptop",
+   "model": "kimi-k3.1-pro",
+   "rating": 9,
+   "alive": "working",
+   "full_power": false,
+   "why": "not full burn: 12 sub-agent/workflow calls in 24 h for 16 rows claimed (1577 tool calls); full burn = a study fan-out and a review + verify ",
+   "held": "134/142",
+   "row_now": "idle: alt_v1 AUDIT-FIX READY 1d3503f37 (17 findings) with lander; agent_calls RE",
+   "score": 7.2,
+   "fail_rate": 0.032,
+   "done_7d": 120,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "engine",
+   "region": "R10",
+   "kind": "lead",
+   "harness": "claude",
+   "machine": "laptop",
+   "model": "claude-opus-5-5",
+   "rating": 10,
+   "alive": "working",
+   "full_power": null,
+   "why": "paid seat: its effort is its own (no Ultracode outside burn)",
+   "held": "732/843",
+   "row_now": "Still studying: measuring what the phones' card loop actually produces before I ",
+   "score": 9.1,
+   "fail_rate": 0.2,
+   "done_7d": 1306,
+   "subagents": false,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "engine_helper",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "claude",
+   "machine": "laptop",
+   "model": "claude-sonnet-5-5",
+   "rating": 8,
+   "alive": "working",
+   "full_power": null,
+   "why": "paid seat: its effort is its own (no Ultracode outside burn)",
+   "held": "416/466",
+   "row_now": "AUDIT-FIX roster_top5 READY in the run gate (run 9e325943aef5); census row waits",
+   "score": 8.5,
+   "fail_rate": 0.114,
+   "done_7d": 307,
+   "subagents": false,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "engine_helper2",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "claude",
+   "machine": "laptop",
+   "model": "claude-sonnet-5-5",
+   "rating": 8,
+   "alive": "working",
+   "full_power": null,
+   "why": "paid seat: its effort is its own (no Ultracode outside burn)",
+   "held": "384/429",
+   "row_now": "GAIN CONC-BUDGET: concurrency-aware book risk budget across correlated ladders",
+   "score": 8.5,
+   "fail_rate": 0.095,
+   "done_7d": 356,
+   "subagents": false,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "engine_standin",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "desktop",
+   "machine": "desktop app",
+   "model": "claude-opus-5-5",
+   "rating": 10,
+   "alive": "stopped",
+   "full_power": null,
+   "why": "not judged here (desktop)",
+   "held": "0/0",
+   "row_now": "no board row",
+   "score": 9.1,
+   "fail_rate": null,
+   "done_7d": 0,
+   "subagents": null,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "forge",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "claude",
+   "machine": "laptop",
+   "model": "DeepSeek-V4.1-Flash",
+   "rating": 7,
+   "alive": "waiting",
+   "full_power": false,
+   "why": "on a direct door (openrouter.ai), not the gateway <host>: no fallback inside the session; not full burn: 21 sub-agent/workflow calls in 24 h",
+   "held": "582/635",
+   "row_now": "READY posted on t_261214134536508ab0 (de545fbf3), worktree clean, waiting on the",
+   "score": 4.9,
+   "fail_rate": 0.049,
+   "done_7d": 231,
+   "subagents": false,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "free_engine",
+   "region": "R4",
+   "kind": "free_seat",
+   "harness": "loop",
+   "machine": "laptop",
+   "model": "free models, one after another",
+   "rating": 8,
+   "alive": "stopped",
+   "full_power": null,
+   "why": "not judged here (loop)",
+   "held": "44/47",
+   "row_now": "no board row",
+   "score": null,
+   "fail_rate": null,
+   "done_7d": 0,
+   "subagents": null,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "gemini_paid",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "agy",
+   "machine": "laptop",
+   "model": "gemini-4-hydrogen-low (Antigravity)",
+   "rating": 7,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (agy)",
+   "held": "94/103",
+   "row_now": "",
+   "score": 4.2,
+   "fail_rate": 0.0,
+   "done_7d": 145,
+   "subagents": null,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "lyra",
+   "region": "R4",
+   "kind": "free_seat",
+   "harness": "opencode",
+   "machine": "desktop",
+   "model": "muse-ember-1.1",
+   "rating": 8,
+   "alive": "working",
+   "full_power": false,
+   "why": "variant default, not max",
+   "held": "255/299",
+   "row_now": "working t_261214021739258141: AUDIT-FIX invent_screen main --max bounds",
+   "score": 6.3,
+   "fail_rate": 0.099,
+   "done_7d": 435,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "mira",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "codex",
+   "machine": "laptop",
+   "model": "gpt-6.2-sol (Codex CLI)",
+   "rating": 5,
+   "alive": "stopped",
+   "full_power": null,
+   "why": "not judged here (codex)",
+   "held": "104/113",
+   "row_now": "no board row",
+   "score": 8.8,
+   "fail_rate": null,
+   "done_7d": 0,
+   "subagents": null,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "nous1",
+   "region": "R4",
+   "kind": "free_seat",
+   "harness": "hermes",
+   "machine": "desktop",
+   "model": "longcat-2.5-preview",
+   "rating": 7,
+   "alive": "waiting",
+   "full_power": true,
+   "why": "answered by a fallback (longcat-2.5-preview), not the first choice moonshotai/kimi-k3.1-pro",
+   "held": "79/98",
+   "row_now": "working t_26121409422014be41 TRIM-IN-BAR: arm committed+pushed on nous1/t_261214",
+   "score": null,
+   "fail_rate": 0.15,
+   "done_7d": 151,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "nous_paid",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "hermes",
+   "machine": "desktop",
+   "model": "inkling-2-small",
+   "rating": 5,
+   "alive": "waiting",
+   "full_power": true,
+   "why": "",
+   "held": "8/10",
+   "row_now": "",
+   "score": 4.8,
+   "fail_rate": 0.2,
+   "done_7d": 13,
+   "subagents": true,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "orion",
+   "region": "R4",
+   "kind": "free_seat",
+   "harness": "claude",
+   "machine": "laptop",
+   "model": "kimi-k3.1-pro",
+   "rating": 8,
+   "alive": "working",
+   "full_power": true,
+   "why": "",
+   "held": "176/201",
+   "row_now": "AUDIT-FIX tools/hunt_window.py (1 finding) t_2612140144215330f0",
+   "score": 7.2,
+   "fail_rate": 0.082,
+   "done_7d": 311,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "phone_honor",
+   "region": "R5",
+   "kind": "phone_seat",
+   "harness": "phone",
+   "machine": "phone",
+   "model": "muse-ember-1.1:free \u00b7 OpenRouter \u00b7 a4",
+   "rating": 4,
+   "alive": "working",
+   "full_power": null,
+   "why": "not judged here (phone)",
+   "held": "0/0",
+   "row_now": "",
+   "score": 6.3,
+   "fail_rate": null,
+   "done_7d": 13188,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "phone_s23",
+   "region": "R5",
+   "kind": "phone_seat",
+   "harness": "phone",
+   "machine": "phone",
+   "model": "muse-ember-1.1:free \u00b7 OpenRouter \u00b7 a2",
+   "rating": 5,
+   "alive": "working",
+   "full_power": null,
+   "why": "not judged here (phone)",
+   "held": "0/0",
+   "row_now": "",
+   "score": 6.3,
+   "fail_rate": null,
+   "done_7d": 21916,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "phone_s7",
+   "region": "R5",
+   "kind": "phone_seat",
+   "harness": "phone",
+   "machine": "phone",
+   "model": "kimi-k3.1-pro \u00b7 NVIDIA \u00b7 a3",
+   "rating": 6,
+   "alive": "working",
+   "full_power": null,
+   "why": "not judged here (phone)",
+   "held": "0/0",
+   "row_now": "",
+   "score": 7.2,
+   "fail_rate": null,
+   "done_7d": 17315,
+   "subagents": true,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "polaris",
+   "region": "R4",
+   "kind": "paid_seat",
+   "harness": "opencode",
+   "machine": "desktop",
+   "model": "muse-ember-1.1",
+   "rating": 7,
+   "alive": "working",
+   "full_power": true,
+   "why": "",
+   "held": "236/259",
+   "row_now": "working t_26121503561653aaad: monitoring ready_post to READY",
+   "score": 6.3,
+   "fail_rate": 0.071,
+   "done_7d": 159,
+   "subagents": true,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "rigel",
+   "region": "R4",
+   "kind": "free_seat",
+   "harness": "claude",
+   "machine": "laptop",
+   "model": "kimi-k3.1-pro",
+   "rating": 8,
+   "alive": "working",
+   "full_power": false,
+   "why": "not full burn: 27 sub-agent/workflow calls in 24 h for 49 rows claimed (1786 tool calls); full burn = a study fan-out and a review + verify ",
+   "held": "136/165",
+   "row_now": "",
+   "score": 7.2,
+   "fail_rate": 0.06,
+   "done_7d": 219,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "sirius",
+   "region": "R4",
+   "kind": "free_seat",
+   "harness": "hermes",
+   "machine": "desktop",
+   "model": "muse-ember-1.1",
+   "rating": 8,
+   "alive": "waiting",
+   "full_power": false,
+   "why": "not full burn: 0 sub-agent/workflow calls in 24 h for 2 rows claimed (861 tool calls); full burn = a study fan-out and a review + verify pai",
+   "held": "31/33",
+   "row_now": "",
+   "score": 6.3,
+   "fail_rate": 0.036,
+   "done_7d": 59,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "site",
+   "region": "R3",
+   "kind": "lead",
+   "harness": "claude",
+   "machine": "laptop",
+   "model": "claude-opus-5-5",
+   "rating": 10,
+   "alive": "working",
+   "full_power": null,
+   "why": "paid seat: its effort is its own (no Ultracode outside burn)",
+   "held": "83/92",
+   "row_now": "L5 E1 waits on a Book batch (E1-NO-STUB t_261215141646d959ec routed); L7 demo 9 ",
+   "score": 9.1,
+   "fail_rate": 0.076,
+   "done_7d": 363,
+   "subagents": false,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "site2",
+   "region": "R3",
+   "kind": "paid_seat",
+   "harness": "desktop",
+   "machine": "desktop app",
+   "model": "claude-opus-5-5, effort max",
+   "rating": 10,
+   "alive": "stopped",
+   "full_power": null,
+   "why": "not judged here (desktop)",
+   "held": "0/0",
+   "row_now": "no board row",
+   "score": 9.1,
+   "fail_rate": null,
+   "done_7d": 0,
+   "subagents": null,
+   "stealth": false,
+   "free": false
+  },
+  {
+   "id": "vega",
+   "region": "R4",
+   "kind": "free_seat",
+   "harness": "claude",
+   "machine": "laptop",
+   "model": "opencode-go/beam-free#max",
+   "rating": 8,
+   "alive": "working",
+   "full_power": false,
+   "why": "not full burn: 16 sub-agent/workflow calls in 24 h for 29 rows claimed (1571 tool calls); full burn = a study fan-out and a review + verify ",
+   "held": "244/295",
+   "row_now": "b4l_run row landed and cleaned; SAFE RESTART ASK sent to engine (seq 115760); aw",
+   "score": null,
+   "fail_rate": 0.091,
+   "done_7d": 300,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git1",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "103/103",
+   "row_now": "SL-GOAL study git1 fill2-cycle554",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 103,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git2",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "91/91",
+   "row_now": "SL-GOAL study git2 fill2-cycle535",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 91,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git3",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "85/85",
+   "row_now": "SL-GOAL study git3 fill2-cycle554",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 85,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git4",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "88/88",
+   "row_now": "SL-GOAL study git4 fill3-cycle550",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 88,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git5",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "76/76",
+   "row_now": "SL-GOAL study git5 fill3-cycle550",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 76,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git6",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "laguna-xs-2.1 (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "72/72",
+   "row_now": "SL-GOAL study git6 fill2-cycle530",
+   "score": null,
+   "fail_rate": null,
+   "done_7d": 72,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git7",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "74/74",
+   "row_now": "SL-GOAL study git7 fill1-cycle556",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 74,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git8",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "73/73",
+   "row_now": "SL-GOAL study git8 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 73,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git9",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "66/66",
+   "row_now": "SL-GOAL study git9 fill3-cycle550",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 66,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git10",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "62/62",
+   "row_now": "SL-GOAL study git10 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 62,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git11",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "68/68",
+   "row_now": "SL-GOAL study git11 fill38-cycle538",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 68,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git12",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "53/53",
+   "row_now": "SL-GOAL study git12 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 53,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git13",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "49/49",
+   "row_now": "SL-GOAL study git13 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 49,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git14",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "50/50",
+   "row_now": "SL-GOAL study git14 fill38-cycle538",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 50,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git15",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "34/34",
+   "row_now": "SL-GOAL study git15 fill38-cycle538",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 34,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git16",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "53/53",
+   "row_now": "SL-GOAL study git16 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 53,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git17",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "50/50",
+   "row_now": "SL-GOAL study git17 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 50,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git18",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "deepseek-v4.1-flash-free (Orca)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "47/47",
+   "row_now": "SL-GOAL study git18 fill38-cycle538",
+   "score": 4.9,
+   "fail_rate": null,
+   "done_7d": 47,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git19",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "49/49",
+   "row_now": "SL-GOAL study git19 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 49,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git20",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "51/51",
+   "row_now": "SL-GOAL study git20 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 51,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git21",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "42/42",
+   "row_now": "SL-GOAL study git21 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 42,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git22",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "deepseek-v4.1-flash-free (Orca)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "49/49",
+   "row_now": "SL-GOAL study git22 fill38-cycle538",
+   "score": 4.9,
+   "fail_rate": null,
+   "done_7d": 49,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git23",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "50/50",
+   "row_now": "SL-GOAL study git23 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 50,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git24",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "47/47",
+   "row_now": "SL-GOAL study git24 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 47,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git25",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "46/46",
+   "row_now": "SL-GOAL study git25 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 46,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git26",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "48/48",
+   "row_now": "SL-GOAL study git26 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 48,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git27",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "muse-ember-1.1-free (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "36/36",
+   "row_now": "SL-GOAL study git27 fill38-cycle538",
+   "score": 6.3,
+   "fail_rate": null,
+   "done_7d": 36,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git28",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "45/45",
+   "row_now": "SL-GOAL study git28 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 45,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git29",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "45/45",
+   "row_now": "SL-GOAL study git29 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 45,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git30",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "46/46",
+   "row_now": "SL-GOAL study git30 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 46,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git31",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "47/47",
+   "row_now": "SL-GOAL study git31 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 47,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git32",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "deepseek-v4.1-flash-free (Orca)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "44/44",
+   "row_now": "SL-GOAL study git32 fill38-cycle538",
+   "score": 4.9,
+   "fail_rate": null,
+   "done_7d": 44,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git33",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "43/43",
+   "row_now": "SL-GOAL study git33 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 43,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git34",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "45/45",
+   "row_now": "SL-GOAL study git34 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 45,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git35",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "44/44",
+   "row_now": "SL-GOAL study git35 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 44,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git36",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "muse-ember-1.1-free (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "48/48",
+   "row_now": "SL-GOAL study git36 fill38-cycle538",
+   "score": 6.3,
+   "fail_rate": null,
+   "done_7d": 48,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git37",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "42/42",
+   "row_now": "SL-GOAL study git37 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 42,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git38",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "deepseek-v4.1-flash-free (Orca)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "42/42",
+   "row_now": "SL-GOAL study git38 fill38-cycle538",
+   "score": 4.9,
+   "fail_rate": null,
+   "done_7d": 42,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git39",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "45/45",
+   "row_now": "SL-GOAL study git39 fill38-cycle538",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 45,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git40",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "42/42",
+   "row_now": "SL-GOAL study git40 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 42,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git41",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "nemotron-3.5-super-vl-120b-a12b (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "46/46",
+   "row_now": "SL-GOAL study git41 fill2-cycle568",
+   "score": 2.2,
+   "fail_rate": null,
+   "done_7d": 46,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git42",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "nemotron-3.5-super-vl-120b-a12b (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "44/44",
+   "row_now": "SL-GOAL study git42 fill2-cycle568",
+   "score": 2.2,
+   "fail_rate": null,
+   "done_7d": 44,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git43",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "nemotron-3.5-super-vl-120b-a12b (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "45/45",
+   "row_now": "SL-GOAL study git43 fill38-cycle538",
+   "score": 2.2,
+   "fail_rate": null,
+   "done_7d": 45,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git44",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "nemotron-3.5-super-vl-120b-a12b (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "45/45",
+   "row_now": "SL-GOAL study git44 fill38-cycle538",
+   "score": 2.2,
+   "fail_rate": null,
+   "done_7d": 45,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git45",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "nemotron-3.5-super-vl-120b-a12b (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "42/42",
+   "row_now": "SL-GOAL study git45 fill38-cycle538",
+   "score": 2.2,
+   "fail_rate": null,
+   "done_7d": 42,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git46",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "nemotron-3.5-super-vl-120b-a12b (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "46/46",
+   "row_now": "SL-GOAL study git46 fill38-cycle538",
+   "score": 2.2,
+   "fail_rate": null,
+   "done_7d": 46,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git47",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "beam-contributor (Go plan)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "44/44",
+   "row_now": "SL-GOAL study git47 fill38-cycle538",
+   "score": 2.8,
+   "fail_rate": null,
+   "done_7d": 44,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git48",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "nemotron-3.5-super-vl-120b-a12b (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "46/46",
+   "row_now": "SL-GOAL study git48 fill1-cycle540",
+   "score": 2.2,
+   "fail_rate": null,
+   "done_7d": 46,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git49",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "44/44",
+   "row_now": "SL-GOAL study git49 fill2-cycle534",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 44,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  },
+  {
+   "id": "git50",
+   "region": "R6",
+   "kind": "runner",
+   "harness": "github-runner",
+   "machine": "github",
+   "model": "step-5-preview (NVIDIA)",
+   "rating": null,
+   "alive": "waiting",
+   "full_power": null,
+   "why": "not judged here (github-runner)",
+   "held": "44/44",
+   "row_now": "SL-GOAL study git50 fill38-cycle538",
+   "score": 4.5,
+   "fail_rate": null,
+   "done_7d": 44,
+   "subagents": true,
+   "stealth": false,
+   "free": true
+  }
+ ],
+ "jobs": [
+  {
+   "id": "burn_meter",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "task_time",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "map",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 43200,
+   "enabled": true
+  },
+  {
+   "id": "map_sizes",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "claude_update",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "keep",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "memory_guard",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "night_window",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "wifi_prefer",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "wifi_keep",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 60,
+   "enabled": true
+  },
+  {
+   "id": "wifi_reconnect",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "left_running_feed",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": false
+  },
+  {
+   "id": "agent_table",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": true
+  },
+  {
+   "id": "skills_index",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "rate_count",
+   "region": "R9",
+   "owner": "engine_helper",
+   "every_s": 3600,
+   "enabled": false
+  },
+  {
+   "id": "fleet_table",
+   "region": "R8",
+   "owner": "engine_helper",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "agents_table",
+   "region": "R8",
+   "owner": "engine_helper",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "autostart_watch",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "public_fleet_feed",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "live_loop_feed",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 120,
+   "enabled": false
+  },
+  {
+   "id": "burn_modes",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": false
+  },
+  {
+   "id": "token_split",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "held_prune",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": false
+  },
+  {
+   "id": "registry_boxes",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "usage_qwen",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "hlev",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "apps_keep",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 60,
+   "enabled": true
+  },
+  {
+   "id": "leader_pulse",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "agent_pulse",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "one_index",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": false
+  },
+  {
+   "id": "page_guard",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "strategies_publish",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "updates_publish",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "strategies_weekly",
+   "region": "R9",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": false
+  },
+  {
+   "id": "updates_build",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": false
+  },
+  {
+   "id": "public_fresh",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": false
+  },
+  {
+   "id": "site_fresh",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "replay_publish",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 900,
+   "enabled": false
+  },
+  {
+   "id": "desk",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 60,
+   "enabled": true
+  },
+  {
+   "id": "fleet_live_publish",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 120,
+   "enabled": false
+  },
+  {
+   "id": "worktree_sweep",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "doctor_feed",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "doctor_waste",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": false
+  },
+  {
+   "id": "fleet_chain",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "drift_feed",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "engine_sweep",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "cc_selftests",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "forge_intake",
+   "region": "R8",
+   "owner": "forge",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "superagent_keep",
+   "region": "R8",
+   "owner": "forge",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "auto_land",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "install_ready",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "skill_check",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "ff_build",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "doctor_loop",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "engine_autoland",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "engine_autoland2",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 180,
+   "enabled": true
+  },
+  {
+   "id": "engine_autoland3",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 180,
+   "enabled": true
+  },
+  {
+   "id": "fold_daily",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "forward_weekly",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "lab_note_week",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 43200,
+   "enabled": false
+  },
+  {
+   "id": "site_land",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 600,
+   "enabled": true
+  },
+  {
+   "id": "oracle_arm",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 120,
+   "enabled": false
+  },
+  {
+   "id": "forge_gpu_coin_loop",
+   "region": "R1",
+   "owner": "forge",
+   "every_s": 60,
+   "enabled": true
+  },
+  {
+   "id": "local_sweep",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 120,
+   "enabled": false
+  },
+  {
+   "id": "screen_runner",
+   "region": "R6",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "gate_reader",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "dm_push",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 60,
+   "enabled": true
+  },
+  {
+   "id": "wake_one",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 60,
+   "enabled": true
+  },
+  {
+   "id": "phone_seats",
+   "region": "R5",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": false
+  },
+  {
+   "id": "health_rows",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "fleet_waste_daily",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "loop_v2_tick",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 180,
+   "enabled": true
+  },
+  {
+   "id": "loop_v2_stage2",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 180,
+   "enabled": false
+  },
+  {
+   "id": "engine_tab_feed",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "skills_catalog",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": false
+  },
+  {
+   "id": "agent_table_route",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "mind_publish",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "agent_calls_write",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "fleet_queue_reseat",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 7200,
+   "enabled": true
+  },
+  {
+   "id": "signal_forward_read",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "regime_watch",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "autoship_step",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "laptop_reaper_dry",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "reserve_proof",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "fold_quiet",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": false
+  },
+  {
+   "id": "registry_sync",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "free_route_publish",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "model_rating",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "model_rank",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "backlog_prune",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "phone_adb_keep",
+   "region": "R5",
+   "owner": "engine",
+   "every_s": 120,
+   "enabled": false
+  },
+  {
+   "id": "engine_1000_feed",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "search_reaper",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "candle_keep",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "candle_link_audit",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "seat_stop",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "text_layer_land",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "router_build",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "round_watch",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": false
+  },
+  {
+   "id": "forge_feed",
+   "region": "R8",
+   "owner": "forge",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "site_meter",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "provider_balance",
+   "region": "R9",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "board_snapshot",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 60,
+   "enabled": false
+  },
+  {
+   "id": "quick_triage",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": false
+  },
+  {
+   "id": "phone_keep",
+   "region": "R5",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "load_shed",
+   "region": "R7",
+   "owner": "engine",
+   "every_s": 60,
+   "enabled": false
+  },
+  {
+   "id": "watchdog",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "build_files_publish",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "lead_scorecard",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "vitals",
+   "region": "R7",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "gpu_duty_log",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "skill_use",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "superleader",
+   "region": "R10",
+   "owner": "engine",
+   "every_s": 7200,
+   "enabled": true
+  },
+  {
+   "id": "judge",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "work_tree",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "judge_gaps",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 604800,
+   "enabled": true
+  },
+  {
+   "id": "phone_idle_alarm",
+   "region": "R5",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "backup_catchup",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "flipdn_live_clock",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 180,
+   "enabled": true
+  },
+  {
+   "id": "alibaba_plan_feed",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": false
+  },
+  {
+   "id": "broadcast_truth",
+   "region": "R3",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": false
+  },
+  {
+   "id": "seat_model_sync",
+   "region": "R9",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "plan_usage",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "session_meter_engine",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": false
+  },
+  {
+   "id": "door_tries",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "free_bakeoff",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 604800,
+   "enabled": true
+  },
+  {
+   "id": "job_host_engine",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 60,
+   "enabled": true
+  },
+  {
+   "id": "engine_now",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": false
+  },
+  {
+   "id": "forbidden_scan",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "uptime",
+   "region": "R7",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "desktop_watch",
+   "region": "R7",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "git_push_bridge",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 60,
+   "enabled": true
+  },
+  {
+   "id": "map_card",
+   "region": "R8",
+   "owner": "engine_helper",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "lead_mastery_harvest",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "lead_mastery_apply",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "why_stuck",
+   "region": "R8",
+   "owner": "forge",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "burn-per-row",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "system_map_feed",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": false
+  },
+  {
+   "id": "live_helper_publish",
+   "region": "R3",
+   "owner": "engine",
+   "every_s": 900,
+   "enabled": false
+  },
+  {
+   "id": "stream_guard",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "arm_queue_meter",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": false
+  },
+  {
+   "id": "seat_scorecard",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 2592000,
+   "enabled": false
+  },
+  {
+   "id": "swap_readiness",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 604800,
+   "enabled": false
+  },
+  {
+   "id": "box_pull",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "plans_publish",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "b4l_catalog",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "glossary_publish",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "feed_ages",
+   "region": "R3",
+   "owner": "engine",
+   "every_s": 900,
+   "enabled": false
+  },
+  {
+   "id": "app_screen_probe",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": false
+  },
+  {
+   "id": "desktop_stage2",
+   "region": "R1",
+   "owner": "engine_helper",
+   "every_s": 120,
+   "enabled": true
+  },
+  {
+   "id": "rsi_score",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": false
+  },
+  {
+   "id": "fail_signal",
+   "region": "R8",
+   "owner": "forge",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "rsi_keep_revert",
+   "region": "R8",
+   "owner": "forge",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "vault_door",
+   "region": "R8",
+   "owner": "forge",
+   "every_s": 60,
+   "enabled": true
+  },
+  {
+   "id": "idle_route",
+   "region": "R7",
+   "owner": "forge",
+   "every_s": 600,
+   "enabled": true
+  },
+  {
+   "id": "guard_watch",
+   "region": "R8",
+   "owner": "forge",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "review_diff_cards",
+   "region": "R8",
+   "owner": "engine_helper",
+   "every_s": 3600,
+   "enabled": false
+  },
+  {
+   "id": "site_web_full",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "vault_curate",
+   "region": "R9",
+   "owner": "engine_helper2",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "codex_answer_rows",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "card_floor",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "burn_escalate",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "origin_keep",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "aim_feed",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": false
+  },
+  {
+   "id": "rsi_night",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": false
+  },
+  {
+   "id": "loop_v2_explore",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": true
+  },
+  {
+   "id": "model_score_sweep",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 43200,
+   "enabled": true
+  },
+  {
+   "id": "ammo",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "needs_tidy",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "ready_void",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 7200,
+   "enabled": true
+  },
+  {
+   "id": "hub_prune",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "mint_chain",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 7200,
+   "enabled": true
+  },
+  {
+   "id": "free_engine_loop",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "router_refresh",
+   "region": "R8",
+   "owner": "free_engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "rules_door_counters",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "forge_vultr_health",
+   "region": "R7",
+   "owner": "forge",
+   "every_s": 600,
+   "enabled": true
+  },
+  {
+   "id": "mcp_one",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 120,
+   "enabled": true
+  },
+  {
+   "id": "master_reds_nightly",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "nim_proxy_keep",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "study_from_losses_daily",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "skill_kit_sync",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "flash_watch",
+   "region": "R7",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "fe_meter_feed",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": false
+  },
+  {
+   "id": "scratch_sweep",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "vitals_reds_live",
+   "region": "R7",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "candle_stamp_check",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "funding_daily",
+   "region": "R2",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "oi_daily",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "dvol_daily",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "phone_fill",
+   "region": "R5",
+   "owner": "engine_helper",
+   "every_s": 600,
+   "enabled": false
+  },
+  {
+   "id": "sweep_forward_live",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "sweep_live_fetch",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "adb_reach",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 120,
+   "enabled": true
+  },
+  {
+   "id": "scatter_hunt",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 604800,
+   "enabled": true
+  },
+  {
+   "id": "vault_health",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "trail_index",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 7200,
+   "enabled": true
+  },
+  {
+   "id": "suite_mirror",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "io_stall_meter",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "fleet_scores_publish",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 600,
+   "enabled": true
+  },
+  {
+   "id": "wt_replace_daily",
+   "region": "R8",
+   "owner": "engine_helper",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "free_paid_guard",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "model_cards",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "go_models_refresh",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "key_reminder_1220",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 2592000,
+   "enabled": true
+  },
+  {
+   "id": "goal_feed",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "fleet_output",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "hooks_view",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "fleet_setup",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "desktop_worker",
+   "region": "R7",
+   "owner": "engine_helper2",
+   "every_s": 120,
+   "enabled": false
+  },
+  {
+   "id": "engine_app_export",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "burst_feeder",
+   "region": "R6",
+   "owner": "engine",
+   "every_s": 900,
+   "enabled": false
+  },
+  {
+   "id": "burst_lander",
+   "region": "R6",
+   "owner": "engine",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "skill_scout",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 604800,
+   "enabled": true
+  },
+  {
+   "id": "last_words_pin",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "lsp_ram",
+   "region": "R7",
+   "owner": "forge",
+   "every_s": 600,
+   "enabled": true
+  },
+  {
+   "id": "study_queue_tick",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": true
+  },
+  {
+   "id": "walk_gate",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "lander_state",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 600,
+   "enabled": true
+  },
+  {
+   "id": "live_count",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": false
+  },
+  {
+   "id": "machines_publish",
+   "region": "R7",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": false
+  },
+  {
+   "id": "sl_measures",
+   "region": "R10",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "suite_walk",
+   "region": "R3",
+   "owner": "engine_helper2",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "improvement_finder",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "free_leaders",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 300,
+   "enabled": true
+  },
+  {
+   "id": "gain_goals",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 600,
+   "enabled": true
+  },
+  {
+   "id": "kit_exam_l2",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 86400,
+   "enabled": true
+  },
+  {
+   "id": "kit_exam_l1",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "memory_lint_feed",
+   "region": "R10",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": false
+  },
+  {
+   "id": "process_census",
+   "region": "R7",
+   "owner": "engine",
+   "every_s": 900,
+   "enabled": true
+  },
+  {
+   "id": "twin_weekly",
+   "region": "R2",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "app_errors",
+   "region": "R3",
+   "owner": "site",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "bot_measures",
+   "region": "R2",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "hook_cost",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 31536000,
+   "enabled": true
+  },
+  {
+   "id": "sim_fidelity_daily",
+   "region": "R2",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "card_parity_nightly",
+   "region": "R1",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": true
+  },
+  {
+   "id": "queue_reconcile",
+   "region": "R8",
+   "owner": "forge",
+   "every_s": 3600,
+   "enabled": true
+  },
+  {
+   "id": "decay_revert",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 21600,
+   "enabled": true
+  },
+  {
+   "id": "book_fresh",
+   "region": "R8",
+   "owner": "engine",
+   "every_s": 1800,
+   "enabled": false
+  },
+  {
+   "id": "strength_gap",
+   "region": "R4",
+   "owner": "engine",
+   "every_s": 3600,
+   "enabled": true
+  }
+ ],
+ "meters": [
+  {
+   "id": "card_parity",
+   "region": "R1",
+   "value": 64,
+   "level": "RED",
+   "target": "gate pass and >= 95 % exact",
+   "why": "a direct kernel plant is red (gate_world rc timeout): exact 64 of 64, gate PASS, roe spearman 1.0, within2 100% at 3f1f50ef3; engine commits"
+  },
+  {
+   "id": "strength_gap",
+   "region": "R4",
+   "value": 13,
+   "level": "RED",
+   "target": "0 below",
+   "why": "10 below a free model our own rule holds back or nothing holds; first: engine_helper2 on meta/muse-ember-1.1:free (AA 41.0) while kimi-k3.1-"
+  },
+  {
+   "id": "free_power",
+   "region": "R4",
+   "value": 8,
+   "level": "RED",
+   "target": "0 weak",
+   "why": "8 free seat(s) below full power: antares: not full burn: 0 sub-agent/workflow calls in 24 h for 7 rows claimed (2026 tool calls); atlas: its"
+  },
+  {
+   "id": "bridges",
+   "region": "R8",
+   "value": 0,
+   "level": "AMBER",
+   "target": "",
+   "why": "PAUSED: no watched file stale by fault - 1 paused, not stale: LIVE_LOOP.data.js 116.5 h old > 0.5 h (the live page) (paused on purpose: LIVE"
+  },
+  {
+   "id": "master_reds",
+   "region": "R8",
+   "value": 10,
+   "level": "AMBER",
+   "target": "0 red",
+   "why": "10 master test file(s) red, all under 24 h old or filed: engines/test_kill_7289_83.py, engines/test_kill_bull4life_backtest_alt_v1_3597_g2.p"
+  },
+  {
+   "id": "seat_effort",
+   "region": "R4",
+   "value": 1,
+   "level": "AMBER",
+   "target": "0 weak",
+   "why": "1 of 10 running seats load their raised setting at their next start: atlas"
+  },
+  {
+   "id": "broadcast",
+   "region": "R3",
+   "value": null,
+   "level": "AMBER",
+   "target": "LIVE",
+   "why": "no phone streams and the channel is not live (2026-12-15T18:43:52Z)"
+  },
+  {
+   "id": "laptop_load",
+   "region": "R7",
+   "value": 927,
+   "level": "AMBER",
+   "target": "new processes a minute <= 1000 (overload >= 2000), Defender <= 3.5 % (overload >",
+   "why": "RAM 2.5 GB free at the least; 927 new processes a minute (a floor; target <= 1000, overload >= 2000); Defender 1.1 % of the machine (target "
+  },
+  {
+   "id": "hlev_swap",
+   "region": "R1",
+   "value": 32.9,
+   "level": "AMBER",
+   "target": "the bot loads the newest renewal",
+   "why": "the bot loads hlev_models_20261118_all5.json; the newest renewal hlev_models_20261214_all5.json was handed off 32.9 h ago"
+  },
+  {
+   "id": "live_stale",
+   "region": "R2",
+   "value": 0,
+   "level": "AMBER",
+   "target": "0 sections not alive",
+   "why": "PAUSED: the live page feed is paused on purpose (LIVE-FREEZE: the admin 12-10 5:1x PM local froze every feed that sends his live info, until"
+  },
+  {
+   "id": "workflow_yield",
+   "region": "R8",
+   "value": 9,
+   "level": "AMBER",
+   "target": "0 workflows with 20+ rows and 0 landed",
+   "why": "9 workflow(s) made 20+ rows in 7 d and landed none: RSI-CARD/engine_helper 565 rows (565 done), SL-PLAN/engine 271 rows (271 done), SOURCE-H"
+  },
+  {
+   "id": "roster",
+   "region": "R4",
+   "value": 0,
+   "level": "AMBER",
+   "target": "0 agents off their class",
+   "why": "every agent where the policy puts it; not in the policy yet: nous_paid"
+  },
+  {
+   "id": "one_place",
+   "region": "R8",
+   "value": 6,
+   "level": "AMBER",
+   "target": "a catalog under 2 h old, 0 stale checkouts",
+   "why": "6 checkout(s) behind their main line: engine ~/B4L_OpenCode/router1/workspace/rigel_t_261203182939176f7c (11.9 d, rigel); engine ~/B4L_Qwen/"
+  },
+  {
+   "id": "memory_use",
+   "region": "R10",
+   "value": 71,
+   "level": "AMBER",
+   "target": "under 35 % of the claiming seats never recall",
+   "why": "20 of 70 claiming seats recalled in 7 d; never: git1 (94 claims), git2 (86 claims), git4 (84 claims), git3 (73 claims), git5 (72 claims), gi"
+  },
+  {
+   "id": "memory_health",
+   "region": "R10",
+   "value": 308,
+   "level": "AMBER",
+   "target": "under 150 notes older than a day waiting for the curate, no contradiction pile, ",
+   "why": "308 notes older than a day wait for the nightly curate (312 uncurated in all), 1 duplicate lines (0.0 %), 4 contradictions, never recalled i"
+  },
+  {
+   "id": "expert_skills",
+   "region": "R4",
+   "value": 2,
+   "level": "AMBER",
+   "target": "every seat that worked rows of an area loaded a skill of its lane",
+   "why": "1 seat-areas loaded a lane skill, 2 did not; none loaded: engine gpu (10 rows), engine suite (9 rows); 73 working seat(s) have no load recor"
+  },
+  {
+   "id": "blocked_orphans",
+   "region": "R8",
+   "value": 0,
+   "level": "AMBER",
+   "target": "0 blocked rows with no owner; a word on each within 24 h",
+   "why": "29 of 35 blocked rows had no word in 24 h, oldest first: t_2610260009542576d0, t_261208225644d7a213, t_26120815394210085d, t_2612081512052a6"
+  },
+  {
+   "id": "census",
+   "region": "R7",
+   "value": 0.0,
+   "level": "AMBER",
+   "target": "no program at cost without an owner, a name or a reader (RED: one >= 2 % CPU or ",
+   "why": "2 program(s) at cost with no owner, no name or no reader: 0.0 % CPU, 448 MB - copilotapphost.exe 0.0 % 237 MB owner ? [UNNAMED]; copilotapp."
+  },
+  {
+   "id": "gpu_duty",
+   "region": "R1",
+   "value": 21.2,
+   "level": "GREEN",
+   "target": "25 % cap",
+   "why": "at the cap or nothing waits (the last hour: 55 minutes on record, peak 67 C)"
+  },
+  {
+   "id": "card_moves",
+   "region": "R8",
+   "value": 2.6,
+   "level": "GREEN",
+   "target": "< 45 min with work waiting",
+   "why": "the card moves"
+  },
+  {
+   "id": "confirm_twin_share",
+   "region": "R1",
+   "value": null,
+   "level": "GREEN",
+   "target": "< 50 %",
+   "why": "nothing to share out"
+  },
+  {
+   "id": "kernel_cache",
+   "region": "R1",
+   "value": null,
+   "level": "GREEN",
+   "target": "current",
+   "why": "cached"
+  },
+  {
+   "id": "trunk_moves",
+   "region": "R1",
+   "value": 2.3,
+   "level": "GREEN",
+   "target": "< 48 h",
+   "why": "the trunk last moved 2.3 h ago"
+  },
+  {
+   "id": "confirm_oldest",
+   "region": "R1",
+   "value": 0.8,
+   "level": "GREEN",
+   "target": "< 24 h",
+   "why": "1 running confirm(s), the oldest 0.8 h"
+  },
+  {
+   "id": "ships",
+   "region": "R1",
+   "value": 0.9,
+   "level": "GREEN",
+   "target": "",
+   "why": "the gate is reading a finalist sent 0.6 h ago and the hunt turned 0.6 h ago; no ship waits past a restart; the drought is 0.9 d since the ne"
+  },
+  {
+   "id": "round",
+   "region": "R8",
+   "value": null,
+   "level": "GREEN",
+   "target": "open with room",
+   "why": "round 63 open for 24.0 h, room engine 503"
+  },
+  {
+   "id": "study_quality",
+   "region": "R8",
+   "value": 0.0,
+   "level": "GREEN",
+   "target": "< 50 %",
+   "why": "of the last 50 answered study cards name a knob to set: 0 %"
+  },
+  {
+   "id": "phone_seats",
+   "region": "R5",
+   "value": null,
+   "level": "GREEN",
+   "target": ">= 50 % at work",
+   "why": "23 up \u00b7 23 on a card of 23 (phone_honor 6/6, phone_s23 10/10, phone_s7 7/7)"
+  },
+  {
+   "id": "seat_twice",
+   "region": "R4",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 seats running twice",
+   "why": "no seat runs on both machines (8 of 28 seat rows compared with a fresh desktop reading)"
+  },
+  {
+   "id": "seat_no_act",
+   "region": "R4",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 running seats idle 6 h",
+   "why": "every one of 18 running seats acted on a row in the last 6 h; 1 seat(s) held, not counted: gemini_paid (resting on its plan quota until 2026"
+  },
+  {
+   "id": "seat_held",
+   "region": "R4",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 seats held by an agent",
+   "why": "no seat sits paused by an agent (the admin's own pauses, the night schedule and a freeze before its own end excepted)"
+  },
+  {
+   "id": "closed_lanes",
+   "region": "R8",
+   "value": null,
+   "level": "GREEN",
+   "target": "none",
+   "why": "no refusal in the last 6 h"
+  },
+  {
+   "id": "table_age",
+   "region": "R8",
+   "value": 0,
+   "level": "GREEN",
+   "target": "",
+   "why": "every table of the fleet app (7) inside its age limit"
+  },
+  {
+   "id": "feed_readers",
+   "region": "R8",
+   "value": 0,
+   "level": "GREEN",
+   "target": "",
+   "why": "no disabled job publishes a Suite-read hub file without an off_ok reason"
+  },
+  {
+   "id": "seat_wait",
+   "region": "R4",
+   "value": 0,
+   "level": "GREEN",
+   "target": "<= 2 seats waiting",
+   "why": "no awake seat waited over 5 min with cards open (94 open free, 6 awake)"
+  },
+  {
+   "id": "area_mix",
+   "region": "R8",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 mixed assignments",
+   "why": "no open row sits on a seat outside its owner area; 42 free-lane row(s) may go to any seat (site 3, engine 2)"
+  },
+  {
+   "id": "context_load_engine",
+   "region": "R7",
+   "value": null,
+   "level": "GREEN",
+   "target": "median under 450K, no numeric autoCompactWindow, no sub-agent compacting 3 times",
+   "why": "3832 calls, 36 compaction(s), median 247K, max 367K"
+  },
+  {
+   "id": "context_load_site",
+   "region": "R7",
+   "value": null,
+   "level": "GREEN",
+   "target": "median under 450K, no numeric autoCompactWindow, no sub-agent compacting 3 times",
+   "why": "1378 calls, 14 compaction(s), median 249K, max 367K"
+  },
+  {
+   "id": "context_load_engine_helper",
+   "region": "R7",
+   "value": null,
+   "level": "GREEN",
+   "target": "median under 450K, no numeric autoCompactWindow, no sub-agent compacting 3 times",
+   "why": "1169 calls, 7 compaction(s), median 226K, max 367K"
+  },
+  {
+   "id": "context_load_engine_helper2",
+   "region": "R7",
+   "value": null,
+   "level": "GREEN",
+   "target": "median under 450K, no numeric autoCompactWindow, no sub-agent compacting 3 times",
+   "why": "1927 calls, 18 compaction(s), median 248K, max 367K"
+  },
+  {
+   "id": "ram_free",
+   "region": "R7",
+   "value": 3.5,
+   "level": "GREEN",
+   "target": ">= 3 GB",
+   "why": "3.5 GB free; biggest: python x112 6.8 GB, claude x9 4.7 GB, node x11 3.8 GB | biggest: claude.exe 2.0 GB"
+  },
+  {
+   "id": "stray_windows",
+   "region": "R7",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0",
+   "why": "no stray console window on the screen"
+  },
+  {
+   "id": "window_flashes",
+   "region": "R7",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 in an hour",
+   "why": "no console window flashed on the screen in the last hour (the eye is running)"
+  },
+  {
+   "id": "repo_identity",
+   "region": "R8",
+   "value": null,
+   "level": "GREEN",
+   "target": "engine",
+   "why": "the engine repo's commits sign as 'engine'"
+  },
+  {
+   "id": "run_gate",
+   "region": "R1",
+   "value": 943,
+   "level": "GREEN",
+   "target": "0 waiting over 30 min",
+   "why": "943 gated run(s) in 24 h, 16 queued, none waiting over 30 min"
+  },
+  {
+   "id": "model_rows",
+   "region": "R9",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 answering models without a row",
+   "why": "1 model(s) answered on the phones in the last hour, all with a row"
+  },
+  {
+   "id": "desktop_reading",
+   "region": "R7",
+   "value": 18.5,
+   "level": "GREEN",
+   "target": ">= 3 GB free, fresh under 10 min",
+   "why": "18.5 GB free, 22.6 % cpu, 12 procs, 10 orphan(s), 3.7 min old"
+  },
+  {
+   "id": "loop_errors",
+   "region": "R1",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 loops failing every run",
+   "why": "every loop had a good run in the last 2 h"
+  },
+  {
+   "id": "shortcuts",
+   "region": "R8",
+   "value": 0,
+   "level": "GREEN",
+   "target": "",
+   "why": "3 B4L icon(s), each opens a live target"
+  },
+  {
+   "id": "retro_age",
+   "region": "R10",
+   "value": 1.7,
+   "level": "GREEN",
+   "target": "< 30 h, and one each UTC day by 16:00Z",
+   "why": "the last retro 1.7 h ago"
+  },
+  {
+   "id": "skills_unused",
+   "region": "R4",
+   "value": 4,
+   "level": "GREEN",
+   "target": "<= 5",
+   "why": "4 of 63 skills loaded 0 times in 14 days (fleet-comms, receiving-code-review, test-driven-development, writing-for-agents); 2 descriptions a"
+  },
+  {
+   "id": "guides_fresh",
+   "region": "R3",
+   "value": 433.0,
+   "level": "GREEN",
+   "target": "a filed pass merged within 36 h",
+   "why": "the guides are frozen on purpose (RSI-REAL 11-28: no guide body read since 11-24; PLAYBOOK.md is the read memory; SYNTH-14 closed unmerged ("
+  },
+  {
+   "id": "stage2_days",
+   "region": "R1",
+   "value": 2.3,
+   "level": "GREEN",
+   "target": "<= 3 days",
+   "why": "260 arms wait for stage 2 (910 shelved as duplicates), which judged 115.1 a day on the 7.0 of 7 days it ran; the card's duty record covers 7"
+  },
+  {
+   "id": "card_share",
+   "region": "R8",
+   "value": null,
+   "level": "GREEN",
+   "target": "stage2 first",
+   "why": "the card's busy time over 1341 minutes: hunt 35 %, other 33 %, stage2 24 %, idle 8 %"
+  },
+  {
+   "id": "research_posting",
+   "region": "R8",
+   "value": 4,
+   "level": "GREEN",
+   "target": "> 0 of the cards minted",
+   "why": "posted 4 of 4 at 2026-12-15T18:24:39Z"
+  },
+  {
+   "id": "phone_judge",
+   "region": "R5",
+   "value": 0.813,
+   "level": "GREEN",
+   "target": ">= 70 % of plants caught",
+   "why": "plants caught 427 of 525 (81 %); 5834 answers, 100 % with a call; pairs 2124 agree / 195 disagree; clean controls passed 519 of 535 (97 %): "
+  },
+  {
+   "id": "task_size",
+   "region": "R8",
+   "value": 7.8,
+   "level": "GREEN",
+   "target": "every free pool: median >= 5 min and >= 2 verified per 100",
+   "why": "desktop 7.8 min, 35.4/100 of 99; github 58.7 min, 100.0/100 of 24; phones 23.7 min, 12.4/100 of 251"
+  },
+  {
+   "id": "idle_ram",
+   "region": "R7",
+   "value": 298,
+   "level": "GREEN",
+   "target": "build daemons <= 1000 MB",
+   "why": "build daemons 0 MB (engine: gradlew --stop), vendor agents 298 MB (the admin's machine): SupportAssistAgent.exe 298 MB"
+  },
+  {
+   "id": "shard_meter",
+   "region": "R1",
+   "value": 0.0,
+   "level": "GREEN",
+   "target": "0 shards with a dead meter",
+   "why": "0 of the last 39 shards ran with a dead NVML meter (0 %); card busy 22 % of the shard wall"
+  },
+  {
+   "id": "empty_shards",
+   "region": "R1",
+   "value": 0.0,
+   "level": "GREEN",
+   "target": "<= 5 % of a sender's shards",
+   "why": "arm shards with no final in 24 h: forward 0/156, loop_v2 knob 0/635"
+  },
+  {
+   "id": "stale_candles",
+   "region": "R1",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 shards on candles older than they meant",
+   "why": "shards whose last candle is > 7 days before their --end or the release (2026-11-21) in 24 h: forward 0/156, loop_v2 knob 0/650"
+  },
+  {
+   "id": "candle_stamps",
+   "region": "R1",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 dated stamps that stopped rebuilding",
+   "why": "all 1620 dated stamps of candles rebuild (read 2026-12-15T18:29:25Z)"
+  },
+  {
+   "id": "ship_stall",
+   "region": "R1",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 entries unmarked 2 h after the bot's load",
+   "why": "every queued ship past its load slot is marked"
+  },
+  {
+   "id": "vultr_health",
+   "region": "R7",
+   "value": null,
+   "level": "GREEN",
+   "target": "disk under 90%, RAM over the floor, 0 foreign hogs",
+   "why": "the Vultr server: RAM 3.2 of 7.8 GB, disk 83%, 0 hog(s); the bot pid 3796070 up 0d 18:37:45; nothing over its floor"
+  },
+  {
+   "id": "dead_links",
+   "region": "R3",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 dead data-flow links",
+   "why": "every data-flow link healthy"
+  },
+  {
+   "id": "weekly_yield",
+   "region": "R8",
+   "value": 0.89,
+   "level": "GREEN",
+   "target": "weekly survivors per 1,000 monthly starts",
+   "why": "over 14 days: knob 17 of 70 monthly passes held weekly on 7664 starts (2.22 per 1,000), layer 0 of 79 monthly passes held weekly on 11333 st"
+  },
+  {
+   "id": "job_load",
+   "region": "R7",
+   "value": 11.8,
+   "level": "GREEN",
+   "target": "<= 15 job processes alive on average",
+   "why": "job processes alive on average (each job: last run s / interval, at most 1); 0 run longer than their interval; past their own limit: sl_meas"
+  },
+  {
+   "id": "text_lander",
+   "region": "R8",
+   "value": 0,
+   "level": "GREEN",
+   "target": "> 0 rows judged over the last 3 passes",
+   "why": "judged per pass, newest last: 0/0/0/0/0"
+  },
+  {
+   "id": "approved_list",
+   "region": "R8",
+   "value": 19,
+   "level": "GREEN",
+   "target": ">= 1 tested winner a new user may run",
+   "why": "19 tested winners in the released program (pin 2026-12-06T14:04:39Z, sha256 e7b9b6fe); the Book batch built now lists 0 of 162"
+  },
+  {
+   "id": "uptime",
+   "region": "R7",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 rows missing",
+   "why": "every checked row ok; off on purpose: broadcast"
+  },
+  {
+   "id": "lead_share",
+   "region": "R8",
+   "value": 10.7,
+   "level": "GREEN",
+   "target": "information only: tasks go by score, the leader takes the biggest (the admin 11-",
+   "why": "the day before 2026-12-14: 36 built + 1 carried of 337 = 10.7 %; today 2026-12-15: 20 of 155 = 12.9 %. who landed the last full day: forge 3"
+  },
+  {
+   "id": "free_output",
+   "region": "R4",
+   "value": 54.0,
+   "level": "GREEN",
+   "target": ">= 60 % of the 21 h before",
+   "why": "free fleet: 54 rows an hour in the last 3 h against 42 an hour in the 21 h before (129 %); seat time 21.2 h an hour against 17.9 h (119 %, e"
+  },
+  {
+   "id": "dm_ask_age",
+   "region": "R8",
+   "value": 0,
+   "level": "GREEN",
+   "target": "every ask answered within 60 min",
+   "why": "every ask to engine in the last 24 h has an answer"
+  },
+  {
+   "id": "live_tree",
+   "region": "R8",
+   "value": 0,
+   "level": "GREEN",
+   "target": "0 behind, or behind under 60 min",
+   "why": "the live tree holds every commit of origin/master"
+  },
+  {
+   "id": "release_share",
+   "region": "R3",
+   "value": null,
+   "level": "GREEN",
+   "target": "no release focus",
+   "why": "no active release focus: the paid seats take any row, so there is no share to hold them to"
+  },
+  {
+   "id": "runner_lane",
+   "region": "R6",
+   "value": null,
+   "level": "GREEN",
+   "target": "<= 4000 runner-min/day, failed <= 20 %",
+   "why": "960 of 4000 runner-minutes in 24 h, 793 shard(s) ok in 24 h, 0 live slot(s), 0 owed, dispatch on"
+  }
+ ],
+ "machines": [
+  {
+   "id": "laptop",
+   "region": "R7",
+   "kind": "laptop",
+   "state": "GREEN",
+   "cpu_pct": 86.7,
+   "ram_free_gb": 9.2,
+   "ram_total_gb": 31.7,
+   "disk_free_gb": 175.3,
+   "gpu_pct": 16.4,
+   "why": "ok"
+  },
+  {
+   "id": "desktop",
+   "region": "R7",
+   "kind": "desktop",
+   "state": "GREEN",
+   "cpu_pct": 86.8,
+   "ram_free_gb": 17.0,
+   "ram_total_gb": 34.2,
+   "disk_free_gb": 129.4,
+   "gpu_pct": 100.0,
+   "why": "ok"
+  },
+  {
+   "id": "box",
+   "region": "R7",
+   "kind": "box",
+   "state": "RED",
+   "cpu_pct": 40.1,
+   "ram_free_gb": 3.7,
+   "ram_total_gb": 7.8,
+   "disk_free_gb": 28.6,
+   "gpu_pct": null,
+   "why": "reading 404s old (limit 240s); RAM free 3.7 GB under the 6 GB floor; swap 4194 MB used; the box is t"
+  },
+  {
+   "id": "phones_4",
+   "region": "R7",
+   "kind": "phones",
+   "state": "RED",
+   "cpu_pct": 12.9,
+   "ram_free_gb": 4.7,
+   "ram_total_gb": 10.8,
+   "disk_free_gb": null,
+   "gpu_pct": null,
+   "why": "RAM free 4.7 GB under the 6 GB floor"
+  },
+  {
+   "id": "runners_5",
+   "region": "R7",
+   "kind": "runners",
+   "state": "GREEN",
+   "cpu_pct": null,
+   "ram_free_gb": null,
+   "ram_total_gb": null,
+   "disk_free_gb": null,
+   "gpu_pct": null,
+   "why": "bursts on (public repo, non-trading code only)"
+  }
+ ],
+ "quests": [
+  {
+   "id": "t_26121503561653aaad",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX engines/bull4life_backtest_alt_v1.py: 6 findings",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "polaris",
+   "difficulty": 2,
+   "age_h": 15.6
+  },
+  {
+   "id": "t_261215132401e8c294",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/engine_tab_feed.py: 1 findings",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "engine_helper",
+   "difficulty": 2,
+   "age_h": 6.2
+  },
+  {
+   "id": "t_2612151419379279e9",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX-FOLLOWUP F3 consolidation clears pend before cap check (bull4life)",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "deneb",
+   "difficulty": 2,
+   "age_h": 5.2
+  },
+  {
+   "id": "t_261215141939c7d06a",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX-FOLLOWUP F2 born-this-bar guards missing on cbblf/cbbsf primaries + p2 rest semantics (bull4lif",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "lyra",
+   "difficulty": 2,
+   "age_h": 5.2
+  },
+  {
+   "id": "t_26121507102881e07d",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX-FOLLOWUP bull4life TP phantom oversell (F1) + TP golden re-pins",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "vega",
+   "difficulty": 2,
+   "age_h": 12.4
+  },
+  {
+   "id": "t_2612150710293991d1",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX-FOLLOWUP bull4life born-bar/consolidation/seed/remainder semantics (F2/F3/F4/F7/F8)",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "antares",
+   "difficulty": 2,
+   "age_h": 12.4
+  },
+  {
+   "id": "t_261215143039045f51",
+   "region": "R8",
+   "title": "[D3] FREE-REVIEW audit-fix-t-261215110616e05f: an independent review of f21ba9f2",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 3,
+   "age_h": 5.1
+  },
+  {
+   "id": "t_2612151419383b6068",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX-FOLLOWUP F8 zero-seed FLIP-L open recorded (bull4life)",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "vega",
+   "difficulty": 2,
+   "age_h": 5.2
+  },
+  {
+   "id": "t_261215150448f6ce4e",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/codex_verify.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 4.5
+  },
+  {
+   "id": "t_26121518120775772a",
+   "region": "R4",
+   "title": "[D3] FREE-REVIEW full-burn-hermes-oc: an independent review of d05ec448",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 3,
+   "age_h": 1.4
+  },
+  {
+   "id": "t_2612151812054352bd",
+   "region": "R8",
+   "title": "[D3] FREE-REVIEW audit-fix-board-pass: an independent review of 6a282b2b",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 3,
+   "age_h": 1.4
+  },
+  {
+   "id": "t_261215155733e37dfb",
+   "region": "R3",
+   "title": "[D3] FREE-REVIEW audit-fix-broadcast-truth: an independent review of 2b7eb469",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 3,
+   "age_h": 3.6
+  },
+  {
+   "id": "t_2612151751351239e4",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/optuna_ask_tell.py: 2 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 1.7
+  },
+  {
+   "id": "t_261215143035a8904d",
+   "region": "R8",
+   "title": "[D3] FREE-REVIEW audit-fix-taker-columns: an independent review of f0e30538",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 3,
+   "age_h": 5.1
+  },
+  {
+   "id": "t_261215155106656307",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/app_engine.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.7
+  },
+  {
+   "id": "t_26121500385278b95b",
+   "region": "R8",
+   "title": "[D6] RSI-CARD RS402336 Goal JUDGE-AUDIT GOAL: tools/kill_fold.py part 2/3",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "nous_paid",
+   "difficulty": 6,
+   "age_h": 18.9
+  },
+  {
+   "id": "t_261215174619499d30",
+   "region": "R8",
+   "title": "[D3] FREE-REVIEW e1-seal-marks-row: an independent review of 8c5c1257",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 3,
+   "age_h": 1.8
+  },
+  {
+   "id": "t_261215174556a3bb72",
+   "region": "R8",
+   "title": "[D3] FREE-REVIEW f7-re-pin-t: an independent review of a7238935",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 3,
+   "age_h": 1.8
+  },
+  {
+   "id": "t_261215093326069a56",
+   "region": "R9",
+   "title": "[D2] AUDIT-FIX tools/model_router.py: 2 findings",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "altair",
+   "difficulty": 2,
+   "age_h": 10.0
+  },
+  {
+   "id": "t_261215173525c2b784",
+   "region": "R1",
+   "title": "[D2] AUDIT-FIX tools/desktop_stage2.py: 2 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 2.0
+  },
+  {
+   "id": "t_261215161330a57ca3",
+   "region": "R1",
+   "title": "[D2] AUDIT-FIX tools/live_loop_feed.py: 2 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.3
+  },
+  {
+   "id": "t_261215173520861451",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/engine_autoland.py: 3 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 2.0
+  },
+  {
+   "id": "t_261215145829cae7a5",
+   "region": "R8",
+   "title": "[D3] FREE-REVIEW audit-fix-project-land: an independent review of 4f038030",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "forge",
+   "difficulty": 3,
+   "age_h": 4.6
+  },
+  {
+   "id": "t_2612151708210f9d67",
+   "region": "R4",
+   "title": "[D2] AUDIT-FIX tools/burn_modes.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 2.4
+  },
+  {
+   "id": "t_261215165655fdc2b5",
+   "region": "R9",
+   "title": "[D2] AUDIT-FIX tools/model_card_gate.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 2.6
+  },
+  {
+   "id": "t_261215165651de6932",
+   "region": "R1",
+   "title": "[D2] AUDIT-FIX tools/loop_v2.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 2.6
+  },
+  {
+   "id": "t_261215145831cf11a3",
+   "region": "R8",
+   "title": "[D3] FREE-REVIEW e1-no-stub-an: an independent review of 03a3957b",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 3,
+   "age_h": 4.6
+  },
+  {
+   "id": "t_261215164611f24d7f",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/d1_check.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 2.8
+  },
+  {
+   "id": "t_261215133229826cc4",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/fleet_ctl.py: 1 findings",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "capella",
+   "difficulty": 2,
+   "age_h": 6.0
+  },
+  {
+   "id": "t_2612151458286d938c",
+   "region": "R8",
+   "title": "[D3] FREE-REVIEW audit-fix-project-land: an independent review of 8a84ba7a",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 3,
+   "age_h": 4.6
+  },
+  {
+   "id": "t_2612151623362b55e1",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/live_panels.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.2
+  },
+  {
+   "id": "t_2612151623311abfdf",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/left_running.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.2
+  },
+  {
+   "id": "t_261215161336260a7b",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/engine_ctl.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.3
+  },
+  {
+   "id": "t_261215160333c21645",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/b4l_catalog.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.5
+  },
+  {
+   "id": "t_261215160337b3368d",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/lead_limit_watch.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.5
+  },
+  {
+   "id": "t_261215160328b60b33",
+   "region": "R4",
+   "title": "[D2] AUDIT-FIX tools/seat_mcp_clean.py: 2 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.5
+  },
+  {
+   "id": "t_261215155740160197",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX studies/multistart_survival.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.6
+  },
+  {
+   "id": "t_261215154002300b18",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/layer_index.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.9
+  },
+  {
+   "id": "t_261215153957997109",
+   "region": "R6",
+   "title": "[D2] AUDIT-FIX tools/burst_lander.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 3.9
+  },
+  {
+   "id": "t_2612151529087fc001",
+   "region": "R7",
+   "title": "[D2] AUDIT-FIX tools/laptop_load.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 4.1
+  },
+  {
+   "id": "t_26121515181729a346",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/land.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 4.3
+  },
+  {
+   "id": "t_26121515181212b213",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/panel_brief.py: 2 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 4.3
+  },
+  {
+   "id": "t_2612151457416109fc",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/app_floor_apply.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 4.6
+  },
+  {
+   "id": "t_26121514164567ee97",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/kit_hooks.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 5.3
+  },
+  {
+   "id": "t_261215141640578c87",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/kit_exam.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 5.3
+  },
+  {
+   "id": "t_261215141635239f15",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/kit_check.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 5.3
+  },
+  {
+   "id": "t_261215141630400f6f",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/judge.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 5.3
+  },
+  {
+   "id": "t_261215141625ecadbc",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/indicator_layers.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 5.3
+  },
+  {
+   "id": "t_26121514161914c604",
+   "region": "R7",
+   "title": "[D2] AUDIT-FIX tools/idle_route.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 5.3
+  },
+  {
+   "id": "t_2612151416141da128",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/hub_prune.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 5.3
+  },
+  {
+   "id": "t_26121514160926c4ca",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/health_rows.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 5.3
+  },
+  {
+   "id": "t_2612151416039001b2",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/g2_mutants.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 5.3
+  },
+  {
+   "id": "t_261215141558d617db",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/fresh_review.py: 1 findings",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 2,
+   "age_h": 5.3
+  },
+  {
+   "id": "t_26121513322444f807",
+   "region": "R7",
+   "title": "[D2] AUDIT-FIX tools/flash_watch.py: 1 findings",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "engine_helper2",
+   "difficulty": 2,
+   "age_h": 6.0
+  },
+  {
+   "id": "t_261215132422262e01",
+   "region": "R8",
+   "title": "[D2] AUDIT-FIX tools/fill_prob.py: 1 findings",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "engine_helper",
+   "difficulty": 2,
+   "age_h": 6.2
+  },
+  {
+   "id": "t_261204052724d67e91",
+   "region": "R8",
+   "title": "[D3] RSI-CARD RS413623 Branch REFUTE: tools/work_tree.py:in_flight",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 278.1
+  },
+  {
+   "id": "t_2612041213172818ca",
+   "region": "R8",
+   "title": "[D3] RSI-CARD RS419591 Branch JUDGE-AUDIT: tools/b4l_catalog.py:place_system",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 271.4
+  },
+  {
+   "id": "t_261204090625d02e6c",
+   "region": "R8",
+   "title": "[D3] RSI-CARD RS417568 Branch JUDGE-AUDIT: tools/rsi_meter.py:exit_code",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 274.5
+  },
+  {
+   "id": "t_26120419040946e704",
+   "region": "R8",
+   "title": "[D3] RSI-CARD RS423437 Branch JUDGE-AUDIT: tools/map_wiring.py:feed_then",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 264.5
+  },
+  {
+   "id": "t_2612042040353a266c",
+   "region": "R8",
+   "title": "[D3] RSI-CARD RS424830 Branch JUDGE-AUDIT: tools/work_tree.py:point",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 262.9
+  },
+  {
+   "id": "t_261203093835ea1ef8",
+   "region": "R8",
+   "title": "[D3] RSI-CARD RS123099 Branch LEAD-MASTERY REFUTE: study:t_2612030031397c2a3f",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 297.9
+  },
+  {
+   "id": "t_2612151854176478a2",
+   "region": "R8",
+   "title": "[D3] RSI-CARD RS604085 Branch REVIEW-CARD: t_261215132355bc3870",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 0.7
+  },
+  {
+   "id": "t_261215185344c6c527",
+   "region": "R8",
+   "title": "[D3] RSI-CARD RS604082 Branch REVIEW-CARD: t_261215132407e7f8cb",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_s7",
+   "difficulty": 3,
+   "age_h": 0.7
+  },
+  {
+   "id": "t_261215185530d4af96",
+   "region": "R1",
+   "title": "[D3] RSI-CARD RS139181 Branch TAKE-PROFIT DISTANCE: KNOB round 43 \u2014 settings ideas for the live trunk",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_s7",
+   "difficulty": 3,
+   "age_h": 0.6
+  },
+  {
+   "id": "t_261215185529660228",
+   "region": "R1",
+   "title": "[D3] RSI-CARD RS139180 Branch TAIL RISK FROM BARS: KNOB round 43 \u2014 settings ideas for the live trunk",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.6
+  },
+  {
+   "id": "t_2612151857098bc1e3",
+   "region": "R8",
+   "title": "[D3] FREE-REVIEW codex-fix-app-engine: an independent review of 749c43f9",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "",
+   "difficulty": 3,
+   "age_h": 0.6
+  },
+  {
+   "id": "t_261215190431fe804d",
+   "region": "R1",
+   "title": "[D5] HUNT-WORLD A5 LIVE FEED: event streams, state store and replay for a live game world",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "rigel",
+   "difficulty": 5,
+   "age_h": 0.5
+  },
+  {
+   "id": "t_261215190429865913",
+   "region": "R1",
+   "title": "[D5] HUNT-WORLD A4 ART: free 3D/2D assets with usable licenses (units, buildings, terrain, UI)",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "vega",
+   "difficulty": 5,
+   "age_h": 0.5
+  },
+  {
+   "id": "t_261215190427d5e2c6",
+   "region": "R1",
+   "title": "[D5] HUNT-WORLD A3 CLAUDE CODE KIT: plugins, skills and MCP servers that help build the world",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "forge",
+   "difficulty": 5,
+   "age_h": 0.5
+  },
+  {
+   "id": "t_261215190425aa019d",
+   "region": "R1",
+   "title": "[D5] HUNT-WORLD A2 FLEET VIEWS: how others show and steer AI-agent fleets and RTS units live",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "deneb",
+   "difficulty": 5,
+   "age_h": 0.5
+  },
+  {
+   "id": "t_2612151904233bb1d8",
+   "region": "R1",
+   "title": "[D5] HUNT-WORLD A1 ENGINE: the light always-on game engine for the Suite (three, Threlte, Babylon, PlayCanvas,",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "orion",
+   "difficulty": 5,
+   "age_h": 0.5
+  },
+  {
+   "id": "t_261215191941249053",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A6 Q24 RTS command queues: pending vs done order display",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s7",
+   "difficulty": 3,
+   "age_h": 0.2
+  },
+  {
+   "id": "t_261215191940304b5c",
+   "region": "R6",
+   "title": "[D3] HUNT-WORLD A6 Q23 confirm-only-for-danger patterns (GitHub, AWS console)",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 0.2
+  },
+  {
+   "id": "t_2612151919383b7a12",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A6 Q22 dry-run/preview before run (Kubernetes, Terraform plan, Rundeck)",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.2
+  },
+  {
+   "id": "t_2612151919360328fc",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A6 Q21 command pattern + audit log + undo in UIs (code examples)",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s7",
+   "difficulty": 3,
+   "age_h": 0.2
+  },
+  {
+   "id": "t_26121519193496a4fc",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A5 Q20 replay last hour: event sourcing in small apps",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 0.2
+  },
+  {
+   "id": "t_2612151919333c3560",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A5 Q19 delta/patch JSON feeds (JSON Patch, CRDT-lite)",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.2
+  },
+  {
+   "id": "t_2612151919319d4c2a",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A5 Q18 client state stores live game (Svelte 5 runes, signals, ECS bitECS/miniplex)",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s7",
+   "difficulty": 3,
+   "age_h": 0.2
+  },
+  {
+   "id": "t_261215191930af1b3d",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A5 Q17 SSE vs WebSocket vs Tauri events: minute feeds desktop app",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 0.2
+  },
+  {
+   "id": "t_2612151919289309db",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A4 Q16 open UI kits + fonts for a strategy HUD",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.2
+  },
+  {
+   "id": "t_2612151919267b9a81",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A4 Q15 CC0 effects/particles/icons: fires, alerts, beams",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s7",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_26121519192563330e",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A4 Q14 CC0 building + terrain kits for a strategy map",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_261215191923d0b4e7",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A4 Q13 CC0 low-poly unit/character packs (Kenney, Quaternius, KayKit)",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_261215191921493212",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A3 Q12 Svelte 5 + Tauri skills/MCP: build+test desktop app",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s7",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_2612151919203b2b40",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A3 Q11 MCP servers: Blender, glTF pipelines, canvas screenshots",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_261215191918183690",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A3 Q10 skills repos (anthropics/skills, community): three.js, shaders, game design",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_2612151919179ee888",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A3 Q9 Claude Code plugins official marketplace: 3D/game/frontend",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s7",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_261215191915f980c1",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A2 Q8 mission-control/NOC wall designs for one operator",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_26121519191463ec67",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A2 Q7 AI-town LLM-agent sims open code (Smallville, AI Town)",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_26121519191085addd",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A2 Q6 RTS/colony-sim UI patterns select+command many units (RimWorld, Factorio, StarCraft)",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s7",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_26121519190813d5b4",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A2 Q5 agent-ops consoles many agents live (LangGraph Studio, AgentOps, Langfuse, OpenHands)",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_26121519190684fd4b",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A1 Q4 WebGPU in Tauri WebView2 (Windows) + three WebGPURenderer status",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_26121519190504b2ab",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A1 Q3 2.5D isometric engines (Pixi v8, Phaser 4) inside Svelte 5",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s7",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_261215191903771986",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A1 Q2 Babylon.js + PlayCanvas: 100+ instanced units, click picking",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_s23",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_26121519190254daf2",
+   "region": "R1",
+   "title": "[D3] HUNT-WORLD A1 Q1 three.js r186 vs Threlte always-on scene at rest (fps, RAM)",
+   "status": "todo",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.3
+  },
+  {
+   "id": "t_26121519280053dd40",
+   "region": "R1",
+   "title": "[D3] RSI-CARD RS139182 Branch TREND EXHAUSTION: KNOB round 43 \u2014 settings ideas for the live trunk",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.1
+  },
+  {
+   "id": "t_2612151928029a2985",
+   "region": "R1",
+   "title": "[D3] RSI-CARD RS139186 Branch COMPLEXITY: KNOB round 44 \u2014 settings ideas for the live trunk",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.1
+  },
+  {
+   "id": "t_26121519280299187c",
+   "region": "R1",
+   "title": "[D3] RSI-CARD RS139185 Branch CLIMAX SIZING: KNOB round 44 \u2014 settings ideas for the live trunk",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.1
+  },
+  {
+   "id": "t_2612151928012d61ed",
+   "region": "R1",
+   "title": "[D3] RSI-CARD RS139184 Branch WAVES AND CYCLES: KNOB round 43 \u2014 settings ideas for the live trunk",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.1
+  },
+  {
+   "id": "t_261215192801418589",
+   "region": "R1",
+   "title": "[D3] RSI-CARD RS139183 Branch VOLATILITY FORECAST: KNOB round 43 \u2014 settings ideas for the live trunk",
+   "status": "claimed",
+   "lane": "free",
+   "assignee": "phone_honor",
+   "difficulty": 3,
+   "age_h": 0.1
+  }
+ ]
+}

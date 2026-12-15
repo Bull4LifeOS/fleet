@@ -6,3 +6,5 @@ opencode.json
 .opencode/
 # a local board a test or an agent run creates (superleader board init); never committed
 .superleader/
+# world_lab installs (npm ci)
+node_modules/
