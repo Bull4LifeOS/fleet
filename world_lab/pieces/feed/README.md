@@ -26,13 +26,17 @@ line per connection): `event: snapshot` carries the full snapshot JSON, `event: 
   and increments once per emitted delta. Editing the file never resets it; identical content under a newer mtime
   emits nothing.
 - **Deltas are exact.** `diffSnapshots` compares each collection by record id: changed records ride as upserts
-  (partial fields when nothing vanished — `apply.js` merges them over the existing record; the full record when a
-  field was dropped, because a merge cannot drop), missing records ride as removes. Applying the stream from seq 0
-  lands deep-equal on the file's state (counts and ids) — the test proves it against `apply.js`.
-- **Polling, honestly bounded.** The file is re-read when its mtime changes (stat polled every `pollMs`, default
-  250 ms; `emitNow()` forces a check). Two writes landing inside the same filesystem mtime tick with no check
-  between them coalesce into one delta — acceptable for a snapshot cut from live feeds, and the reason the bench
-  calls `emitNow()` after each write.
+  (partial fields when nothing vanished — `apply.js` merges them over the existing record), missing records ride
+  as removes. Two `apply.js` limits are worked around server-side, never hidden: a merge cannot drop a field, so a
+  dropped field rides a remove + full-record upsert pair; and appends cannot reorder, so a collection whose file
+  order differs from the natural order is re-emitted remove-all + upsert-all in file order. Applying the stream
+  from seq 0 lands deep-equal on the file's state — records, values and order — and the test proves it against
+  `apply.js`. (A `sources`-only edit still bumps seq with an `ops: []` delta carrying the new `at`; sources ride
+  snapshot frames — see CONTRACT ASK.)
+- **Polling.** The file is re-read whenever its mtime, ctime or size moves (stat polled every `pollMs`, default
+  250 ms; `emitNow()` forces a check) — an edit that restores the old mtime is still caught. Reads are serialized
+  through one promise chain, so the timer and `emitNow()` can never broadcast out of order. Two writes with no
+  check between them coalesce into one delta (the intermediate state never existed as a served snapshot).
 
 ## Usage
 
@@ -45,11 +49,12 @@ const feed = await createFeedServer({ snapshotPath: 'world_lab/data/snapshot/wor
 ## Measured (this laptop, 2026-12-15, `node pieces/feed/bench.mjs`)
 
 ```json
-{"piece":"feed","snapshot_ms":14.75,"edits":200,"deltas_emitted":200,"deltas_per_second":177.42,"elapsed_s":1.127}
+{"piece":"feed","snapshot_ms":18.97,"edits":200,"deltas_emitted":200,"deltas_per_second":70.49,"elapsed_s":2.837}
 ```
 
-Snapshot served over loopback in ~15 ms; 200 single-record edits diffed and emitted at ~177 deltas/s on one core
-(the real snapshot is 77 units / 239 jobs / 76 meters / 5 machines / 100 quests, so each diff walks ~500 records).
+Snapshot served over loopback in ~19 ms; 200 single-record edits diffed and emitted at ~70 server-side
+deltas/s on one core (the loop still copies each pre-written file onto the watched path; the real snapshot is
+77 units / 239 jobs / 76 meters / 5 machines / 100 quests, so each diff walks ~500 records).
 
 ## Tests
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { get } from 'node:http';
@@ -85,10 +85,11 @@ test('events from seq 0 land exactly on the hand-applied state (counts and ids)'
   const deltas = frames.filter((x) => x.event === 'delta');
   assert.deepEqual(deltas.map((d) => d.data.seq), [1, 2], 'seqs in order, never twice');
   for (const d of deltas) state = applyDelta(state, d.data);
-  for (const coll of COLLECTIONS) {
-    assert.equal(state[coll].length, edited2[coll].length, `${coll} count`);
-    assert.deepEqual(state[coll].map((r) => r.id).sort(), edited2[coll].map((r) => r.id).sort(), `${coll} ids`);
-  }
+  // The whole state, records and values included - not just counts and sorted ids (a diff that dropped field
+  // changes, or an apply that ignored values, must fail here).
+  for (const coll of COLLECTIONS) assert.deepEqual(state[coll], edited2[coll], `${coll} records deep-equal`);
+  assert.equal(state.units[0].alive, edited2.units[0].alive);
+  assert.equal(state.meters[0].value, 42);
   assert.equal(state.seq, 2);
 });
 
@@ -161,13 +162,64 @@ test('an invalid snapshot file is never emitted and never bumps seq', async (t) 
   assert.equal(feed.seq, 0, 'identical content emits nothing');
 });
 
+test('a content edit under an unchanged mtime is still picked up (ctime/size move)', async (t) => {
+  const path = tmpSnap(realSnap);
+  const feed = await createFeedServer({ snapshotPath: path, pollMs: 50 });
+  t.after(() => feed.close());
+  const when = new Date();
+  await bump();
+  const edited = structuredClone(realSnap);
+  edited.meters[0].why = 'same mtime, new content';
+  writeFileSync(path, JSON.stringify(edited));
+  utimesSync(path, when, when); // restore the old mtime: only ctime/size can betray the edit
+  await feed.emitNow();
+  assert.equal(feed.seq, 1);
+});
+
+test('junk ?since forms get a snapshot, never a silent replay', async (t) => {
+  const path = tmpSnap(realSnap);
+  const feed = await createFeedServer({ snapshotPath: path, pollMs: 50 });
+  t.after(() => feed.close());
+  for (const q of ['since=', 'since=0x0', 'since=1e0', 'since=abc', 'since=-1', 'since=1.5']) {
+    const frames = await collect(feed.port, `/events?${q}`, (f) => f.length >= 1, 800);
+    assert.equal(frames[0].event, 'snapshot', `${q} must be answered with the snapshot`);
+  }
+});
+
+test('ringSize 0 is clamped, not a hang', async (t) => {
+  const path = tmpSnap(realSnap);
+  const feed = await createFeedServer({ snapshotPath: path, ringSize: 0, pollMs: 50 });
+  t.after(() => feed.close());
+  await bump();
+  const edited = structuredClone(realSnap);
+  edited.meters[0].why = 'clamped ring edit';
+  writeFileSync(path, JSON.stringify(edited));
+  await feed.emitNow();
+  assert.equal(feed.seq, 1);
+});
+
 test('diffSnapshots: upsert/remove/partial-field/full-record-on-drop', () => {
-  const prev = { units: [{ id: 'a', alive: 'working', why: 'x' }, { id: 'b', alive: 'working' }], jobs: [], meters: [], machines: [], quests: [] };
-  const next = { units: [{ id: 'a', alive: 'stopped', why: 'x' }, { id: 'c', alive: 'waiting' }], jobs: [], meters: [], machines: [], quests: [] };
+  const full = (id, alive, extra = {}) => ({ id, region: 'R1', kind: 'lead', alive, model: 'm', rating: 1, score: 1, fail_rate: 0, done_7d: 0, stealth: false, free: true, ...extra });
+  const prev = { units: [full('a', 'working', { why: 'x' }), full('b', 'working')], jobs: [], meters: [], machines: [], quests: [] };
+  const next = { units: [full('a', 'stopped', { why: 'x' }), full('c', 'waiting')], jobs: [], meters: [], machines: [], quests: [] };
   const ops = diffSnapshots(prev, next);
   assert.deepEqual(ops.find((o) => o.id === 'a').value, { alive: 'stopped' }, 'partial upsert carries only the changed field');
-  assert.deepEqual(ops.find((o) => o.id === 'c').value, { id: 'c', alive: 'waiting' }, 'new record rides whole');
+  assert.deepEqual(ops.find((o) => o.id === 'c').value, full('c', 'waiting'), 'new record rides whole');
   assert.equal(ops.find((o) => o.id === 'b').op, 'remove');
-  const dropped = diffSnapshots(next, { ...next, units: [{ id: 'a', alive: 'stopped' }] });
-  assert.deepEqual(dropped.find((o) => o.id === 'a').value, { id: 'a', alive: 'stopped' }, 'a vanished field forces the full record (merge cannot drop)');
+  const noWhy = full('a', 'stopped'); // the `why` field vanished
+  const dropped = diffSnapshots(next, { ...next, units: [noWhy] });
+  assert.deepEqual(dropped.find((o) => o.id === 'a' && o.op === 'upsert').value, noWhy, 'a vanished field forces remove + full upsert (merge cannot drop)');
+  // End-to-end: applying the ops must land deep-equal on `next` - order included. (apply.js merges upserts, so the
+  // dropped field rides remove+upsert; a pure reorder rides remove-all + upsert-all in file order.)
+  const applied = (from, ops, to) => {
+    let s = { ...from, seq: 0 };
+    s = applyDelta(s, { schema: 'b4l-world/1', at: 'x', seq: 1, ops });
+    for (const coll of COLLECTIONS) assert.deepEqual(s[coll], to[coll], `${coll} after apply`);
+  };
+  applied(prev, ops, next);
+  applied(next, dropped, { ...next, units: [noWhy] });
+  const swapped = { ...next, units: [next.units[1], next.units[0]] };
+  applied(next, diffSnapshots(next, swapped), swapped);
+  const inserted = { ...next, units: [next.units[0], full('mid', 'waiting'), next.units[1]] };
+  applied(next, diffSnapshots(next, inserted), inserted);
 });

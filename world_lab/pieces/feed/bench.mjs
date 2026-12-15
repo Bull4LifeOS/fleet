@@ -1,6 +1,7 @@
 // Bench for piece feed: one JSON line {"piece": "feed", ...}.
-// Measures (a) ms to serve one /snapshot over loopback HTTP on the REAL snapshot, and (b) deltas emitted per second
-// on one core by pushing N single-record edits through the diff+emit path (the server's own load()).
+// Measures (a) ms to serve one /snapshot over loopback HTTP on the REAL snapshot, and (b) server-side
+// diff+emit throughput: N pre-written single-record edits pushed through load() - producer serialization and
+// file writes happen BEFORE the timer, so the rate is the server's, not the harness's.
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,17 @@ const real = JSON.parse(readFileSync(new URL('../../data/snapshot/world.json', i
 const dir = mkdtempSync(join(tmpdir(), 'feed-bench-'));
 const path = join(dir, 'world.json');
 writeFileSync(path, JSON.stringify(real));
+
+const EDITS = 200;
+const files = [];
+for (let i = 1; i <= EDITS; i++) {
+  const edited = structuredClone(real);
+  edited.meters[0].why = `bench edit ${i}`;
+  const f = join(dir, `edit-${i}.json`);
+  writeFileSync(f, JSON.stringify(edited));
+  files.push(f);
+}
+
 const feed = await createFeedServer({ snapshotPath: path, pollMs: 60000 });
 try {
   const t0 = performance.now();
@@ -22,18 +34,14 @@ try {
   });
   const snapshotMs = performance.now() - t0;
 
-  const EDITS = 200;
   const start = performance.now();
-  for (let i = 1; i <= EDITS; i++) {
-    const edited = structuredClone(real);
-    edited.meters[0].why = `bench edit ${i}`;
-    writeFileSync(path, JSON.stringify(edited));
-    // mtimes can collide inside one timer tick on some filesystems; the delta still lands because content is re-read
-    // whenever mtime moved - same-mtime writes are the known poll limit, noted in the README.
+  for (const f of files) {
+    writeFileSync(path, readFileSync(f, 'utf8'));
     await feed.emitNow();
   }
   const elapsed = (performance.now() - start) / 1000;
   const emitted = feed.seq;
+  if (emitted !== EDITS) throw new Error(`bench broken: ${emitted} of ${EDITS} edits emitted - the rate would lie`);
   console.log(JSON.stringify({
     piece: 'feed',
     snapshot_ms: Math.round(snapshotMs * 100) / 100,
