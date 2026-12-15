@@ -285,6 +285,22 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
         return []
 
 
+# CHAIN-FALLBACK (D5, t_26121523324026e8eb): when model_chain.json is missing or empty the walk must still start at the
+# strongest model - never at a single --model default (beam-contributor, AA 18, held 23 of 50 seats on 2026-12-15 while
+# stronger free models answered). Same public-score order as the file (fb4f040); chain_for still applies the money guard.
+FALLBACK_CHAIN = ['opencode-go/muse-ember-1.1-free', 'google/gemini-4-hydrogen',
+                  'orca/deepseek/deepseek-v4.1-flash-free', 'google/gemini-3.8-flash',
+                  'nvidia/stepfun-ai/step-5-preview', 'opencode-go/beam-contributor',
+                  'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b',
+                  'openrouter/nvidia/nemotron-3.5-super-vl:free', 'orca/tencent/hy3-free',
+                  'google/gemma-4-31b-it']
+
+
+def effective_chain(chain):
+    """the chain to walk: the file's order verbatim, or FALLBACK_CHAIN when the file is missing/empty (never one weak door)"""
+    return [str(x) for x in chain] if chain else list(FALLBACK_CHAIN)
+
+
 def chain_for(chain, secrets, allowed):
     """[(full, provider, model, [key values])] of the chain entries on the free list whose provider has a key here"""
     out = []
@@ -296,6 +312,14 @@ def chain_for(chain, secrets, allowed):
         if keys:
             out.append((full, prov, model, keys))
     return out
+
+
+def keyless(chain, entries, allowed):
+    """free-listed chain entries dropped only because this runner has no key for their provider, in chain order: named
+    in the runner log, so a seat on a weaker model shows WHY the stronger ones were never walked (D5)"""
+    kept = {e[0] for e in entries}
+    return [c for c in chain if c in allowed and c.partition('/')[0] in KEY_PREFIX
+            and c.partition('/')[2] and c not in kept]
 
 
 CONTEXT7 = {'type': 'remote', 'url': 'https://mcp.context7.com/mcp', 'enabled': True}   # current library docs, no key
@@ -407,6 +431,27 @@ def door_failed(rc, out, took):
     return rc != 0 and (took < DOOR_S or any(w in low for w in REFUSED))
 
 
+def count_slow(slow, models, full, took):
+    """ONE slow try against ATTEMPTS per MODEL (D5): keys of one provider share a door, so 3 hung keys of the top model
+    burn 1, not 3 - per-try counting spent all 6 on the first two multi-key models and the walk never reached the
+    answering models below them. `models` is the caller's set of models already counted this row."""
+    if took >= DOOR_S and full not in models:
+        models.add(full)
+        slow[0] += 1
+    return slow[0]
+
+
+def cool(full, i, rc, nkeys=1):
+    """cool door (full, key i) on this runner: for COOL_S, or HANG_COOL_S on a hang - and a hang cools EVERY key of the
+    model (D5): a budget/stall cut is the door's fault (door_failed), and 2026-12-12 the Go door hung on all 3 keys
+    together (57 of 57 sessions), so per-key cooling re-hung every seat 7 min per key. Caller holds LOCK."""
+    until = time.time() + (HANG_COOL_S if rc in (124, 125) else COOL_S)
+    COOL[(full, i)] = until
+    if rc in (124, 125):
+        for j in range(nkeys):
+            COOL[(full, j)] = until
+
+
 def attempts(entries, offset, now=None, limit=ATTEMPTS):
     """the (full, prov, model, key index, key) order for one row: each entry's keys from this agent's offset, cooled pairs
     left out, at most `limit` (ATTEMPTS)"""
@@ -426,8 +471,8 @@ def attempts(entries, offset, now=None, limit=ATTEMPTS):
 def walk_doors(entries, offset, slow, limit=60):
     """LIVE-COOL (12-12): the doors one row walks, each picked when the one before has ended, so a key another agent on this
     runner cooled in the meantime is skipped (12-12 10:53Z: ten agents each sat 7 min on three keys of one hung door, 21 min
-    a row, because the list was taken once at the row's start). Only slow tries count against ATTEMPTS (the caller adds 1 to
-    slow[0] for a try that took DOOR_S or more): a refusal that comes in seconds is cooled and costs nothing, so the walk goes
+    a row, because the list was taken once at the row's start). Only slow tries count against ATTEMPTS (the caller counts
+    one per model via count_slow, for a try that took DOOR_S or more): a refusal that comes in seconds is cooled and costs nothing, so the walk goes
     on down the chain (12-12: six tries on two doors that refused in 2 s ended rows 'no change after 2 s' with working doors
     below them)."""
     seen = set()
@@ -497,7 +542,7 @@ def run_row(name, hub, row, entries, offset, until):
     genv = {'GIT_AUTHOR_NAME': name, 'GIT_AUTHOR_EMAIL': name + '@b4l.invalid', 'GIT_COMMITTER_NAME': name,
             'GIT_COMMITTER_EMAIL': name + '@b4l.invalid'}
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
-    rc, out, took, model, tried, slow = 1, '', 0, '', [], [0]
+    rc, out, took, model, tried, slow, slow_models = 1, '', 0, '', [], [0], set()
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
         cfg, model = oc_config(prov, mname)
         with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
@@ -507,14 +552,15 @@ def run_row(name, hub, row, entries, offset, until):
         rc, out = run_agent(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
                             cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
         took = int(time.time() - t0)
-        slow[0] += took >= DOOR_S
+        count_slow(slow, slow_models, full, took)
         tried.append('%s#%d rc %s %ds' % (full, i + 1, rc, took))
         _, n_ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
         _, dirty = sh(['git', 'status', '--porcelain', '--', '.', ':!opencode.json'], cwd=wt)
         if (n_ahead.strip() not in ('', '0')) or dirty.strip() or not door_failed(rc, out, took):
             break
+        nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
         with LOCK:
-            COOL[(full, i)] = time.time() + (HANG_COOL_S if rc in (124, 125) else COOL_S)                  # this door refused: the next one, and no agent here for COOL_S
+            cool(full, i, rc, nkeys)                  # this door refused: the next one, and no agent here for COOL_S (a hang cools the whole model)
         log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', rc, 'in', took, 's: the next door (%d bytes out, why: %s)' %
             (len(out or ''), refusal_words(out)))
     else:
@@ -541,7 +587,10 @@ def run_row(name, hub, row, entries, offset, until):
     if pushed:
         return pushed
     if trc == 0:
-        hub.note(rid, 'SEEN: pytest on the branch: %s (agent %d s, model %s)' % (tail[0][:160], took, model))
+        seen = 'SEEN: pytest on the branch: %s (agent %d s, model %s)' % (tail[0][:160], took, model)
+        if len(tried) > 1:     # D5: a seat that fell down the chain shows WHY in its row note (the doors tried before it answered)
+            seen += '; doors tried: %s' % tried_text(tried)
+        hub.note(rid, seen)
         hub.note(rid, 'READY %s %s' % (branch, sha.strip()[:12]))
         return 'ready'
     hub.note(rid, 'BURST %s: %s pushed with RED tests: %s' % (name, branch, tail[0][:160]))
@@ -660,11 +709,14 @@ def main(argv=None):
         return selftest()
     allowed = free_models()
     secrets = {k: v for k, v in os.environ.items() if k.startswith(SECRET_PREFIXES) and v}   # each named in the job
-    chain = load_chain() or [a.model]
+    chain = effective_chain(load_chain())   # D5: a missing file walks FALLBACK_CHAIN (strongest first), never [a.model] alone
     entries = chain_for(chain, secrets, allowed)
     skipped = [c for c in chain if c not in allowed]
     if skipped:
         log('REFUSED (not on burst/free_models.txt, the money guard): %s' % ', '.join(skipped))
+    dropped = keyless(chain, entries, allowed)
+    if dropped:
+        log('no key on this runner, skipped (not cooled): %s' % ', '.join(dropped))
     if not entries:
         log('no chain entry is both free-listed and keyed here: nothing to run')
         return 2
@@ -962,6 +1014,26 @@ def selftest():
         COOL[(e[0], e[3])] = time.time() + HANG_COOL_S
     assert len(got) == ATTEMPTS, got                                            # ATTEMPTS slow tries end the walk
     COOL.clear()
+    # CHAIN-FALLBACK (D5): slow hangs count per MODEL, a hang cools the whole model, a missing chain never collapses to beam alone
+    _ents = [('p/m%d' % n, 'p', 'm%d' % n, ['a', 'b', 'c']) for n in range(4)]
+    _slow, _models, _got = [0], set(), []
+    for _e in walk_doors(_ents, 0, _slow):
+        _got.append(_e[0])
+        count_slow(_slow, _models, _e[0], DOOR_S + 1)
+        COOL[(_e[0], _e[3])] = time.time() + COOL_S
+    assert set(_got) == {'p/m0', 'p/m1', 'p/m2', 'p/m3'} and len(_got) == 12 and _slow[0] == 4, (_got, _slow)
+    COOL.clear()
+    cool('p/m0', 0, 125, 3)
+    assert all(COOL.get(('p/m0', j), 0) > time.time() for j in range(3)) and attempts(_ents, 0)[0][0] == 'p/m1'
+    COOL.clear()
+    cool('p/m0', 0, 1, 3)
+    assert COOL.get(('p/m0', 0), 0) > time.time() and COOL.get(('p/m0', 1), 0) == 0
+    COOL.clear()
+    assert effective_chain([])[0] == 'opencode-go/muse-ember-1.1-free' and effective_chain(['x/y']) == ['x/y']
+    assert keyless(['google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'],
+                   chain_for(['google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'], {'GEMINI_1': 'k'},
+                             {'google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'}),
+                   {'google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'}) == ['nvidia/stepfun-ai/step-5-preview']
     assert refusal_words('HTTP 429 Too Many Requests; Rate limit hit') == '429,rate limit' and refusal_words('') == 'none'
     assert refusal_words("Error: 'sk-live-abc' is secret text") == 'none'         # only the fixed words, never the text
     assert tried_text(['a', 'b']) == 'a, b' and tried_text([str(n) for n in range(10)]) == '0, 1, 2, ... 4 more ..., 7, 8, 9'
