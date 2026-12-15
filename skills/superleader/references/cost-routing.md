@@ -47,7 +47,7 @@ Spend tokens where they buy gain: a strong model plans and judges, cheap models 
 13. A limit is a fact about one provider and one model id. When a cap or quota is about to be applied -> read the provider's own rule for that exact id (docs or response headers) and the meter; never carry a cap over from another model or from memory.
 
 <!-- exam-case: C12 -->
-14. When a model is about to be used as free -> read the serving door's own price for that exact model id before the first call; count the model as free only at a zero price; take neither a seat label nor a working key for another model as proof, because a key does not make another model free; do not call at a nonzero or unknown price.
+14. When a model is about to be used as free -> before the first call, read the serving door's own price for that exact model id and treat the model as free only at a zero price; never take a seat label or a working key for another model as proof, for a key does not make another model free; do not call at a nonzero or unknown price.
    Why: Access is not price: a key proves reach, not what the serving door charges for that model.
 ## Anti-patterns
 
@@ -96,7 +96,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Check the owner is alive before routing (state is working or idle, not zombie)?
 - [ ] Report cost per landed row, not per call?
 - [ ] A limit is a fact about one provider and one model id. When a cap or quota is about to be applied?
-- [ ] When a model is about to be used as free -> read the serving door's own price for that exact model id before the first call; count the model as free only at a zero price; take neither a seat label nor a working key for another model as proof, because a key does not make another model free; do not call at a nonzero or unknown price?
+- [ ] When a model is about to be used as free -> before the first call, read the serving door's own price for that exact model id and treat the model as free only at a zero price; never take a seat label or a working key for another model as proof, for a key does not make another model free; do not call at a nonzero or unknown price?
 ## Related references
 - delegation-briefs.md
 - fleet-health-doctor.md
