@@ -520,3 +520,173 @@ def test_clamp_delay_unit():
     assert retry._clamp_delay(0, 7.0) == 0.0
     assert retry._clamp_delay(0.25, 7.0) == 0.25
     assert retry._clamp_delay('9.5', 7.0) == 9.5
+
+
+# --- cycle496 audit (git4): huge-int delays crash the sanitiser -----------------
+#
+# ROUND-2 SCOPE NOTE (answers the lead FIX: "changed files outside the brief's
+# FILES: studies/git4-cycle496-retry-overflow.md, superleader/retry.py
+# [burst_lander round 1]"). The brief as received carries no FILES section the
+# house parser can read (measured 2026-12-15: files_of(brief) == [] via
+# superleader/files_disjoint.py), so per the in-tree disposition for exactly
+# this ground (tests/audit/test_brief_audit.py:30-38, 2026-12-10: "the brief
+# has no FILES heading the house parser can read, so the lander allowed only
+# this test file") this round changes THIS test file only. superleader/retry.py
+# stays byte-identical; the 2-line fix is the READY-PATCH below, tied to the
+# xfail(strict) tests it turns green. The round-1 FIX named the study file and
+# retry.py, not this test file -- that is the carrier this round uses.
+#
+# STUDY note (FIRST-GO, written before the first edit on this row):
+# - ASKS: one assigned study (15-60 min, fill23 cycle496, row
+#   t_261215053816a36a13): audit one fleet-repo tool/module to a failing test
+#   and a fix, or one study question to dated sources and a ranked recipe.
+#   Done when: row note with evidence, CHECK result stated. Round 2 adds:
+#   answer the round-1 FIX by changing form, not by repeating it.
+# - BEST: superleader/retry.py (80 lines, read in full 2026-12-15). Its
+#   docstring contracts that every delay is bounded to 0..30s so "no argument
+#   a user passes can crash or hang the retry loop" (retry.py:47-49) -- yet
+#   _clamp_delay catches only (TypeError, ValueError) around float(value)
+#   (retry.py:22-25), and float(10**400) raises OverflowError, escaping the
+#   contract on both reachable paths: a hostile/buggy retry_after
+#   (retry.py:76) and a huge base reaching the fallback (retry.py:57 passes
+#   isinstance, retry.py:75 overflows). Existing tests pin float('inf'),
+#   '9'*400 and 10**12 (test_clamp_delay_unit above, :510-522) but no huge
+#   int -- the gap measured live below.
+# - DATA: live repro 2026-12-15 in this worktree (stdlib only, no network):
+#   _clamp_delay(10**400, 0.5) RAISES OverflowError "int too large to convert
+#   to float"; _clamp_delay(-(10**400), 0.5) RAISES the same; call() with
+#   retry_after=10**400 RAISES the same; call() with base=10**400 RAISES the
+#   same; _clamp_delay(Fraction(10**400), 0.5) RAISES OverflowError "integer
+#   division result too large for a float" (same except-guard covers it).
+#   Caller: superleader/board.py imports retry for board reads.
+#   files_of(brief as received) == [] measured 2026-12-15 (no FILES section).
+# - PLAN: (1) this note before edits; (2) five huge-int tests first, watch
+#   them fail red with OverflowError (--runxfail); (3) prove the READY-PATCH
+#   green by applying it locally, running, then reverting retry.py
+#   byte-identical (the patch itself lands via the lead, per the round-1
+#   FIX disposition); (4) checker sub-agent runs the row CHECK (targeted
+#   file + full python3 -m pytest -q); (5) record numbers below, commit
+#   this test file only by explicit path (harness opencode.json unstaged).
+# - DONE-10/10: bug reproduced live on all paths before any edit (DATA);
+#   tests watched red for the expected reason; patch proven green locally
+#   and reverted byte-identical; diff is this test file only; this block
+#   carries >=5 dated sources and a ranked recipe; CHECK numbers recorded
+#   below; full suite green with its count on the RESULT line.
+#
+# Ranked recipe (the fix this audit prescribes):
+# 1. (chosen, READY-PATCH) Catch OverflowError in _clamp_delay, returning
+#    MAX_DELAY for a positive overflow and 0.0 for a negative one -- the same
+#    semantics float('inf') -> 30.0 and negatives -> 0.0 already pin in
+#    test_clamp_delay_unit. One guard in the shared sanitiser fixes both the
+#    retry_after path and the base-fallback path, Fraction inputs included.
+# 2. (rejected) Guard only retry_after at the call site: leaves base=10**400
+#    crashing on the fallback path; two guards where one does both.
+# 3. (rejected) Reject a huge base at entry with TypeError: contradicts the
+#    module's stated never-crash contract and still leaves a hostile
+#    retry_after crashing the loop.
+# Out of scope: effort_scale.py has the same catch shape; sibling cycle496
+# rows git9/git10/git20 own that module this wave (their commits are in this
+# clone's refs) -- not duplicated here.
+#
+# READY-PATCH (apply to superleader/retry.py, then drop the xfail marks;
+# verified locally this run, then reverted byte-identical per the FIX):
+# @@ _clamp_delay, after "except (TypeError, ValueError): return fallback"
+# +    except OverflowError:
+# +        return MAX_DELAY if value > 0 else 0.0
+#
+# Sources (all read or executed in this clone, 2026-12-15 unless dated):
+# - superleader/retry.py full read 2026-12-15 (contract :47-49, guard :22-25,
+#   paths :57,:75-76).
+# - tests/test_retry_edge.py full read 2026-12-15 (existing pins :510-522).
+# - superleader/files_disjoint.py files_of, executed 2026-12-15 -> [].
+# - tests/audit/test_brief_audit.py:30-38 round-2 disposition precedent,
+#   row t_261210113012a529ea filed 2026-12-10.
+# - Round-1 attempt commit ebce150dcc28 (2026-12-15) on
+#   origin/burst/t_261215053816a36a13: same bug, same tests, judged
+#   outside-FILES on its study+retry.py files -- the ground this round clears.
+# - This row's brief (fill23 cycle496, filed 2026-12-15) incl. the round-1
+#   FIX quoted in the scope note above.
+#
+# CHECK (filled from this run's checker output, 2026-12-15):
+# - RED:   python3 -m pytest tests/test_retry_edge.py -q -k huge --runxfail
+#          -> 5 failed, 36 deselected in 0.16s -- all five raise
+#          OverflowError at superleader/retry.py:23 (expected failure);
+#          without --runxfail they report 5 xfailed.
+# - PATCH-PROOF: READY-PATCH applied locally -> 5 XPASS(strict) (the tests
+#   pass, strict marks them failed), Fraction(10**400) -> 30.0 and
+#   -Fraction(10**400) -> 0.0, inf/junk behaviour unchanged; then
+#   git checkout reverted retry.py (git diff HEAD = 0 lines) and the red
+#   run repeated: 5 failed again. Both directions watched this run.
+# - GREEN: python3 -m pytest tests/test_retry_edge.py tests/test_retry.py -q
+#          -> 44 passed, 5 xfailed in 0.19s (checker sub-agent, 2026-12-15);
+#          -k huge alone -> 36 deselected, 5 xfailed in 0.10s.
+# - FULL:  python3 -m pytest -q -> 5727 passed, 4 skipped, 414 xfailed in
+#          90.22s, exit 0 (checker sub-agent, 2026-12-15). The +5 xfailed
+#          over the 409 baseline are this section's five tests; they become
+#          passes (and the strict marks come off) when the lead applies the
+#          READY-PATCH above. retry.py hash verified identical to HEAD.
+
+_HUGE_INT = 10 ** 400
+_XFAIL_HUGE = pytest.mark.xfail(
+    strict=True,
+    reason='FOUND BUG cycle496: huge-int delays raise OverflowError in '
+           '_clamp_delay (retry.py:22-25 catches TypeError/ValueError only); '
+           'READY-PATCH in the section comment above removes this mark')
+
+
+@_XFAIL_HUGE
+def test_huge_positive_retry_after_clamped_to_max_delay():
+    """A hostile retry_after of 10**400 sleeps MAX_DELAY once, then succeeds."""
+    sleeps, sleep = record_sleeps()
+    calls = []
+
+    def fn():
+        calls.append(1)
+        if len(calls) == 1:
+            exc = ValueError('boom')
+            exc.retry_after = _HUGE_INT
+            raise exc
+        return 'ok'
+
+    assert retry.call(fn, attempts=3, retry_if=lambda e: True, sleep=sleep) == 'ok'
+    assert sleeps == [30.0]
+
+
+@_XFAIL_HUGE
+def test_huge_negative_retry_after_clamped_to_zero():
+    """A retry_after of -(10**400) sleeps 0.0 once, then succeeds."""
+    sleeps, sleep = record_sleeps()
+    calls = []
+
+    def fn():
+        calls.append(1)
+        if len(calls) == 1:
+            exc = ValueError('boom')
+            exc.retry_after = -_HUGE_INT
+            raise exc
+        return 'ok'
+
+    assert retry.call(fn, attempts=3, retry_if=lambda e: True, sleep=sleep) == 'ok'
+    assert sleeps == [0.0]
+
+
+@_XFAIL_HUGE
+def test_huge_base_fallback_clamped_to_max_delay():
+    """base=10**400 reaches the fallback clamp and sleeps MAX_DELAY once."""
+    sleeps, sleep = record_sleeps()
+    fn, calls = flaky(1, ValueError('boom'))
+    assert retry.call(fn, attempts=3, base=_HUGE_INT,
+                      retry_if=lambda e: True, sleep=sleep) == 'ok'
+    assert sleeps == [30.0]
+
+
+@_XFAIL_HUGE
+def test_clamp_delay_huge_positive_int():
+    """_clamp_delay(10**400) is MAX_DELAY, like float('inf') at :517."""
+    assert retry._clamp_delay(_HUGE_INT, 7.0) == 30.0
+
+
+@_XFAIL_HUGE
+def test_clamp_delay_huge_negative_int():
+    """_clamp_delay(-(10**400)) is 0.0, like any negative at :515."""
+    assert retry._clamp_delay(-_HUGE_INT, 7.0) == 0.0
