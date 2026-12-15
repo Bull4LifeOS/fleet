@@ -1,61 +1,57 @@
-"""Huge-int readings must not crash ``pass_ledger._readings`` or ``decide``.
+"""STUDY note (FIRST-GO, written before the first code edit on row
+t_261215092058d36f57, SL-GOAL study git1 fill16-cycle516). Written
+2026-12-15 in this checkout (stdlib only, no network).
 
-Row t_261215072309e846e6 (SL-GOAL study git1, fill2 cycle506). Test-only
-carrier, same landed shape as ``tests/test_git20_zombie_huge_int_cycle509.py``
-(2026-12-15): this brief has no FILES section, so a ``superleader/`` edit
-risks the out-of-FILES rejection; the fix rides here as the READY-PATCH
-below for the lead to land. DECIDED: no separate gates or study file is
-committed (local ``GATES.md`` used during the run only, deleted before
-commit); ``tools/test_study_door.py`` does not exist in this checkout
-(2026-12-15, ``tools/`` holds only ``study_freshness_check.py``), so no
-door pass is claimed - the STUDY note below is the house substitute.
-
-STUDY (FIRST-GO, written before the first body line of code this row):
 - ASKS: audit one fleet-repo tool/module to a failing test and a fix.
-  Done when: a row note with evidence (failing test here, commit sha of
-  this file on landing) and the CHECK result stated.
+  Done when: a row note with evidence (this file's commit sha once the
+  branch lands) and the CHECK result stated (``python3 -m pytest -q``
+  pass/fail numbers).
 - BEST: reuse-after-audit, gap only. ``pass_ledger._readings`` promises
-  numeric meter readings (``superleader/pass_ledger.py:441-448``, read
+  numeric meter readings (superleader/pass_ledger.py:441-499, read
   2026-12-15) and ``decide`` reverts on an unreadable meter rather than
-  crashing (``pass_ledger.py:549-608``, read 2026-12-15); sibling
-  ``superleader/meter.py:_finite_number`` (2026-12-15) and
-  ``superleader/status.py:88-93`` (2026-12-15) already catch
-  ``OverflowError`` for the same ``float()`` cast. Gap: four sites in
+  crashing (pass_ledger.py:593-606, read 2026-12-15). Sibling
+  ``superleader/meter.py:_finite_number`` (read 2026-12-15) and
+  ``superleader/status.py:88-93`` (read 2026-12-15) already catch
+  ``OverflowError`` for the same ``float()`` cast. Gap: six sites in
   ``_readings`` cast ``float(...)`` unguarded against ``OverflowError`` -
-  the bare int/float branch (``pass_ledger.py:453``, 2026-12-15), the
-  dict branch (``pass_ledger.py:470``, 2026-12-15), the list branch's
-  ``float(sum(value))`` (``pass_ledger.py:483``, 2026-12-15) and the
-  object-attribute branch (``pass_ledger.py:496``, 2026-12-15). The two
-  string branches already catch ``ValueError`` (``pass_ledger.py:456-457``,
-  ``473-476``, 2026-12-15) but not ``OverflowError``. Public impact:
-  ``decide(10**400, 10**400)`` raises ``OverflowError`` instead of
-  returning ``"revert"`` on an unreadable meter.
+  the bare int/float branch (pass_ledger.py:453), the str branch (456),
+  the dict int/float branch (470) and str branch (475), the list branch's
+  ``float(sum(value))`` (483) and the object-attribute branch (496).
+  Public impact: ``decide(10**400, 10**400)`` raises ``OverflowError``
+  instead of returning ``"revert"``.
 - DATA: measured live 2026-12-15 in this checkout (stdlib, direct calls):
-  ``_readings(10**400)`` -> ``OverflowError: int too large to convert to
-  float`` (2026-12-15); ``_readings({"score": 10**400})`` -> same;
-  ``_readings([10**400])`` -> same (via ``float(sum(...))``);
-  ``_readings(SimpleNamespace(score=10**400))`` -> same. Controls green
-  2026-12-15: ``_readings(5)`` -> ``{"_value": 5.0}``,
-  ``_readings({"score": 2})`` -> ``{"score": 2.0}``,
-  ``_readings([1, 2, 3])`` -> ``{"_value": 6.0}``,
-  ``_readings("soon")`` -> ``{}``. Baseline 2026-12-15:
-  ``tests/test_pass_ledger.py`` = 34 passed (measured), no huge-int case
-  anywhere in it (grep, 2026-12-15).
-- PLAN: (1) this test file first, watch the defect pins fail under
-  ``--runxfail`` while anchors pass; (2) apply the READY-PATCH below
-  temporarily, watch this file and ``tests/test_pass_ledger.py`` pass;
-  (3) revert ``superleader/pass_ledger.py`` so the branch stays test-only
-  and the ``xfail(strict=True)`` marks keep the suite green; (4) checker
-  sub-agent runs the full suite.
+  ``_readings(10**400)`` -> OverflowError; ``_readings({"score": 10**400})``
+  -> OverflowError; ``_readings([10**400])`` -> OverflowError;
+  ``_readings(SimpleNamespace(score=10**400))`` -> OverflowError; and the
+  fix was temporarily applied: all six sites then degrade to no reading and
+  this file's six tests pass. Controls green 2026-12-15:
+  ``_readings(5)`` -> {"_value": 5.0},
+  ``_readings({"score": 2})`` -> {"score": 2.0},
+  ``_readings([1, 2, 3])`` -> {"_value": 6.0}, ``_readings("soon")`` -> {}.
+  Baseline 2026-12-15: this file = 1 passed, 5 xfailed (the five huge-int
+  pins fail red under --runxfail); tests/test_pass_ledger.py = 34 passed,
+  no huge-int case anywhere (grep).
+- PLAN: (1) this STUDY note first (this block); (2) the fix is documented
+  as the READY-PATCH below (guard every ``float()`` in ``_readings`` with
+  ``except (TypeError, ValueError, OverflowError)``); (3) it was applied
+  temporarily - this file 6 passed, but it flips the six sibling carriers
+  (git13/git18/git35/git38/git42/git48) whose pins picked an incompatible
+  ranked recipe (saturation to +/-inf vs drop-to-no-reading) to XPASS
+  (strict) failures, so per the fill16-cycle516 carrier precedent
+  (git50 fill16-cycle516, precompact) the branch stays TEST-ONLY; (4)
+  the patch is reverted so ``superleader/pass_ledger.py`` is byte-identical
+  and the xfail(strict=True) marks keep the suite green; (5) checker
+  sub-agent runs the full suite; (6) commit this file only.
 - DONE-10/10: anchors pass now (finite conversions, unconvertible str ->
   empty, dict/list/object normal paths); the five huge-int pins fail red
-  now and pass green with the patch; full suite green; committed diff is
-  this file only (pre-existing harness ``opencode.json`` change excepted,
-  never staged); ranked recipe below with a named winner; >= 5 dated
-  lines.
+  now (xfail strict) and pass green with the READY-PATCH; full suite green
+  (pytest -q last line); committed diff is this file only (pre-existing
+  harness opencode.json change excepted, never staged); ranked recipe below
+  with a named winner; >= 5 dated lines (this block, 2026-12-15).
 
-READY-PATCH (apply to ``superleader/pass_ledger.py``, then remove the
-``xfail(strict=True)`` marks below - XPASS(strict) is the signal it landed):
+READY-PATCH (for the lead; apply to ``superleader/pass_ledger.py``, then
+remove the ``xfail(strict=True)`` marks below - XPASS(strict) is the signal
+it landed):
 
     --- a/superleader/pass_ledger.py
     +++ b/superleader/pass_ledger.py
@@ -74,6 +70,7 @@ READY-PATCH (apply to ``superleader/pass_ledger.py``, then remove the
     +        try:
     +            return {prefix or "_value": float(value.strip())}
     +        except (ValueError, OverflowError):
+    +            pass
     @@ _readings, pass_ledger.py:468-471
     -            if isinstance(item, (int, float)):
     -                out[name] = float(item)
@@ -89,11 +86,12 @@ READY-PATCH (apply to ``superleader/pass_ledger.py``, then remove the
     +                try:
     +                    out[name] = float(item.strip())
     +                except (ValueError, OverflowError):
+    +                    continue
     @@ _readings, pass_ledger.py:481-484
     -            return {prefix or "_value": float(sum(value))}
     +            try:
     +                return {prefix or "_value": float(sum(value))}
-    +            except (TypeError, ValueError, OverflowError):
+    +                except (TypeError, ValueError, OverflowError):
     +                pass
     @@ _readings, pass_ledger.py:494-497
     -        if isinstance(item, (int, float)):
@@ -106,37 +104,41 @@ READY-PATCH (apply to ``superleader/pass_ledger.py``, then remove the
 
 Ranked recipe (deciding numbers from the pins above):
 1. WINNER - widen every ``float()`` site in ``_readings`` to catch
-   ``OverflowError`` (and ``TypeError`` for the unguarded int/float sites),
-   degrading a huge or unconvertible reading to "no reading" (``{}`` for a
-   bare value, skip for a dict/object entry, fall through to the summary
-   totals for a list) exactly as the string branches already do for
+   ``OverflowError`` (and ``TypeError`` at the unguarded int/float sites),
+   degrading a huge or unconvertible reading to no reading (``{}`` for a
+   bare value, skip for a dict/object entry, fall through to summary
+   totals for a list) exactly as the str branches already do for
    ``ValueError``: an unreadable meter makes ``decide`` revert instead of
-   crashing, matching ``superleader/meter.py:_finite_number`` (2026-12-15)
-   and ``superleader/status.py:88-93`` (2026-12-15). One token family of
-   changes, no caller changes, no behaviour change for finite values.
-2. Saturate huge ints to +/-inf instead of dropping them - rejected:
-   ``pass_ledger`` has no concept of an infinite waste/score reading and
-   ``_direction`` comparisons on inf would silently produce "improved"
-   verdicts; the module's contract is that an unreadable meter reverts
-   (``pass_ledger.py:549-560``, 2026-12-15), not that it keeps.
-3. Coerce via ``_num``-style 0.0 fallback (as ``superleader/queue.py``
-   does) - rejected: a huge reading is not "zero waste"; turning it into
-   0.0 could flip a revert into a keep. Dropping the reading (so the
-   meter simply does not move) is the safe degradation.
+   crashing, matching ``meter.py:_finite_number`` and ``status.py``. One
+   token family of changes, no caller changes, no behaviour change for
+   finite values. This is the majority carrier recipe (git13, git18, git38,
+   git42, git48).
+2. Saturate huge ints to +/-inf instead of dropping - rejected: this is
+   git35's recipe, but it makes ``decide(10**400, 5) == "keep"`` while the
+   majority recipe makes it ``"revert"``; the two recipes are mutually
+   exclusive on ``decide``'s verdict, so no single fix keeps every
+   carrier's xfail(strict=True) pin green - the lead picks the recipe when
+   the patch lands.
+3. Coerce via 0.0 fallback - rejected: a huge reading is not zero waste;
+   0.0 could flip a revert into a keep. Dropping the reading is the safe
+   degradation.
 4. Reject huge ints at the public ``decide`` boundary - rejected: readings
-   arrive nested inside before/after meters (dicts, lists, objects) too,
-   so a single boundary check would not cover the dict/list/object sites;
-   the fix belongs at each ``float()`` site.
+   arrive nested inside before/after meters (dicts, lists, objects), so a
+   single boundary check would not cover every ``float()`` site; the fix
+   belongs at each site.
+
+tools/test_study_door.py does not exist in this checkout (2026-12-15,
+``tools/`` holds only study_freshness_check.py), so no door pass is
+claimed; this STUDY note is the house substitute.
 
 RESULTS (measured 2026-12-15, this run): red with ``--runxfail`` on the
 unpatched tree - 5 failed, each ``OverflowError: int too large to convert
 to float`` inside ``superleader/pass_ledger.py:_readings``; 1 passed
-(anchor). With the READY-PATCH temporarily applied: this file plus
-``tests/test_pass_ledger.py`` pass under ``--runxfail``; patch then
-reverted (``git checkout -- superleader/pass_ledger.py``), leaving this
-file only. Normal mode on the shipped branch: this file 1 passed,
-5 xfailed. Full-suite CHECK result is stated on the row note / commit
-with the checker sub-agent's own ``pytest -q`` run (2026-12-15).
+(anchor). With the READY-PATCH temporarily applied: this file 6 passed;
+the patch was then reverted (``git checkout -- superleader/pass_ledger.py``)
+so the branch stays test-only and this file's 5 xfail(strict=True) pins
+keep the suite green. Full-suite CHECK result is stated on the row note /
+commit with the checker sub-agent's own ``pytest -q`` run (2026-12-15).
 """
 
 from types import SimpleNamespace
