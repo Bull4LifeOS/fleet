@@ -60,6 +60,19 @@ jobs:
           node-version: '22'
       - run: npm i -g @opencode/cli@2.2.7 && opencode --version
       - run: python3 -m pip install -q pytest
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-world-lab-${{ hashFiles('world_lab/package-lock.json') }}
+          restore-keys: npm-world-lab-
+      - name: world_lab deps (node 22, npm ci, smoke test; never fails the runner)
+        if: ${{ hashFiles('world_lab/package-lock.json') != '' }}
+        continue-on-error: true
+        working-directory: world_lab
+        run: |
+          node --version
+          npm ci --no-audit --no-fund --prefer-offline
+          if grep -q '"vitest"' package.json; then npx --no-install vitest run --passWithNoTests; else npm test --silent; fi
       - name: agents
         id: agents
         env:
@@ -117,6 +130,19 @@ jobs:
           node-version: '22'
       - run: npm i -g @opencode/cli@2.2.7 && opencode --version
       - run: python3 -m pip install -q pytest
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-world-lab-${{ hashFiles('world_lab/package-lock.json') }}
+          restore-keys: npm-world-lab-
+      - name: world_lab deps (node 22, npm ci, smoke test; never fails the runner)
+        if: ${{ hashFiles('world_lab/package-lock.json') != '' }}
+        continue-on-error: true
+        working-directory: world_lab
+        run: |
+          node --version
+          npm ci --no-audit --no-fund --prefer-offline
+          if grep -q '"vitest"' package.json; then npx --no-install vitest run --passWithNoTests; else npm test --silent; fi
       - name: agents
         id: agents
         env:
@@ -174,6 +200,19 @@ jobs:
           node-version: '22'
       - run: npm i -g @opencode/cli@2.2.7 && opencode --version
       - run: python3 -m pip install -q pytest
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-world-lab-${{ hashFiles('world_lab/package-lock.json') }}
+          restore-keys: npm-world-lab-
+      - name: world_lab deps (node 22, npm ci, smoke test; never fails the runner)
+        if: ${{ hashFiles('world_lab/package-lock.json') != '' }}
+        continue-on-error: true
+        working-directory: world_lab
+        run: |
+          node --version
+          npm ci --no-audit --no-fund --prefer-offline
+          if grep -q '"vitest"' package.json; then npx --no-install vitest run --passWithNoTests; else npm test --silent; fi
       - name: agents
         id: agents
         env:
@@ -231,6 +270,19 @@ jobs:
           node-version: '22'
       - run: npm i -g @opencode/cli@2.2.7 && opencode --version
       - run: python3 -m pip install -q pytest
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-world-lab-${{ hashFiles('world_lab/package-lock.json') }}
+          restore-keys: npm-world-lab-
+      - name: world_lab deps (node 22, npm ci, smoke test; never fails the runner)
+        if: ${{ hashFiles('world_lab/package-lock.json') != '' }}
+        continue-on-error: true
+        working-directory: world_lab
+        run: |
+          node --version
+          npm ci --no-audit --no-fund --prefer-offline
+          if grep -q '"vitest"' package.json; then npx --no-install vitest run --passWithNoTests; else npm test --silent; fi
       - name: agents
         id: agents
         env:
@@ -288,6 +340,19 @@ jobs:
           node-version: '22'
       - run: npm i -g @opencode/cli@2.2.7 && opencode --version
       - run: python3 -m pip install -q pytest
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-world-lab-${{ hashFiles('world_lab/package-lock.json') }}
+          restore-keys: npm-world-lab-
+      - name: world_lab deps (node 22, npm ci, smoke test; never fails the runner)
+        if: ${{ hashFiles('world_lab/package-lock.json') != '' }}
+        continue-on-error: true
+        working-directory: world_lab
+        run: |
+          node --version
+          npm ci --no-audit --no-fund --prefer-offline
+          if grep -q '"vitest"' package.json; then npx --no-install vitest run --passWithNoTests; else npm test --silent; fi
       - name: agents
         id: agents
         env:
