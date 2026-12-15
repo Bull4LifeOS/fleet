@@ -1,10 +1,10 @@
 <!--
-STUDY note (FIRST-GO, round 54, row t_261214190822a4d2c9, written before this round's only edit, 2026-12-14): verify rule 14 (the C12 free-model-price rule) complete in place; the round-1 lander FIX, a change outside this brief's FILES, is answered by landing this file alone.
-  ASKS: this round's DONE WHEN lines read against the measured file: rule 14 in "## The rules" is one numbered "When <situation> -> <action>." item with an indented Why line, it keeps number 14 with the list sequential from 1 to 14, the C12 marker stands alone on its own line directly above rule 14 and nowhere else in the file, the Quick checklist carries exactly one mirroring line ending "?", the action opens with a verb and never restates the situation, and the pin test plus the full suite pass with no file outside FILES changed.
-  BEST: verify and pin, never reword: every DONE WHEN guarantee already holds in this file and the pin test already asserts each one, so a second reword would churn pinned text for no gain; the only edit this round makes is renewing this note in its slot.
-  DATA: measured 2026-12-14 in this clone: marker count 1, alone on its own line directly above rule 14 with the indented Why line next; rules 1-14 in order; one matching checklist mirror ending "?"; tests/test_exam_c12_free_model_price.py 5 passed; full suite 5727 passed, 4 skipped, 409 xfailed (exit 0); the round-1 FIX file (GATES.md) is absent from this branch, so the diff to base is this file only.
-  PLAN: this file only. Renew this note, re-run the pin test, run the full suite, then commit this file alone.
-  DONE-10/10: rule 14 unchanged in number and place with all its clauses (exact model id, zero price, before the first call, label, key, does not make another model free, nonzero or unknown, do not call); the marker stands alone above it exactly once; exactly one checklist mirror ending "?"; rules 1-14 sequential; the suite green with its count recorded; no file other than this one changed.
+STUDY note (FIRST-GO, row t_261214235325f5da5e, written before the first content edit of this round, 2026-12-14): reword rule 14, the C12 free-model-price rule, in place into one command, and mirror it in the Quick checklist.
+  ASKS: one numbered "When <situation> -> <action>." item keeping number 14 and place, an indented Why line after it, the C12 marker alone on its own line directly above it exactly once and nowhere else, exactly one matching checklist line ending "?", rules sequential from 1 to 14, every fragment the pin test asserts kept, and no file outside this one changed.
+  BEST: reword in place, add no second rule: the action after the arrow opens with the verb "read", then counts the model as free only at a zero price, takes neither a seat label nor a working key for another model as proof, and ends with the direct command "do not call at a nonzero or unknown price" instead of the declarative "means do not call" restatement - the wording an agent follows at the moment before the first call, with every pinned fragment kept exactly once.
+  DATA: measured 2026-12-14 in this clone before the edit: marker count 1 at line 49 directly above rule 14 with its indented Why line; rules numbered 1 to 14 in order; one matching checklist line ending "?"; tests/test_exam_c12_free_model_price.py 5 passed at baseline; the current action lacks the words "seat label" and "working key" and ends "nonzero or unknown price means do not call", a restatement rather than the command.
+  PLAN: this file only. Renew this note in its slot, reword rule 14 and its one checklist mirror as above keeping the marker, Why line and numbering untouched, then run the pin test and python3 -m pytest -q and commit this file alone.
+  DONE-10/10: rule 14 is one numbered "When <situation> -> <action>." item with an indented Why line, keeping its number and place with no second rule for this situation and no renumbering; the action leads with reading the serving door's own price for that exact model id before the first call, states free only at a zero price, names a seat label and another model's working key as non-proofs, keeps that a key does not make another model free, and makes no call at a nonzero or unknown price; the marker stands alone above it exactly once; exactly one checklist mirror ending "?"; the reworded rule names no person, account, company, repository or private file and carries no URL, path, key value or case id in its text; the full suite green with its count recorded; no file other than this one changed.
 -->
 
 # Cost and routing
@@ -47,7 +47,7 @@ Spend tokens where they buy gain: a strong model plans and judges, cheap models 
 13. A limit is a fact about one provider and one model id. When a cap or quota is about to be applied -> read the provider's own rule for that exact id (docs or response headers) and the meter; never carry a cap over from another model or from memory.
 
 <!-- exam-case: C12 -->
-14. When a model is about to be used as free -> read the serving door's own price for that exact model id before the first call; the model is free only at a zero price; never take a label as proof, never take a key for another model as proof because a label never proves it and a key does not make another model free; nonzero or unknown price means do not call.
+14. When a model is about to be used as free -> read the serving door's own price for that exact model id before the first call; count the model as free only at a zero price; take neither a seat label nor a working key for another model as proof, because a key does not make another model free; do not call at a nonzero or unknown price.
    Why: Access is not price: a key proves reach, not what the serving door charges for that model.
 ## Anti-patterns
 
@@ -96,7 +96,7 @@ Read before closing a pass; each line is a yes or no.
 - [ ] Check the owner is alive before routing (state is working or idle, not zombie)?
 - [ ] Report cost per landed row, not per call?
 - [ ] A limit is a fact about one provider and one model id. When a cap or quota is about to be applied?
-- [ ] When a model is about to be used as free -> read the serving door's own price for that exact model id before the first call; the model is free only at a zero price; never take a label as proof, never take a key for another model as proof because a label never proves it and a key does not make another model free; nonzero or unknown price means do not call?
+- [ ] When a model is about to be used as free -> read the serving door's own price for that exact model id before the first call; count the model as free only at a zero price; take neither a seat label nor a working key for another model as proof, because a key does not make another model free; do not call at a nonzero or unknown price?
 ## Related references
 - delegation-briefs.md
 - fleet-health-doctor.md
