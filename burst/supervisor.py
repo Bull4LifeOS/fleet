@@ -311,7 +311,14 @@ SUBAGENTS = {
                 'mode': 'subagent', 'tools': {'write': False, 'edit': False, 'patch': False}},
 }
 SUB_CONFIG = {'permission': {'task': 'allow', 'subagent': 'allow'}, 'agent': SUBAGENTS}    # both names OpenCode has used
-DELEGATE = 'Hand file reads and checks to the reader and checker sub-agents (the task tool); you keep every edit and every decision.'
+# FULL-BURN (engine 12-15, row t_261215172940cf21c1; the admin 12-15: free agents "non of them spin sub agent or workflows non of them try to
+# do there best result"): a runner's model is free, so its calls cost nothing and the best result is the only measure. The old line
+# ("hand file reads and checks to ... sub-agents; you keep every edit") gave no fan-out, and the laptop meter read 0 child sessions.
+DELEGATE = ('FULL BURN (your model is free; the best result is the only measure): on this row, (1) study wide first - send 3-5 reader '
+            'sub-agents in ONE message (the task tool), each on its own question (the files and callers, the tests, the data, how the '
+            'best projects do it); (2) give independent checks to parallel checker sub-agents; (3) before you finish, send a checker to '
+            "run the row's own checks and a reader to re-read your diff against the brief, in one message. You keep every edit and "
+            'every decision; sub-agents read and check.')
 OC_DB = os.path.join(os.path.expanduser('~'), '.local', 'share', 'opencode', 'opencode.db')
 
 
