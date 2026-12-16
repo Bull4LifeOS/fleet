@@ -1,7 +1,12 @@
 # SuperLeader Tests: the kit's own test suite on every push and pull request (building and testing this repository's software)
 name: SuperLeader Tests
+# LANDER-QUIET (engine 12-16, row t_261216174359873972): tools/burst_lander.py probes a train or a prefix of it by DISPATCH on a
+# land/train-* ref. A probe is a question, not a break: its jobs run with continue-on-error, so a red probe's RUN passes and no
+# failed-run email reaches the admin (12-16: 30 such emails in 36 h); the lander reads the verdict from the jobs and steps
+# (GhCi.jobs_verdict). Push runs only on main, the branch that must stay green.
 on:
   push:
+    branches: [main]
     paths: ['superleader/**', 'tests/**', 'burst/**', 'pytest.ini', 'world_lab/**']
   pull_request:
     paths: ['superleader/**', 'tests/**', 'burst/**', 'pytest.ini', 'world_lab/**']
@@ -12,6 +17,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,6 +30,7 @@ jobs:
     # WORLD-LAB (engine 12-15): the world's contract, snapshot and pieces, tested with node's own runner (no test package)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
