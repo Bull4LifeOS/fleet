@@ -60,9 +60,11 @@ function regionOf(v) {
 /**
  * One time value as epoch ms: an epoch-ms number, an ISO string, or a Date. Returns null
  * when the value names no time, so callers fall back instead of poisoning ages with NaN.
+ * A finite number beyond the JS Date range (±8.64e15 ms) names no time too: it has no Date
+ * form, and `toISOString()` on it would throw RangeError instead of reading as no time.
  */
 function timeMs(v) {
-  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 8.64e15) return v;
   if (v instanceof Date) {
     const t = v.getTime();
     return Number.isFinite(t) ? t : null;
@@ -77,7 +79,9 @@ function timeMs(v) {
 /** A time value stored on a notice, as an ISO string (or null when it names no time). */
 function isoOf(v) {
   const t = timeMs(v);
-  return t === null ? null : new Date(t).toISOString();
+  if (t === null) return null;
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
 /**

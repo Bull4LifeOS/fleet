@@ -82,6 +82,35 @@ test('a notice without a named source says unknown, never an invented source', (
   assert.equal(layer.list(T0)[0].sourceAge, 'unknown');
 });
 
+test('a finite source time outside the JS Date range names no time instead of throwing', () => {
+  // the JS Date range is ±8.64e15 ms; a finite time beyond it has no ISO form, so it must
+  // read as null (no time) like a missing source, never throw RangeError from toISOString.
+  for (const at of [8.64e15 + 1, -(8.64e15) - 1, 1e308]) {
+    const layer = createNotifications();
+    const n = layer.notify(fireOpened({ source: { name: 'vitals', at } }), T0);
+    assert.ok(n, `source time ${at} still shows its notice`);
+    assert.equal(n.source, 'vitals');
+    assert.equal(n.sourceAt, null, `source time ${at} names no time`);
+    assert.equal(n.sourceAge, 'unknown');
+    assert.match(n.text, /\[src vitals, unknown old\]/);
+  }
+  // the same unusable time via the event's own sourceAt field also names no time
+  const direct = createNotifications().notify(
+    fireOpened({ source: 'vitals', sourceAt: 8.64e15 + 1 }), T0,
+  );
+  assert.equal(direct.sourceAt, null);
+  // an unusable source.at falls back to a usable event.sourceAt, as a missing one does
+  const fallback = createNotifications().notify(
+    fireOpened({ source: { name: 'vitals', at: 8.64e15 + 1 }, sourceAt: iso(T0) }), T0,
+  );
+  assert.equal(fallback.sourceAt, iso(T0), 'out-of-range source.at falls back to sourceAt');
+  // the range endpoints themselves are valid times and keep their ISO form
+  for (const at of [8.64e15, -8.64e15]) {
+    const n = createNotifications().notify(fireOpened({ source: { name: 'vitals', at } }), T0);
+    assert.equal(n.sourceAt, iso(at), `boundary source time ${at} is a real time`);
+  }
+});
+
 test('unknown event kinds are counted, never crashed on, and show no notice', () => {
   const layer = createNotifications();
   for (const bad of [{ kind: 'exploded' }, { kind: '' }, {}, null, undefined, 'fire-opened', 42]) {

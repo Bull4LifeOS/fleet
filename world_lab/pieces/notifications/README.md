@@ -190,3 +190,4 @@ None required to land. Four asks for engine, in order of value:
    snapshot's source or `unknown`.
 
 History: none. This piece is new on 2026-12-16 (row SL-X W-world-g13, t_26121604464348e473).
+Fix t_261216064320a78df9: a finite source time beyond the JS Date range (±8.64e15 ms) now names no time (sourceAt null) instead of throwing RangeError in isoOf().
