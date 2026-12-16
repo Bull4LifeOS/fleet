@@ -13,10 +13,13 @@
 //   the total in `gaps` counts each uncovered record once — an unmapped unit appears
 //   in `unmappedUnits` (the listing) but is one gap entry, not two.
 // - Present readings are matched to expected records per region as multisets on the
-//   record id: a name prefix's collection (r4 `<collection>/`, r5 `<singular>:`, r7
-//   `<collection>:`) is preferred when it matches, then the full name, then the
-//   stripped id — so a leftover names its own collection even when an id repeats
-//   across collections, and a bare id that merely looks prefixed matches whole.
+//   record id, in the form its owning panel writes names: a panel that prefixes a
+//   name (r4 `<collection>/`, r5 `<singular>:`, r7 `<collection>:`) prefers the
+//   prefix's collection when it matches, then the full name, then the stripped id —
+//   so a leftover names its own collection even when an id repeats across collections.
+//   A panel that names a reading with the record id verbatim (the other seven) is
+//   never stripped, so a bare id that merely looks prefixed (a unit `unit:5` beside a
+//   unit `5`) matches whole and neither a record nor a reading is left over.
 //   Values are never compared across pieces (r4 composites and r9 model names would
 //   poison the join); counts and ids are the join-safe invariants. Leftover expected
 //   records are `missing`, leftover readings are `extra` — again disjoint, each
@@ -46,10 +49,26 @@ import { panelData as panelR8 } from '../inventory-r8/panel.js';
 import { panelData as panelR9 } from '../inventory-r9/inventory-r9.mjs';
 import { panelData as panelR10, hqData } from './inventory-r10.mjs';
 
-/** The owning inventory panel per region id, called once per region by the join. */
+/**
+ * The owning inventory panel per region id, called once per region by the join, with
+ * the one fact about it the matcher needs: does it put a collection prefix before a
+ * record id? r4 writes `<collection>/`, r5 `<singular>:` and r7 `<collection>:`, while
+ * the other seven panels name a reading with the record id verbatim. The join asks the
+ * owner which form it emits rather than guessing from the name's appearance, because a
+ * bare id and a prefixed name look the same — a unit whose id is `unit:5` reads exactly
+ * like a prefixed id, and guessing is what reported it as missing-plus-extra.
+ */
 const OWNERS = Object.freeze({
-  R1: panelR1, R2: panelR2, R3: panelR3, R4: panelR4, R5: panelR5,
-  R6: panelR6, R7: panelR7, R8: panelR8, R9: panelR9, R10: panelR10,
+  R1: { panel: panelR1, prefixes: false },
+  R2: { panel: panelR2, prefixes: false },
+  R3: { panel: panelR3, prefixes: false },
+  R4: { panel: panelR4, prefixes: true },
+  R5: { panel: panelR5, prefixes: true },
+  R6: { panel: panelR6, prefixes: false },
+  R7: { panel: panelR7, prefixes: true },
+  R8: { panel: panelR8, prefixes: false },
+  R9: { panel: panelR9, prefixes: false },
+  R10: { panel: panelR10, prefixes: false },
 });
 
 /**
@@ -64,14 +83,17 @@ const PREFIXES = Object.freeze([
 
 /**
  * Parse a reading name into the id it names and the collection its prefix encodes
- * (null for a bare id). A bare id that merely looks prefixed still parses here; the
- * matcher tries the full name before the stripped id, so such an id matches whole
- * and is never double-counted as missing-plus-extra.
+ * (null for a bare id) — but only when the owning panel really prefixes a name. A panel
+ * that names a reading with the record id verbatim gets the name back whole: stripping a
+ * prefix off it would turn a bare id that merely looks prefixed into a shorter id and
+ * let it steal that shorter id's record, reporting one missing plus one extra.
  * @param {unknown} name a reading's `name`
+ * @param {boolean} [prefixed] whether the owning panel prefixes a name
  * @returns {{id: string, collectionHint: string|null}}
  */
-function parseReadingName(name) {
+function parseReadingName(name, prefixed = false) {
   if (typeof name !== 'string') return { id: '', collectionHint: null };
+  if (!prefixed) return { id: name, collectionHint: null };
   for (const [prefix, coll] of PREFIXES) {
     if (name.startsWith(prefix) && name.length > prefix.length) {
       return { id: name.slice(prefix.length), collectionHint: coll };
@@ -176,17 +198,19 @@ export function coverageData(snapshot) {
       ? snapshot.regions.find((r) => r?.id === id)
       : undefined;
     const regRec = fromSnapshot ?? reg;
-    const panel = OWNERS[id](normalized, id);
+    const panel = OWNERS[id].panel(normalized, id);
     const readings = Array.isArray(panel?.readings) ? panel.readings : [];
     const expected = expectedByRegion.get(id);
 
-    // Multiset match: collection hint first (r4/r5/r7 prefixes), then the full name
-    // (a bare id that looks prefixed), then the stripped id. Contract collection
-    // order on the expected side breaks any remaining tie deterministically.
+    // Multiset match in the form the owning panel writes names: a panel that really
+    // prefixes tries the hint first (r4/r5/r7), then the full name, then the stripped
+    // id; a panel that names a reading with the record id verbatim matches the whole
+    // name and is never stripped. Contract collection order on the expected side breaks
+    // any remaining tie deterministically.
     const unmatched = [...expected];
     const extra = [];
     for (const reading of readings) {
-      const { id: rid, collectionHint } = parseReadingName(reading?.name);
+      const { id: rid, collectionHint } = parseReadingName(reading?.name, OWNERS[id].prefixes);
       let idx = -1;
       if (collectionHint) idx = unmatched.findIndex((e) => e.id === rid && e.collection === collectionHint);
       if (idx < 0) idx = unmatched.findIndex((e) => e.id === reading?.name);

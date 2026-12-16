@@ -337,3 +337,77 @@ test('coverage never mutates the snapshot and repeat calls agree', () => {
   assert.throws(() => coverageData(null), TypeError);
   assert.throws(() => coverageData(undefined), TypeError);
 });
+
+test('coverage matches a bare prefixed-looking id whole, never a missing plus an extra pair', () => {
+  // The phone seat's defect (row t_261216081229e9207d): R10 units ['unit:5','5'], both
+  // present in the region and both emitted by the r10 panel under their bare ids. The
+  // name 'unit:5' reads as a prefixed form (id '5', collection 'units'), so hint-first
+  // matching spent the unit '5' record on the reading 'unit:5' and left the unit
+  // 'unit:5' record unpaired (one missing) beside the bare reading '5' (one extra).
+  // A reading names the record whose id is its whole name; that record is present and
+  // emitted, so it is neither missing nor extra.
+  const s = synth({
+    units: [
+      { id: 'engine', region: 'R10', kind: 'lead', alive: 'working', model: 'm1', row_now: 'f' },
+      { id: 'unit:5', region: 'R10', kind: 'worker', alive: 'working', model: 'm', row_now: '' },
+      { id: '5', region: 'R10', kind: 'worker', alive: 'waiting', model: 'm', row_now: '' },
+    ],
+  });
+  // The panel really emits both, under those names: the defect is the join, not the panel.
+  const names = panelData(s, 'R10').readings.map((r) => r.name);
+  assert.ok(names.includes('unit:5'), 'the panel emits the prefixed-looking id whole');
+  assert.ok(names.includes('5'), 'and it emits the short id beside it');
+  const report = coverageData(s);
+  const r10 = report.regions.find((r) => r.id === 'R10');
+  assert.deepEqual(r10.missing, [], 'the unit unit:5 is present and emitted, so not missing');
+  assert.deepEqual(r10.extra, [], 'the reading 5 is emitted and present, so not extra');
+  assert.equal(r10.present, r10.expected, 'both units are read, so neither is a gap');
+  assert.equal(report.gapCount, 0, 'the two units are paired, no gap entry either way');
+});
+
+test('coverage pairs a prefixed-looking id in every region, hinting only where the owner prefixes', () => {
+  // The same two ids in all ten regions: r4 (<collection>/), r5 (<singular>:), r7
+  // (<collection>:') prefix a name, the seven other panels emit the record id verbatim.
+  // A prefixed panel must still strip its prefix (the hint keeps a repeated id in the
+  // right collection); a bare panel must not strip at all, or the id that looks prefixed
+  // steals the shorter record's row and both become gaps.
+  const s = synth({
+    units: REGION_IDS.flatMap((id) => [
+      { id: 'unit:5', region: id, kind: 'worker', alive: 'working', model: 'm', row_now: '' },
+      { id: '5', region: id, kind: 'worker', alive: 'waiting', model: 'm', row_now: '' },
+    ]),
+    jobs: [],
+    meters: [],
+    machines: [],
+    quests: [],
+  });
+  const report = coverageData(s);
+  assert.deepEqual(report.regions.map((r) => r.id), [...REGION_IDS]);
+  assert.deepEqual(report.regions.map((r) => r.missing), REGION_IDS.map(() => []),
+    'every region pairs both units: no missing reading anywhere');
+  assert.deepEqual(report.regions.map((r) => r.extra), REGION_IDS.map(() => []),
+    'every region pairs both units: no extra reading anywhere');
+  assert.equal(report.totals.readingsPresent, 20, 'ten regions, two units each');
+  assert.equal(report.totals.units, 20);
+  assert.equal(report.gapCount, 0);
+});
+
+test('coverage keeps a prefixed reading naming its own collection beside a repeated id', () => {
+  // The fix must not swing the other way: r5 writes names as the fire ids do (unit:<id>,
+  // meter:<id>), so a repeated id stays two readings only when the hint still resolves
+  // the collection. Stopping the strip for a prefixed panel would pair the first reading
+  // and report the second as missing-plus-extra.
+  const s = synth({
+    units: [{ id: '5', region: 'R5', kind: 'worker', alive: 'working', model: 'm', row_now: '' }],
+    jobs: [],
+    meters: [{ id: '5', region: 'R5', value: 1, level: 'GREEN', target: 't', why: 'w' }],
+    machines: [],
+    quests: [],
+  });
+  const report = coverageData(s);
+  const r5 = report.regions.find((r) => r.id === 'R5');
+  assert.deepEqual(r5.missing, [], 'the unit and the meter sharing id 5 are both present');
+  assert.deepEqual(r5.extra, [], 'unit:5 and meter:5 are both emitted and paired');
+  assert.equal(r5.present, r5.expected, 'two readings, two records');
+  assert.equal(report.gapCount, 0);
+});

@@ -7,6 +7,11 @@ region maps, and totals a single gap count in which each gap is counted once. Pu
 plus plain-text rendering, no DOM, no renderer, no loop — at rest this piece draws nothing,
 so a Suite port is a copy.
 
+**Fixed (row t_261216081229e9207d):** the multiset match no longer strips a collection prefix
+off a reading name when the owning panel names readings with the record id verbatim, so a
+bare id that merely looks prefixed (a unit `unit:5` beside a unit `5`, both in the region and
+both emitted) is matched whole instead of being reported as one missing plus one extra.
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured in this
@@ -96,6 +101,73 @@ contract gains a collection — CONTRACT ASK 1.
 DECIDED (r10 moves): `[]`, like r7/r9 — the plan section 2 move list is not in this
 repo, so no names are invented here (CONTRACT ASK 2).
 
+## STUDY note (FIRST-GO, five parts, written before the first code line of the fix row t_261216081229e9207d)
+
+The kit preamble names `tools/test_study_door.py` as this note's check; measured in this
+checkout on 2026-12-16: that path does not exist (`tools/` holds only
+`study_freshness_check.py`), the same absence the original row's note above and the
+fires and inventory-r9 pieces record. Per that precedent the note ships inside the
+deliverable (this file) and the operative checks are the row CHECK, the full
+`node --test` suite and `python3 -m pytest -q`; no claim is made that the named door
+test passes.
+
+- **ASKS:** Fix only the defect a phone seat named on the coverage piece's whole diff,
+  checked because its QUOTE is a real line of it: "Hint-first matching steals a bare
+  prefixed-looking id when its stripped id exists in the hinted collection: R10 units
+  `['unit:5','5']`, both present and emitted, are reported as one missing plus one extra"
+  (QUOTE: `if (collectionHint) idx = unmatched.findIndex((e) => e.id === rid &&
+  e.collection === collectionHint);`, `coverage.mjs`). Reproduce it with a node test in
+  `world_lab/test/coverage.test.mjs`, make it green, keep every other test green, and
+  say in one line in this README what was fixed. Nothing else changes.
+- **BEST:** The existing three-step cascade (hint, then full name, then stripped id)
+  is the shape to keep — it is what lets a prefixed reading (r4 `<collection>/`, r5
+  `<singular>:`, r7 `<collection>:`) name its own collection when an id repeats across
+  collections. The one thing to correct is *when* the first step may fire: only for a
+  panel that really prefixes, because the seven bare-name panels (r1,r2,r3,r6,r8,r9 and
+  the r10 shipped here) emit the record id verbatim, so a bare id that merely looks
+  prefixed must never be stripped. Ownership is already known per region — `OWNERS`
+  (`coverage.mjs:50-53`) names the panel that emits each region's readings — so the fix
+  carries that one naming fact beside it rather than re-deriving any rule.
+- **DATA:** Read off the diff and the panels at HEAD: `parseReadingName` always strips
+  any known prefix (`coverage.mjs:73-81`, `PREFIXES` `:59-63`), and the matcher tries
+  the hint first (`:191`). Reading `'unit:5'` parses to `{id:'5', collectionHint:'units'}`
+  and matches the *unit `5`* record; the bare reading `'5'` then matches nothing and the
+  *unit `unit:5`* record stays unmatched — one missing plus one extra, exactly the named
+  defect. Which panel emits bare names was read per region from its own module: r1
+  `panel.js:89`, r2 `panel.js:77`, r3 `panel.mjs:81`, r6 `panel.mjs:68`, r8 `panel.js:86`,
+  r9 `inventory-r9.mjs:99`, the r10 in this piece `inventory-r10.mjs:112` all push
+  `name: rec.id`; only r4 `panel.mjs:102` (`${coll}/${rec.id}`), r5 `panel.mjs:104`
+  (`${SINGULAR[coll]}:${rec.id}`) and r7 `inventory.mjs:77` (`${coll}:${rec.id}`) prefix.
+  The real snapshot has no colon or slash in any id (`data/snapshot/world.json`), so the
+  live bench gap count is unaffected either way.
+- **PLAN:** TDD, the test first, watched red. (1) Add a node test in
+  `world_lab/test/coverage.test.mjs` that puts units `['unit:5','5']` in R10 and asserts
+  the join reports no missing and no extra reading for that region (it fails on the old
+  line: one missing, one extra). (2) Add one test that puts the same two ids in every
+  region R1..R10, so a prefixed panel's hint still resolves and a bare panel's id still
+  matches whole — it fails on the old line only where a panel prefixes. (3) Fix
+  `coverage.mjs`: record per region whether its owning panel prefixes a name, and let
+  `parseReadingName` return the name verbatim for a bare-name panel. (4) Update the two
+  comments that describe the order, add the gate to GATES.md, keep the bench guard
+  unchanged, run the row CHECK and the full suites.
+- **DONE-10/10:** (1) the R10 defect reproduces red then goes green — gate G16. (2) all
+  ten regions pair `['unit:5','5']` with zero missing and zero extra — gate G17. (3) a
+  prefixed reading still names its own collection, never stealing a same-named record —
+  gate G17 (same test, other regions). (4) no other test in `world_lab/test/` moves —
+  gates G18/G10. (5) the bench still prints one JSON line with gap count 0 on the real
+  snapshot — gate G18. (6) the piece README carries the one-line fix statement and this
+  note — gate G19. (7) the edit touches only `coverage.mjs`, the README, GATES.md and
+  `test/coverage.test.mjs` — gate G20. (8) `python3 -m pytest -q` green — gate G10.
+  (9) the tests were watched red before the fix (TDD) — evidence quoted on the row.
+  (10) independent checker + reviewer re-read of the diff against the brief before done.
+
+DECIDED (name forms): a reading's name is either the record id verbatim (seven of the
+ten owning panels) or a known collection prefix plus the id (r4, r5, r7). The join
+therefore asks its owner which form it emits instead of guessing from the name's
+appearance: guessing is exactly the defect, because a bare id and a prefixed name look
+the same. The per-region form is the same per-region knowledge `OWNERS` already
+carries, restated next to the panel it describes.
+
 ## API
 
 `world_lab/pieces/coverage/inventory-r10.mjs`:
@@ -132,6 +204,15 @@ repo, so no names are invented here (CONTRACT ASK 2).
     multiset match on normalised ids could not pair (`{collection, id}` for missing,
     `{name}` for extra), `fires`/`moves` are the owning panel's counts, and
     `unitsMapped` counts the region's units (every unit of a valid region is mapped).
+  - how a reading is matched to a record: in the name form its owning panel writes.
+    `OWNERS` (`coverage.mjs:57-73`) records, per region, whether that panel puts a
+    collection prefix before the record id (r4 `<collection>/`, r5 `<singular>:`,
+    r7 `<collection>:`) or names the reading with the record id verbatim (r1,r2,r3,r6,
+    r8,r9 and the r10 here). A prefixing panel's reading matches by the prefix's
+    collection first, then the whole name, then the stripped id; a verbatim panel's
+    reading matches by its whole name and is never stripped. Stripping is not decided
+    from the name's appearance, because a bare id and a prefixed name look the same —
+    which is the defect the fix row removed (a unit `unit:5` beside a unit `5`).
   - `unmappedUnits`: `[{id, region}]` for every unit whose region is no contract
     region (or malformed) — listed, never dropped.
   - `unmappedRecords`: `[{collection, id, region}]` for every such record of any
@@ -182,7 +263,11 @@ missing-snapshot refusals, purity — and the coverage join: per-region
 present/expected/missing over the real snapshot (497 records, every region exact),
 each gap counted once on a synthetic snapshot with unmapped records, unmapped units
 listed, missing-source readings reported but not counted as entity gaps, fires/moves
-totals, renderText lines, purity.
+totals, renderText lines, purity — and (fix row t_261216081229e9207d) the matching a
+reading name really gets: R10 units `['unit:5','5']` both present and both emitted are
+neither missing nor extra, the same two ids in every region R1..R10 pair in all ten
+(a prefixing panel still strips, a verbatim panel does not), and a prefixed reading
+still names its own collection beside a repeated id (`unit:5` and `meter:5`).
 
 ## CONTRACT ASK
 

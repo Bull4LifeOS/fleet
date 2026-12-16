@@ -1,6 +1,7 @@
 # Gates: W-world-g12 (t_261216031635f38699) — inventory-r10 (HQ) + one coverage report over r1..r10
+#        + fix row t_261216081229e9207d — the multiset match no longer steals a bare prefixed-looking id
 
-Row: t_261216031635f38699 · Piece: world_lab/pieces/coverage · Tests: world_lab/test/coverage.test.mjs
+Rows: t_261216031635f38699 (build) and t_261216081229e9207d (phone-review fix) · Piece: world_lab/pieces/coverage · Tests: world_lab/test/coverage.test.mjs
 Scope: inventory-r10.mjs — panelData(snapshot, regionId = 'R10') -> {region, readings, fires, moves} like
 r1..r9, plus hqData(snapshot) -> {focus, openAsks, correctionsByKind} (focus = the engine unit's row_now
 as cut, openAsks = R10 open rows, correctionsByKind = null: no such collection — CONTRACT ASK) and
@@ -11,6 +12,14 @@ reported, fires/moves totals, the HQ summary, and one gapCount whose categories 
 missing readings, extra readings) are disjoint by construction, so each gap is counted once.
 renderText(report) -> per-region lines plus TOTAL and HQ. bench.mjs prints one JSON line with the
 gap count on the real snapshot. No edit outside pieces/coverage/ and test/coverage.test.mjs.
+
+Fix row scope (t_261216081229e9207d): the named defect is QUOTE
+`if (collectionHint) idx = unmatched.findIndex((e) => e.id === rid && e.collection === collectionHint);`
+— hint-first matching spends the record whose id is the hinted prefix's stripped form on a reading
+that names a bare prefixed-looking id, so R10 units ['unit:5','5'], both present and both emitted,
+report one missing plus one extra. The fix asks the owning panel which name form it writes (OWNERS,
+coverage.mjs:57-73) and strips no prefix for the seven panels that name a reading with the record id
+verbatim, leaving the hint in place for r4/r5/r7. Nothing else changes.
 
 Each name-pinning CHECK grep-filters the node TAP lines of this one test file together with the
 file's failure total, so a gate cannot pass because the named test never ran.
@@ -90,9 +99,38 @@ file's failure total, so a gate cannot pass because the named test never ran.
   EXPECT: 0
   EVIDENCE: 0
 
+- [x] G16: the named defect is RED on the old line (the QUOTE at HEAD) and GREEN on the fix — R10 units ['unit:5','5'], both present and both emitted, are neither missing nor extra
+  CHECK: cd world_lab && git show HEAD:world_lab/pieces/coverage/coverage.mjs > /tmp/opencode/g16_head.mjs && cp pieces/coverage/coverage.mjs /tmp/opencode/g16_fixed.mjs && cp /tmp/opencode/g16_head.mjs pieces/coverage/coverage.mjs; T=$(node --test test/coverage.test.mjs 2>&1); RED=$(printf '%s\n' "$T" | grep -cE "^ok .*(bare prefixed-looking id whole|prefixed-looking id in every region)" || true); FAILR=$(printf '%s\n' "$T" | grep -c "^not ok" || true); cp /tmp/opencode/g16_fixed.mjs pieces/coverage/coverage.mjs; T=$(node --test test/coverage.test.mjs 2>&1); GRN=$(printf '%s\n' "$T" | grep -cE "^ok .*(bare prefixed-looking id whole|prefixed-looking id in every region|prefixed reading naming its own collection)" || true); printf "G16 red-ok=%d red-fail=%d green-ok=%d\n" $RED $FAILR $GRN
+  EXPECT: G16 red-ok=0 red-fail=2 green-ok=3
+  EVIDENCE: G16 red-ok=0 red-fail=2 green-ok=3  (old line: both new tests `not ok`, all 16 pre-existing tests still ok; fixed: 3 new ok, 0 fail; the QUOTE line is present at HEAD verbatim)
+
+- [x] G17: all ten regions pair a prefixed-looking id: the seven bare-name panels match the whole id, and r4/r5/r7 still strip their own prefix so a repeated id stays in the right collection
+  CHECK: cd world_lab && T=$(node --test test/coverage.test.mjs 2>&1); printf "G17 ok=%d filefail=%d\n" $(printf '%s\n' "$T" | grep -cE "^ok .*(prefixed-looking id in every region|prefixed reading naming its own collection)" || true) $(printf '%s\n' "$T" | grep -c "^not ok" || true)
+  EXPECT: G17 ok=2 filefail=0
+  EVIDENCE: G17 ok=2 filefail=0
+
+- [x] G18: the whole world_lab suite stays green and the bench still prints one JSON line with gap_count 0 on the real snapshot
+  CHECK: cd world_lab && node --test "test/*.test.mjs" > /tmp/opencode/g18_all.txt 2>&1; echo "oklines=$(grep -cE '^ok ' /tmp/opencode/g18_all.txt) fails=$(grep -cE '^not ok' /tmp/opencode/g18_all.txt)"; node pieces/coverage/bench.mjs | tee /tmp/opencode/g18_bench.txt; grep -c '"gap_count":0' /tmp/opencode/g18_bench.txt
+  EXPECT: oklines=1070 fails=0
+  EVIDENCE: oklines=1070 fails=0; bench `{"piece":"coverage",...,"gap_count":0,...,"missing_source_readings":239,...}`; `python3 -m pytest -q` 6152 passed, 4 skipped, 868 xfailed, exit 0
+
+- [x] G19: the piece README carries the one-line fix statement and the fix row's five-part STUDY note
+  CHECK: cd world_lab && A=$(grep -c '^\*\*Fixed (row t_261216081229e9207d):' pieces/coverage/README.md); B=$(awk '/^## STUDY note .*fix row/{f=1} f&&/^## /&&!/fix row/{f=0} f' pieces/coverage/README.md | grep -cE '^- \*\*(ASKS|BEST|DATA|PLAN|DONE-10/10):'); printf "G19 fixed=%d parts=%d\n" $A $B
+  EXPECT: G19 fixed=1 parts=5
+  EVIDENCE: G19 fixed=1 parts=5
+
+- [x] G20: this fix row's commit touches only world_lab/pieces/coverage/ and world_lab/test/coverage.test.mjs
+  CHECK: git show --name-only --format= HEAD | grep -vE "^world_lab/(pieces/coverage/|test/coverage\.test\.mjs$)" | grep -v "^$" | wc -l
+  EXPECT: 0
+  EVIDENCE: 0 (the pre-existing local `opencode.json` modification is not this row's change and is not staged)
+
 <!--
 Gate discipline (unlazy): each name-pinning gate ran red before the modules existed (test file fails
 to load: ERR_MODULE_NOT_FOUND for pieces/coverage/inventory-r10.mjs), then green after. EXPECT
 strings are literal substrings of CHECK output. G15's EVIDENCE was recorded for the file list the
 row commits (verified with git show after committing; amend only if that check disagrees).
+The fix row t_261216081229e9207d's gate G16 was run the same way: the piece's HEAD (old) line was
+checked out over the fix, the two new tests went `not ok` while all sixteen pre-existing tests stayed
+ok, and the fixed module was restored before the green run — so the tests are red on the old line,
+not red on a broken harness. The QUOTE named on the row is present at HEAD verbatim (grep count 1).
 -->
