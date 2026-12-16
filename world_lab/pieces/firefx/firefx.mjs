@@ -405,17 +405,21 @@ export function createFireFxLayer(THREE, fires, options = {}) {
   const _s = new THREE.Vector3();
   const _c = new THREE.Color();
 
-  function allocGridSlot() {
+  // Allocate the smallest fallback slot not held in `working` and hold it there. `working` is the
+  // sync's scratch copy of usedGridSlots (see syncLayer), so an allocation only becomes real once
+  // the whole sync commits - a positions function that throws mid-map leaves `working` discarded.
+  function allocGridSlot(working) {
     let slot = 0;
-    while (usedGridSlots.has(slot)) slot++;
-    usedGridSlots.add(slot);
+    while (working.has(slot)) slot++;
+    working.add(slot);
     return slot;
   }
 
   // Resolve one fire's spot: caller positions first, then a position carried on the fire, then a
-  // fresh grid slot. A throwing positions function propagates (nothing is written for that sync's
-  // new instances beyond the state reconcile).
-  function resolveSpot(id, fireRecord, index) {
+  // fresh grid slot out of the working set. A throwing positions function propagates; the caller
+  // (syncLayer) discards its working set on that throw, so a free or an allocation performed here
+  // is never published to the live bookkeeping - the state reconcile aside, nothing is committed.
+  function resolveSpot(id, fireRecord, index, working) {
     let entry;
     if (typeof positions === 'function') entry = positions(id, { ...fireRecord }, index);
     else if (positions instanceof Map) entry = positions.get(id);
@@ -423,7 +427,7 @@ export function createFireFxLayer(THREE, fires, options = {}) {
     else if (positions && typeof positions === 'object') entry = positions[id];
     const spot = parsePosition(entry) ?? parsePosition(fireRecord);
     if (spot) return { spot, slot: -1 };
-    const slot = allocGridSlot();
+    const slot = allocGridSlot(working);
     return { spot: gridPosition(slot), slot };
   }
 
@@ -521,15 +525,29 @@ export function createFireFxLayer(THREE, fires, options = {}) {
     const result = state.sync(firesIn, nowMs);
     const desired = state.instances();
     const inputById = new Map(firesIn.map((f) => [f.id, f]));
+    const desiredIds = new Set(desired.map((d) => d.id));
+    // The grid bookkeeping is atomic against the whole sync: frees and allocations are applied to a
+    // scratch copy of usedGridSlots and published only after every new instance has resolved its
+    // spot. A positions function that throws mid-map therefore leaves usedGridSlots - and, because
+    // records/descriptors are only swapped in at the commit below, the committed records - exactly
+    // as the last committed sync left them, so a later successful sync cannot hand two live fires
+    // the same freed slot and spot (the phone-found atomicity defect). Records stay aligned to the
+    // state because a re-appearing fire keeps the slot its committed record still names.
+    const working = new Set(usedGridSlots);
     // Free the grid slots of fires that left, before any new fire allocates one.
     for (const [id, prev] of prevById) {
-      if (!desired.some((d) => d.id === id) && prev.rec.slot >= 0) usedGridSlots.delete(prev.rec.slot);
+      if (!desiredIds.has(id) && prev.rec.slot >= 0) working.delete(prev.rec.slot);
     }
     const nextRecords = desired.map((d, i) => {
       const prev = prevById.get(d.id);
       if (prev) return prev.rec;
-      return resolveSpot(d.id, inputById.get(d.id) ?? { id: d.id }, i);
+      return resolveSpot(d.id, inputById.get(d.id) ?? { id: d.id }, i, working);
     });
+    // Committed only here, where nothing can throw: publish the working set onto the SAME
+    // usedGridSlots identity (so the initial build's direct allocations and every caller's view
+    // stay valid) before the records swap, keeping usedGridSlots == the set of slots records use.
+    usedGridSlots.clear();
+    for (const slot of working) usedGridSlots.add(slot);
     ensureCapacity(desired.length, initial ? 0 : records.length);
     const prevDescriptors = descriptors;
     records = nextRecords;
@@ -559,7 +577,7 @@ export function createFireFxLayer(THREE, fires, options = {}) {
   [mesh, smokeMesh] = makeMeshes(capacity);
   const initialById = new Map(fires.map((f) => [f.id, f]));
   descriptors = state.instances();
-  records = descriptors.map((d, i) => resolveSpot(d.id, initialById.get(d.id) ?? { id: d.id }, i));
+  records = descriptors.map((d, i) => resolveSpot(d.id, initialById.get(d.id) ?? { id: d.id }, i, usedGridSlots));
   mesh.count = descriptors.length;
   smokeMesh.count = descriptors.length;
   descriptors.forEach((_, i) => writeInstance(i, initialNow, false));

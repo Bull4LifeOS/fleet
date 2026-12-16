@@ -275,6 +275,36 @@ test('grid fallback slot is reused exactly after removal', () => {
   assert.deepEqual(at(1), [0, 0, 0]);
 });
 
+test('a throwing positions call leaves layer sync atomic (no shared fallback slot/spot after recovery)', () => {
+  // A positions function the caller can make throw for one id, per sync.
+  const throwing = new Set();
+  const layer = createFireFxLayer(THREE, [], {
+    settleMs: 100000,
+    nowMs: 0,
+    positions: (id) => { if (throwing.has(id)) throw new Error('boom'); return null; },
+  });
+  // Commit three fallback fires at grid slots 0, 1, 2.
+  layer.sync([fire({ id: 'meter:a' }), fire({ id: 'meter:b' }), fire({ id: 'meter:c' })], 0);
+  // A sync that removes 'a' (freeing slot 0) and then throws at a NEW fire's positions call
+  // before slot 0 can be re-allocated: the free must NOT persist across the refusal.
+  throwing.add('meter:boom');
+  assert.throws(
+    () => layer.sync([fire({ id: 'meter:b' }), fire({ id: 'meter:c' }), fire({ id: 'meter:boom' })], 1000),
+    /boom/,
+  );
+  // A later successful sync: 'a' returns (a birth to the state) and a brand-new fallback fire 'e' appears.
+  throwing.clear();
+  layer.sync([fire({ id: 'meter:a' }), fire({ id: 'meter:b' }), fire({ id: 'meter:c' }), fire({ id: 'meter:e' })], 2000);
+  // The bug: usedGridSlots lost slot 0 to the throw while records still showed (a -> slot 0), so the
+  // recovered 'a' kept the stale slot and the new 'e' was handed the same freed slot - two live fires
+  // at one fallback spot. The fix must keep the bookkeeping atomic through the refusal.
+  assert.equal(layer.count, 4);
+  assert.ok(layer.indexOfId('meter:a') >= 0 && layer.indexOfId('meter:e') >= 0);
+  const m = layer.mesh.instanceMatrix.array;
+  const spots = layer.ids().map((_, i) => [m[12 + i * 16], m[13 + i * 16], m[14 + i * 16]].join(','));
+  assert.equal(new Set(spots).size, spots.length, `two live fires share a fallback spot: ${spots.join(' | ')}`);
+});
+
 test('layer handles zero fires then a birth', () => {
   const layer = createFireFxLayer(THREE, [], { settleMs: 1000, nowMs: 0 });
   assert.equal(layer.count, 0);

@@ -145,6 +145,13 @@ the bench driving a simulated clock with no frame loop.
 
 2026-12-16: built whole in one row — pure settle state, injected-THREE instanced flame+smoke layer,
 simulated-clock bench (160 steady frames then 0; 960 growing frames over 6 arms), 27 tests green
-alongside the full world_lab suite. Independent review caught settled fires still flickering beside
-an animating neighbour (raw-clock flicker); the pose now runs on the clamped settle clock and step
-rewrites only still-animating fires, pinned by test.
+alongside the full world_lab suite.
+Independent review caught settled fires still flickering beside an animating neighbour (raw-clock
+flicker); the pose now runs on the clamped settle clock and step rewrites only still-animating
+fires, pinned by test.
+2026-12-16 (row t_2612160812317fa518, phone review): the grid-slot bookkeeping in `syncLayer` was
+non-atomic against a throwing positions function — slots freed or allocated before the throw
+persisted in `usedGridSlots` while `records`/`descriptors` stayed stale, so a later successful sync
+could give two live fires the same fallback grid slot and spot. Layer sync now applies frees and
+allocations to a scratch copy and publishes `usedGridSlots` only after every new instance resolves,
+leaving the bookkeeping untouched on a throw; pinned by a test that fails on the old line.
