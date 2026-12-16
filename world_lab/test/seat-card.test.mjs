@@ -346,3 +346,50 @@ test('malformed records in the collections are skipped, never crashed on', () =>
   assert.deepEqual(card.fields.quest.value.map((q) => q.id), ['qk'], 'only this unit quests join; null quest skipped');
   assert.deepEqual(seatCards(s).map((c) => c.id), ['ok'], 'batch skips records with no string id');
 });
+
+// PHONE-REVIEW fix (row t_26121608122874fcab): a source whose name is missing, empty or non-string used
+// to read at:null and age:'unknown' wholesale, discarding a valid string `at`. The name and the time are
+// read independently: the name reads 'unknown' (never invented), the string timestamp is carried, and
+// the age is computed from it.
+test('a source with no valid name still carries its string timestamp and ages from it', () => {
+  const now = '2026-12-15T20:00:00Z';
+  const anonymous = {
+    units: { at: '2026-12-15T19:00:00Z' },
+    quests: { name: '', at: '2026-12-15T18:00:00Z' },
+  };
+  const card = seatCard(snapOf([unit()], [quest()], anonymous), 'u1', now);
+  assert.equal(card.sources.units.name, 'unknown', 'a missing name reads unknown, never invented');
+  assert.equal(card.sources.units.at, '2026-12-15T19:00:00Z', 'the units timestamp survives the missing name');
+  assert.equal(card.sources.units.age, '1h', 'the age is computed from the carried timestamp');
+  assert.equal(card.sources.quests.name, 'unknown', 'an empty-string name reads unknown too');
+  assert.equal(card.sources.quests.at, '2026-12-15T18:00:00Z');
+  assert.equal(card.sources.quests.age, '2h');
+  // Every field of the collection carries the timestamp and its computed age, not null/'unknown'.
+  for (const f of UNIT_FIELDS) {
+    assert.equal(card.fields[f].source, 'unknown', `${f} names no source`);
+    assert.equal(card.fields[f].at, '2026-12-15T19:00:00Z', `${f} carries the units timestamp`);
+    assert.equal(card.fields[f].age, '1h', `${f} ages from the units timestamp`);
+  }
+  assert.equal(card.fields.quest.source, 'unknown');
+  assert.equal(card.fields.quest.at, '2026-12-15T18:00:00Z');
+  assert.equal(card.fields.quest.age, '2h');
+  // A non-string name falls the same way; a non-string timestamp still reads null.
+  const numeric = seatCard(snapOf([unit()], [], {
+    units: { name: 42, at: '2026-12-15T19:00:00Z' },
+    quests: { name: 'board (open rows)', at: 42 },
+  }), 'u1', now);
+  assert.equal(numeric.sources.units.name, 'unknown');
+  assert.equal(numeric.sources.units.at, '2026-12-15T19:00:00Z');
+  assert.equal(numeric.sources.units.age, '1h');
+  assert.equal(numeric.sources.quests.at, null, 'a non-string timestamp still reads null');
+  assert.equal(numeric.sources.quests.age, 'unknown');
+  // An empty-string timestamp is still a string: carried, aged unknown (no time in it).
+  const emptyAt = seatCard(snapOf([unit()], [], { units: { name: '', at: '' }, quests: { name: '', at: '' } }), 'u1', now);
+  assert.equal(emptyAt.sources.units.name, 'unknown');
+  assert.equal(emptyAt.sources.units.at, '');
+  assert.equal(emptyAt.sources.units.age, 'unknown');
+  // The text form tails the unnamed source with its real age.
+  const text = renderSeatCardText(card);
+  assert.ok(text.includes('[src unknown, 1h old]'), 'unnamed units source keeps its computed age in text');
+  assert.ok(text.includes('[src unknown, 2h old]'), 'unnamed quests source keeps its computed age in text');
+});

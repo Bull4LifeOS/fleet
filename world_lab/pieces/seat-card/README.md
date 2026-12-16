@@ -10,6 +10,10 @@ The two fields the shape has no reader for yet — `sessions` and `child_session
 stays null, and a field no feed shape carries is never filled from prose, a sibling field
 (`subagents` is a capability flag, not a child session) or another unit's record.
 
+## Fix (row t_26121608122874fcab, PHONE-REVIEW)
+
+Fixed: a collection source whose name is missing, empty or non-string no longer discards its timestamp — the name reads 'unknown' while a valid string `at` is carried with its computed age (sourceWithAge, seat-card.mjs).
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout on
@@ -106,8 +110,10 @@ renderSeatCardText(card);                         // '<id>  ...' lines, hud-styl
   is *not* 'no reader yet': the reader exists, the feed recorded no value. A record missing a
   key entirely also reads `null` (absent in this record, still reader-backed). `source`/`at`
   come from `snapshot.sources[<collection>]` — units fields from `units`, `quest` from
-  `quests` — never lent across collections; a missing named source reads `unknown` / `null`
-  with age `unknown`, never an invented name. `age` is the hud-style label against `nowIso`
+  `quests` — never lent across collections; a source with no valid name (missing, empty or
+  non-string) reads `unknown` for the name while still carrying a string `at` with its computed
+  age, and a missing source or non-string `at` reads `unknown` / `null` with age `unknown`,
+  never an invented name or time. `age` is the hud-style label against `nowIso`
   (default: `snapshot.at`): `now`, `Ns`, `Nm`, `Nh`, `Nd` or `unknown` for a bad/missing clock
   or timestamp.
 - **`quest`** is the frozen list, in snapshot order, of every quest whose `assignee` is this

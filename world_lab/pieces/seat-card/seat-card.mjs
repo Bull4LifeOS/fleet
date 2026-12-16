@@ -73,16 +73,20 @@ function collectionOf(snapshot, coll) {
   return v;
 }
 
-// The named source of a collection as {name, at, age}; a missing name reads 'unknown', never
-// an invented source (hud form). The age is computed against the caller's reference clock.
-// Only a string `at` is carried (the contract's Source.at is a string): a non-string `at`
-// reads null, so no caller-held object reference is ever retained inside a built card.
+// The named source of a collection as {name, at, age}; a missing/empty/non-string name reads
+// 'unknown', never an invented source (hud form). The name and the time are read independently
+// (the notifications sourceOfEvent precedent): that fallback never takes a valid string `at`
+// with it — the collection keeps its timestamp and ages from it. Only a string `at` is carried
+// (the contract's Source.at is a string): a non-string `at` reads null, so no caller-held
+// object reference is ever retained inside a built card. The age is computed against the
+// caller's reference clock.
 function sourceWithAge(snapshot, coll, nowIso) {
   const entry = snapshot.sources && typeof snapshot.sources === 'object' ? snapshot.sources[coll] : null;
-  const named = entry && typeof entry.name === 'string' && entry.name !== ''
-    ? { name: entry.name, at: typeof entry.at === 'string' ? entry.at : null }
-    : { name: 'unknown', at: null };
-  return Object.freeze({ name: named.name, at: named.at, age: ageLabel(named.at, nowIso) });
+  const name = entry && typeof entry.name === 'string' && entry.name !== ''
+    ? entry.name
+    : 'unknown';
+  const at = entry && typeof entry.at === 'string' ? entry.at : null;
+  return Object.freeze({ name, at, age: ageLabel(at, nowIso) });
 }
 
 // A recorded scalar copied out of the input: primitives pass by value (so later input mutation

@@ -64,3 +64,87 @@ failure total, so a gate cannot pass because the named test never ran.
   CHECK: git log --oneline -1
   EXPECT: t_261216044646960841
   EVIDENCE: 28d6722 t_261216044646960841: seat-card — per-unit seat detail card, 21 fields with source+age, sessions/child_sessions no reader yet (154 over 77 units) (hash superseded by the evidence-fill amend of this file only)
+
+# Gates: W-world-fix seat-card phone-review (t_26121608122874fcab) — a valid source timestamp survives an unnamed source
+
+Row: t_26121608122874fcab · Piece: world_lab/pieces/seat-card · Tests: world_lab/test/seat-card.test.mjs
+Scope: fix the one named PHONE-REVIEW defect and nothing else, so the piece stays what the world already builds
+on. `sourceWithAge` discards a valid string source timestamp whenever the source name is missing, empty or
+non-string, so every field of that collection reads at:null and age:'unknown' instead of carrying the string
+with name 'unknown' and its computed age. Every other piece, src/feed/, data/ and every existing test stays
+byte-identical; all suites stay green.
+
+## STUDY note (FIRST-GO, written before this row's first code edit; the door test tools/test_study_door.py is
+absent in this checkout, as the replay and fires rows recorded, so this note ships in the deliverable)
+
+- **ASKS:** Fix the quoted line `? { name: entry.name, at: typeof entry.at === 'string' ? entry.at : null }`
+  inside `sourceWithAge` (seat-card.mjs:80-86): the name and the timestamp must be read independently, so a
+  missing/empty/non-string name reads 'unknown' while a valid string `at` is carried with its computed age.
+  Reproduce with a node test in the piece's test file, red on the current piece, then green on the fix; keep
+  every other piece, src/feed/, data/ and every existing test exactly as they are; one line in the piece
+  README; the row check green (`cd world_lab && npm ci --ignore-scripts && node --test "test/*.test.mjs"`).
+- **BEST:** Measured against the sibling resolutions (2026-12-16). (a) hud `sourceOf`
+  (pieces/hud/format.js:96-103) resolves `at` only inside the named branch — the same defect shape one level
+  up; not the precedent. (b) inventory-r5 `provenance` (pieces/inventory-r5/panel.mjs:54-64) resolves name and
+  time independently but deliberately drops the time with a missing name (flags `missing-source`); not the
+  precedent either. (c) notifications `sourceOfEvent` (pieces/notifications/notifications.mjs:138-147)
+  resolves them independently — `str(s.name) ?? 'unknown'` and `isoOf(s.at)` — the house precedent that a name
+  fallback must never take the timestamp with it. Chosen: (c) inside seat-card's own helper, keeping its
+  string-only carry (no retained caller reference) and its 'unknown' name marker.
+- **DATA:** The cut snapshot (data/snapshot/world.json) carries no source with a missing, empty or non-string
+  name (all 15 name occurrences are non-empty strings), so the defect is real for live/edge inputs and absent
+  from the cut: the fix moves no bench number (77 units carded, 154 no-reader-yet total) and no existing
+  test's expected value. The nearest real shape — the jobs source with at:'' — reads age 'unknown' before and
+  after, unchanged, because the empty string is a string and carries no time.
+- **PLAN:** TDD, red first. (1) One new node test in test/seat-card.test.mjs: a source entry with a
+  missing, empty and non-string name still carries a valid string `at` with its computed age — on units and
+  quests, per field, in the text form, and at snapshot level; a non-string `at` still reads null; an
+  empty-string `at` is still a string (carried, age 'unknown'). (2) Watch it fail on the quoted line
+  (actual null, expected the timestamp). (3) Fix `sourceWithAge` to resolve name and `at` independently.
+  (4) File green, whole world_lab suite green, python3 -m pytest -q green, README one-line fix note plus the
+  behavior-sentence delta, these gates, then the commit.
+- **DONE-10/10:** (1) the new test failed first on the pre-fix line for the defect's own reason — gate F1;
+  (2) it passes on the fix — F2; (3) the whole seat-card test file green — F3; (4) the row check's whole
+  world_lab suite green — F4/F8; (5) python3 -m pytest -q green — F5; (6) the README carries the one-line
+  fix note — F6; (7) the commit touches only world_lab/pieces/seat-card/ and
+  world_lab/test/seat-card.test.mjs — F7.
+
+- [x] F1: RED first — the new defect test fails on the pre-fix line for the defect's own reason (at reads null where the string timestamp is due)
+  CHECK: cd world_lab && rm -rf /tmp/opencode/seatcard-red && mkdir -p /tmp/opencode/seatcard-red/pieces/seat-card && cp -r test data /tmp/opencode/seatcard-red/ && cp pieces/seat-card/*.mjs /tmp/opencode/seatcard-red/pieces/seat-card/ && git -C .. show 96b740a3:world_lab/pieces/seat-card/seat-card.mjs > /tmp/opencode/seatcard-red/pieces/seat-card/seat-card.mjs && node --test --test-name-pattern='no valid name still carries' /tmp/opencode/seatcard-red/test/seat-card.test.mjs 2>&1 | grep -E '^not ok|^# fail|actual:|expected:' | tail -4
+  EXPECT: # fail 1
+  EVIDENCE: actual: ~ | # fail 1
+
+- [x] F2: GREEN — the same named test passes on the fixed piece (name 'unknown', string at carried, age computed)
+  CHECK: cd world_lab && node --test --test-name-pattern='no valid name still carries' test/seat-card.test.mjs 2>&1 | grep -E '^# (tests|pass|fail|skipped)'
+  EXPECT: # fail 0
+  EVIDENCE: # fail 0 | # skipped 0
+
+- [x] F3: the whole seat-card test file stays green (every other test in it unchanged by the fix)
+  CHECK: cd world_lab && node --test test/seat-card.test.mjs 2>&1 | grep -E '^# (tests|pass|fail)'
+  EXPECT: # fail 0
+  EVIDENCE: # pass 18 | # fail 0
+
+- [x] F4: the row check's whole world_lab suite passes (node --test "test/*.test.mjs")
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E '^# (tests|pass|fail)'
+  EXPECT: # fail 0
+  EVIDENCE: # pass 1101 | # fail 0
+
+- [x] F5: python3 -m pytest -q passes at the repo root
+  CHECK: python3 -m pytest -q 2>&1 | tail -1
+  EXPECT: passed
+  EVIDENCE: 6152 passed, 4 skipped, 868 xfailed in 74.04s (0:01:14)
+
+- [x] F6: the piece README carries the one-line fix note
+  CHECK: awk '/^Fixed:/{n++} END{print "fixed_lines=" n+0}' world_lab/pieces/seat-card/README.md
+  EXPECT: fixed_lines=1
+  EVIDENCE: fixed_lines=1
+
+- [x] F7: the commit touches only world_lab/pieces/seat-card/ and world_lab/test/seat-card.test.mjs
+  CHECK: git show --name-only --format= HEAD | sed '/^$/d' | awk '/^world_lab\/(pieces\/seat-card\/|test\/seat-card\.test\.mjs$)/{ok++} !/^world_lab\/(pieces\/seat-card\/|test\/seat-card\.test\.mjs$)/{bad++} END{printf "inside=%d outside=%d\n", ok+0, bad+0}'
+  EXPECT: outside=0
+  EVIDENCE: inside=4 outside=0
+
+- [x] F8: the row check's first step, npm ci --ignore-scripts, exits clean
+  CHECK: cd world_lab && npm ci --ignore-scripts >/tmp/opencode/npm-ci-seatcard-fix.log 2>&1; echo rc=$?
+  EXPECT: rc=0
+  EVIDENCE: rc=0
