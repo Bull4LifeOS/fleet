@@ -62,6 +62,55 @@ full `node --test` suite and `python3 -m pytest -q`; no claim is made that the n
   DECIDED: stage rank and text-field exclusion above (no owner message names them; the brief's words are
   the nearest rule), first-wins duplicates, `null` for an absent side — all written here, never asked.
 
+## Fix STUDY note (row t_2612160752329b4a38, phone-review fix; written before the first code edit of this row)
+
+Check status of the named door, measured in this checkout on 2026-12-16: `tools/test_study_door.py` does not
+exist (`ls tools/` holds only `study_freshness_check.py`), the same absence the original row recorded above
+(`:7-12`). Per that precedent this note ships inside the deliverable (this file) and the operative checks are
+the row CHECK (below), the piece gates in GATES.md and the full suites; no claim is made that the named door
+test passes.
+
+- **ASKS:** A phone seat reviewed the piece's whole landed diff (fleet main 421b1192b9b9, row
+  t_2612160447265e75ba) and named one defect: `snapshotDiff` crashes with a RangeError instead of returning a
+  total diff when a non-text field value is deeply nested (QUOTE `collections[coll] = diffCollection(coll,
+  sides.before[coll], sides.after[coll]);`; a code judge checked the QUOTE is a real line of that diff and a
+  second seat did not refute it). Fix that defect and nothing else, so the piece stays what the world already
+  builds on: a RED node test in the piece's test file, the fix, green, and this README's one-line fixed note.
+- **BEST:** Reuse, never rebuild (K12, searched 2026-12-16 by `diff`/`canon`/`compare`): the defect is not in
+  the piece's accounting (which reads only counts/ids) but in its equality helper `canon`
+  (`snapshot-diff.mjs:40-57`), which recurses per nesting level, mirroring `pieces/feed/server.mjs:30-35`.
+  Reachability read at the QUOTE line: `diffCollection` -> `changedFields` (`:105-113`) / the headline compare
+  (`:145`) -> `differs` (`:63`) -> `canon`; a ~5k-deep value overflows the JS stack (measured below) and the
+  throw escapes `snapshotDiff`, breaking its "never throws" contract. `canon` is module-private — the only
+  exports are `snapshotDiff` and `HEADLINE_FIELDS` (imported only by the piece test and bench) — so the fix is
+  internal and observable only through the diff's output. No new package; node >=22 (package.json) suffices.
+- **DATA:** Measured on this runner 2026-12-16 (node v22.23.5): a recursive canon over a value nested 1k deep
+  renders, at 5k/10k/20k/50k it throws `RangeError: Maximum call stack size exceeded`. Contract
+  (`src/feed/contract.js`, untouchable per README rule 3): `firesFrom` (`:102-119`) coerces a non-string
+  machine `state` only after this piece sanitizes it to `''` (`:239`), and reads `level`/`alive`/`status` by
+  strict comparison — a deeply nested object there is inert, so `canon` is the piece's only recursion. The
+  pre-existing test `non-JSON field values in a damaged read never throw` pins BigInt/circular behaviour, so
+  the fix must keep those canon semantics exactly (bigint distinct token, circular = one fixed token,
+  key-order-insensitive) while only changing how the walk is executed.
+- **PLAN:** TDD, watch red first. (1) Add one test: a unit record whose non-text field (`meta`) and headline
+  field (`alive`) are each ~12k deep; identity reads unchanged, a different leaf reads changed with fields
+  `['alive','meta']` and one `stateChanged`, all without a throw. (2) Fix: render `canon` over an explicit
+  frame stack (iterative, same output strings, same seen-set circular semantics) so depth costs heap, not
+  stack. (3) Keep everything else untouched: no new caps, no contract change, no edit outside FILES. (4) This
+  README's one-line fixed note + History bullet with the test-count delta. (5) Run the row CHECK, GATES.md's
+  G1-G12 and pytest; commit.
+- **DONE-10/10:** (1) new test RED on the old canon (RangeError) — gates G1/G7. (2) same test GREEN after the
+  fix, asserting a total diff is returned (totals.reconcile kept by the file's `assertReconciles`) — gate G2.
+  (3) every other test in the file and the whole node suite green (0 fail), bench guard still passes — gates
+  G3-G8. (4) pytest green — gate G9. (5) STUDYn five parts + History line present — gate G10. (6) commit
+  scope clean (only `pieces/snapshot-diff/**` + the one test file) — gate G12. DECIDED: fix `canon`
+  internally (no export, no contract change); keep the fix minimal and inside the row's FILES.
+
+- **What was fixed (one line):** `canon` — the piece's key-order-insensitive equality helper — now renders
+  over an explicit frame stack instead of recursing, so a non-text field value nested deeper than the JS
+  stack (~5k levels, measured) reads as one comparable string and `snapshotDiff` returns its total diff,
+  where the old recursive form crashed with a RangeError.
+
 ## API
 
 `world_lab/pieces/snapshot-diff/snapshot-diff.mjs`:

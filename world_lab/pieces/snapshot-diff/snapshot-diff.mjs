@@ -36,24 +36,73 @@ const REMOVED_STAGE = '(removed)';
 // Key-order-insensitive equality for JSON data (same canon as pieces/feed/server.mjs:30-35):
 // a producer reordering object keys must not mint a phantom change. Also total on non-JSON
 // field values a damaged read might carry: BigInt serializes distinctly, a circular reference
-// reads as one fixed token instead of recursing forever (review D4).
-function canon(v, seen = new Set()) {
-  if (typeof v === 'bigint') return `bigint:${v}`;
-  if (Array.isArray(v)) {
-    if (seen.has(v)) return '"[circular]"';
-    seen.add(v);
-    const out = `[${v.map((x) => canon(x, seen)).join(',')}]`;
-    seen.delete(v);
-    return out;
+// reads as one fixed token instead of recursing forever (review D4). Rendered over an explicit
+// frame stack rather than by recursion, so a value nested deeper than the JS stack still reads
+// as one comparable string and never crashes snapshotDiff with a RangeError (fix row
+// t_2612160752329b4a38).
+function canon(root) {
+  if (typeof root === 'bigint') return `bigint:${root}`;
+  if (root === null || typeof root !== 'object') return JSON.stringify(root);
+  // Each frame renders one array/object node over its slots; a deferred (object) child writes
+  // its finished string into its parent's slot through `pending`. `seen` holds only the current
+  // path, exactly as the recursive form's add/delete did: the same object twice as siblings still
+  // renders twice, while a reference back to an ancestor reads as the one fixed circular token.
+  const seen = new Set();
+  const frames = [];
+  const pending = [];
+  const open = (node) => {
+    if (seen.has(node)) return '"[circular]"';
+    seen.add(node);
+    const isArr = Array.isArray(node);
+    const keys = isArr ? null : Object.keys(node).sort();
+    frames.push({
+      node,
+      isArr,
+      keys,
+      count: isArr ? node.length : keys.length,
+      i: 0,
+      parts: new Array(isArr ? node.length : keys.length),
+    });
+    return null;
+  };
+  open(root); // a fresh Set makes the circular branch unreachable for the root
+  let result;
+  while (frames.length > 0) {
+    const f = frames[frames.length - 1];
+    if (f.i < f.count) {
+      const i = f.i;
+      f.i += 1;
+      // A hole in a sparse array reads as the empty join slot, not as undefined.
+      if (f.isArr && !Object.hasOwn(f.node, i)) {
+        f.parts[i] = '';
+        continue;
+      }
+      const key = f.isArr ? null : f.keys[i];
+      const child = f.isArr ? f.node[i] : f.node[key];
+      const prefix = key === null ? '' : `${JSON.stringify(key)}:`;
+      if (typeof child === 'bigint') {
+        f.parts[i] = `${prefix}bigint:${child}`;
+      } else if (child === null || typeof child !== 'object') {
+        f.parts[i] = `${prefix}${JSON.stringify(child)}`;
+      } else {
+        const token = open(child);
+        if (token !== null) f.parts[i] = `${prefix}${token}`;
+        else pending.push({ frame: f, index: i, prefix });
+      }
+      continue;
+    }
+    const body = f.isArr ? `[${f.parts.join(',')}]` : `{${f.parts.join(',')}}`;
+    frames.pop();
+    seen.delete(f.node);
+    const parent = frames[frames.length - 1];
+    if (parent === undefined) {
+      result = body;
+      break;
+    }
+    const slot = pending.pop();
+    parent.parts[slot.index] = `${slot.prefix}${body}`;
   }
-  if (v && typeof v === 'object') {
-    if (seen.has(v)) return '"[circular]"';
-    seen.add(v);
-    const out = `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k], seen)}`).join(',')}}`;
-    seen.delete(v);
-    return out;
-  }
-  return JSON.stringify(v);
+  return result;
 }
 
 /** Assign an own enumerable key even for `__proto__`, where plain assignment would set the prototype. */

@@ -395,3 +395,42 @@ test('non-JSON field values in a damaged read never throw', () => {
   assert.equal(d.fires.before, 0, 'a non-string machine state opens no fire and throws nothing');
   assert.equal(d.fires.ageDeltaS, null);
 });
+
+test('a deeply nested non-text field value is compared, never a RangeError', () => {
+  // Phone-review defect (row t_2612160752329b4a38): a damaged read can carry a non-text field value
+  // nested deeper than the JS stack; snapshotDiff must return a total diff for it, never crash.
+  const DEPTH = 12000; // the old recursive canon overflows the stack at ~5k
+  const nest = (leaf) => {
+    let v = { leaf };
+    for (let i = 0; i < DEPTH; i += 1) v = { up: v };
+    return v;
+  };
+  const unit1 = (meta, alive) => unit('u1', { meta, alive });
+  const before = mk({ units: [unit1(nest('before'), nest('waiting'))] });
+  const same = mk({ units: [unit1(nest('before'), nest('waiting'))] });
+  const other = mk({ units: [unit1(nest('after'), nest('stopped'))] });
+  // Identity at depth: both fields still read unchanged and the diff still totals.
+  let d1;
+  assert.doesNotThrow(() => { d1 = snapshotDiff(before, same); });
+  assert.equal(d1.gapCount, 0);
+  assert.deepEqual(d1.collections.units.changed, []);
+  assert.deepEqual(d1.collections.units.stateChanged, []);
+  assert.equal(d1.collections.units.unchanged, 1);
+  assert.equal(d1.totals.delta, 0);
+  assert.equal(d1.fires.before, 0, 'a non-string alive opens no fire');
+  assertReconciles(d1);
+  // One differing leaf at depth: the field set is reported and the headline move is reported,
+  // with the total diff returned instead of a RangeError.
+  let d2;
+  assert.doesNotThrow(() => { d2 = snapshotDiff(before, other); });
+  assert.deepEqual(d2.collections.units.changed, [{ id: 'u1', fields: ['alive', 'meta'] }]);
+  assert.equal(d2.collections.units.stateChanged.length, 1);
+  assert.equal(d2.collections.units.stateChanged[0].id, 'u1');
+  assert.equal(d2.collections.units.stateChanged[0].from, before.units[0].alive);
+  assert.equal(d2.collections.units.stateChanged[0].to, other.units[0].alive);
+  assert.equal(d2.collections.units.unchanged, 0);
+  assert.equal(d2.totals.before, 1);
+  assert.equal(d2.totals.changed, 1);
+  assert.equal(d2.totals.unchanged, 0);
+  assertReconciles(d2);
+});
