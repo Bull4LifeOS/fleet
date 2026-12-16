@@ -459,12 +459,57 @@ def children_of(sid, db=OC_DB):
     return int(got[0][0]) if got else 0
 
 
-def check_cmd(model, sid, prompt):
+# STUDY-STUB-GATE (12-16): a study landed as its STUDY note alone (3,307 bytes, none of the nine sections its PLAN names)
+# with pytest green. The lander refuses such a file; here the agent gets one more turn in the same run first, and the row
+# is not READY while its one study has no body.
+STUDY_MIN_BYTES = 6 * 1024
+
+
+def study_file(brief):
+    """the one studies/*.md the brief's FILES names, or None: not a study row"""
+    if ROOT not in sys.path:
+        sys.path.append(ROOT)
+    from superleader.files_disjoint import files_of
+    names = {e for e in files_of(brief or '') if '/' in e or '.' in e}
+    if len(names) == 1:
+        name = names.pop()
+        if re.fullmatch(r'studies/[\w.-]+\.md', name):
+            return name
+    return None
+
+
+def study_refusal(text, name):
+    """None, or why the study has no body: under the size floor, or a section its own PLAN names (§N) has no heading"""
+    size = len(text.encode('utf-8'))
+    plan = re.search(r'(?im)^[ \t>*_-]*PLAN\b[^\n]*(?:\n(?![ \t]*$|[ \t]*[-#*])[^\n]*)*', text)
+    wanted = sorted({int(n) for n in re.findall(r'§\s*(\d+)', plan.group(0))}) if plan else []
+    missing = [n for n in wanted if not re.search(r'(?m)^#{1,6}[ \t]*(?:§[ \t]*)?%d(?!\d)' % n, text)]
+    why = []
+    if size < STUDY_MIN_BYTES:
+        why.append('it is %d bytes (a study needs at least %d)' % (size, STUDY_MIN_BYTES))
+    if missing:
+        why.append('it has no heading for section(s) %s of its own PLAN' % ', '.join(map(str, missing)))
+    if not why:
+        return None
+    return 'the study has no body: %s: %s; write the body under those headings and push again' % (name, ' and '.join(why))
+
+
+def stub_why(wt, name):
+    """study_refusal of the worktree's study file, or None (no study row, or no such file: the other checks speak)"""
+    path = os.path.join(wt, name) if name else ''
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding='utf-8', errors='replace') as f:
+        return study_refusal(f.read(), name)
+
+
+def check_cmd(model, sid, prompt, ask=None):
     """the CHECK-PASS turn: the same session when its id is known, else a new turn that carries the row's prompt"""
     cmd = ['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model]
+    ask = ask or CHECK_PROMPT
     if sid:
-        return cmd + ['--session', sid, CHECK_PROMPT]
-    return cmd + [CHECK_PROMPT + '\n\nThe row you just worked on:\n' + prompt]
+        return cmd + ['--session', sid, ask]
+    return cmd + [ask + '\n\nThe row you just worked on:\n' + prompt]
 
 
 def http_why(e):
@@ -661,12 +706,28 @@ def run_row(name, hub, row, entries, offset, until):
         sh(['git', 'add', '-A', '--', '.', ':!opencode.json'], cwd=wt, env=dict(os.environ, **genv))
         sh(['git', 'commit', '-q', '-m', '%s: the check pass left these changes uncommitted' % rid], cwd=wt,
            env=dict(os.environ, **genv))
+    study = study_file(brief)
+    why = stub_why(wt, study)
+    if why and model and until - time.time() > 360:
+        src, sout = run_agent(check_cmd(model, sid, prompt, 'Before your branch is pushed: ' + why + '. Write it now, commit, '
+                                        'and do not stop at a note or a plan.'), cwd=wt, env=dict(env, OC_KEY=key),
+                              budget=max(60, min(AGENT_S, until - time.time() - 300)), alive=lambda: store_activity(wt))
+        with open(os.path.join(OUT, '%s_%s.jsonl' % (name, rid)), 'a', encoding='utf-8') as f:
+            f.write(sout)
+        sh(['git', 'add', '-A', '--', '.', ':!opencode.json'], cwd=wt, env=dict(os.environ, **genv))
+        sh(['git', 'commit', '-q', '-m', '%s: the study turn left these changes uncommitted' % rid], cwd=wt,
+           env=dict(os.environ, **genv))
+        why = stub_why(wt, study)
+        log(name, rid, 'study turn rc', src, '-', why or 'the study has its body')
     trc, tout = sh([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider'], cwd=wt, timeout=TEST_S)
     tail = [ln for ln in tout.strip().splitlines() if ln.strip()][-1:] or ['no test output']
     _, sha = sh(['git', 'rev-parse', 'HEAD'], cwd=wt)
     pushed = push_branch(name, hub, rid, branch, wt)
     if pushed:
         return pushed
+    if why:
+        hub.note(rid, 'BURST %s: not READY: %s' % (name, why))
+        return 'stub'
     if trc == 0:
         seen = 'SEEN: pytest on the branch: %s (agent %d s, model %s)' % (tail[0][:160], took, model)
         if len(tried) > 1:     # D5: a seat that fell down the chain shows WHY in its row note (the doors tried before it answered)
