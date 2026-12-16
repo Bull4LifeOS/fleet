@@ -136,6 +136,55 @@ test('pickHit reports the id, instanceId, distance and hit point', () => {
   assert.equal(pickHit(scene, camera, 2, 2), null);
 });
 
+test('a unit under a moved ancestor group is picked at its moved world position', () => {
+  const positions = [
+    { id: 'gate', x: 0, y: 0, z: 0 },
+    { id: 'yard', x: 5, y: 0, z: 0 },
+  ];
+  const mesh = buildInstancedMesh(positions);
+  // A group the units hang on, moved after the mesh was built. Headless there is no render loop,
+  // so nothing has refreshed the group's world matrix since: picking must refresh the whole
+  // ancestor chain of the mesh it picks against, not the found mesh node alone.
+  const group = new THREE.Group();
+  group.position.set(-5, 0, 0);
+  group.add(mesh);
+  const scene = new THREE.Scene();
+  scene.add(group);
+  const moved = positions.map((p) => ({ x: p.x - 5, y: p.y, z: p.z }));
+  const camera = cameraFor(moved);
+
+  // A click aimed at the moved world position of 'gate': the group's new spot for that unit.
+  const gate = screenPointFor(camera, { x: -5, y: 0, z: 0 });
+  assert.equal(pick(scene, camera, gate.x, gate.y), 'gate');
+  const hit = pickHit(scene, camera, gate.x, gate.y);
+  assert.equal(hit.id, 'gate');
+  assert.ok(Math.abs(hit.point.x + 5) <= 0.5, 'hit point is where the group put the unit');
+
+  // A click aimed at the moved world position of 'yard' — the exact spot 'gate' still occupies
+  // locally, so a stale matrixWorld answers the wrong unit rather than missing.
+  const yard = screenPointFor(camera, { x: 0, y: 0, z: 0 });
+  assert.equal(pick(scene, camera, yard.x, yard.y), 'yard');
+  assert.equal(pickHit(scene, camera, yard.x, yard.y).instanceId, 1);
+});
+
+test('a unit under a nested moved ancestor is picked through the whole chain', () => {
+  const positions = [{ id: 'solo', x: 1, y: 0, z: 2 }];
+  const mesh = buildInstancedMesh(positions);
+  const inner = new THREE.Group();
+  inner.position.set(4, 0, 0);
+  inner.add(mesh);
+  const outer = new THREE.Group();
+  outer.position.set(0, 0, 8);
+  outer.add(inner);
+  const scene = new THREE.Scene();
+  scene.add(outer);
+  const world = { x: 5, y: 0, z: 10 };
+  const camera = cameraFor([world]);
+  const sp = screenPointFor(camera, world);
+  assert.equal(pick(scene, camera, sp.x, sp.y), 'solo');
+  assert.equal(pickHit(scene, camera, sp.x, sp.y).id, 'solo');
+});
+
 test('pick returns the numeric instanceId for a mesh that carries no ids', () => {
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 2);
   const m = new THREE.Matrix4();

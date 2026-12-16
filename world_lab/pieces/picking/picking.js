@@ -101,6 +101,20 @@ function boxSizeFrom(options) {
   return options?.size === undefined ? 1 : positiveNumber(options.size, 'size');
 }
 
+/**
+ * Refresh `node`'s world matrix through its whole ancestor chain, root first. three composes a
+ * node's matrixWorld from its parent's matrixWorld, so refreshing only the node itself leaves the
+ * ancestor's stale pose in the result: a mesh under a moved group is then tested where the group
+ * used to have it (its un-grouped local position), and a headless click aimed at the group's new
+ * spot misses or picks the wrong unit. There is no render loop headless, so the picker walks the
+ * chain itself instead of relying on one.
+ */
+function refreshWorldChain(node) {
+  const chain = [];
+  for (let cur = node; cur; cur = cur.parent) chain.push(cur);
+  for (let i = chain.length - 1; i >= 0; i -= 1) chain[i].updateMatrixWorld(true);
+}
+
 /** Resolve a click point to NDC, converting canvas pixels when the caller gave a canvas size. */
 function resolveNdc(x, y, options) {
   finiteNumber(x, 'x');
@@ -272,8 +286,10 @@ export function buildInstancedMesh(positions, options = {}) {
 /**
  * The nearest hit under a click point: `{ id, instanceId, distance, point }`, or null.
  * `id` is the unit id when the mesh carries ids (see buildInstancedMesh), else the numeric
- * instanceId. There is no render loop headless, so the camera and mesh world matrices are
- * refreshed here — a stale matrixWorld would silently pick against last frame's pose.
+ * instanceId. There is no render loop headless, so the camera's world matrix is refreshed here and
+ * the mesh's is refreshed through its whole ancestor chain — a stale matrixWorld would silently
+ * pick against last frame's pose, and refreshing the mesh node alone would pick a unit under a
+ * moved group at the group's old pose instead of its own.
  */
 export function pickHit(scene, camera, x, y, options = {}) {
   if (!camera || typeof camera.updateMatrixWorld !== 'function') {
@@ -286,7 +302,7 @@ export function pickHit(scene, camera, x, y, options = {}) {
   _raycaster.far = far;
   _ndc.set(ndc.x, ndc.y);
   camera.updateMatrixWorld(true);
-  mesh.updateMatrixWorld(true);
+  refreshWorldChain(mesh);
   _raycaster.setFromCamera(_ndc, camera);
   const hits = _raycaster.intersectObject(mesh, false);
   if (hits.length === 0) return null;

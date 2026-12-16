@@ -101,6 +101,12 @@ geometry's 12 triangle tests for every instance on every click, so it pays per u
 only the XZ cells the ray crosses and stops past its first (nearest) hit, so it pays per cell crossed —
 roughly constant as units are added at fixed density.
 
+## Fix (phone review, 2026-12-16)
+
+`pick`/`pickHit` refresh the found mesh node's whole ancestor chain before raycasting, so a unit under a moved
+ancestor group is picked where the group put it instead of at its un-grouped local position (a click aimed at the
+moved world position used to miss or pick the wrong unit).
+
 ## Tests
 
 `world_lab/test/picking.test.mjs` covers: both pickers agreeing on 200 seeded random clicks over the real
@@ -108,7 +114,8 @@ roughly constant as units are added at fixed density.
 1,000 units, under orbited cameras over units at varied heights, for larger boxes and an orthographic camera,
 empty ground returning null from both, nearest unit winning along a ray, pixel-mode clicks, `pickHit` fields,
 the instanceId fallback for meshes without ids, grid correctness when cells are smaller than a box, near/far
-clipping, the layout/camera/screen-point helpers, and input validation.
+clipping, the layout/camera/screen-point helpers, input validation, and a unit under a moved (and a nested
+moved) ancestor group being picked at its moved world position.
 
 ## CONTRACT ASK
 
@@ -123,6 +130,10 @@ clipping, the layout/camera/screen-point helpers, and input validation.
 
 ## History
 
+- Phone review of this piece's whole diff named one defect (verified against the pinned three 0.186.1 build in
+  node the same day): `pickHit` refreshed only the found mesh node's `matrixWorld`, so a unit under a group that
+  moved was picked at its un-grouped local position. Fixed by refreshing the mesh's whole ancestor chain root
+  first (`refreshWorldChain`), covered by two new tests that are red on the old line.
 - three.js Raycaster/InstancedMesh docs via Context7 `/mrdoob/three.js` (dev-branch docs; no indexed 0.186.1 docs),
   queried 2026-12-16 — inside the FAST window (library usage: the docs of the version we run, confirmed empirically
   against the pinned 0.186.1 build in node the same day).
