@@ -139,8 +139,14 @@ function reconcileLine(line, before, after, gapCount) {
   count('RED', (r) => r.fires.byLevel.RED);
   count('AMBER', (r) => r.fires.byLevel.AMBER);
   // the worst class: the unchanged word, the moved transition, or the gap marker
-  const wb = before.fires.complete ? (before.fires.worstLevel ?? 'none') : null;
-  const wa = after.fires.complete ? (after.fires.worstLevel ?? 'none') : null;
+  const resolveWorst = (r) => {
+    if (r.fires?.complete !== true) return null;
+    const w = r.fires.worstLevel;
+    if (w === undefined) return null;
+    return w === null ? 'none' : (['RED', 'AMBER', 'none'].includes(w) ? w : null);
+  };
+  const wb = resolveWorst(before);
+  const wa = resolveWorst(after);
   if (wb === null || wa === null) want('worst', GAP);
   else want('worst', wb === wa ? wb : `${wb}>${wa}`);
   // the three age slots: signed seconds, '0' when both sides agree, the transition
@@ -419,6 +425,24 @@ test('the worst class slot keeps the unchanged word and renders the transition o
   const gapWorst = summaryDelta(read, partial);
   assert.equal(gapWorst.slots.worst.text, GAP);
   assert.deepEqual(gapWorst.gaps.find((g) => g.slot === 'worst'), { slot: 'worst', side: 'after' });
+});
+
+// ---------- 7b. worst does not fabricate 'none' for a complete fires section with no worstLevel ----------
+test('a complete fires section carrying no worstLevel at all is a gap, never worst=none', () => {
+  const read = summaryData(synth());
+  // fabricate a read whose fires are marked complete but carry no worstLevel field
+  const noClass = structuredClone(read);
+  delete noClass.fires.worstLevel;
+  noClass.fires.complete = true;
+  const d = summaryDelta(read, noClass);
+  assert.equal(d.slots.worst.text, GAP, 'absent worstLevel must not render as none');
+  assert.equal(d.slots.worst.gap, true);
+  assert.deepEqual(d.gaps.find((g) => g.slot === 'worst'), { slot: 'worst', side: 'after' });
+  // explicit null (zero fires, complete) stays data, not a gap
+  const clear = summaryData(synth({ meters: [meter('m_amber', 'GREEN')], units: [unit('s_work')], quests: [quest('q_only', 'todo')] }));
+  assert.equal(summaryDelta(clear, clear).slots.worst.text, 'none');
+  assert.equal(summaryDelta(clear, clear).gapCount, 0);
+  reconcileLine(d.line, read, noClass, d.gapCount);
 });
 
 // ---------- 8. the age slots ----------

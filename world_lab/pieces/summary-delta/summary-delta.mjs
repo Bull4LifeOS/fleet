@@ -101,7 +101,16 @@ const SLOT_DEFS = Object.freeze({
     kind: 'word',
     // the class only when the fire set is complete; an incomplete set is a gap,
     // never a partial class presented as the world's worst
-    of: (r) => (r.fires?.complete === true && WORDS.includes(r.fires.worstLevel ?? 'none') ? (r.fires.worstLevel ?? 'none') : null),
+    of: (r) => {
+      if (r.fires?.complete !== true) return null;
+      // A missing field is not the empty class: `worstLevel === null` means "no
+      // fires, complete" (data, rendered 'none'); an absent field cannot resolve
+      // the class and is a gap, never a fabricated 'none'.
+      const w = r.fires.worstLevel;
+      if (w === undefined) return null;
+      const cls = w === null ? 'none' : w;
+      return WORDS.includes(cls) ? cls : null;
+    },
   },
   silent: { kind: 'age', of: (r) => r.seats && { count: r.seats.silent, ageS: r.seats.oldestSilentAgeS, word: r.seats.oldestSilentAge } },
   qold: { kind: 'age', of: (r) => r.quests && { count: r.quests.open, ageS: r.quests.oldestAgeS, word: r.quests.oldestAge } },

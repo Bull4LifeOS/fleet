@@ -129,6 +129,10 @@ sign, digits and at most 3 decimals; a `word` token is at most `none>AMBER`; an 
 `none>9999999d`). Nothing outside that vocabulary can enter the line, so its length is bounded by the template
 whatever the data.
 
+## Fix (phone review)
+
+The `worst` slot's `of` no longer fabricates the empty class `'none'` for a fires section marked complete but carrying no `worstLevel` at all: an absent field is a gap (`?`, counted), while an explicit `null` (zero fires) still reads `'none'`.
+
 ## DECIDED
 
 - **Sign law:** `delta = after − before` (the `region-compare` law), so `delta(b,a)` is the exact negation: numbers
