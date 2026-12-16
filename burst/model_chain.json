@@ -1,23 +1,7 @@
 {
- "why": "the burst model chain: free models only, each also on free_models.txt (the money guard). 2026-12-08: the stealth model that led it was withdrawn and the Vercel gateway answers 402, so both left. 2026-12-10: muse-ember leads because it opens sub-agents (the laptop meter read beam-free 1,504 sessions, 0 child); free on the Go plan with no published request or concurrency cap for the id (https://opencode.ai/docs/go/ read 2026-12-10: 'Muse Ember 1.1 Free: Free for a limited time'). 2026-12-15 (engine, CHAIN-BY-PUBLIC-SCORE): after the leader, the chain runs by public Artificial Analysis index (router census 17:28Z: gemini-4-hydrogen 54, deepseek-v4.1-flash 32, gemini-3.8-flash 31, step-5-preview 29, beam-contributor 18, nemotron-3.5-super 14; unrated models after every rated one). Until then beam-contributor (AA 18) stood second, so whenever muse-ember rested 24 of 50 runners fell to the weakest model in the chain (agent table 17:01Z). gemini-3.7-flash and gemini-3.5-flash left the chain: the census classes both paid (C12: the free fleet never calls a paid or unpriced model).",
+ "why": "the burst model chain: free models only, each also on free_models.txt (the money guard). 2026-12-08: the stealth model that led it was withdrawn and the Vercel gateway answers 402, so both left. 2026-12-10: muse-ember leads because it opens sub-agents (the laptop meter read beam-free 1,504 sessions, 0 child); free on the Go plan with no published request or concurrency cap for the id (https://opencode.ai/docs/go/ read 2026-12-10: 'Muse Ember 1.1 Free: Free for a limited time'). 2026-12-15 (engine, CHAIN-BY-PUBLIC-SCORE): after the leader, the chain runs by public Artificial Analysis index (router census 17:28Z: gemini-4-hydrogen 54, deepseek-v4.1-flash 32, gemini-3.8-flash 31, step-5-preview 29, beam-contributor 18, nemotron-3.5-super 14; unrated models after every rated one). Until then beam-contributor (AA 18) stood second, so whenever muse-ember rested 24 of 50 runners fell to the weakest model in the chain (agent table 17:01Z). gemini-3.7-flash and gemini-3.5-flash left the chain: the census classes both paid (C12: the free fleet never calls a paid or unpriced model). 2026-12-16 (gitlead, RUNNER-BURN-MODELS D4 t_2612160415091d4c95): the chain holds ONLY models measured at >=0.5 child sessions per session since CHECK-PASS (cbeab32; engine read 2026-12-16 04:14Z via tools/subagent_meter.read_runners: muse-ember-1.1-free 0.78/0.74, step-5-preview 0.78/0.73/0.83) - strongest public rating first (muse AA 41, step-5 AA 29). Excluded until their check pass spawns at >=0.5 (per model): opencode-go/beam-contributor 0.33/0.29 - spawns sometimes post-CHECK-PASS, under the floor; google/gemini-4-hydrogen 0.40/0.00 - under the floor; orca/deepseek/deepseek-v4.1-flash-free 0.43/0.21/0.00 - under the floor; google/gemini-3.8-flash 0 of 28 sessions - cannot run the task tool in this harness (0 task spawns via the x-google door pre/post CHECK-PASS, measured); nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b - no >=0.5 measurement (under floor / no verdict); openrouter/nvidia/nemotron-3.5-super-vl:free - no >=0.5 measurement; orca/tencent/hy3-free - no >=0.5 measurement; google/gemma-4-31b-it - 9/212 child sessions in the CHECK-PASS meter (supervisor.py comment), under the floor; openrouter/google/gemma-4-31b-it:free - no >=0.5 measurement; nvidia/poolside/laguna-xs-2.1 - 1/103 in the meter, under the floor; openrouter/baidu/ernie-5.5-flash-preview:free - no >=0.5 measurement; google/gemini-3-flash-preview - no >=0.5 measurement; google/gemini-3.6-flash - no >=0.5 measurement; opencode-go/subq-savant-1.4-free - no >=0.5 measurement; opencode-go/longcat-2.5-free - no >=0.5 measurement; opencode-go/hungerg-free - no >=0.5 measurement (far_burn gives no verdict under 20 sessions, MIN_N). When both qualifying models cool, the row waits (supervisor 'cooling') - never a downgrade to an under-0.5 door. REVERSES fb4f040 chain breadth - why: seats on under-0.5 models burn turns without sub-agents (A333 full-power ask); re-admission is by measurement, not by rank alone.",
  "chain": [
   "opencode-go/muse-ember-1.1-free",
-  "google/gemini-4-hydrogen",
-  "orca/deepseek/deepseek-v4.1-flash-free",
-  "google/gemini-3.8-flash",
-  "nvidia/stepfun-ai/step-5-preview",
-  "opencode-go/beam-contributor",
-  "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
-  "openrouter/nvidia/nemotron-3.5-super-vl:free",
-  "orca/tencent/hy3-free",
-  "google/gemma-4-31b-it",
-  "openrouter/google/gemma-4-31b-it:free",
-  "nvidia/poolside/laguna-xs-2.1",
-  "openrouter/baidu/ernie-5.5-flash-preview:free",
-  "google/gemini-3-flash-preview",
-  "google/gemini-3.6-flash",
-  "opencode-go/subq-savant-1.4-free",
-  "opencode-go/longcat-2.5-free",
-  "opencode-go/hungerg-free"
+  "nvidia/stepfun-ai/step-5-preview"
  ]
 }

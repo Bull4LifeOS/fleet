@@ -242,10 +242,12 @@ def test_derived_arithmetic_recomputed():
 def test_chain_and_free_counts_recounted():
     """Live recounts behind E3 (2026-12-14): chain 20, free list 23, 3 not in chain. 2026-12-15 (CHAIN-BY-PUBLIC-SCORE,
     row t_261215172940cf21c1): the chain is 18 - two Gemini models the router census classes paid left it (C12) - so the recount
-    holds as invariants: every chain model is on the money guard, and the three withdrawn stealth routes stay out of the chain."""
+    holds as invariants: every chain model is on the money guard, and the three withdrawn stealth routes stay out of the chain.
+    2026-12-16 (RUNNER-BURN-MODELS D4, t_2612160415091d4c95): the chain holds only models measured >=0.5 child/session
+    since CHECK-PASS (muse-ember, step-5-preview) - so the length invariant becomes the exact qualifying pair."""
     with open("burst/model_chain.json", encoding="utf-8") as fh:
         chain = json.load(fh)["chain"]
-    assert 15 <= len(chain) <= 20
+    assert chain == ["opencode-go/muse-ember-1.1-free", "nvidia/stepfun-ai/step-5-preview"]
     free = []
     with open("burst/free_models.txt", encoding="utf-8") as fh:
         for line in fh:

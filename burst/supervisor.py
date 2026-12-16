@@ -287,13 +287,11 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
 
 # CHAIN-FALLBACK (D5, t_26121523324026e8eb): when model_chain.json is missing or empty the walk must still start at the
 # strongest model - never at a single --model default (beam-contributor, AA 18, held 23 of 50 seats on 2026-12-15 while
-# stronger free models answered). Same public-score order as the file (fb4f040); chain_for still applies the money guard.
-FALLBACK_CHAIN = ['opencode-go/muse-ember-1.1-free', 'google/gemini-4-hydrogen',
-                  'orca/deepseek/deepseek-v4.1-flash-free', 'google/gemini-3.8-flash',
-                  'nvidia/stepfun-ai/step-5-preview', 'opencode-go/beam-contributor',
-                  'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b',
-                  'openrouter/nvidia/nemotron-3.5-super-vl:free', 'orca/tencent/hy3-free',
-                  'google/gemma-4-31b-it']
+# stronger free models answered). Same order as the file; chain_for still applies the money guard.
+# RUNNER-BURN-MODELS (D4, t_2612160415091d4c95): the chain holds ONLY models measured >=0.5 child/session since
+# CHECK-PASS (engine read 2026-12-16 04:14Z: muse-ember 0.78/0.74, step-5-preview 0.78/0.73/0.83), strongest public
+# rating first. Under-0.5 models get no new seat until their check pass spawns at >=0.5 (see model_chain.json why).
+FALLBACK_CHAIN = ['opencode-go/muse-ember-1.1-free', 'nvidia/stepfun-ai/step-5-preview']
 
 
 def effective_chain(chain):
