@@ -256,6 +256,25 @@ test('regionIdForUnit maps a picked unit to its region and misses to null', () =
   assert.throws(() => regionIdForUnit({ units: 'nope' }, 'u1'), TypeError);
 });
 
+test('regionIdForUnit reads an empty-ground click as no region, not a TypeError', () => {
+  // The picking piece answers a click that hit no unit with null (its gate: a click on empty
+  // ground returns null from both pickers), and that null is exactly what reaches this bridge.
+  // No unit picked is no region: null, never a throw. Only a PRESENT id that is not a string
+  // refuses (a number, an object), as the piece's API says.
+  assert.equal(regionIdForUnit(snap, null), null, 'a click on empty ground reads as no region');
+  assert.equal(regionIdForUnit(snap, undefined), null, 'no unit id at all reads as no region');
+  assert.equal(regionIdForUnit({ units: [] }, null), null, 'an empty snapshot has no unit to miss');
+  assert.equal(regionIdForUnit({ units: [{ id: 'u1' }] }, null), null, 'no id never reaches the collection');
+  assert.throws(() => regionIdForUnit(snap, 42), TypeError, 'a number is not a unit id');
+  assert.throws(() => regionIdForUnit(snap, { id: 'engine' }), TypeError);
+  // The documented paths either side of the defect hold: a hit maps to its region, an unknown
+  // id and a unit record with no region both read as no region.
+  const u = snap.units.find((x) => x.region === 'R6');
+  assert.equal(regionIdForUnit(snap, u.id), 'R6');
+  assert.equal(regionIdForUnit(snap, 'no-such-unit'), null);
+  assert.equal(regionIdForUnit({ units: [{ id: 'u1' }] }, 'u1'), null);
+});
+
 test('regionIdAtPoint finds the layout rect under a point and misses outside', () => {
   const rects = [
     { id: 'R1', x: 0, y: 0, w: 100, h: 50 },

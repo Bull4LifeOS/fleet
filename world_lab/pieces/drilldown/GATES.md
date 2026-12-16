@@ -49,10 +49,10 @@ total, so a gate cannot pass because the named test never ran.
   EXPECT:
   EVIDENCE: (no output)
 
-- [x] G9: STUDY note (FIRST-GO) ships inside the piece README with all five parts
+- [x] G9: STUDY notes (FIRST-GO) ship inside the piece README with all five parts (landing row + fix row)
   CHECK: grep -cE "ASKS:|BEST:|DATA:|PLAN:|DONE-10/10" world_lab/pieces/drilldown/README.md
-  EXPECT: 5
-  EVIDENCE: 5
+  EXPECT: 10
+  EVIDENCE: 10
 
 - [x] G10: README carries the sibling-piece sections (API, Bench measured, Tests, CONTRACT ASK)
   CHECK: grep -cE "^## (API|Bench|Tests|CONTRACT ASK)" world_lab/pieces/drilldown/README.md
@@ -63,3 +63,50 @@ total, so a gate cannot pass because the named test never ran.
   CHECK: git log --oneline -1
   EXPECT: t_2612160316297e5689
   EVIDENCE: f42e4ca t_2612160316297e5689 SL-X W-world-g10: region drill-down with a frame budget
+
+G1..G11 above are the landing row's evidence, pinned to its own commit (21b06a44313d / f42e4ca): G8
+and G11 read `HEAD`, so after later rows land they are historical, not re-runnable here. The fix
+row below re-proves scope (F5) and commit (F7) on its own commit.
+
+## Fix row t_261216073236452c81 — PHONE-REVIEW defect: regionIdForUnit(snapshot, null) throws
+
+Row: t_261216073236452c81 · Piece: world_lab/pieces/drilldown · Tests: world_lab/test/drilldown.test.mjs
+Scope: one named defect and nothing else — a click that hit no unit (the picking piece's null on
+empty ground) reached `regionIdForUnit` and threw a TypeError instead of reading as no region,
+crashing the click-to-region bridge. Files: pieces/drilldown/{drilldown.mjs,README.md,GATES.md} +
+test/drilldown.test.mjs.
+
+- [x] F1: RED — the new test fails on the unfixed line, by itself (S07: a committed check, red on the unfixed code)
+  CHECK: cd world_lab && F=pieces/drilldown/drilldown.mjs && cp "$F" /tmp/dd.fixed.mjs && node -e 'const fs=require("fs");let s=fs.readFileSync("pieces/drilldown/drilldown.mjs","utf8");const n=s.replace("  if (unitId === null || unitId === undefined) return null;\n","");if(n===s)process.exit(3);fs.writeFileSync("pieces/drilldown/drilldown.mjs",n)' && T=$(mktemp) && node --test test/drilldown.test.mjs >"$T" 2>&1; printf "patched=1 red ok=%d fail=%d\n" $(grep -c "^ok .*empty-ground" "$T") $(grep -c "^not ok" "$T"); cp /tmp/dd.fixed.mjs "$F"; rm -f "$T" /tmp/dd.fixed.mjs
+  EXPECT: patched=1 red ok=0 fail=1
+  EVIDENCE: patched=1 red ok=0 fail=1
+
+- [ ] F2: GREEN — the new test passes on the fixed piece, and only that test is new in the file
+  CHECK: cd world_lab && T=$(mktemp) && node --test test/drilldown.test.mjs >"$T" 2>&1; printf "fix ok=%d filefail=%d filetests=%d\n" $(grep -c "^ok .*empty-ground" "$T") $(grep -c "^not ok" "$T") $(grep -c "^# tests" "$T"); rm -f "$T"
+  EXPECT: fix ok=1 filefail=0 filetests=27
+  EVIDENCE: pending
+
+- [x] F3: DONE-WHEN "every other test green" — the whole world_lab suite (the row's own Check)
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (tests|pass|fail)" | tr '\n' ' '
+  EXPECT: # pass 1022 # fail 0
+  EVIDENCE: # tests 1022 # pass 1022 # fail 0
+
+- [x] F4: DONE-WHEN "every other test green" — the repo's python suite, zero failures
+  CHECK: OUT=$(python3 -m pytest -q 2>&1); printf "pytest_exit=%d %s\n" $? "$(printf %s "$OUT" | tail -1)"
+  EXPECT: pytest_exit=0
+  EVIDENCE: pytest_exit=0 6152 passed, 4 skipped, 868 xfailed, 2 warnings in 75.89s (0:01:15)
+
+- [x] F5: no edit outside the row's FILES (pieces/drilldown/ and test/drilldown.test.mjs)
+  CHECK: printf "outside=%d\n" $(git show --name-only --format= HEAD | grep -vcE "^world_lab/pieces/drilldown/|^world_lab/test/drilldown\.test\.mjs$|^$")
+  EXPECT: outside=0
+  EVIDENCE: outside=0
+
+- [x] F6: the piece README carries the one-line fix note and the fix row's five-part STUDY note
+  CHECK: printf "fixline=%d studynote=%d\n" $(grep -c "review fix t_261216073236452c81" world_lab/pieces/drilldown/README.md) $(grep -cE "ASKS:|BEST:|DATA:|PLAN:|DONE-10/10" world_lab/pieces/drilldown/README.md)
+  EXPECT: fixline=1 studynote=10
+  EVIDENCE: fixline=1 studynote=10
+
+- [x] F7: the fix is committed on the row branch
+  CHECK: git log --oneline -1
+  EXPECT: t_261216073236452c81
+  EVIDENCE: 339a94f4 t_261216073236452c81: drilldown regionIdForUnit reads an empty-ground click as no region (null) instead of throwing TypeError, with a RED-first test, README fix note and fix gates F1-F7

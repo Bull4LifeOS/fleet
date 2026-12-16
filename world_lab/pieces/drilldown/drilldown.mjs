@@ -78,12 +78,15 @@ export function detailForRegion(snapshot, regionId) {
 
 /**
  * The bridge from a click to a region: the picking piece returns a unit id (or null), this maps
- * that id to the unit's region in the snapshot, returned as stored. An unknown id — a click on
- * empty ground that a scene resolved to no unit — returns null.
+ * that id to the unit's region in the snapshot, returned as stored. A click that hit no unit —
+ * a null id, or no id at all — is no region and returns null, as an unknown id (a click on empty
+ * ground that a scene resolved to no unit) does. Only a PRESENT id that is not a string refuses
+ * (TypeError); the snapshot is validated first, on every input.
  */
 export function regionIdForUnit(snapshot, unitId) {
-  if (typeof unitId !== 'string') throw new TypeError(`unit id must be a string (${JSON.stringify(unitId)})`);
   assertSnapshot(snapshot);
+  if (unitId === null || unitId === undefined) return null;
+  if (typeof unitId !== 'string') throw new TypeError(`unit id must be a string (${JSON.stringify(unitId)})`);
   const found = collectionOf(snapshot, 'units').find((u) => u && u.id === unitId);
   return found ? (found.region ?? null) : null;
 }

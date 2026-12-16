@@ -43,6 +43,37 @@ the piece draws nothing.
   draws 0 frames — test and bench; (5) full `node --test "test/*.test.mjs"` and `python3 -m pytest -q`
   green, no file outside the piece touched — gates G5–G8 in `GATES.md`.
 
+## STUDY note (fix row t_261216073236452c81, five parts, written before the first code edit)
+
+- **ASKS:** Fix one phone-reviewed defect and nothing else: `regionIdForUnit(snapshot, null)`
+  throws `TypeError` instead of returning null for an empty-ground/no-unit click, crashing the
+  click-to-region bridge. Files: `pieces/drilldown/drilldown.mjs` + `test/drilldown.test.mjs`
+  (plus this README and the piece's `GATES.md`); every other piece, test and the feed untouched.
+- **BEST:** The contract was already written twice — the function's own docstring ("a click on
+  empty ground that a scene resolved to no unit — returns null") and the API list here ("picked
+  unit id → its region, or null"); the value it refused is produced by the picking piece, whose
+  `pick`/`pickHit` answer null on empty ground by contract and by its own gate. So the guard is
+  the defect: it read "no unit" as "wrong type". No other piece reimplements this bridge (the only
+  references to `regionIdForUnit` are this piece's README and test), so the fix is local, and the
+  sibling `regionIdAtPoint` already returns null for "nothing under the point".
+- **DATA:** In `data/snapshot/world.json` every unit carries a string `id` and a `region`;
+  `pick` returns that string id on a hit and null on a miss; a present non-string id (a numeric
+  instanceId from an id-less mesh, or an object) is a genuine wrong-type call the existing test
+  pins as TypeError. The one input the landing row never tested was the miss itself — no
+  `regionIdForUnit(snap, null)` assertion existed anywhere, which is why the suite stayed green.
+- **PLAN:** (1) RED: a node test in `test/drilldown.test.mjs` asserting the empty-ground click
+  reads as no region, failing on the current line with `unit id must be a string (null)` at
+  `drilldown.mjs:85`. (2) Fix: the snapshot stays validated first on every input; a missing unit
+  id (null or absent) returns null; only a present id that is not a string refuses. (3) GREEN: the
+  file, the whole world_lab suite, the bench, then `python3 -m pytest -q`. (4) Ledger: fix gates
+  F1–F7 in `GATES.md` with the RED and GREEN runs as evidence, and this note plus a one-line fix
+  note in `## History`.
+- **DONE-10/10:** (1) a test that fails on the old line and passes on the fix — gates F1/F2;
+  (2) every other test green — F3 (world_lab 1021 → 1022) and F4 (repo pytest); (3) no file
+  outside the row's FILES touched — F5; (4) the README says in one line what was fixed — F6;
+  (5) the fix removes only the wrong refusal: a hit still maps to its region, an unknown id and a
+  region-less unit still read null, a wrong type still refuses, the bench numbers are unchanged.
+
 ## API
 
 ```js
@@ -89,9 +120,10 @@ dd.state();                   // { mode, regionId, progress, frame, transitionFr
   snapshot read-only, as everywhere in the feed. A missing collection reads as `[]`; a present
   non-array, a malformed snapshot or an unknown region refuses (TypeError / RangeError).
 - **Click to region.** `regionIdForUnit(snapshot, unitId)` maps a picked unit id to its region
-  (`null` on a miss) — the bridge the picking piece does not provide today.
-  `regionIdAtPoint(rects, x, y)` maps a point to the layout piece's region rect containing it
-  (left/top inclusive, right/bottom exclusive).
+  (`null` on a miss) — the bridge the picking piece does not provide today. A click that hit no
+  unit is a null (or absent) id and reads as no region: `null`, never a throw; only a present id
+  that is not a string refuses (TypeError). `regionIdAtPoint(rects, x, y)` maps a point to the
+  layout piece's region rect containing it (left/top inclusive, right/bottom exclusive).
 - **Driver.** `createDrilldownDriver({ drilldown, loop, draw })` wires the model to a rest loop:
   the caller builds the loop with `render: () => driver.frame()` and passes its own `draw(state)`
   closure — that closure is where the caller's scene/renderer/camera live
@@ -139,7 +171,8 @@ after settling draws 0 frames (18 + 12 = 30 drawn for the round trip, then silen
 `invalidate()` in detail draws exactly one frame and `destroy()` stops all drawing;
 `applyDrilldownOpacity` on real three.js groups dims/freezes the nine other regions, restores
 them at the map, and accepts both Map and plain-object inputs; `regionIdForUnit` and
-`regionIdAtPoint` hit/miss/edge cases; the exported frame constants against the defaults; a
+`regionIdAtPoint` hit/miss/edge cases, including an empty-ground click (a null unit id) reading
+as no region instead of a TypeError; the exported frame constants against the defaults; a
 same-region re-enter and a map-level `back()` scheduling no frame; a loop-less driver stepped by
 hand; enter without a snapshot; destroy mid-transition; null records skipped in detail lists.
 
@@ -157,3 +190,11 @@ hand; enter without a snapshot; destroy mid-transition; null records skipped in 
   method on the layer), proposed here rather than built, since this row owns only `drilldown/`.
 - No other contract change is needed: detail lists are filters over the existing collections plus
   the existing `firesFrom` rule.
+
+## History
+
+- 2026-12-16 (review fix t_261216073236452c81): `regionIdForUnit(snapshot, null)` threw
+  `TypeError: unit id must be a string (null)` instead of returning null for an empty-ground click,
+  crashing the click-to-region bridge; a missing unit id (null, or no id at all) now reads as no
+  region (`null`, as an unknown id already did), the snapshot is still validated first, and only a
+  present id that is not a string refuses. Tests 26 → 27, all green.
