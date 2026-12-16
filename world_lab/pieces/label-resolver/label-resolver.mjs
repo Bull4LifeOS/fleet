@@ -219,12 +219,19 @@ export function resolveLabelCollisions(labels, options = {}) {
   };
 
   const seen = new Set();
-  const items = labels.map((label, i) => {
+  // Every slot of the feed is read by index, never through map alone: map skips a hole and
+  // preserves it, sort moves the hole to the end, and the placement loop then read
+  // item.anchorX on undefined — a raw TypeError after earlier labels had already been placed
+  // (phone-review row t_2612160952412679aa). Reading the slot hands a hole to normalise, which
+  // refuses it as `label <index> must be an object` before any label is placed.
+  const items = [];
+  for (let i = 0; i < labels.length; i += 1) {
+    const label = labels[i];
     const n = normalise(label, i, dflt);
     if (seen.has(n.id)) throw new TypeError(`label-resolver: duplicate label id ${n.id}`);
     seen.add(n.id);
-    return n;
-  });
+    items.push(n);
+  }
   items.sort(byBudgetPriority);
   items.forEach((item, rank) => { item.priorityRank = rank; });
 

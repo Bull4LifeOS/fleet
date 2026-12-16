@@ -11,6 +11,10 @@ same input always yields the same placement, and a placed label is never moved
 by a later one. Builds ON the budget piece (imports its `tierOf` priority and
 `boxesOverlap` geometry); never edits its folder.
 
+## Fix (row t_2612160952412679aa, PHONE-REVIEW)
+
+Fixed: `resolveLabelCollisions` no longer crashes on a sparse `labels` array — every slot is read by index, so a hole reaches `normalise` and the feed is refused as `label <index> must be an object` (the refusal this piece already carried) instead of a raw `TypeError` at `item.anchorX` thrown after earlier labels had already been placed.
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured

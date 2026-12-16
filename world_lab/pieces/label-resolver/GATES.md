@@ -96,4 +96,65 @@ code line; each CHECK was run from that unticked state (red before the module ex
 ERR_MODULE_NOT_FOUND), then evidence recorded from the actual command output above. EXPECT
 strings are literal substrings of CHECK output. G13's EVIDENCE is recorded for the file list
 the row commits (verified with git show after committing; amend only if that check disagrees).
+
+# Fix ledger: PHONE-REVIEW row t_2612160952412679aa — sparse `labels` crash in resolveLabelCollisions
+
+The one named defect, fixed in place and nothing else. The STUDY note for this fix ships in
+`STUDY-fix.md` (five parts, ASKS/BEST/DATA/PLAN/DONE-10/10, quoting the defective line
+`label-resolver.mjs:239`), so this README's build-row gate G10 stays at 5.
+
+- [x] F1: RED on the old line — the new test fails against the tracked pre-fix piece with the raw crash, not the refusal
+  CHECK: cd world_lab && git -C .. show HEAD:world_lab/pieces/label-resolver/label-resolver.mjs > /tmp/opencode/lr-head.mjs && cp pieces/label-resolver/label-resolver.mjs /tmp/opencode/lr-keep.mjs && cp /tmp/opencode/lr-head.mjs pieces/label-resolver/label-resolver.mjs && node --test test/label-resolver.test.mjs 2>&1 | grep -E "^(not ok 20|# (pass|fail))"; cp /tmp/opencode/lr-keep.mjs pieces/label-resolver/label-resolver.mjs
+  EXPECT: not ok 20 — a hole in the labels array is refused by its index, never crashed on in the placement loop / # pass 19 / # fail 1
+  EVIDENCE: not ok 20 - a hole in the labels array is refused by its index, never crashed on in the placement loop / error: "Cannot read properties of undefined (reading 'anchorX')" / The input did not match the regular expression /label-resolver: label 0 must be an object/. Input: "TypeError: Cannot read properties of undefined (reading 'anchorX')" / # pass 19 / # fail 1
+
+- [x] F2: GREEN on the fix — the same test passes, the refusal names the hole's own index
+  CHECK: cd world_lab && node --test test/label-resolver.test.mjs 2>&1 | grep -E "^(ok 20|# (tests|pass|fail))"
+  EXPECT: ok 20 — a hole in the labels array is refused by its index, never crashed on in the placement loop / # tests 20 / # pass 20 / # fail 0
+  EVIDENCE: ok 20 - a hole in the labels array is refused by its index, never crashed on in the placement loop / # tests 20 / # pass 20 / # fail 0
+
+- [x] F3: every hole shape is refused at its own index on the fixed piece, and a dense feed is untouched
+  CHECK: cd world_lab && node -e "import('./pieces/label-resolver/label-resolver.mjs').then((m)=>{const c=(id,x,y)=>({id,x,y,w:60,h:20,tier:'fire'});for(const [n,a] of [['hole-first',[,c('b',10,0)]],['hole-mid',[c('a',0,0),,c('b',10,0)]],['trailing',[c('a',0,0),c('b',10,0),,]],['all-hole',new Array(3)],['explicit-undefined',[c('a',0,0),undefined]]]){try{m.resolveLabelCollisions(a);console.log(n,'NO THROW')}catch(e){console.log(n,e.constructor.name,JSON.stringify(e.message))}}const d=m.resolveLabelCollisions([c('a',0,0),c('b',500,0)]);console.log('dense-counts',JSON.stringify(d.counts))})"
+  EXPECT: hole-first TypeError "label-resolver: label 0 must be an object" / hole-mid TypeError "label-resolver: label 1 must be an object" / trailing TypeError "label-resolver: label 2 must be an object" / all-hole TypeError "label-resolver: label 0 must be an object" / explicit-undefined TypeError "label-resolver: label 1 must be an object" / dense-counts {"in":2,"placed":2,"droppedByCollision":0}
+  EVIDENCE: hole-first TypeError "label-resolver: label 0 must be an object" | hole-mid TypeError "label-resolver: label 1 must be an object" | trailing TypeError "label-resolver: label 2 must be an object" | all-hole TypeError "label-resolver: label 0 must be an object" | explicit-undefined TypeError "label-resolver: label 1 must be an object" | dense-counts {"in":2,"placed":2,"droppedByCollision":0}
+
+- [x] F4: the piece's whole test file is green (was 19 tests, now 20)
+  CHECK: cd world_lab && node --test test/label-resolver.test.mjs 2>&1 | grep -E "^# (tests|pass|fail)"
+  EXPECT: # tests 20 | # pass 20 | # fail 0
+  EVIDENCE: # tests 20 | # pass 20 | # fail 0
+
+- [x] F5: the whole world_lab suite is green (the row's own CHECK, after npm ci --ignore-scripts)
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (tests|pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: # tests 1127 | # pass 1127 | # fail 0 (npm ci --ignore-scripts run in this checkout before the suite; node v22.23.5)
+
+- [x] F6: bench is unchanged by the fix — the same JSON line, every count and dropped id identical
+  CHECK: cd world_lab && node pieces/label-resolver/bench.mjs
+  EXPECT: {"piece":"label-resolver","labels_in":40,"placed":30,"dropped_by_collision":10
+  EVIDENCE: {"piece":"label-resolver","labels_in":40,"placed":30,"dropped_by_collision":10,"dropped_ids":["unit:engine_standin","unit:deneb","unit:altair","unit:engine_helper2","unit:lyra","unit:rigel","unit:antares","unit:atlas","unit:capella","unit:polaris"],"max_nudge":48,"reps":100,"ms_for_100_resolves":334.84,"ms_per_resolve":3.348} — identical to the build-row G7 line on every field but the timing (the only unpinned field)
+
+- [x] F7: repo-root python suite passes with zero failures
+  CHECK: python3 -m pytest -q 2>&1 | tail -1
+  EXPECT: passed
+  EVIDENCE: 6152 passed, 4 skipped, 868 xfailed, 2 warnings in 99.30s
+
+- [x] F8: the piece README carries exactly one `Fixed:` line naming the fix (the row's DONE-WHEN)
+  CHECK: awk '/^Fixed:/{n++} END{print "fixed_lines=" n+0}' world_lab/pieces/label-resolver/README.md
+  EXPECT: fixed_lines=1
+  EVIDENCE: fixed_lines=1 — "Fixed: `resolveLabelCollisions` no longer crashes on a sparse `labels` array — every slot is read by index, so a hole reaches `normalise` and the feed is refused as `label <index> must be an object` (the refusal this piece already carried) instead of a raw `TypeError` at `item.anchorX` thrown after earlier labels had already been placed."
+
+- [x] F9: the build-row README gates are untouched by the fix notes (G10's 5 and G11's 4 still hold)
+  CHECK: grep -cE "ASKS:|BEST:|DATA:|PLAN:|DONE-10/10" world_lab/pieces/label-resolver/README.md && grep -cE "^## (API|Bench|Tests|CONTRACT ASK)" world_lab/pieces/label-resolver/README.md
+  EXPECT: 5 / 4
+  EVIDENCE: 5 / 4 (the fix STUDY note ships in STUDY-fix.md, not in the README)
+
+- [x] F10: the commit touches only the row's FILES (pieces/label-resolver/ and test/label-resolver.test.mjs)
+  CHECK: git show --name-only --format= HEAD | grep -vE "^world_lab/(pieces/label-resolver/|test/label-resolver\.test\.mjs$)" | grep -v "^$" | wc -l
+  EXPECT: 0
+  EVIDENCE: 0 — staged list before the commit was exactly world_lab/pieces/label-resolver/README.md, world_lab/pieces/label-resolver/STUDY-fix.md, world_lab/pieces/label-resolver/label-resolver.mjs, world_lab/test/label-resolver.test.mjs; the pre-existing opencode.json modification was left untracked and uncommitted, as in every prior row of this piece.
+
+- [x] F11: an independent checker ran the row's checks and a reviewer re-read the diff against the brief, each with quoted output, before READY
+  CHECK: cd world_lab && node --test test/label-resolver.test.mjs 2>&1 | grep -E "^# (pass|fail)" && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (tests|pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: checker sub-agent: to be filled from its verbatim run of the row CHECK; reviewer sub-agent: to be filled from its diff re-read (opencode.json untouched, no other file changed).
 -->

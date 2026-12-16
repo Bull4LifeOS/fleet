@@ -342,3 +342,29 @@ test('empty ids, null labels and non-finite fields are refused', () => {
   assert.throws(() => resolveLabelCollisions([cand('a', 0, 0)], { gap: Number.NaN }),
     /label-resolver:/);
 });
+
+test('a hole in the labels array is refused by its index, never crashed on in the placement loop', () => {
+  // Phone-review defect (row t_2612160952412679aa): Array.prototype.map skips a hole and preserves
+  // it, items.sort moves the hole to the end, and the placement loop then read item.anchorX on
+  // undefined — a raw TypeError after earlier labels had already been placed — instead of the
+  // refusal normalise carries for a missing slot. Every slot is read, so the hole is refused here.
+  const good = (id, x = 0) => cand(id, x, 0, { tier: 'fire' });
+  // Each hole is refused at its own index, exactly like the null label above.
+  assert.throws(() => resolveLabelCollisions([, good('after-hole')]),
+    /label-resolver: label 0 must be an object/);
+  // A hole mid-feed: the labels before it were already placed when the old code crashed.
+  assert.throws(() => resolveLabelCollisions([good('a'), , good('c')]),
+    /label-resolver: label 1 must be an object/);
+  assert.throws(() => resolveLabelCollisions([good('a'), good('b'), ,]),
+    /label-resolver: label 2 must be an object/);
+  assert.throws(() => resolveLabelCollisions(new Array(3)),
+    /label-resolver: label 0 must be an object/);
+  // An explicit undefined slot is the same hole and is refused the same way.
+  assert.throws(() => resolveLabelCollisions([good('a'), undefined]),
+    /label-resolver: label 1 must be an object/);
+  // No over-refusal: the same dense feed still resolves, every label placed at its anchor.
+  const dense = resolveLabelCollisions([good('a'), good('b', 900)]);
+  assert.deepEqual(dense.counts, { in: 2, placed: 2, droppedByCollision: 0 });
+  assert.deepEqual(dense.placed.map((p) => [p.id, p.dx, p.dy]),
+    [['a', 0, 0], ['b', 0, 0]]);
+});
