@@ -248,7 +248,9 @@ def test_chain_and_free_counts_recounted():
     (BURST-STRONGEST, t_261216161801adb1a0): muse left the Go list; the Orca DeepSeek 1214 takes its place."""
     with open("burst/model_chain.json", encoding="utf-8") as fh:
         chain = json.load(fh)["chain"]
-    assert chain == ["orca/deepseek/deepseek-v4.1-flash-1214-free", "nvidia/stepfun-ai/step-5-preview"]
+    # 12-16 19:5xZ CHAIN-FALLBACK-ALL (t_2612161959388eea18): the floor pair first, then every listed free model as a fallback
+    assert chain[:2] == ["orca/deepseek/deepseek-v4.1-flash-1214-free", "nvidia/stepfun-ai/step-5-preview"]
+    assert len(chain) == 9
     free = []
     with open("burst/free_models.txt", encoding="utf-8") as fh:
         for line in fh:

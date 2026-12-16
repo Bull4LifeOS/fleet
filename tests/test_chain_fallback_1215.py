@@ -73,7 +73,9 @@ def test_missing_chain_uses_public_score_fallback_not_beam_alone():
     eff = sup.effective_chain([])
     assert eff[0] == 'orca/deepseek/deepseek-v4.1-flash-1214-free', eff
     # 12-16 BURST-STRONGEST (t_261216161801adb1a0): muse left the Go list; the strongest listed free model leads, step-5 after it
-    assert eff == ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview'], eff
+    # 12-16 19:5xZ CHAIN-FALLBACK-ALL (t_2612161959388eea18): the floor pair, then every listed free model as a fallback
+    assert eff[:2] == ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview'], eff
+    assert eff == ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview', 'google/gemini-4-hydrogen', 'opencode-go/beam-contributor', 'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b', 'openrouter/nvidia/nemotron-3.5-super-vl:free', 'google/gemini-3.6-flash', 'nvidia/poolside/laguna-xs-2.1', 'opencode-go/subq-savant-1.4-free'], eff
     assert sup.effective_chain(['x/y']) == ['x/y']           # a real chain is walked verbatim
 
 
@@ -84,11 +86,14 @@ def test_chain_holds_only_burn_qualifying_models():
     the strongest listed free model (Orca DeepSeek 1214, AA 41) leads instead; strength won over its child-session
     floor. Under-0.5 models (beam 0.33/0.29,
     hydrogen 0.40/0.00, deepseek 0.43/0.21/0.00, gemini-3.8 0/28 - engine read
-    2026-12-16 04:14Z) hold no seat until a check pass spawns at >=0.5."""
+    2026-12-16 04:14Z) hold no seat until a check pass spawns at >=0.5.
+    12-16 19:5xZ CHAIN-FALLBACK-ALL (t_2612161959388eea18): the two-model chain idled 40 of 50 runners when both cooled
+    (gitlead 19:07Z), so the under-0.5 models walk again AFTER the floor pair; gemini-3.8 (0/28 spawns) stays out."""
     chain = sup.load_chain()
-    assert chain == ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview'], chain
+    assert chain[:2] == ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview'], chain
+    assert 'google/gemini-3.8-flash' not in chain
     assert set(chain) <= sup.free_models()          # money guard intact
-    assert sup.effective_chain([]) == chain          # missing file walks the same two, no third door
+    assert sup.effective_chain([]) == chain          # a missing file walks the same chain
 
 
 def test_keyless_entries_are_named():
