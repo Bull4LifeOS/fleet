@@ -23,7 +23,7 @@ const isFiniteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /**
  * The priority tier index (0 best .. 3 rest) of one candidate.
- * Explicit `tier` wins (a name in TIERS or an integer 0..3); otherwise the tier is inferred:
+ * Explicit `tier` wins (an own name in TIERS or an integer 0..3); otherwise the tier is inferred:
  * a fire (`kind:'fire'`), a working unit (`alive:'working'`), a ready quest (`status:'todo'` or
  * `ready:true` - the contract has no READY status, see the README CONTRACT ASK), else the rest.
  * @param {object} c a label candidate
@@ -32,7 +32,8 @@ const isFiniteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 export function tierOf(c) {
   if (!c || typeof c !== 'object') throw new TypeError('labels: candidate must be an object');
   if (c.tier !== undefined) {
-    if (typeof c.tier === 'string' && c.tier in TIERS) return TIERS[c.tier];
+    // hasOwn, not `in`: an inherited name ('toString', 'constructor', '__proto__') is a bad tier, never an inherited member.
+    if (typeof c.tier === 'string' && Object.hasOwn(TIERS, c.tier)) return TIERS[c.tier];
     if (Number.isInteger(c.tier) && c.tier >= 0 && c.tier <= 3) return c.tier;
     throw new TypeError(`labels: bad tier ${JSON.stringify(c.tier)} on ${c.id ?? '?'}`);
   }

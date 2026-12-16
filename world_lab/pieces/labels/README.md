@@ -62,8 +62,10 @@ and `python3 -m pytest -q`; no claim is made that the named door test passes.
   position, a duplicate id or a bad option throws `TypeError`. Inputs are never mutated; each survivor is a
   copy carrying its resolved `tier`, `tierName`, `score`, `w`/`h` and `dist` (null without a focus).
 - `boxesOverlap(a, b, gap?)` -> whether two centre-based boxes `{x, y, w, h}` overlap; touching edges do not.
-- `tierOf(candidate)` -> 0..3: an explicit `tier` (name or integer) wins, else a fire, a working unit
-  (`alive: 'working'`), a ready quest (`ready: true` or `status: 'todo'|'ready'`), else the rest.
+- `tierOf(candidate)` -> 0..3: an explicit `tier` (an own name or integer) wins, else a fire, a working
+  unit (`alive: 'working'`), a ready quest (`ready: true` or `status: 'todo'|'ready'`), else the rest.
+  A name outside the table - including an inherited one (`'toString'`, `'constructor'`,
+  `'__proto__'`) - is a bad tier: `TypeError`, never an inherited member.
 - `candidatesFrom(snapshot, layoutResult, options?)` -> candidates for `rankLabels`, joining the pieces:
   fires from `firesFrom` (a unit fire anchors on its unit from layout; other fires anchor on their region
   centre with a deterministic per-region spread so the culler, not the anchor, decides), then units (working
@@ -126,6 +128,9 @@ non-fire (test-gated); the 500-candidate median above is the row's timed number.
 `candidatesFrom` over the real snapshot (24 fires, working units tier 1, todo quests tier 2, a stopped unit
 labelled once as its fire, no jobs), and the CSS2D layer (shows only the ranked set, no-ops on an identical
 set, re-ranks only on camera move end, renders 0 by itself, refuses over-budget lists, cleans up on destroy).
+The phone-review fix (2026-12-16, row t_261216083229646de8) adds the inherited-name cases: `tierOf` throws
+the bad-tier `TypeError` for `'toString'`/`'constructor'`/`'__proto__'`-style names instead of returning
+`Object.prototype.toString`, and `rankLabels` refuses such a candidate so it cannot outrank a fire.
 
 ## Builds on
 
@@ -151,4 +156,12 @@ None required to land. Two asks for engine, in order of value:
    everything else anchors on its region centre (fires spread deterministically so the culler can choose).
    A contract position for those records would make their labels exact instead of culled-by-spacing.
 
-History: none. This piece is new on 2026-12-16 (row SL-X W-world-g06, t_261216031616cc571d).
+Proposal (outside this piece's FILES, for a later row): the same `in`-against-a-frozen-table class the phone
+review found here sits in `pieces/notifications/notifications.mjs:111` (`explicit in SEVERITY_RANK`) and
+`pieces/snapshot-diff/snapshot-diff.mjs:263` (`from/to in STAGE_RANK`); both are fixed by the same
+`Object.hasOwn(TABLE, key)` idiom this row applied to `TIERS`.
+
+## History
+
+- 2026-12-16 (row t_261216083229646de8, W-world-fix): phone-review fix — `tierOf` now reads an inherited tier name (`'toString'`, `'constructor'`, `'__proto__'`, …) as the bad tier it is (one `Object.hasOwn` lookup on TIERS) instead of returning `Object.prototype.toString`, so an invalid candidate can never outrank a fire in the rank order; the same one-line fix repairs `pieces/label-resolver`, this piece's other `tierOf` caller. STUDY-fix.md holds the row's note; GATES.md G13-G19 its ledger.
+- 2026-12-16 (row SL-X W-world-g06, t_261216031616cc571d): this piece is new — the label budget above.

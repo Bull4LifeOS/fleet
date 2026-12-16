@@ -58,6 +58,25 @@ test('tierOf resolves explicit tiers and infers the rest from the record', () =>
   assert.throws(() => tierOf({ id: 'a', tier: 'soon' }), TypeError);
 });
 
+test('tierOf refuses inherited Object.prototype names as a tier (toString, constructor, __proto__)', () => {
+  // `in` on TIERS also answers true for inherited names, which would return a function instead of a tier
+  for (const name of ['toString', 'constructor', 'valueOf', 'hasOwnProperty', '__proto__']) {
+    assert.throws(() => tierOf({ id: 'a', tier: name }), TypeError, name);
+  }
+  // the fix must not over-refuse: the four real names and an integer still resolve
+  assert.equal(tierOf({ id: 'a', tier: 'fire' }), TIERS.fire);
+  assert.equal(tierOf({ id: 'a', tier: 'working' }), TIERS.working);
+  assert.equal(tierOf({ id: 'a', tier: 'ready' }), TIERS.ready);
+  assert.equal(tierOf({ id: 'a', tier: 'rest' }), TIERS.rest);
+});
+
+test('rankLabels refuses a candidate whose tier is an inherited key: no invalid label outranks a fire', () => {
+  assert.throws(() => rankLabels([
+    cand('bad', 0, 0, { tier: 'toString', score: 99 }),
+    cand('fire', 500, 0, { tier: 'fire', score: 0 }),
+  ]), TypeError);
+});
+
 test('overlap culling: a label overlapping a winner is dropped, a clear one survives', () => {
   const ranked = rankLabels([
     cand('winner', 0, 0, { tier: 'fire' }),
