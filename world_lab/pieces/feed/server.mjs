@@ -7,14 +7,21 @@
 //                               a client can chain: apply snapshot, then apply every delta with seq > snapshot.seq)
 //   GET /events              -> text/event-stream. On connect: a `snapshot` frame if the client is behind the retained
 //                               ring (or asked with a stale/future ?since), then `delta` frames replayed from the ring,
-//                               then live deltas as the file changes. Frames: `event: snapshot|delta\ndata: <json>\n\n`.
+//                               then live deltas as the file changes. Every frame carries `id: <seq>` (so a native
+//                               EventSource sends it back as Last-Event-ID on reconnect):
+//                               `id: <seq>\nevent: snapshot|delta\ndata: <json>\n\n`.
 //   GET /events?since=<seq>  -> replay deltas with seq > since when the ring still holds them; else the snapshot frame.
+//                               A Last-Event-ID header is honoured the same way when ?since is absent (?since wins when
+//                               both are present). A client whose socket stops draining is queued per-client up to a
+//                               cap, then dropped (it reconnects and resumes by seq/snapshot) - one slow reader never
+//                               stalls the feed or grows memory without bound.
 // Seq starts at 0 on the first snapshot (so the first delta is seq 1, apply.js's rule) and only ever increases:
 // a file edit never resets it, and an invalid file never bumps it (the last good snapshot keeps serving).
 // Exactness: applying the emitted deltas to the previous snapshot lands deep-equal on each new snapshot - records,
-// field values AND array order. Two contract limits are worked around, not hidden: apply.js merges upserts (it cannot
-// drop a field), so a dropped field rides a remove+upsert pair; and apply.js appends new records, so a reordered
-// collection is re-emitted remove-all + upsert-all in file order. Sources are not part of any delta (see README).
+// field values AND array order. Two contract limits are worked around by re-emitting the whole collection
+// remove-all + upsert-all in file order, never hidden: apply.js merges upserts (it cannot drop a vanished field,
+// and a remove+upsert for that record alone would append it to the end), and apply.js appends new records (so a
+// reordered collection cannot be reached by plain upserts). Sources are not part of any delta (see README).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { COLLECTIONS, validateSnapshot } from '../../src/feed/contract.js';
@@ -38,25 +45,102 @@ export function diffSnapshots(prev, next) {
     const natural = [...prev[coll].filter((r) => after.has(r.id)).map((r) => r.id),
       ...next[coll].filter((r) => !before.has(r.id)).map((r) => r.id)];
     const fileOrder = next[coll].map((r) => r.id);
-    if (natural.length !== fileOrder.length || natural.some((id, i) => id !== fileOrder[i])) {
+    const changed = [];
+    for (const [id, rec] of after) {
+      const old = before.get(id);
+      if (!old || !deepEqual(old, rec)) changed.push({ id, old, rec });
+    }
+    // A field that vanished cannot ride a merged upsert (apply.js merges, it never drops a key), so it must ride a
+    // remove + full-record upsert - which appends the record to the END. Unless the dropped record is already last,
+    // that alone reorders the collection, so any dropped field gets the same whole-collection re-emit as a reorder.
+    // (Only a changed record can have dropped a field, so `changed` is the whole search space.)
+    const hasDropped = changed.some(({ old, rec }) => !!old && Object.keys(old).some((k) => !Object.hasOwn(rec, k)));
+    if (natural.length !== fileOrder.length || natural.some((id, i) => id !== fileOrder[i]) || hasDropped) {
       for (const r of prev[coll]) ops.push({ op: 'remove', coll, id: r.id });
       for (const r of next[coll]) ops.push({ op: 'upsert', coll, id: r.id, value: r });
       continue;
     }
-    for (const [id, rec] of after) {
-      const old = before.get(id);
-      if (!old || !deepEqual(old, rec)) {
-        // apply.js merges an upsert over the existing record, so a PARTIAL value is right when every field of the old
-        // record survives; when a field disappears the merge could never drop it - remove + full upsert instead.
-        const dropped = old && Object.keys(old).some((k) => !Object.hasOwn(rec, k));
-        if (dropped) ops.push({ op: 'remove', coll, id }, { op: 'upsert', coll, id, value: rec });
-        else ops.push({ op: 'upsert', coll, id, value: Object.fromEntries(Object.entries(rec).filter(([k, v]) => !old || !deepEqual(old[k], v))) });
-      }
+    for (const { id, old, rec } of changed) {
+      // apply.js merges an upsert over the existing record, so a PARTIAL value is right when every field of the old
+      // record survives (nothing vanished - that case is the whole-collection re-emit above).
+      ops.push({ op: 'upsert', coll, id, value: Object.fromEntries(Object.entries(rec).filter(([k, v]) => !old || !deepEqual(old[k], v))) });
     }
     for (const id of before.keys()) if (!after.has(id)) ops.push({ op: 'remove', coll, id });
   }
   return ops;
 }
+
+/** A resume position (`?since` or Last-Event-ID): a safe non-negative integer, else null (caller sends a snapshot). */
+function parseSince(raw) {
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+/**
+ * One SSE client's outbound queue. `res.write()` returning false means backpressure: later frames queue in order
+ * and flush on 'drain' instead of buffering unboundedly inside Node; past `maxQueuedBytes` the client is destroyed
+ * (it reconnects and resumes from its last id) rather than letting a stuck reader grow memory or stall the feed.
+ * @param {import('node:http').ServerResponse} res
+ * @param {{maxQueuedBytes?: number, onDrop?: () => void}} [opts]
+ */
+export function createFrameSink(res, { maxQueuedBytes = 1 << 20, onDrop } = {}) {
+  const queue = [];
+  let queuedBytes = 0;
+  let blocked = false;
+  let dead = false;
+  const drop = () => {
+    if (dead) return;
+    dead = true; blocked = false; queue.length = 0; queuedBytes = 0;
+    try { res.destroy?.(); } catch { /* already gone */ }
+    try { onDrop?.(); } catch { /* listener's problem, never the feed's */ }
+  };
+  const flush = () => {
+    blocked = false;
+    while (queue.length && !dead) {
+      const frame = queue.shift();
+      queuedBytes -= Buffer.byteLength(frame);
+      let ok;
+      try { ok = res.write(frame); } catch { drop(); return; }
+      if (ok === false) { blocked = true; res.once?.('drain', flush); return; }
+    }
+  };
+  return {
+    get dead() { return dead; },
+    get queuedBytes() { return queuedBytes; },
+    /** Queue/write one frame. Returns false once this sink is dead (dropped, ended, or the socket is gone). */
+    send(frame) {
+      if (dead) return false;
+      if (res.writableEnded || res.destroyed) {
+        // The socket ended outside the sink: dead exactly like drop(), but without destroying anything further -
+        // and still notify, so the owner removes this sink from its client set instead of leaking it there.
+        dead = true; blocked = false; queue.length = 0; queuedBytes = 0;
+        try { onDrop?.(); } catch { /* listener's problem, never the feed's */ }
+        return false;
+      }
+      if (blocked) {
+        queue.push(frame);
+        queuedBytes += Buffer.byteLength(frame);
+        if (queuedBytes > maxQueuedBytes) { drop(); return false; }
+        return true;
+      }
+      let ok;
+      try { ok = res.write(frame); } catch { drop(); return false; }
+      if (ok === false) { blocked = true; res.once?.('drain', flush); }
+      return true;
+    },
+    /** Server shutdown: mark dead and end the response (never destroy a socket we are politely closing). */
+    end() {
+      if (dead) return;
+      dead = true; blocked = false; queue.length = 0; queuedBytes = 0;
+      try { res.end?.(); } catch { /* already gone */ }
+    },
+    /** Client gone or dropped: mark dead and destroy the socket. Idempotent. */
+    destroy() { drop(); },
+  };
+}
+
+const frameOf = (kind, seq, payload) => `id: ${seq}\nevent: ${kind}\ndata: ${JSON.stringify(payload)}\n\n`;
 
 /**
  * @param {{snapshotPath: string, ringSize?: number, pollMs?: number}} opts
@@ -64,15 +148,11 @@ export function diffSnapshots(prev, next) {
  */
 export async function createFeedServer({ snapshotPath, ringSize = 128, pollMs = 250 }) {
   const ringCap = Math.max(1, Math.floor(ringSize) || 1);
-  const clients = new Set();
-  const ring = []; // retained deltas, oldest first
+  const clients = new Set(); // frame sinks, one per connected /events client
+  const ring = []; // retained deltas as {seq, frame} (frame pre-serialized once), oldest first
   let snap = null; // last VALID snapshot, with seq stamped
   let seq = 0;
   let lastStat = null; // {mtimeMs, ctimeMs, size} of the last read - any move re-reads (same-mtime edits included)
-
-  const send = (res, frame) => {
-    try { res.write(frame); } catch { clients.delete(res); }
-  };
 
   async function doLoad() {
     const st = await stat(snapshotPath);
@@ -90,9 +170,10 @@ export async function createFeedServer({ snapshotPath, ringSize = 128, pollMs = 
     seq += 1;
     const delta = { schema: raw.schema, at: raw.at, seq, ops };
     snap = { ...raw, seq };
-    ring.push(delta);
+    const frame = frameOf('delta', seq, delta);
+    ring.push({ seq, frame });
     while (ring.length > ringCap) ring.shift();
-    for (const res of clients) send(res, `event: delta\ndata: ${JSON.stringify(delta)}\n\n`);
+    for (const sink of [...clients]) sink.send(frame);
     return true;
   }
 
@@ -107,7 +188,9 @@ export async function createFeedServer({ snapshotPath, ringSize = 128, pollMs = 
 
   const timer = setInterval(() => { load().catch(() => {}); }, pollMs);
   timer.unref();
-  const heartbeat = setInterval(() => { for (const res of clients) send(res, ': ping\n\n'); }, 15000);
+  const heartbeat = setInterval(() => {
+    for (const sink of [...clients]) if (!sink.dead && sink.queuedBytes === 0) sink.send(': ping\n\n');
+  }, 15000);
   heartbeat.unref();
   await load(); // fail fast at startup: no valid first snapshot, nothing honest to serve
 
@@ -120,18 +203,26 @@ export async function createFeedServer({ snapshotPath, ringSize = 128, pollMs = 
     }
     if (url.pathname !== '/events') { res.writeHead(404).end('not found'); return; }
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-    const sinceRaw = url.searchParams.get('since');
-    const since = sinceRaw !== null && /^\d+$/.test(sinceRaw) ? Number(sinceRaw) : null;
+    res.flushHeaders?.(); // headers now, not whenever the first frame happens to be written
+    // Register the sink and its cleanup BEFORE any write, and keep snapshot+replay synchronous after that: a
+    // broadcast can then never slip between the replay and the registration (missed or duplicated delta).
+    const sink = createFrameSink(res, { onDrop: () => clients.delete(sink) });
+    clients.add(sink);
+    const cleanup = () => { clients.delete(sink); sink.destroy(); };
+    res.on('close', cleanup);
+    res.on('error', cleanup);
+    req.on('close', cleanup);
+    req.on('error', cleanup);
+    // An explicit ?since wins; a native EventSource reconnect carries only Last-Event-ID.
+    const sinceParam = url.searchParams.get('since');
+    const since = parseSince(sinceParam !== null ? sinceParam : req.headers['last-event-id']);
     const held = ring.length ? ring[0].seq : seq + 1; // first seq the ring can replay from (seq+1 when empty)
     if (since === null || since < held - 1 || since > seq) {
-      send(res, `event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
+      sink.send(frameOf('snapshot', snap.seq, snap));
     } else {
-      for (const d of ring) if (d.seq > since) send(res, `event: delta\ndata: ${JSON.stringify(d)}\n\n`);
+      for (const entry of ring) if (entry.seq > since) sink.send(entry.frame);
     }
-    res.write('retry: 1000\n\n');
-    clients.add(res);
-    res.on('error', () => clients.delete(res));
-    req.on('close', () => clients.delete(res));
+    sink.send('retry: 1000\n\n');
   });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -142,8 +233,10 @@ export async function createFeedServer({ snapshotPath, ringSize = 128, pollMs = 
     emitNow: () => load(),
     close: () => new Promise((resolve) => {
       clearInterval(timer); clearInterval(heartbeat);
-      for (const res of clients) res.end();
+      for (const sink of [...clients]) sink.end();
+      clients.clear();
       server.close(resolve);
+      server.closeIdleConnections?.();
     }),
   };
 }
