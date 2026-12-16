@@ -72,6 +72,68 @@ suite and `python3 -m pytest -q`; no claim is made that the named door test pass
   `python3 -m pytest -q` pass with no edit outside FILES — gates G7/G8. Remaining: G5 the piece
   test file, G9 this STUDY note, G10 this README, G11 the commit.
 
+## STUDY note (fix row t_261216073239cd0a7c, before first code edit, 2026-12-16)
+
+The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout on
+2026-12-16 it is absent (`tools/` holds only `study_freshness_check.py`), the same absence recorded by
+this piece's original row (lines 7-11) and the sibling pieces (`pieces/daylight/README.md:194-223`,
+`pieces/weather/README.md:7-11`). Per that precedent the note ships inside the deliverable (this
+file) and the operative checks are the row CHECK, the full `node --test` suite and
+`python3 -m pytest -q`; no claim is made that the named door test passes.
+
+- **ASKS:** (1) Reproduce with a RED node test in `../../test/ask-card.test.mjs` the phone-review
+  defect — a natural account identifier `account id 987654321` passing through `scrubText`
+  unchanged instead of becoming `<account>`; (2) fix only the `ACCOUNT_ID` line
+  (`ask-card.mjs:48`); (3) every other test stays green and this README says in one line what was
+  fixed. Nothing outside `pieces/ask-card/` and `../../test/ask-card.test.mjs` changes; the piece
+  is untouched so the world keeps building on the card it already builds.
+- **BEST:** The defect is real, not a review error, and it is one line. `ACCOUNT_ID`
+  (`ask-card.mjs:48`) matches the keyword then ONE optional `[-_ ]` separator and then a digit, so
+  a digit must directly follow `acct`/`account`; a natural identifier puts the words in between
+  (`account id 987654321`, `acct-id 987654321`), the match dies at the `i`, and the two digit-only
+  backstops on the same path do not catch it either: `SPACED_DIGITS` (`:49`) needs groups of four
+  and `LONG_DIGITS` (`:50`) needs 12+ digits, while 9 digits leak. The fix follows the style
+  already established by this same line — keyword, `[-_ ]?` separator classes, plain `\b`, no
+  lookarounds (the house style; `test/privacy.test.mjs:10-18`, `tools/snapshot.py:28-50`) — by
+  allowing an optional `id` word, each occurrence with its own optional separator, between the
+  keyword and the digits: `(?:[-_ ]?id)*`. The group is optional and the digit is still required,
+  so every existing form is unchanged (`acct_987654321`, `account 987654321`, `acct987654321` all
+  still match; `accounting 5` still does not, because a word char follows the keyword and the
+  keyword stays a whole word, so `accounts id 9` is deliberately NOT matched — no new shape beyond
+  the id-word family is claimed). It also covers `id2` and `acct-id 9` for free. The replacement
+  stays `<account>`
+  (`:66`), and the scrub runs before the cut (`:84-85`), so the digits never reach any card field.
+- **DATA:** Measured on this checkout 2026-12-16 (node v22.23.5, npm 10.9.9, python3 3.14.4):
+  baseline `node --test test/ask-card.test.mjs` -> 11 pass / 0 fail, so the row starts green.
+  Reproduction on the current line, quoted from `node -e` against the unedited piece:
+  `scrubText('see account id 987654321 today')` -> `see account id 987654321 today` (unchanged,
+  the leak), `scrubText('acct-id 987654321 end')` -> `acct-id 987654321 end` (unchanged, same
+  family), while the two already-covered forms `id acct_987654321 end` and `id account 987654321
+  end` both -> `id <account> end` — so the gap is exactly the id-word form. Callers: the piece is
+  self-contained (only `bench.mjs` and `test/ask-card.test.mjs` import it; no registry, engine or
+  feed wiring), and both existing account plants in those two files are one-word forms, so no
+  expected value moves. The live snapshot sweep stays clean: 0 of 100 quest titles match any
+  account shape (`test/ask-card.test.mjs:296`, bench guard 2), so card counts on real data cannot
+  change.
+- **PLAN:** TDD, the fix line watched RED first. (1) Add one new test (no existing test is edited)
+  in `../../test/ask-card.test.mjs` asserting the natural form scrubs whole — `see <account> today`
+  from `see {natural} today`, the same via a full `askCard` with the digits absent from the whole
+  card JSON, the `acct-id`/`id2` variants, and the false-positive guards that must NOT match
+  (`accounting 5`, `the accounting ledger id list`, `the account id is unknown` with no digits).
+  Watch it RED on the current line. (2) Change only
+  `ask-card.mjs:48` to allow the optional separator-led `id` word. Watch it GREEN. (3) Re-run the
+  file, then the full `node --test "test/*.test.mjs"` suite and `python3 -m pytest -q`. (4) Record
+  the one-line fix in this README (History) and add this row's gates G13-G15 to `GATES.md`.
+- **DONE-10/10:** (1) the new test is RED on the old line and GREEN on the fix, both watched;
+  (2) the old-line revert is re-watched RED (the test can catch the defect it was written for);
+  (3) `node --test test/ask-card.test.mjs` passes 12/12; (4) the full `node --test
+  "test/*.test.mjs"` suite passes `# fail 0`; (5) `python3 -m pytest -q` passes; (6) the piece
+  bench still prints one JSON line with unchanged snapshot counts (`bench.mjs` guards green);
+  (7) this README's History carries the one-line fix and the study note is on disk before the first
+  code edit; (8) no file outside the brief's `FILES` is edited (`git show --name-only` after the
+  commit lists only the piece dir and the test file). Remaining: G13-G15 in `GATES.md` and the
+  commit.
+
 ## API
 
 `world_lab/pieces/ask-card/ask-card.mjs`:
@@ -121,7 +183,11 @@ email shapes, tokens, account ids, long-text markers past the cap, in text and i
 truncation boundaries and buckets, undated-never-0 (missing/unparseable timestamp, unparseable
 pinned time, future-stamp-is-dated-0), `no reader yet` counting, the live quest-shape fallbacks
 (`title`/`status`/`assignee`/`age_h`), batch-count reconciliation against a plain recount,
-malformed entries, input non-mutation, and reconciliation against the real snapshot. The planted
+malformed entries, input non-mutation, and reconciliation against the real snapshot. Test 12
+(fix row t_261216073239cd0a7c) pins the natural account identifier — keyword + `id` word + digits
+(`account id 987654321`, `acct-id 9`, `id2`) — scrubbing whole to `<account>` with the digits
+absent from the whole card JSON, plus the false-positive guards (`accounting 5`, a bare
+`account id` with no digits) that must stay unscrubbed. The planted
 privates themselves are built at runtime (character-code separators, concatenated fragments) in
 both the test and the bench, so no committed source line holds a literal email-shaped, $-figure,
 token or account string; a source-scan test re-checks the piece sources and this test file for
@@ -143,3 +209,8 @@ such literals and fails if one returns (sent-back fix, burst_lander round 1).
    does; a bare name spelled out in an ask's text can only be removed upstream, where the snapshot
    scrub already allowlists fields (`tools/snapshot.py:4-7`). If the live asks feed carries raw
    text, its cut needs the same upstream scrub before this piece ever sees it. Engine decides.
+
+## History
+
+- 2026-12-16 (review fix t_261216073239cd0a7c): "Fixed the natural account identifier `account id 987654321` leaking through unchanged — `ACCOUNT_ID` (`ask-card.mjs:48`) now matches an optional separator-led `id` word between the keyword and the digits, so it scrubs to `<account>`."
+- 2026-12-16 v1 (t_261216044742527f90): the piece landed — one privacy-capped ask detail card.

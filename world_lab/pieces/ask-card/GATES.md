@@ -68,3 +68,25 @@ file's failure total, so a gate cannot pass because the named test never ran.
   CHECK: cd world_lab && T=$(node --test test/ask-card.test.mjs 2>&1) && printf "source-scan ok=%d filefail=%d\n" $(grep -c "^ok .*source files hold no literal" <<< "$T") $(grep -c "^not ok" <<< "$T")
   EXPECT: source-scan ok=1 filefail=0
   EVIDENCE: 2026-12-16: red first (scan test 10 pass / 1 fail on the restored literals; independent runtime-pattern scan matched bench and test plant lines), then green post-fix: source-scan ok=1 filefail=0, builder + checker reruns, 0 email / 0 money hits across all five files; the widened guard (dot-less domain, dot-form cents, README+GATES included) was shown to catch the dot-form case it previously missed
+
+## Fix row t_261216073239cd0a7c (2026-12-16): natural account id privacy leak
+
+The phone-review defect: a natural account identifier put the word `id` between the keyword and the
+digits (`account id 987654321`), so the one-word `ACCOUNT_ID` shape never matched and 9 digits
+leaked through every card field. Fix: `ask-card.mjs:48` allows an optional separator-led `id` word
+between the keyword and the digits; nothing else in the piece changes.
+
+- [ ] G13: the regression test (a natural account id scrubs to `<account>`) passes, name-pinned
+  CHECK: cd world_lab && T=$(node --test test/ask-card.test.mjs 2>&1) && printf "natural ok=%d filefail=%d\n" $(grep -c "^ok .*natural account id" <<< "$T") $(grep -c "^not ok" <<< "$T")
+  EXPECT: natural ok=1 filefail=0
+  EVIDENCE: pending
+
+- [ ] G14: DONE WHEN 1 — every other test green (whole world_lab suite) and the piece bench still prints its one JSON line with unchanged snapshot counts
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (pass|fail)" && node pieces/ask-card/bench.mjs
+  EXPECT: # fail 0
+  EVIDENCE: pending
+
+- [ ] G15: DONE WHEN 2 — this README's History carries the one-line fix, and no file outside the brief's FILES is edited
+  CHECK: git show --name-only --format= HEAD | grep -vE "^world_lab/(pieces/ask-card/|test/ask-card\.test\.mjs$)" | wc -l
+  EXPECT: 0
+  EVIDENCE: pending

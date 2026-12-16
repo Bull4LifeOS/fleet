@@ -322,3 +322,40 @@ test('cards are stable and the input is never mutated', () => {
   assert.deepEqual(a, b);
   assert.equal(JSON.stringify(asks), before, 'the input asks are never mutated');
 });
+
+test('a natural account id (keyword + id word + digits) scrubs to <account>', () => {
+  // The phone-review defect (fix row t_261216073239cd0a7c): a natural account identifier puts the
+  // word `id` between the keyword and the digits, and the keyword-then-digit shape misses it, so
+  // the digits leaked through every card field unchanged. The plants are runtime-built like every
+  // other private in this file (the sent-back-fix convention, see the source-scan test).
+  const natural = 'account id ' + '987654321';
+  // The whole identifier, keyword to last digit, becomes the one placeholder.
+  assert.equal(scrubText(`see ${natural} today`), 'see <account> today');
+  assert.equal(scrubText('acct id ' + '987654321 end'), '<account> end');
+  // The same family through every separator, and with the digits glued to the id word.
+  assert.equal(scrubText('acct-id ' + '987654321 end'), '<account> end');
+  assert.equal(scrubText('acct_id ' + '987654321 end'), '<account> end');
+  assert.equal(scrubText('id account id2 end'), 'id <account> end');
+  // Scrub runs before the 80-char cut, so no card field can carry the digits.
+  const card = askCard({
+    id: `ask ${natural}`,
+    text: `see ${natural} today`,
+    state: `held ${natural}`,
+    owner: natural,
+    linked_row: `row ${natural}`,
+    created_at: '2026-12-15T12:00:00.000Z',
+  }, PINNED);
+  const json = JSON.stringify(card);
+  assert.ok(!json.includes('987654321'), 'the natural account digits reached a card field');
+  assert.equal(card.text, 'see <account> today');
+  assert.equal(card.owner, '<account>');
+  assert.equal(card.state, 'held <account>');
+  assert.equal(card.linked_row, 'row <account>');
+  for (const [k, v] of Object.entries(card)) {
+    if (typeof v === 'string') assert.ok(v.length <= TEXT_CAP, `${k} exceeds 80 chars`);
+  }
+  // The keyword stays a whole word and a digit must still follow: the fix adds no false positives.
+  assert.equal(scrubText('the accounting ledger id list'), 'the accounting ledger id list');
+  assert.equal(scrubText('accounting 5 units'), 'accounting 5 units');
+  assert.equal(scrubText('the account id is unknown'), 'the account id is unknown');
+});

@@ -31,7 +31,8 @@ export const NO_READER_YET = 'no reader yet';
 
 // Private shapes, from tools/snapshot.py:28-50 and test/privacy.test.mjs:10-18, widened where the
 // canonical shapes let a plant through (money: dot-form cents and USD-words; tokens: dash-less sk… tails,
-// short separated tails, AKIA ids, UUIDs; accounts: separator-less and spaced-digit ids). The
+// short separated tails, AKIA ids, UUIDs; accounts: separator-less, spaced-digit and id-word ids,
+// where a natural `account id 9` puts the word id between the keyword and the digits). The
 // money pattern adds €£¥ to snapshot.py's `$`. Measured 2026-12-16: none of the widened shapes
 // matches any snapshot quest title/assignee/status/id, so the live shape is unaffected.
 const EMAIL = /(?:[\w.+-]+|"[^"@]+")@[\w-]+(?:\.[\w-]+)*/g;
@@ -45,7 +46,7 @@ const TOKENISH = /\b(?:sk|ghp|gho|xoxb|xoxp)[-_][A-Za-z0-9_-]{4,}|\b(?:sk|ghp|gh
 const AWS_KEY_ID = /\bAKIA[0-9A-Z]{16}\b/g;
 const LONG_HEX = /\b[0-9a-fA-F]{32,}\b/g;
 const UUID_SHAPE = /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g;
-const ACCOUNT_ID = /\b(?:acct|account)[-_ ]?\d[\w-]*/gi;
+const ACCOUNT_ID = /\b(?:acct|account)(?:[-_ ]?id)*[-_ ]?\d[\w-]*/gi;
 const SPACED_DIGITS = /\b\d{4}(?:[ -]\d{4}){2,}\b/g;
 const LONG_DIGITS = /\b\d{12,}\b/g;
 const FUNDCTX = /\b(fund|twin|pnl|equity|balance|drawdown|gain|loss|live week|wallet|account)\b/i;
