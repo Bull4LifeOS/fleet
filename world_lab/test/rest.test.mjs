@@ -522,3 +522,98 @@ test('browserEnv without an element has no intersection gate, and a window witho
   browserEnv({ window: fakeWin, element: {}, IntersectionObserver: FakeIO }).onIntersectionChange(() => {})();
   assert.deepEqual(optsSeen, { threshold: 0 });
 });
+
+// PHONE-REVIEW fix (row t_261216075235cdb0cf): a render that returned true asked for another frame
+// without recording it, so a hide/off-screen block (between frames, or during the returning render)
+// stranded the animation — `result === true` was not recorded in dirty or animating. Both tests
+// below were RED on `const wantsMore = result === true || animating || dirty;`.
+
+test('a return-true animation survives a hide between frames and finishes on show', () => {
+  // The tween is driven purely by render returning true (no animating flag): frame 0 drew and
+  // frame 1 is pending when the document hides.
+  const { clock, frames, loop } = rig({
+    render: (info) => {
+      frames.push(info);
+      return info.frame < 9; // ten frames, the tenth settles the tween
+    },
+  });
+  loop.invalidate(); // the delta starts the tween
+  assert.equal(clock.runFrame(), 1);
+  assert.equal(frames.length, 1);
+  assert.equal(clock.pending, 1, 'the tween asked for its next frame');
+  loop.setHidden(true);
+  assert.equal(clock.pending, 0, 'the pending frame was cancelled');
+  clock.advance(10000); // 10 s hidden: renders nothing, keeps the requested frame
+  assert.equal(clock.runFrame(), 0);
+  assert.equal(frames.length, 1);
+  loop.setHidden(false);
+  assert.equal(clock.pending, 1, 'show resumes the animation with one catch-up frame');
+  assert.equal(clock.runUntilIdle(), 9, 'the tween runs its remaining frames');
+  assert.equal(frames.length, 10);
+  assert.equal(loop.framesRendered, 10, 'the animation finished instead of being stranded');
+  assert.equal(loop.pending, false);
+  clock.advance(5000);
+  assert.equal(clock.runFrame(), 0, 'settled: silence after the animation finished');
+  loop.destroy();
+});
+
+test('an off-screen applied during the returning render keeps the animation for the next show', () => {
+  // The catch-up frame itself scrolls the canvas off screen (e.g. the route it opened moved it
+  // away) and still returns true: the requested next frame must survive that block too.
+  let ref;
+  const { clock, frames, loop } = rig({
+    render: (info) => {
+      frames.push(info);
+      if (info.frame === 0) ref.setOnScreen(false);
+      return info.frame < 9; // ten frames, the tenth settles the tween
+    },
+  });
+  ref = loop;
+  loop.invalidate(); // the delta
+  loop.setOnScreen(false); // off screen before the first draw: the invalidate is the kept work
+  clock.advance(1000);
+  loop.setOnScreen(true);
+  assert.equal(clock.pending, 1, 'back on screen: one catch-up frame');
+  assert.equal(clock.runFrame(), 1); // the returning render goes off screen mid-frame
+  assert.equal(loop.onScreen, false, 'the render scrolled the canvas off screen mid-frame');
+  assert.equal(frames.length, 1);
+  assert.equal(clock.pending, 0, 'blocked during the render: no frame is scheduled');
+  clock.advance(1000);
+  assert.equal(clock.runFrame(), 0, 'still off screen: nothing renders');
+  loop.setOnScreen(true);
+  assert.equal(clock.runUntilIdle(), 9, 'the next show resumes the tween where it was blocked');
+  assert.equal(frames.length, 10);
+  assert.equal(loop.framesRendered, 10, 'the animation finished instead of being stranded');
+  loop.destroy();
+});
+
+test('a throwing render does not resurrect a requested frame on a later show', () => {
+  // The remembered request is loop state, so it follows the error contract too: a failed draw
+  // stops the loop, and only a fresh invalidate() starts it again — a hide/show alone must not
+  // quietly re-arm the animation the host believes it stopped.
+  let boom = false;
+  const { clock, frames, loop } = rig({
+    render: (info) => {
+      if (boom) throw new Error('draw failed');
+      frames.push(info);
+      return info.frame < 9; // the tween runs on render-true alone
+    },
+  });
+  loop.invalidate();
+  clock.runFrame(); // frame 0 returns true: a next frame is requested and pending
+  assert.equal(clock.pending, 1);
+  boom = true;
+  assert.throws(() => clock.runFrame(), /draw failed/);
+  assert.equal(loop.pending, false, 'the failed draw stopped the loop');
+  boom = false;
+  loop.setHidden(true);
+  loop.setHidden(false);
+  assert.equal(clock.pending, 0, 'the requested frame was dropped with the error, not kept for the catch-up');
+  clock.advance(10000);
+  assert.equal(clock.runFrame(), 0);
+  assert.equal(frames.length, 1, 'nothing drew: the loop waited for a real invalidation');
+  loop.invalidate(); // the documented restart
+  assert.equal(clock.runUntilIdle(), 9, 'the tween finishes from where it stopped');
+  assert.equal(frames.length, 10, 'frame 0 plus the nine the restart ran');
+  loop.destroy();
+});

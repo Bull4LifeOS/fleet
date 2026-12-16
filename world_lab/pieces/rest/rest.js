@@ -14,7 +14,8 @@ const isFn = (v) => typeof v === 'function';
  *
  * @param {object} opts
  * @param {(info:{now:number,dt:number,frame:number,animating:boolean}) => (boolean|void)} opts.render
- *   Draws one frame. Return true to keep animating (another frame follows); return nothing/false
+ *   Draws one frame. Return true to keep animating (another frame follows, and survives a
+ *   hide or off-screen block as the catch-up frame); return nothing/false
  *   when settled, unless the animating flag is still set. `dt` is milliseconds since the previous
  *   frame (0 on the first frame of a run, after an idle gap, and after hidden/off-screen, so a
  *   catch-up frame never jumps by the whole hidden stretch), clamped to maxDeltaMs. `frame` is the
@@ -61,6 +62,7 @@ export function createRenderLoop(opts = {}) {
   let rafId = null; // the pending frame's id; null (never 0) means none pending
   let dirty = false; // work waiting to be drawn
   let animating = false; // a finite animation is running: keep framing until cleared/settled
+  let continuing = false; // the last render returned true: it asked for another frame
   let hidden = opts.isHidden ? !!opts.isHidden() : false;
   let onScreen = opts.isOnScreen ? !!opts.isOnScreen() : true;
   let lastTime = null; // timestamp of the last frame; null => next dt is 0
@@ -78,7 +80,7 @@ export function createRenderLoop(opts = {}) {
   }
 
   function maybeSchedule() {
-    if (!dirty && !animating) return false;
+    if (!dirty && !animating && !continuing) return false;
     return schedule();
   }
 
@@ -91,7 +93,8 @@ export function createRenderLoop(opts = {}) {
 
   // Visibility/intersection transitions are the single funnel: env events and the manual
   // setHidden/setOnScreen (headless harnesses) both land here. Blocking cancels any pending
-  // frame but keeps dirty/animating, so the work survives as one catch-up frame on return.
+  // frame but keeps dirty/animating and a render's requested next frame, so the work survives
+  // as one catch-up frame on return.
   function applyHidden(next) {
     if (destroyed) return;
     next = !!next;
@@ -130,14 +133,17 @@ export function createRenderLoop(opts = {}) {
       result = render({ now, dt, frame: frames, animating });
     } catch (err) {
       // A failed draw stops the loop (no silent retry); dirty work set during the failed
-      // render survives for the next invalidate/show. frames counts only successful draws.
+      // render survives for the next invalidate/show, but the requested next frame does not.
+      // frames counts only successful draws.
       animating = false;
+      continuing = false;
       lastTime = null;
       throw err;
     }
     frames += 1;
     if (destroyed) return; // render called destroy(): nothing more is scheduled
-    const wantsMore = result === true || animating || dirty;
+    continuing = result === true; // remember the request: a block must not strand the animation
+    const wantsMore = continuing || animating || dirty;
     if (wantsMore) {
       schedule(); // no-op if render already scheduled via invalidate(); blockedNow checked inside
     } else {
@@ -188,8 +194,13 @@ export function createRenderLoop(opts = {}) {
       if (animating) {
         dirty = true;
         maybeSchedule();
-      } else if (rafId !== null && !dirty) {
-        cancelPending();
+      } else {
+        // An explicit stop ends the animation whichever spelling it used: a recorded
+        // next-frame request is dropped with it, so nothing chases a cancelled tween.
+        continuing = false;
+        if (rafId !== null && !dirty) {
+          cancelPending();
+        }
       }
     },
 
@@ -205,6 +216,7 @@ export function createRenderLoop(opts = {}) {
       cancelPending();
       dirty = false;
       animating = false;
+      continuing = false;
       for (const unsub of unsubs.splice(0)) {
         try { unsub(); } catch { /* an unsubscribe that throws must not stop the others */ }
       }

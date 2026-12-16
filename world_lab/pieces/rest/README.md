@@ -5,6 +5,10 @@ dirty flag set by a delta, a hover or a camera move — animates only while some
 animates, and stops when the document is hidden or the canvas is off screen. At rest
 it schedules nothing, so 60 s of no change renders 0 frames.
 
+## Fix (row t_261216075235cdb0cf, PHONE-REVIEW)
+
+Fixed: a render that returned true asked for another frame without recording it, so a hide/off-screen block (between frames, or raised during that very render) cancelled the pending frame and stranded the animation; the requested frame is now remembered, survives the block as the catch-up frame, and is still dropped by an explicit `setAnimating(false)` (rest.js).
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout on
@@ -90,15 +94,19 @@ loop.destroy();           // cancel pending frame, unsubscribe listeners; later 
   that same frame (`stats().coalesced` counts them). The tick clears dirty *before* calling render,
   so an invalidate issued during render (a settling control) queues exactly one more frame.
 - **Animating only while something animates.** Continuation is `render(...) === true`, the animating
-  flag still set, or dirty work raised during render — whichever the scene uses. When none holds, the
-  loop schedules nothing and resets its clock: the next run's first frame has `dt = 0`, as does every
-  run's first frame. Inside a continuous run `dt` is the frame delta, clamped to `maxDeltaMs`.
-  `setAnimating(false)` also cancels a pending frame when no dirty work waits; a pending dirty frame
-  still draws once.
+  flag still set, or dirty work raised during render — whichever the scene uses. A frame requested by
+  a render returning true is remembered, so a hide/off-screen block (between frames, or raised during
+  that very render) keeps it and the catch-up frame on show resumes the animation; `setAnimating(false)`
+  ends the animation and drops the remembered request, so nothing chases a cancelled tween. When no
+  continuation holds, the loop schedules nothing and resets its clock: the next run's first frame has
+  `dt = 0`, as does every run's first frame. Inside a continuous run `dt` is the frame delta, clamped
+  to `maxDeltaMs`. `setAnimating(false)` also cancels a pending frame when no dirty work waits; a
+  pending dirty frame still draws once.
 - **Hidden or off-screen renders 0 frames, whatever arrives.** Becoming hidden (document
   `visibilityState`) or off-screen (IntersectionObserver on the canvas — this also covers a canvas
   hidden by a route change in a *visible* document, which visibility events never see) cancels any
-  pending frame but keeps the dirty/animating work. Invalidations arriving while blocked only record
+  pending frame but keeps the dirty/animating work and a render's remembered next-frame request.
+  Invalidations arriving while blocked only record
   work. On becoming visible/on-screen the loop schedules **one** coalesced catch-up frame with
   `dt = 0` (no jump by the hidden stretch). A frame that races a hide draws nothing and keeps its work.
 - **Errors stop the loop, not silently retry it.** If render throws, the exception propagates to the
@@ -146,7 +154,10 @@ for one delta test): 60 s no-change renders 0; five invalidations coalesce to on
 render returning false, and the animating flag cleared inside render); hidden renders 0 whatever
 arrives (invalidations and a tween) and catches up in one `dt = 0` frame, including cancelling a
 pending frame on hide and driving the same behaviour through a visibility-event environment;
-off-screen the same via `setOnScreen`; invalidate-during-render queues exactly one more frame;
+off-screen the same via `setOnScreen`; a render-returns-true animation survives a hide between
+  frames and finishes on show, and survives a block raised during the returning render (both RED on
+  the old `wantsMore` line, fixed in row t_261216075235cdb0cf — see History);
+  invalidate-during-render queues exactly one more frame;
 `dt` is 0 first, the frame delta while animating, clamped to `maxDeltaMs`, reset after idle;
 destroy cancels/unsubscribes/no-ops and is idempotent; a throwing render propagates, stops and can
 restart; constructor refusals; a snapshot delta applied through `applyDelta` draws one frame with
@@ -163,3 +174,9 @@ with rAF but no `cancelAnimationFrame` degrading safely.
 
 None known yet; the piece needs no feed change (it consumes the existing snapshot/delta boundary by
 reference comparison in the scene, not here).
+
+## History
+
+- 2026-12-16 (review fix t_261216075235cdb0cf, PHONE-REVIEW): the stranded return-true animation
+  above — two tests RED on the old `wantsMore` line, both green on the fix; tests 26 -> 28, all green,
+  and the bench output is unchanged.
