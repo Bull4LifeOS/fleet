@@ -334,7 +334,12 @@ SUBAGENTS = {
                                'numbers. Never edits a file.',
                 'mode': 'subagent', 'tools': {'write': False, 'edit': False, 'patch': False}},
 }
-SUB_CONFIG = {'permission': {'task': 'allow', 'subagent': 'allow'}, 'agent': SUBAGENTS}    # both names OpenCode has used
+# RUNNER-WEB-ALLOW (engine 12-16, row t_261216024726f02d31; https://opencode.ai/docs/en/permissions/): a runner is headless, so an
+# 'ask' is never answered - burst-r2 02:40Z: hunt git13 wrote its report, then OpenCode cancelled the run on "a request for input
+# this run cannot answer: Web Search" and all 10 rows of the group went red. Web tools are allowed; the question tool is denied
+# (no person answers a runner: the model decides and writes its reason on the row).
+SUB_CONFIG = {'permission': {'task': 'allow', 'subagent': 'allow', 'websearch': 'allow', 'webfetch': 'allow', 'question': 'deny'},
+              'agent': SUBAGENTS}    # task/subagent: both names OpenCode has used
 # FULL-BURN (engine 12-15, row t_261215172940cf21c1; the admin 12-15: free agents "non of them spin sub agent or workflows non of them try to
 # do there best result"): a runner's model is free, so its calls cost nothing and the best result is the only measure. The old line
 # ("hand file reads and checks to ... sub-agents; you keep every edit") gave no fan-out, and the laptop meter read 0 child sessions.
@@ -995,6 +1000,9 @@ def selftest():
     for p in ('opencode-go', next(iter(DOORS))):      # sub-agents on every door: the task tool allowed, a reader and a checker
         c = oc_config(p, 'm')[0]
         assert c['permission']['task'] == 'allow' and sorted(c['agent']) == ['checker', 'reader']
+        # RUNNER-WEB-ALLOW: a headless run cannot answer an 'ask' - web tools allowed, the question tool denied
+        assert c['permission'].get('websearch') == 'allow' and c['permission'].get('webfetch') == 'allow', c['permission']
+        assert c['permission'].get('question') == 'deny', c['permission']
         assert all(a['mode'] == 'subagent' and a['tools']['edit'] is False for a in c['agent'].values())
     assert DELEGATE in prompt_for('git1', {'id': 'r1', 'title': 't', 'notes': []}, 'b')
     import sqlite3
