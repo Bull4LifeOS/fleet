@@ -316,7 +316,9 @@ export function createDaylightController(opts = {}) {
           let bad = lo;
           let good = hi;
           while (good - bad > 1) {
-            const mid = bad + Math.floor((good - bad) / 2);
+            // At least a 1 ms step: for a fractional width in (1, 2) the plain floor step
+            // is 0, so mid would equal bad and the search would never advance.
+            const mid = bad + Math.max(1, Math.floor((good - bad) / 2));
             if (seekable(mid)) good = mid;
             else bad = mid;
           }

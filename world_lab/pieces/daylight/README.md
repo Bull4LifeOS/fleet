@@ -149,7 +149,7 @@ alternating-hour calls). The bench throws — printing nothing — if loop frame
 controller emits, if invalidations ≠ frames (exactly-once), if idle frames ≠ 0, or if a frame
 is still pending after the idle window.
 
-## Tests (`../../test/daylight.test.mjs`, node:test, 10 tests)
+## Tests (`../../test/daylight.test.mjs`, node:test, 11 tests)
 
 1. Deterministic/periodic over 24 h at 12 readings incl. midnight and noon (DONE WHEN 1).
 2. Backward scrub = same curve, pure and through a real `ReplayBuffer` + controller, and
@@ -169,6 +169,9 @@ is still pending after the idle window.
     option + fallback, throwing clock, seek-to-head stays LIVE, `seek(undefined)` clamps),
     circular/throwing-getter clock objects, and the horizon epsilon (06:00 is exactly
     intensity 0 / not-day).
+11. Fractional seekable window of width between 1 and 2 ms: `journalBounds()` terminates
+    at the first seekable edge with no repeated probe (fix row
+    t_26121607023259468b).
 
 ## CONTRACT ASK
 
@@ -188,8 +191,41 @@ is still pending after the idle window.
    read is `range().to_at`, so it is not blocked, but the `at(seq)` fallback would be
    canonical too.
 
+## STUDY note (fix row t_26121607023259468b, before first code edit, 2026-12-16)
+
+- **ASKS**: (1) Reproduce with a RED node test in `../../test/daylight.test.mjs` the hang in
+  `journalBounds()` (`daylight.mjs:301-336`) for a fractional seekable window of width
+  between 1 and 2 ms; (2) fix only that midpoint line; (3) every other test stays green and
+  the piece `README.md` says in one line what was fixed. Nothing outside
+  `pieces/daylight/` and `../../test/daylight.test.mjs` changes.
+- **BEST**: Peer binary searches bisect integer indices, so the midpoint is strictly inside
+  (`../replay/replay.js:35-44`: half-open `[lo,hi)` with `a = m + 1`). Daylight bisects
+  timestamp values, and `strictClockMs` passes finite numbers through unchanged
+  (`daylight.mjs:103`), so fractional endpoints are legal input the old
+  `bad + Math.floor((good - bad) / 2)` cannot progress on when `1 < good - bad < 2`
+  (floor is 0, `mid == bad`, `bad` is unseekable by invariant, loop repeats forever).
+- **DATA**: Callers are only `journalHeadMs()` and `clamped()` inside the controller
+  (`daylight.mjs:354,386`); `journalBounds` is unexported. Existing coverage is 10 tests;
+  the only seekable-edge case is hourly-integer (test 10, edge `base+4h`), so no fractional
+  window is exercised today. Real `ReplayBuffer.range()` returns ISO strings (integer ms),
+  but a numeric fractional `range()` is accepted by `strictClockMs`, which is the defect path.
+- **PLAN**: Add test 11 with a fake journal (numeric fractional bounds, `seek` throws below
+  a threshold) covering widths 1.5 / 1.5 / 2.5 ms with thresholds at `hi`, at `lo+1`, and
+  at `hi`; the fake answers a repeated probe as seekable so the old code fails the edge
+  assertion instead of hanging the suite (correct code never re-probes a point). Then force
+  the midpoint step to at least 1 ms — inside the loop `good - bad > 1`, so `bad+1 < good`
+  and both branches strictly shrink the interval; for width ≥ 2 the floor step is already
+  ≥ 1, so integer probe sequences are unchanged. Verify RED on the old line, GREEN after,
+  full node suite plus `python3 -m pytest -q`.
+- **DONE-10/10**: test 11 is RED before the fix (bounded, not a hang) and GREEN after; the
+  old-line revert is re-checked RED; `node --test test/daylight.test.mjs`, the full
+  `node --test "test/*.test.mjs"` suite and `python3 -m pytest -q` pass; the one-line fix
+  is recorded under History; no file outside the brief's `FILES` is edited.
+
 ## History
 
+- Fixed `journalBounds()` hanging forever on a fractional seekable window 1-2 ms wide: the
+  binary-search step is now at least 1 ms, so the midpoint always advances past `bad`.
 - 2026-12-16 v1 (this row): pure `light(t)` + journal controller + injected-three rig.
   three is pinned at 0.186.1 (`../../package.json:16`); Context7 had no indexed 0.186.1
   snapshot on 2026-12-16 (current docs served), so rig API shapes were checked against the

@@ -28,3 +28,7 @@
   CHECK: node --test test/daylight.test.mjs
   EXPECT: ok 8 - createDaylightRig applies the light to real three.js lights with no renderer
   EVIDENCE: ok 8 in node --test test/daylight.test.mjs (real three lights, no renderer)
+- [x] G8 fractional seekable window (width 1-2 ms): journalBounds terminates at the first seekable edge, no repeated probe
+  CHECK: node --test test/daylight.test.mjs
+  EXPECT: ok 11 - journalBounds terminates for a fractional seekable window of width between 1 and 2 ms
+  EVIDENCE: ok 11 in node --test test/daylight.test.mjs (11 pass / 0 fail; RED 10 pass / 1 fail on the old line, re-checked by revert; full node suite 1020 pass / 0 fail; pytest 6152 passed, 4 skipped, 868 xfailed, 2026-12-16)

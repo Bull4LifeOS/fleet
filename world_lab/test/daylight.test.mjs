@@ -353,3 +353,42 @@ test('controller clamps to the seekable window after eviction and reads every pr
   Object.defineProperty(hostile, 'at', { get() { throw new Error('nope'); } });
   assert.deepEqual(light(hostile), light(0));
 });
+
+test('journalBounds terminates for a fractional seekable window of width between 1 and 2 ms', () => {
+  // Regression: with 1 < hi - lo < 2 the old midpoint bad + floor((good-bad)/2) equals bad,
+  // so the binary search in journalBounds() never advances and hangs forever. The fake's
+  // circuit breaker answers a repeated probe as seekable, converting that hang into a
+  // wrong edge this test can fail on; correct code never probes the same point twice
+  // (the search probes lo, hi, then strictly interior midpoints).
+  function fractionalJournal(lo, hi, threshold) {
+    const probed = [];
+    let repeatedProbe = false;
+    return {
+      seq: 0,
+      get repeatedProbe() { return repeatedProbe; },
+      get probeCount() { return probed.length; },
+      range() { return { from_at: lo, to_at: hi, count: 0 }; },
+      seek(t) {
+        if (probed.includes(t)) { repeatedProbe = true; return {}; }
+        probed.push(t);
+        if (t >= threshold) return {};
+        throw new RangeError(`seek time ${t} outside kept range [${threshold}, ${hi}]`);
+      },
+    };
+  }
+  const lo = atHour(2);
+  // [hi, first seekable]: width 1.5 with only hi seekable; width 1.5 seekable from lo+1;
+  // width 2.5 collapsing to 1.5 mid-search with only hi seekable.
+  for (const [hi, expectedEdge] of [[lo + 1.5, lo + 1.5], [lo + 1.5, lo + 1], [lo + 2.5, lo + 2.5]]) {
+    const journal = fractionalJournal(lo, hi, expectedEdge);
+    const ctl = createDaylightController({ journal });
+    ctl.seek(lo);
+    assert.equal(journal.repeatedProbe, false,
+      `width ${hi - lo} ms: no probe repeats (a repeat is the hang: mid == bad)`);
+    close(ctl.light.hour, hourOfDay(expectedEdge), 1e-9);
+    assert.ok(Math.abs(ctl.light.hour - hourOfDay(expectedEdge)) <= 1e-9,
+      `width ${hi - lo} ms: seek clamps to the first seekable edge ${expectedEdge}`);
+    assert.ok(journal.probeCount <= 8, `width ${hi - lo} ms: terminates in a few probes (${journal.probeCount})`);
+    ctl.destroy();
+  }
+});
