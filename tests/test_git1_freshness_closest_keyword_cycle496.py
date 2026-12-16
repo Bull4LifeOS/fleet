@@ -262,10 +262,14 @@ def test_embedded_study_passes_freshness_tool():
     # file here, never into the repo by this row) exits 0 at its
     # stated Study date 2026-12-15 under the current tool - the
     # patch changes category competition, not these fresh sources.
+    # --today pins the reference date so the check is deterministic:
+    # the embedded study names no reference line, so without the pin
+    # the tool would judge it against the wall clock and this test
+    # would break every midnight rollover (W-world-fires row, 12-16).
     with tempfile.TemporaryDirectory() as td:
         p = write(td, 'git1-freshness-closest-keyword-cycle496-1215.md',
                   STUDY_TEXT)
-        r = run_tool(p)
+        r = run_tool(p, '--today', '2026-12-15')
         assert r.returncode == 0, r.stdout + r.stderr
         assert 'STALE' not in r.stdout
         assert 'reference=2026-12-15' in r.stdout

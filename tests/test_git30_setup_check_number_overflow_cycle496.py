@@ -172,8 +172,12 @@ def test_embedded_study_passes_freshness_tool():
         p = os.path.join(td, 'git30-setup-check-number-overflow-cycle496-1215.md')
         with open(p, 'w', encoding='utf-8') as f:
             f.write(STUDY_TEXT)
-        r = subprocess.run([sys.executable, tool, p], capture_output=True,
-                           text=True, timeout=60)
+        # --today pins the reference date so the check is deterministic:
+        # the embedded study names no reference line, so without the pin
+        # the tool would judge it against the wall clock and this test
+        # would break every midnight rollover (W-world-fires row, 12-16).
+        r = subprocess.run([sys.executable, tool, p, '--today', '2026-12-15'],
+                           capture_output=True, text=True, timeout=60)
         assert r.returncode == 0, r.stdout + r.stderr
         assert 'STALE' not in r.stdout
         assert 'reference=2026-12-15' in r.stdout
