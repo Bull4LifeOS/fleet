@@ -6,6 +6,8 @@ age/size, open-quest age where the shapes carry them): every reading is classifi
 oldest-first. Band definitions are plain data (`{field, warnAt, critAt, direction}`) validated at
 load; pure functions over reading inputs, and a delta reclassifies only the changed readings.
 
+Fixed (phone-review row t_261216074230626ae3): readingsFromFires now skips a fire record with no usable id (missing, null or empty-string id) instead of pushing id:null readings that made tracker.applyDelta refuse the whole delta with 'needs an id'.
+
 STUDY-QUALITY 12-10 (stale info is poison). Sources dated; anything outside its window sits under History.
 
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
@@ -138,7 +140,9 @@ operator can pass different plain data.
   snapshot cut — else the contract's `firesFrom` at birth: age 0, base size). Missing values are null readings; records with no usable
   id are skipped; missing collections read as empty; a non-object snapshot throws.
 - `readingsFromFires(fires, provenance?)` -> `fire.age_s`/`fire.size` readings from fire states
-  (`{id, age_s, size}`), the helper `readingsFromWorld` uses for caller-supplied states.
+  (`{id, age_s, size}`), the helper `readingsFromWorld` uses for caller-supplied states. A fire
+  record with no usable id is skipped, exactly as a machine, unit or quest with no usable id is:
+  a reading the tracker cannot key by id would refuse the whole delta with 'needs an id'.
 - Data exports: `NO_READER` (`'no-reader'`), `STATES`, `DIRECTIONS`, `CROSSING_KINDS`,
   `KNOWN_FIELDS` (the 11 bandable streams, including `machine.ram_free_gb`/`machine.disk_free_gb`
   for caller-defined floor bands the defaults do not use — extraction emits the derived
@@ -171,7 +175,7 @@ Classifying the 197 readings costs 0.27 ms per 1,000 readings (0.27–0.50 acros
 
 ## Tests
 
-Every rule of the brief has a test in `world_lab/test/alert-bands.test.mjs` (29 tests, `node --test`):
+Every rule of the brief has a test in `world_lab/test/alert-bands.test.mjs` (31 tests, `node --test`):
 exact classification on both sides of warnAt and critAt in both directions (boundary-inclusive,
 reported 0 is ok), malformed values never ok, batch counts including no-band fields, default bands
 valid frozen data with every stated number and the exact field registry pinned, inverted/equal/
@@ -185,7 +189,9 @@ id-less keys refused whole, dropping a vanished reading, breaches oldest-first b
 (escalation/ease do not move an entry, recovery resets it, epoch-ms times sort with ISO times),
 tracker reset, machine readings with derived load/RAM and provenance age, seat/quest extraction
 edge values (silent_h fallback, negative-age clamp, non-numeric age), fire readings caller-supplied
-and at birth, and the real-snapshot counts matched by an independent recomputation written in the
+and at birth, id-less/null/empty-string/non-object fire records skipped with a fire delta no longer
+refusing the whole delta (phone-review fix row t_261216074230626ae3), and the real-snapshot counts
+matched by an independent recomputation written in the
 test from the snapshot alone (197 readings; 35 no-reader). Run: `cd world_lab && node --test test/alert-bands.test.mjs`.
 
 ## CONTRACT ASK

@@ -501,3 +501,39 @@ test('a missing snapshot is refused, missing collections read as empty', () => {
   assert.throws(() => readingsFromWorld(42), /snapshot/);
   assert.deepEqual(readingsFromWorld({ at: snap.at, sources: {} }), []);
 });
+
+// ---------- 7. phone-review fix (row t_261216074230626ae3): id-less fire records are skipped ----------
+
+test('readingsFromFires skips fire records with no usable id', () => {
+  // Regression for the phone-review defect: the old line pushed {id, field: 'fire.size', ...}
+  // readings with id:null for an id-less fire, contradicting "records with no usable id are
+  // skipped" (the piece's stated rule for machines, units and quests alike).
+  assert.deepEqual(readingsFromFires([{ age_s: 7200, size: 9 }]), [], 'a fire with no id yields no readings');
+  assert.deepEqual(readingsFromFires([{ id: null, age_s: 7200, size: 9 }, { id: '', size: 1 }]), []);
+  assert.deepEqual(readingsFromFires([null, 'nope', {}]), []);
+  const kept = readingsFromFires([{ age_s: 5 }, { id: 'meter:x', age_s: 7200, size: 9 }, { id: undefined }]);
+  assert.deepEqual(kept.map((r) => [r.id, r.field, r.value]), [
+    ['meter:x', 'fire.age_s', 7200],
+    ['meter:x', 'fire.size', 9],
+  ], 'only the fire with a usable id is read; the rest are skipped, never null-id readings');
+});
+
+test('a fire delta with an id-less fire no longer refuses the whole delta', () => {
+  // The reported consequence: the two id:null readings made tracker.applyDelta refuse the WHOLE
+  // delta with 'needs an id', so one unnamed fire silenced every real reading beside it.
+  const tracker = createAlertTracker();
+  const out = tracker.applyDelta(readingsFromFires([{ age_s: 7200, size: 9 }, { id: 'meter:x', age_s: 7200, size: 9 }]));
+  assert.deepEqual(out.classified.map((r) => [r.id, r.field, r.state]), [
+    ['meter:x', 'fire.age_s', 'warn'],
+    ['meter:x', 'fire.size', 'critical'],
+  ]);
+  assert.deepEqual(out.crossings.map((c) => c.kind), ['enter-warn', 'enter-critical']);
+  assert.deepEqual(tracker.counts(), { total: 2, ok: 0, warn: 1, critical: 1, noReader: 0 });
+  // readingsFromWorld with caller-supplied fire states skips the id-less ones the same way
+  const supplied = readingsFromWorld(snap, { fires: [{ age_s: 7200, size: 9 }, { id: 'meter:card_parity', age_s: 3600, size: 8 }] });
+  const fireReadings = supplied.filter((r) => r.field.startsWith('fire.'));
+  assert.deepEqual(fireReadings.map((r) => [r.id, r.field, r.value]), [
+    ['meter:card_parity', 'fire.age_s', 3600],
+    ['meter:card_parity', 'fire.size', 8],
+  ]);
+});

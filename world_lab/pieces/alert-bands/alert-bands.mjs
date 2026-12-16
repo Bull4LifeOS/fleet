@@ -365,7 +365,10 @@ function provenanceFor(snapshot, coll) {
 /**
  * Fire readings from fire states (the fires piece's update output: {id, age_s, size} per fire).
  * Each fire yields a fire.age_s and a fire.size reading; a component a state does not carry is a
- * null value reading (NO_READER when classified), never 0.
+ * null value reading (NO_READER when classified), never 0. A fire record with no usable id (a
+ * missing, null or empty-string id) is skipped, exactly as a machine, unit or quest with no usable
+ * id is in readingsFromWorld: a reading the tracker cannot key by id would make applyDelta refuse
+ * the whole delta with 'needs an id'.
  * @param {Array<{id?:string, age_s?:number, size?:number}>} fires
  * @param {{source?:string, at?:string, age_s?:number|null}} [provenance]
  */
@@ -374,7 +377,8 @@ export function readingsFromFires(fires, provenance = {}) {
   const { source = 'fires', at = undefined, age_s = null } = provenance ?? {};
   const out = [];
   for (const fire of fires) {
-    const id = fire?.id ?? null;
+    if (!fire || typeof fire.id !== 'string' || fire.id === '') continue;
+    const id = fire.id;
     out.push(
       { id, field: 'fire.age_s', value: finiteOrNull(fire?.age_s), source, at, age_s },
       { id, field: 'fire.size', value: finiteOrNull(fire?.size), source, at, age_s },
