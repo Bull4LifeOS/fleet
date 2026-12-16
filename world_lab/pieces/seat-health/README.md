@@ -225,7 +225,7 @@ checked before timing, so the rate cannot describe a shrunken rollup.
 
 ## Tests
 
-`world_lab/test/seat-health.test.mjs` (node --test, 18 tests): the partition
+`world_lab/test/seat-health.test.mjs` (node --test, 19 tests): the partition
 sums on planted fixtures per region and in total (undated precedence, future-dated
 state bucket, zero-filled regions); longest-silent exactness at a pinned time with
 the id tie-break and per-region picks; `apply(delta)` moving exactly one bucket
@@ -242,7 +242,9 @@ state-field precedence (alive > state > status, working/alive one bucket);
 future-dated and unpinned reports (silent pick `null`, counts still exact);
 unknown/missing region grouping beside R1..R10 (including a `__proto__` region
 listed as its own key); dormant-seat promotion merging onto the held base and
-removal by id; out-of-range numeric timestamps counting undated.
+removal by id; out-of-range numeric timestamps counting undated; the bench
+counting dated seats whose state is in `state`/`status` instead of `alive`
+(a temp-mirror snapshot spawn — the fix-row regression test below).
 
 ## CONTRACT ASK
 
@@ -258,3 +260,47 @@ removal by id; out-of-range numeric timestamps counting undated.
    counts all units by default and reports the kind subset alongside (DECIDED
    above); if engine wants one canonical definition for the Suite port, carry it
    in the contract (e.g. a `SEAT_KINDS` constant next to `UNIT_KINDS`).
+
+## STUDY note (fix row t_26121607523769ae90, before first code edit, 2026-12-16)
+
+- **ASKS:** Fix only the phone-review defect in `pieces/seat-health/bench.mjs`: the
+  bench throws `bench broken` on a dated seat whose state is in `state` or `status`
+  instead of the contract field `alive`. Reproduce with a node test in
+  `../../test/seat-health.test.mjs` that is RED on the current bench line and GREEN
+  after the fix; every other piece, `src/feed/`, `data/` and existing test stays
+  exactly as it is; the piece README records what was fixed in one line.
+- **BEST:** Mirror the module's own rule, independently re-derived in the bench (the
+  bench guard exists to check the module, so it must not import the module's helper):
+  raw state is the first of `alive`, `state`, `status` that is not `undefined`
+  (`seat-health.mjs:71-76` — `!== undefined`, so a present `null` does not fall
+  through like `??` would), `undated` takes the bucket first, then
+  `working`/`alive` -> `alive`, else `waiting`/`stopped` verbatim
+  (`seat-health.mjs:107-114`). Sibling pieces read `alive` only for the contract
+  snapshot and offer no reusable seat helper (readers, 2026-12-16), so none is copied.
+  DECIDED: inline the precedence in the bench rather than exporting `rawStateOf`, to
+  keep the bench an independent oracle and change no public API.
+- **DATA:** `bench.mjs:36` reads only `u.alive`, so a dated seat carrying state only
+  in `state`/`status` gets `bucket === undefined`; `expected[undefined] += 1` makes
+  that count `NaN`, the guard at `bench.mjs:63-82` then throws `bench broken` and the
+  bench exits 1 on correct module output. The cut snapshot passes today because all
+  77 units carry `alive` (working 17 / waiting 56 / stopped 4), and the module test
+  at `../../test/seat-health.test.mjs:332-341` already proves the module buckets
+  `state`/`status` seats correctly — the bench oracle, not the module, is at fault.
+- **PLAN:** TDD. Add one bench test that copies `bench.mjs`, `seat-health.mjs` and
+  `src/feed/contract.js` into a temp mirror of the layout the bench hardcodes
+  (`../../data/snapshot/world.json`), plants dated seats with state only in
+  `state`/`status` (`working` via `state`, `alive` via `status`, `waiting` via
+  `status`, `stopped` via `state`), an `alive`-over-`state` precedence seat and an
+  undated `state` seat, spawns the bench and asserts its one JSON line's counts.
+  Watch it RED (`bench broken`), fix the bench bucket line and its comment, watch
+  GREEN, then run the piece test file, the real bench, the full node suite and
+  `python3 -m pytest -q`; a checker and a reader re-read the diff against this brief.
+- **DONE-10/10:** the new test fails on the old line and passes on the fix (revert
+  re-checked RED); the real-snapshot bench still prints one JSON line with the same
+  counts; the full `node --test "test/*.test.mjs"` suite and `python3 -m pytest -q`
+  pass; this README carries the one-line fix under History; no file outside
+  `pieces/seat-health/` and `../../test/seat-health.test.mjs` is edited.
+
+## History
+
+- Fixed the bench oracle (`bench.mjs:37-38`) bucketing a dated seat by `u.alive` only, so a seat whose state is in `state` or `status` produced bucket `undefined` (`expected.undefined` NaN) and a false `bench broken` exit 1; it now reads raw state with the module's `alive` > `state` > `status` precedence and maps `working`/`alive` to the `alive` bucket.

@@ -78,3 +78,8 @@ file's failure total, so a gate cannot pass because the named test never ran.
 
 - [x] G14: independent checker + reviewer sub-agents re-read the row checks and the diff against the brief before done (manual gate)
   EVIDENCE: checker sub-agent: seat tests pass, bench one-line sums verified, full suite pass; reviewer sub-agent: DONE WHEN 1-5 hold by inspection, edge defects found and fixed with regression tests (__proto__ region, dormant promotion/clone, out-of-range numeric timestamps, apply op validation order, ops-array/single-op forms), re-run 18/18 + full suite 660 pass
+
+- [x] G15: fix row t_26121607523769ae90 — bench counts a dated seat whose state is in `state`/`status` instead of `alive` (no false `bench broken`); test RED on the old bench line, GREEN on the fix; README History one line; full node + pytest suites pass
+  CHECK: cd world_lab && T=$(node --test test/seat-health.test.mjs 2>&1) && printf "benchstate ok=%d filefail=%d\n" $(printf '%s\n' "$T" | grep -cE "^ok .*bench counts a dated seat" || true) $(printf '%s\n' "$T" | grep -c "^not ok" || true)
+  EXPECT: benchstate ok=1 filefail=0
+  EVIDENCE: benchstate ok=1 filefail=0; RED re-checked by stashing the bench fix (19 tests: 18 pass / 1 fail, `bench broken ... "undefined":null`), GREEN after restore (19 pass / 0 fail); `npm ci --ignore-scripts && node --test "test/*.test.mjs"` = 1022 pass / 0 fail; `python3 -m pytest -q` = 6152 passed, 4 skipped, 868 xfailed (2026-12-16)

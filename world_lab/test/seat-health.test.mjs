@@ -4,7 +4,11 @@
 // Real snapshot at module top, the repo's test convention.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   SEAT_BUCKETS,
   SEAT_TIME_FIELDS,
@@ -409,4 +413,49 @@ test('seats with unknown or missing regions group under their own keys beside R1
   assert.deepEqual(Object.keys(report.regions), [
     'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R99', '__proto__', 'unknown',
   ]);
+});
+
+// The bench hardcodes ../../data/snapshot/world.json relative to its own location
+// and takes no input injection, so a planted snapshot reaches it only through a
+// temp mirror of that layout (bench + module + the contract they import).
+test('bench counts a dated seat whose state is in state/status instead of alive', () => {
+  const units = [
+    { id: 'b1', region: 'R4', kind: 'free_seat', state: 'working', last_seen: T('11:00:00') },
+    { id: 'b2', region: 'R4', kind: 'free_seat', status: 'alive', last_seen: T('11:00:00') },
+    { id: 'b3', region: 'R4', kind: 'paid_seat', status: 'waiting', last_seen: T('11:00:00') },
+    { id: 'b4', region: 'R4', kind: 'runner', state: 'stopped', last_seen: T('11:00:00') },
+    { id: 'b5', region: 'R4', kind: 'free_seat', alive: 'stopped', state: 'working', last_seen: T('11:00:00') },
+    { id: 'b6', region: 'R4', kind: 'phone_seat', state: 'working', last_seen: 'not-a-time' },
+  ];
+  const dir = mkdtempSync(join(tmpdir(), 'seat-health-bench-'));
+  try {
+    mkdirSync(join(dir, 'pieces/seat-health'), { recursive: true });
+    mkdirSync(join(dir, 'src/feed'), { recursive: true });
+    mkdirSync(join(dir, 'data/snapshot'), { recursive: true });
+    copyFileSync(
+      fileURLToPath(new URL('../pieces/seat-health/bench.mjs', import.meta.url)),
+      join(dir, 'pieces/seat-health/bench.mjs'),
+    );
+    copyFileSync(
+      fileURLToPath(new URL('../pieces/seat-health/seat-health.mjs', import.meta.url)),
+      join(dir, 'pieces/seat-health/seat-health.mjs'),
+    );
+    copyFileSync(
+      fileURLToPath(new URL('../src/feed/contract.js', import.meta.url)),
+      join(dir, 'src/feed/contract.js'),
+    );
+    writeFileSync(join(dir, 'data/snapshot/world.json'), JSON.stringify(synthSnap({ units })));
+    const res = spawnSync(process.execPath, [join(dir, 'pieces/seat-health/bench.mjs')], { encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+    const lines = res.stdout.trim().split('\n');
+    assert.equal(lines.length, 1, 'the bench prints one JSON line and nothing else');
+    const j = JSON.parse(lines[0]);
+    assert.equal(j.piece, 'seat-health');
+    assert.equal(j.seats_in, 6);
+    assert.deepEqual(j.counts, { alive: 2, waiting: 1, stopped: 2, undated: 1 });
+    assert.equal(j.seat_kinds_in, 5, 'the runner seat stays out of the seat-kind subset');
+    assert.deepEqual(j.seat_kind_counts, { alive: 2, waiting: 1, stopped: 1, undated: 1 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

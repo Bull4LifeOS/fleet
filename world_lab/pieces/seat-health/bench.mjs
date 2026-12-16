@@ -22,7 +22,8 @@ const seatKinds = seatHealth(snap, { kinds: SEAT_KINDS });
 // Independent re-derivation straight off the snapshot: a unit's timestamp is its
 // `last_seen` when the shape carries one, else the collection time
 // sources.units.at (unparseable = silent pick impossible); undated takes the
-// bucket first, then working -> alive, waiting, stopped.
+// bucket first, then raw state (alive field, else state, else status) with
+// working/alive -> alive, waiting, stopped.
 const sourceMs = Date.parse(snap.sources?.units?.at ?? '');
 const readMs = Date.parse(snap.at);
 const expected = { alive: 0, waiting: 0, stopped: 0, undated: 0 };
@@ -33,7 +34,8 @@ const kindCounts = { alive: 0, waiting: 0, stopped: 0, undated: 0 };
 for (const u of snap.units) {
   const seenMs = u.last_seen !== undefined ? Date.parse(u.last_seen) : sourceMs;
   const dated = Number.isFinite(seenMs);
-  const bucket = !dated ? 'undated' : u.alive === 'working' ? 'alive' : u.alive;
+  const raw = u.alive !== undefined ? u.alive : u.state !== undefined ? u.state : u.status;
+  const bucket = !dated ? 'undated' : (raw === 'working' || raw === 'alive') ? 'alive' : raw;
   expected[bucket] += 1;
   if (!expectedRegions.has(u.region)) {
     expectedRegions.set(u.region, { alive: 0, waiting: 0, stopped: 0, undated: 0, seats: 0 });
