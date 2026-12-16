@@ -173,9 +173,11 @@ counts/colours, tint plane geometry/position, canvas-centred placement, exact up
 one-machine change, append/remove and pure-reorder with stable mesh identity, `puffsPerMachine`
 at 2, 12 and 64 with puffs inside the rect, a grey ghost on a hot-but-unreadable machine, rings only
 for no-reading, destroy semantics, invalid-input refusals) plus the 0-frames-at-rest behaviour
-through the real pieces/rest loop on a manual clock, and the constant exported under its full
+through the real pieces/rest loop on a manual clock, the constant exported under its full
 spelling `PUFFS_PER_MACHINE` sizing the default puffs and the overlay instance stride (fix row
-t_2612160752335be5f4). 22 tests.
+t_2612160752335be5f4), and the line-level pin that `weatherSrc` is a declared module-scope
+string, which adjudicates the phone-review's `ReferenceError` claim false (row
+t_261216110522a54d58). 23 tests.
 
 ## CONTRACT ASK
 
@@ -234,6 +236,11 @@ t_2612160752335be5f4). 22 tests.
 
 ## History
 
+- Adjudicated the phone-review defect as not real: `weatherSrc` is a declared module-scope
+  `const` at `test/weather.test.mjs:17` (the piece source text three passing source-scan
+  assertions already read), so the quoted line resolves and the suite runs green; a new test
+  pins the declaration and goes RED if it is removed or the misspelled export name returns —
+  no piece code changed (row t_261216110522a54d58).
 - Fixed the exported constant's spelling: `PUFS_PER_MACHINE` is now `PUFFS_PER_MACHINE`
   (one F -> two, matching `puffsForDensity` / `puffsPerMachine` / `cloud_puffs`), so a caller
   importing `PUFFS_PER_MACHINE` links; the value (6) and every behaviour are unchanged

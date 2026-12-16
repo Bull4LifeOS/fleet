@@ -53,12 +53,12 @@ together with the file's failure total, so a gate cannot pass because the named 
 - [x] G9a: the full weather test file passes (every rule of the brief has its test)
   CHECK: cd world_lab && node --test test/weather.test.mjs 2>&1 | grep -E "^# (pass|fail)"
   EXPECT: # fail 0
-  EVIDENCE: # pass 21 | # fail 0
+  EVIDENCE: # pass 23 | # fail 0
 
 - [x] G9b: DONE-WHEN — the whole world_lab suite passes (all test/*.test.mjs green)
   CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (pass|fail)"
   EXPECT: # fail 0
-  EVIDENCE: # pass 386 | # fail 0
+  EVIDENCE: # pass 1134 | # fail 0
 
 - [x] G9c: the row CHECK runs end to end (npm ci, node tests, bench)
   CHECK: cd world_lab && npm ci --ignore-scripts >/dev/null 2>&1 && node --test "test/*.test.mjs" >/dev/null 2>&1 && node pieces/weather/bench.mjs | grep -cE '^\{"piece":"weather".*"idle_frames":0'
@@ -85,10 +85,18 @@ together with the file's failure total, so a gate cannot pass because the named 
   EXPECT: t_2612160316080e2f6c
   EVIDENCE: t_2612160316080e2f6c: SL-X W-world-g04 weather piece: load/heat overlay, thresholds, no-reading state, bench and tests
 
+- [x] G14: the phone-review defect (row t_261216110522a54d58) is adjudicated false with a pinned test — `weatherSrc` is a declared module-scope string, the misspelled export name stays gone
+  CHECK: cd world_lab && T=$(node --test test/weather.test.mjs 2>&1) && printf "review ok=%d filefail=%d\n" $(grep -cE "^ok .*quoted source-scan line is bound to a declared source string" <<< "$T") $(grep -c "^not ok" <<< "$T")
+  EXPECT: review ok=1 filefail=0
+  EVIDENCE: review ok=1 filefail=0
+
 <!--
 Demonstration note: every CHECK/EXPECT here ran red first (before weather.mjs existed the whole test
 file failed to load with ERR_MODULE_NOT_FOUND), then green after the module. Three reviewer-found
 defects were also watched red before their fixes: a pure reorder reported no change and scheduled no
 frame, puffsPerMachine != 6 broke counts/placement, and a hot no-reading machine drew a heat-tinted
-ghost instead of grey. EXPECTs are literal substrings of each CHECK's output, per the gate format.
+ghost instead of grey. G14 was watched red the same way: with the `weatherSrc` declaration removed
+from test/weather.test.mjs the file fails with `weatherSrc is not defined` (the exact failure the
+phone review predicted, reached only by deleting the declaration). EXPECTs are literal substrings
+of each CHECK's output, per the gate format.
 -->

@@ -479,3 +479,16 @@ test('the puff-per-machine constant exports under its full spelling and sizes th
   assert.equal(ov.idAt(5 * PUFFS_PER_MACHINE), null);
   ov.destroy();
 });
+
+// Phone-review fix row t_261216110522a54d58: a phone seat named the quoted assertion above, claiming
+// the identifier `weatherSrc` is undeclared so `node test/weather.test.mjs` crashes with
+// `ReferenceError: weatherSrc is not defined` before the suite can verify the rename. Reproduced
+// against the landed piece the claim is not real: the identifier resolves to a module-scope const
+// (line 17 of this file) holding the piece source text — the same string the three source-scan
+// assertions above already read. This test pins why the line is right: it is RED with the
+// declaration removed (ReferenceError) and RED if the misspelled export name ever returns.
+test('the quoted source-scan line is bound to a declared source string and keeps the misspelled export gone', () => {
+  assert.equal(typeof weatherSrc, 'string', 'weatherSrc is a declared module-scope string, not an undeclared identifier');
+  assert.ok(weatherSrc.includes('export const PUFFS_PER_MACHINE'), 'the declared string is the piece source with the full spelling');
+  assert.ok(!weatherSrc.includes('PUFS_PER_MACHINE'), 'the misspelled export name is gone from the piece');
+});
