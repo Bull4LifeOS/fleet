@@ -3,52 +3,74 @@ import { performance } from 'node:perf_hooks';
 import { SCHEMA } from '../../src/feed/contract.js';
 import { ReplayBuffer } from './replay.js';
 
-// bench: 2000 pushes of small deltas on the real snapshot (maxDeltas 5000), then 200 at() calls at random
-// kept seqs. Prints ONE JSON line: {"piece":"replay","deltas":N,"push_ms":..,"at_ms":..}
+// bench: 25 h of one-record deltas at 1 delta/s on the real snapshot (default ReplayBuffer: 24 h window,
+// snapshot every 5 minutes), rotating over every real record so checkpoints retain worst-case churn.
+// Then seek(t) at every worst-case target (one seq before a checkpoint: the longest replay a seek can
+// need) and at the window edge. Prints ONE JSON line:
+// {"piece":"replay","deltas":N,"held":N,"checkpoints":N,"push_ms":..,"seek_worst_ms":..,"mb_held":..,"delta_mb":..,"budget_mb":64}
+// mb_held is the heapUsed growth over the run (uncollected garbage included, so it overstates what the
+// buffer holds); delta_mb is the counted stored-text size from stats(). The stated budget is 64 MB.
 const snap = JSON.parse(readFileSync(new URL('../../data/snapshot/world.json', import.meta.url), 'utf8'));
+const baseMs = Date.parse(snap.at);
+const BUDGET_MB = 64;
 
 // Deterministic pseudo-random picks (a small LCG), so runs are comparable and no seed is needed.
-let seed = 261215225846;
+let seed = 261215234738;
 const rand = () => {
   seed = (seed * 1103515245 + 12345) & 0x7fffffff;
   return seed / 0x80000000;
 };
 
-const unit = snap.units[0];
-const startSeq = snap.seq ?? 0;
-const buffer = new ReplayBuffer(snap, { maxDeltas: 5000 });
+// One-record valid upserts rotating over all 497 real records.
+const pools = [
+  ...snap.units.map((u) => ({ coll: 'units', id: u.id, value: () => ({ alive: ['working', 'waiting', 'stopped'][Math.floor(rand() * 3)] }) })),
+  ...snap.meters.map((m) => ({ coll: 'meters', id: m.id, value: () => ({ level: ['RED', 'AMBER', 'GREEN'][Math.floor(rand() * 3)] }) })),
+  ...snap.jobs.map((j) => ({ coll: 'jobs', id: j.id, value: () => ({ enabled: rand() < 0.5 }) })),
+  ...snap.quests.map((q) => ({ coll: 'quests', id: q.id, value: () => ({ age_h: Math.floor(rand() * 100) }) })),
+  ...snap.machines.map((m) => ({ coll: 'machines', id: m.id, value: () => ({ cpu_pct: Math.floor(rand() * 100) }) })),
+];
 
-// Small deltas: one record each, all valid against the contract. Level flips RED <-> AMBER so the
-// upserted record always validates; alive cycles through the three contract values.
-const ALIVE = ['working', 'waiting', 'stopped'];
-const LEVELS = ['RED', 'AMBER'];
-const PUSHES = 2000;
+const PUSHES = 90000; // 25 h at 1 delta/s: after the run a 24 h window is still held (plus the edge delta)
+const heap0 = process.memoryUsage().heapUsed;
+const buffer = new ReplayBuffer(snap);
 
 const pushStart = performance.now();
-for (let i = 0; i < PUSHES; i++) {
-  const seq = startSeq + i + 1;
-  const at = new Date(Date.parse(snap.at) + seq * 1000).toISOString();
-  let ops;
-  if (i % 3 === 0) {
-    ops = [{ op: 'upsert', coll: 'units', id: unit.id, value: { alive: ALIVE[i % ALIVE.length] } }];
-  } else if (i % 3 === 1) {
-    const m = snap.meters[i % snap.meters.length];
-    ops = [{ op: 'upsert', coll: 'meters', id: m.id, value: { level: LEVELS[i % LEVELS.length] } }];
-  } else {
-    ops = [{ op: 'upsert', coll: 'jobs', id: snap.jobs[i % snap.jobs.length].id, value: { enabled: i % 2 === 0 } }];
-  }
-  buffer.push({ schema: SCHEMA, at, seq, ops });
+for (let seq = 1; seq <= PUSHES; seq++) {
+  const p = pools[(seq - 1) % pools.length];
+  buffer.push({
+    schema: SCHEMA, at: new Date(baseMs + seq * 1000).toISOString(), seq,
+    ops: [{ op: 'upsert', coll: p.coll, id: p.id, value: p.value() }],
+  });
 }
 const pushMs = performance.now() - pushStart;
+const mbHeld = (process.memoryUsage().heapUsed - heap0) / 1048576;
 
-const atStart = performance.now();
-let checksum = 0;
-for (let i = 0; i < 200; i++) {
-  const seq = startSeq + 1 + Math.floor(rand() * buffer.range().count); // a random kept seq
-  const s = buffer.at(seq);
-  checksum += s.seq + s.units.length + s.meters.length;
+const st = buffer.stats();
+// Guards: the held counts must be exactly the 24 h window or the numbers below would lie.
+if (st.count !== 86401 || st.checkpoints !== 289 || buffer.seek(baseMs + 3600_000).seq !== 3600) {
+  throw new Error(`bench guard: unexpected held state ${JSON.stringify(st)}`);
 }
-const atMs = performance.now() - atStart;
 
-console.log(JSON.stringify({ piece: 'replay', deltas: buffer.range().count, push_ms: Number(pushMs.toFixed(2)), at_ms: Number(atMs.toFixed(2)) }));
-void checksum;
+// Worst-case seeks: the seq just before each kept checkpoint replays the full 5-minute interval.
+const targets = [3600, 90000];
+for (let c = 3900; c <= PUSHES; c += 300) targets.push(c - 1);
+buffer.seek(baseMs + 3899_000); // warm-up, untimed
+let seekWorstMs = 0;
+for (const seq of targets) {
+  const t0 = performance.now();
+  const got = buffer.seek(baseMs + seq * 1000);
+  seekWorstMs = Math.max(seekWorstMs, performance.now() - t0);
+  if (got.seq !== seq) throw new Error(`bench guard: seek at seq ${seq} returned seq ${got.seq}`);
+}
+
+console.log(JSON.stringify({
+  piece: 'replay',
+  deltas: PUSHES,
+  held: st.count,
+  checkpoints: st.checkpoints,
+  push_ms: Number(pushMs.toFixed(2)),
+  seek_worst_ms: Number(seekWorstMs.toFixed(2)),
+  mb_held: Number(mbHeld.toFixed(2)),
+  delta_mb: Number((st.delta_bytes / 1048576).toFixed(2)),
+  budget_mb: BUDGET_MB,
+}));
