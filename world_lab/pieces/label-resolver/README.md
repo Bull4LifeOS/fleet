@@ -15,6 +15,8 @@ by a later one. Builds ON the budget piece (imports its `tierOf` priority and
 
 Fixed: `resolveLabelCollisions` no longer crashes on a sparse `labels` array — every slot is read by index, so a hole reaches `normalise` and the feed is refused as `label <index> must be an object` (the refusal this piece already carried) instead of a raw `TypeError` at `item.anchorX` thrown after earlier labels had already been placed.
 
+Reviewed (row t_26121614003218ddc1, PHONE-REVIEW): the reported silent-empty defect does not reproduce — a non-array feed (a `Set`, a `Map`, a generator/iterator result, an array-like, or any object without an array length) is refused with `TypeError: label-resolver: labels must be an array` at the guard above the index loop, so `for (let i = 0; i < labels.length; i += 1)` can never turn a wrong-typed feed into a successful empty; the new test pins that refusal for every shape the report named (RED with the guard removed, GREEN with it in place).
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured

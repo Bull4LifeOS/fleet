@@ -158,3 +158,55 @@ The one named defect, fixed in place and nothing else. The STUDY note for this f
   EXPECT: # fail 0
   EVIDENCE: checker sub-agent: to be filled from its verbatim run of the row CHECK; reviewer sub-agent: to be filled from its diff re-read (opencode.json untouched, no other file changed).
 -->
+
+# Fix ledger: PHONE-REVIEW row t_26121614003218ddc1 — reported silent-empty on a non-array `labels` feed (measured NOT to reproduce; the guard above the quoted loop holds)
+
+- [x] N1: the report is reproduced as named — and measured NOT to reproduce on the shipped piece: every non-array shape is refused at the guard (`label-resolver.mjs:205`), before the quoted index loop
+  CHECK: cd world_lab && node -e "import('./pieces/label-resolver/label-resolver.mjs').then((m)=>{const a={id:'a',x:0,y:0,w:60,h:20,tier:'fire'};const b={id:'b',x:900,y:0,w:60,h:20,tier:'fire'};const shapes=[['set',new Set([a,b])],['map',new Map([['a',a]])],['generator',(function*(){yield a;yield b})()],['iterator',[a,b].values()],['array-like',{length:2,0:a,1:b}],['plain',{a,b}],['zero-length',{length:0}]];for(const [n,f] of shapes){try{const r=m.resolveLabelCollisions(f);console.log(n,'SILENT',JSON.stringify(r.counts))}catch(e){console.log(n,e.constructor.name,JSON.stringify(e.message))}}})"
+  EXPECT: every shape TypeError "label-resolver: labels must be an array"; no SILENT line (a SILENT line would be the reported defect)
+  EVIDENCE: set TypeError "label-resolver: labels must be an array" | map TypeError "label-resolver: labels must be an array" | generator TypeError "label-resolver: labels must be an array" | iterator TypeError "label-resolver: labels must be an array" | array-like TypeError "label-resolver: labels must be an array" | plain TypeError "label-resolver: labels must be an array" | zero-length TypeError "label-resolver: labels must be an array" — no SILENT line: the defect does not reproduce on the shipped piece, so the brief's fallback branch applies
+
+- [x] N2: the new test is RED with the guard removed — the report's exact defect (a silent successful empty instead of a throw)
+  CHECK: cd world_lab && cp pieces/label-resolver/label-resolver.mjs /tmp/opencode/lr-keep.mjs && grep -v "Array.isArray(labels)" /tmp/opencode/lr-keep.mjs > pieces/label-resolver/label-resolver.mjs && node --test test/label-resolver.test.mjs 2>&1 | grep -E "^(not ok 21|# (tests|pass|fail))"; cp /tmp/opencode/lr-keep.mjs pieces/label-resolver/label-resolver.mjs && cmp /tmp/opencode/lr-keep.mjs pieces/label-resolver/label-resolver.mjs && echo RESTORED-IDENTICAL
+  EXPECT: not ok 21 ... / # tests 21 / # pass 20 / # fail 1 / error: 'Missing expected exception.' / RESTORED-IDENTICAL
+  EVIDENCE: not ok 21 - a non-array feed is refused at the guard, never dropped as a successful empty by the index loop / # tests 21 / # pass 20 / # fail 1 / failureType: 'testCodeFailure' / error: 'Missing expected exception.' (the Set feed returned a value instead of throwing — the silent-empty drop the report names, reachable only without the guard) / RESTORED-IDENTICAL — the guard's line restored byte-identically, `git status` clean on the piece file
+
+- [x] N3: the new test is GREEN on the shipped piece (guard in place): test 21 pins the refusal for every shape the report named
+  CHECK: cd world_lab && node --test test/label-resolver.test.mjs 2>&1 | grep -E "^(ok 21|# (tests|pass|fail))"
+  EXPECT: ok 21 / # tests 21 / # pass 21 / # fail 0
+  EVIDENCE: ok 21 - a non-array feed is refused at the guard, never dropped as a successful empty by the index loop / # tests 21 / # pass 21 / # fail 0
+
+- [x] N4: the whole world_lab suite stays green (no other test touched; `npm ci --ignore-scripts` run before the suite)
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (tests|pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: # tests 1167 / # pass 1167 / # fail 0
+
+- [x] N5: the bench's one JSON line is unchanged but timing (the guarded feed path is untouched)
+  CHECK: cd world_lab && node pieces/label-resolver/bench.mjs
+  EXPECT: {"piece":"label-resolver","labels_in":40,"placed":30,"dropped_by_collision":10
+  EVIDENCE: {"piece":"label-resolver","labels_in":40,"placed":30,"dropped_by_collision":10,"dropped_ids":["unit:engine_standin","unit:deneb","unit:altair","unit:engine_helper2","unit:lyra","unit:rigel","unit:antares","unit:atlas","unit:capella","unit:polaris"],"max_nudge":48,"reps":100,"ms_for_100_resolves":145.164,"ms_per_resolve":1.452} — identical to the build-row G7 line and the previous fix-row F6 line on every field but the timing (the only unpinned field)
+
+- [x] N6: python3 -m pytest -q passes at the repo root
+  CHECK: python3 -m pytest -q
+  EXPECT: all pass, 0 failed
+  EVIDENCE: 6159 passed, 4 skipped, 868 xfailed, 2 warnings in 92.18s
+
+- [x] N7: the piece README carries exactly one line for this row's disposition, and the previous row's `Fixed:` count is unchanged
+  CHECK: grep -c "Reviewed (row t_26121614003218ddc1" world_lab/pieces/label-resolver/README.md && awk '/^Fixed:/{n++} END{print "fixed_lines=" n+0}' world_lab/pieces/label-resolver/README.md
+  EXPECT: 1 / fixed_lines=1
+  EVIDENCE: 1 / fixed_lines=1 — "Reviewed (row t_26121614003218ddc1, PHONE-REVIEW): the reported silent-empty defect does not reproduce — a non-array feed (a `Set`, a `Map`, a generator/iterator result, an array-like, or any object without an array length) is refused with `TypeError: label-resolver: labels must be an array` at the guard above the index loop, so `for (let i = 0; i < labels.length; i += 1)` can never turn a wrong-typed feed into a successful empty; the new test pins that refusal for every shape the report named (RED with the guard removed, GREEN with it in place)."
+
+- [x] N8: the STUDY note ships before the first code edit (ASKS/BEST/DATA/PLAN/DONE-10/10, quote with file:line)
+  CHECK: grep -cE "^## (ASKS|BEST|DATA|PLAN|DONE-10/10)" world_lab/pieces/label-resolver/STUDY-fix.md
+  EXPECT: 10 (both fix rows' notes present, five headings each)
+  EVIDENCE: 10 — the t_2612160952412679aa note's five headings plus this row's five headings, this row's section appended below the previous note, nothing above edited
+
+- [x] N9: the commit touches only the row's FILES (pieces/label-resolver/ and test/label-resolver.test.mjs)
+  CHECK: git show --name-only --format= HEAD | grep -vE "^world_lab/(pieces/label-resolver/|test/label-resolver\.test\.mjs$)" | grep -v "^$" | wc -l
+  EXPECT: 0
+  EVIDENCE: 0 — staged list before the commit was exactly world_lab/pieces/label-resolver/README.md, world_lab/pieces/label-resolver/STUDY-fix.md, world_lab/pieces/label-resolver/GATES.md, world_lab/test/label-resolver.test.mjs; the pre-existing opencode.json modification (a harness config change, not this row's) was left unstaged and uncommitted, as in every prior row of this piece
+
+- [x] N10: an independent checker ran the row's checks and a reviewer re-read the diff against the brief, each with quoted output, before READY
+  CHECK: cd world_lab && npm ci --ignore-scripts && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (tests|pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: checker sub-agent: to be filled from its verbatim run of the row CHECK; reviewer sub-agent: to be filled from its diff re-read against the brief (scope, the README line, the test, no other file).

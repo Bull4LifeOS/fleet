@@ -368,3 +368,30 @@ test('a hole in the labels array is refused by its index, never crashed on in th
   assert.deepEqual(dense.placed.map((p) => [p.id, p.dx, p.dy]),
     [['a', 0, 0], ['b', 0, 0]]);
 });
+
+test('a non-array feed is refused at the guard, never dropped as a successful empty by the index loop', () => {
+  // Phone-review row t_26121614003218ddc1: the index-read loop (`i < labels.length`) needs only a
+  // READABLE length, and `0 < undefined` is false, so a bare loop over a Set/Map/generator would run
+  // ZERO iterations and return a successful empty result — the whole feed silently dropped with no
+  // error. The guard above the loop (`label-resolver: labels must be an array`, label-resolver.mjs:205)
+  // refuses every non-array feed before the first iteration, so the loop never sees one. This test pins
+  // that refusal; with the guard removed each shape below drops the feed silently (or resolves the
+  // array-like) instead of throwing — the exact defect the review named, which does not reproduce here.
+  const a = { id: 'a', x: 0, y: 0, w: 60, h: 20, tier: 'fire' };
+  const b = { id: 'b', x: 900, y: 0, w: 60, h: 20, tier: 'fire' };
+  const refused = /label-resolver: labels must be an array/;
+  assert.throws(() => resolveLabelCollisions(new Set([a, b])), refused);
+  assert.throws(() => resolveLabelCollisions(new Map([['a', a]])), refused);
+  assert.throws(() => resolveLabelCollisions((function* () { yield a; yield b; })()), refused);
+  assert.throws(() => resolveLabelCollisions([a, b].values()), refused);
+  // An array-like carrying a numeric length AND real slots: the bare loop would read it happily
+  // (two iterations, two resolved labels) instead of refusing it.
+  assert.throws(() => resolveLabelCollisions({ length: 2, 0: a, 1: b }), refused);
+  // The silent-empty shapes: an object with no readable length, and a readable length of zero.
+  assert.throws(() => resolveLabelCollisions({ a, b }), refused);
+  assert.throws(() => resolveLabelCollisions({ length: 0 }), refused);
+  // No over-refusal: a real array feed still resolves, every label placed at its anchor.
+  const r = resolveLabelCollisions([a, b]);
+  assert.deepEqual(r.counts, { in: 2, placed: 2, droppedByCollision: 0 });
+  assert.deepEqual(r.placed.map((p) => [p.id, p.dx, p.dy]), [['a', 0, 0], ['b', 0, 0]]);
+});
