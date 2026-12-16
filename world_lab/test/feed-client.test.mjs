@@ -723,6 +723,36 @@ test('explicit eventsUrl and snapshotUrl work without baseUrl, and a snapshot wi
   assert.equal(client.getState().meters[0].value, 9);
 });
 
+test('a snapshot with seq null installs at seq 0, and every hand-out carries seq 0', async (t) => {
+  const snapNullSeq = { ...smallSnap(0), seq: null };
+  const srv = await tinyServer(t, (req, res) => {
+    const url = new URL(req.url, srv.base);
+    if (url.pathname !== '/events') { res.writeHead(404).end(); return; }
+    eventsResponse(res, frame('snapshot', snapNullSeq), { end: true });
+  });
+  const snapshotsCb = [];
+  const states = [];
+  const client = createFeedClient({
+    eventsUrl: `${srv.base}/events`,
+    snapshotUrl: `${srv.base}/snapshot`,
+    backoffBaseMs: 10, backoffMaxMs: 20,
+    onSnapshot: (s) => snapshotsCb.push(s),
+    onState: (s, meta) => states.push({ seq: s.seq, metaSeq: meta ? meta.seq : undefined }),
+  });
+  t.after(() => client.close());
+  client.start();
+  const installed = await client.ready;
+  assert.equal(installed.seq, 0, 'an explicit null seq normalizes to 0, exactly like a missing seq');
+  assert.equal(client.getState().seq, 0);
+  assert.equal(client.seq, 0);
+  assert.equal(snapshotsCb.length, 1);
+  assert.equal(snapshotsCb[0].seq, 0, 'onSnapshot sees seq 0');
+  assert.equal(states.length, 1);
+  assert.equal(states[0].seq, 0, 'onState sees state.seq 0, not null');
+  assert.equal(states[0].metaSeq, 0, 'onState sees the emitted meta seq 0, not null');
+  await client.close();
+});
+
 test('waitForSeq rejects on timeout and on close', async () => {
   const c1 = createFeedClient({ baseUrl: 'http://feed.invalid', fetchImpl: async () => new Response(null, { status: 204 }) });
   await assert.rejects(c1.waitForSeq(1, 30), /timed out/);

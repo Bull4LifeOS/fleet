@@ -305,7 +305,9 @@ export function createFeedClient(options = {}) {
     const seq = raw.seq ?? 0;
     if (!Number.isInteger(seq) || seq < 0) return fail(`seq ${JSON.stringify(raw.seq)} is not a non-negative integer`);
     const previousSeq = state ? (state.seq ?? 0) : null;
-    state = raw.seq === undefined ? { ...raw, seq: 0 } : raw;
+    // The gate above coalesced a nullish seq to 0, so the installed state must carry 0 too: an explicit `null`
+    // is as absent as a missing key, and this state (with its seq) is handed to onSnapshot/onState as-is.
+    state = raw.seq === null || raw.seq === undefined ? { ...raw, seq: 0 } : raw;
     stats.snapshots++;
     forceSnapshotNext = false; // a fresh baseline is installed: the forced-snapshot reconnect is served
     // Real progress restarts the backoff curve; re-installing the same or an older seq (a server re-sending
