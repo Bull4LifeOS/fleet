@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COLLECTIONS, REGIONS, REGION_IDS, firesFrom } from '../src/feed/contract.js';
-import { MISSING_SOURCE, panelData, renderText } from '../pieces/inventory-r10/inventory-r10.mjs';
+import { MISSING_NAME, MISSING_SOURCE, panelData, renderText } from '../pieces/inventory-r10/inventory-r10.mjs';
 
 const snap = JSON.parse(readFileSync(new URL('../data/snapshot/world.json', import.meta.url), 'utf8'));
 
@@ -204,6 +204,49 @@ test('every reading carries exactly the four fields name, value, source, at', ()
     assert.equal(typeof r.at, 'string', r.name);
     assert.ok(['string', 'number', 'boolean', 'object'].includes(typeof r.value), r.name);
   }
+});
+
+// A region-matching record whose id the snapshot does not carry: the reading still reads a string name
+// (the {name: string} shape the test above pins), flagged MISSING_NAME so the hole stays visible next to
+// the value — never undefined, null or an invented name (phone-review defect, row t_261216081234767eb8).
+test('a region-matching record with no id reads a flagged string name, never undefined', () => {
+  const s = synth({});
+  s.meters = [
+    { region: 'R10', value: 5, level: 'GREEN', target: 't', why: 'w' }, // no id key at all
+    { id: null, region: 'R10', value: 6, level: 'GREEN', target: 't', why: 'w' },
+    { id: '', region: 'R10', value: 8, level: 'GREEN', target: 't', why: 'w' },
+    { id: 'meter_ok', region: 'R10', value: 9, level: 'GREEN', target: 't', why: 'w' },
+  ];
+  const panel = panelData(s, 'R10');
+  for (const r of panel.readings) {
+    assert.deepEqual(Object.keys(r), ['name', 'value', 'source', 'at'], String(r.name));
+    assert.equal(typeof r.name, 'string', String(r.name));
+    assert.ok(r.name.length > 0, String(r.name));
+  }
+  // The three id-less records read the one visible flag; their raw headline values are untouched.
+  const flagged = panel.readings.filter((r) => r.name === MISSING_NAME);
+  assert.deepEqual(flagged.map((r) => r.value), [5, 6, 8]);
+  // A usable id passes through verbatim, and the flag reads in the plain-text rendering.
+  assert.equal(byName(panel).get('meter_ok').value, 9);
+  assert.match(renderText(panel), /^missing-name = 5 \[vitals @ 2026-12-15T12:00:00Z\]$/m);
+});
+
+// The same shape rule for a non-string id: a number or an object id reads the same flag, never a
+// non-string name.
+test('a non-string record id reads the flagged string name, never a number', () => {
+  const s = synth({});
+  s.jobs = [
+    { id: 42, region: 'R10', owner: 'engine', every_s: 60, enabled: true },
+    { id: { kind: 'job' }, region: 'R10', owner: 'engine', every_s: 60, enabled: true },
+    { id: 'job_ok', region: 'R10', owner: 'engine', every_s: 60, enabled: true },
+  ];
+  const panel = panelData(s, 'R10');
+  // Every reading keeps the string-name shape; the three jobs (the only boolean-valued readings here)
+  // read the flag for the unusable ids and the verbatim id for the usable one.
+  for (const r of panel.readings) assert.equal(typeof r.name, 'string', String(r.name));
+  const jobs = panel.readings.filter((r) => typeof r.value === 'boolean');
+  assert.deepEqual(jobs.map((r) => r.name), [MISSING_NAME, MISSING_NAME, 'job_ok']);
+  assert.equal(jobs[0].value, true);
 });
 
 test('each reading value is its record raw headline field', () => {

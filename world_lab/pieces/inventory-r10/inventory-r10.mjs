@@ -15,6 +15,14 @@ import { COLLECTIONS, REGIONS, firesFrom } from '../../src/feed/contract.js';
 /** The flag a reading carries in place of a source name or read time the snapshot does not have. */
 export const MISSING_SOURCE = 'missing-source';
 
+/**
+ * The flag a reading carries in place of a record id the snapshot does not carry. A reading's name is
+ * documented as a string ({name: string}, see panelData), so an id that is absent, null or not a
+ * non-empty string reads this flag instead of undefined/null/'' — the hole stays visible next to the
+ * value it belongs to, exactly as MISSING_SOURCE does for a source or a read time.
+ */
+export const MISSING_NAME = 'missing-name';
+
 /** The region this piece exists for; panelData defaults to it when no region id is passed. */
 const DEFAULT_REGION = 'R10';
 
@@ -52,6 +60,19 @@ function valueOf(coll, rec) {
 }
 
 /**
+ * The reading name of one record: its id when that is a usable non-empty string — the shape the
+ * contract requires of every collection's id (validateRecord) and the one the live feed always
+ * delivers. A snapshot handed to panelData directly can carry a region-matching record with no id, a
+ * null/empty one, or a non-string one; such a record reads MISSING_NAME rather than a name the
+ * documented {name: string} reading shape forbids.
+ * @param {object} rec the entity record
+ * @returns {string} the record's id, or MISSING_NAME
+ */
+function nameOf(rec) {
+  return typeof rec.id === 'string' && rec.id !== '' ? rec.id : MISSING_NAME;
+}
+
+/**
  * The source and read time of one collection, verbatim from snapshot.sources. Each component the
  * snapshot does not carry — no entry for the collection, no name, or no read time (the real snapshot's
  * jobs feed leaves `at` empty) — is flagged MISSING_SOURCE in its own field, so a reading never carries
@@ -75,10 +96,10 @@ function sourceOf(snapshot, coll) {
  * `region` is the region object from the snapshot's own `regions` list (the board's own wording), with
  * the contract's REGIONS as fallback and null for an unknown id. `readings` holds one
  * {name, value, source, at} per entity in contract collection order (units, jobs, meters, machines,
- * quests), snapshot order within a collection; `name` is the record id, `value` its raw headline field
- * (see valueOf), `source`/`at` its collection's source and read time (see sourceOf). `fires` is exactly
- * firesFrom(snapshot) filtered to this region — never fewer, never more. `moves` is a copy of the
- * region's move names (strings only; nothing is executed here).
+ * quests), snapshot order within a collection; `name` is the record id (see nameOf), `value` its raw
+ * headline field (see valueOf), `source`/`at` its collection's source and read time (see sourceOf).
+ * `fires` is exactly firesFrom(snapshot) filtered to this region — never fewer, never more. `moves` is
+ * a copy of the region's move names (strings only; nothing is executed here).
  *
  * @param {import('../../src/feed/contract.js').Snapshot} snapshot
  * @param {string} [regionId] default 'R10'
@@ -96,7 +117,7 @@ export function panelData(snapshot, regionId = DEFAULT_REGION) {
     const { source, at } = sourceOf(snap, coll);
     for (const rec of records) {
       if (!rec || rec.region !== regionId) continue;
-      readings.push({ name: rec.id, value: valueOf(coll, rec), source, at });
+      readings.push({ name: nameOf(rec), value: valueOf(coll, rec), source, at });
     }
   }
   const safe = {

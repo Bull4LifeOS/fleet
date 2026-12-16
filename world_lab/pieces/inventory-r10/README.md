@@ -5,6 +5,10 @@ that source was read, as plain data a Suite port can copy: no DOM, no renderer. 
 engine reads first — its own unit, its own jobs (the superleader loop, its measures, its memory lint)
 and its own meters (memory use, memory health, retro age).
 
+**Fixed (phone review, row t_261216081234767eb8):** a reading's `name` is now always a string — the
+record id, or the visible `MISSING_NAME` flag, never `undefined` for a region-matching record with no id
+and never a non-string name for a non-string id.
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout on
@@ -77,7 +81,9 @@ deliverable (this file) and the operative checks are the row CHECK, the full `no
     `REGIONS` is the fallback; `null` for an unknown id — never an invented region).
   - `readings`: one `{name, value, source, at}` per entity of the region, in contract collection order
     (units, jobs, meters, machines, quests) and snapshot order within a collection. `name` is the record
-    id. `value` is the record's raw headline field, copied untransformed: a unit's `alive`, a job's
+    id when that is a non-empty string; an id that is absent, null or not a non-empty string reads the
+    `MISSING_NAME` flag, so a reading's name is always a string. `value` is the record's raw headline
+    field, copied untransformed: a unit's `alive`, a job's
     `enabled` (boolean), a meter's numeric `value` (`null` stays `null`), a machine's `state`, a quest's
     `status`. (A record missing its headline field reads `null` for jobs/meters, `''` for
     units/machines/quests — the contract requires the field, so a valid snapshot never hits this.)
@@ -94,6 +100,9 @@ deliverable (this file) and the operative checks are the row CHECK, the full `no
   (no trailing newline; an empty panel renders as `''`). Plain text, no DOM, no renderer.
 - `MISSING_SOURCE` (`'missing-source'`): the flag a reading carries in place of a source name or read
   time the snapshot does not have.
+- `MISSING_NAME` (`'missing-name'`): the flag a reading carries in place of a record id the snapshot
+  does not carry (absent, null, empty or not a string), so the documented `{name: string}` reading shape
+  holds for every record the panel lists.
 
 The piece never edits the engine's contract or snapshot; it adds nothing outside
 `pieces/inventory-r10/` and its test file.
@@ -136,7 +145,9 @@ sources), fires exactly the filtered `firesFrom` set (real and synthetic, plus t
 non-ok R10 machine reads in R10 while its fire lands in the R7 panel per CONTRACT ASK 3), moves strings
 only, the exact four-field reading shape, per-collection raw headline values (including a null-valued
 meter reading `null`), `renderText`'s line shape and empty case, all-ten-regions behaviour with the R10
-default, and purity over the input snapshot.
+default, and purity over the input snapshot. Two tests pin the phone-review fix: a region-matching
+record with an absent, null or empty id reads the `missing-name` flag (never `undefined`) and a
+non-string id reads the same flag, while a real id passes through verbatim.
 
 ## CONTRACT ASK
 
