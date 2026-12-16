@@ -84,3 +84,46 @@ together with the file's failure total, so a gate cannot pass because the named 
   CHECK: cd world_lab && T=$(node --test test/minimap.test.mjs 2>&1) && printf "fixanswer ok=%d filefail=%d\n" $(printf "%s" "$T" | grep -c "^ok .*README answers the burst_lander round 1 FIX") $(printf "%s" "$T" | grep -c "^not ok")
   EXPECT: fixanswer ok=1 filefail=0
   EVIDENCE: fixanswer ok=1 filefail=0; files_of recomputed live this run: CHANGE-ONLY-shaped brief -> [], plain ## FILES block -> exact paths
+
+## FIX row t_26121607023392b2f9 — frameFromOrtho zoomed an asymmetric frustum about the wrong point
+
+Defect (phone review, code-checked quote): `frameFromOrtho` divided left/right/top/bottom each by
+`zoom` about 0 instead of scaling the frustum about its centre, so a host copying its main camera's
+planes, zoom and target got a shifted rectangle whenever the frustum was asymmetric and zoom != 1.
+Fix: the frustum centre is computed first and the half-extents are divided by zoom about it, the same
+math `THREE.OrthographicCamera.updateProjectionMatrix` applies. Nothing else in the piece changed.
+
+- [x] F1: the defect is real — the named test is RED on the pre-fix line and only that test fails
+  CHECK: cd world_lab && W=$(mktemp -d) && git worktree add -q --detach "$W" HEAD && cp test/minimap.test.mjs "$W/world_lab/test/minimap.test.mjs" && ln -s "$PWD/node_modules" "$W/world_lab/node_modules" && (cd "$W/world_lab" && node --test test/minimap.test.mjs 2>&1 | grep -E "^not ok |^# (pass|fail)"); git worktree remove --force "$W"
+  EXPECT: exactly one "not ok", the asymmetric-zoom test; the pre-fix source is never copied over the working tree
+  EVIDENCE: not ok 9 - frameFromOrtho scales an asymmetric frustum about its centre, as THREE.OrthographicCamera zoom does | # pass 33 | # fail 1 (HEAD's minimap.mjs + this row's test file, in a detached worktree)
+
+- [x] F2: the fix makes that test green and the whole piece file stays green
+  CHECK: cd world_lab && node --test test/minimap.test.mjs 2>&1 | grep -E "^# (tests|pass|fail)"
+  EXPECT: # fail 0 (34 tests, the 33 that passed before plus the new one)
+  EVIDENCE: # tests 34 | # pass 34 | # fail 0
+
+- [x] F3: every symmetric case is unchanged (all earlier tests and the bench hold their exact numbers)
+  CHECK: cd world_lab && node pieces/minimap/bench.mjs
+  EXPECT: {"piece":"minimap" with the same counts (idle_frames 0, frames_rendered 3, renders 3, renderer_passes 5, scene_changes 2, frame_changes 2, units 77)
+  EVIDENCE: {"piece":"minimap","idle_frames":0,"frames_rendered":3,"renders":3,"renderer_passes":5,"simulated_ms":60000,"scene_changes":2,"frame_changes":2,"units":77,"projection_ms_per_1000_points":0.102,"focus":{"x":707.614,"z":428.874}} (only the timing field varies run to run)
+
+- [x] F4: the whole world_lab suite passes (this piece's test file and all 55 others)
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (tests|pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: # tests 1022 | # pass 1022 | # fail 0
+
+- [x] F5: python3 -m pytest -q passes with zero failures
+  CHECK: python3 -m pytest -q 2>&1 | tail -1
+  EXPECT: pytest_exit=0
+  EVIDENCE: 6152 passed, 4 skipped, 868 xfailed, 2 warnings in 76.82s
+
+- [x] F6: no edit outside this row's files (world_lab/pieces/minimap/ and world_lab/test/minimap.test.mjs)
+  CHECK: git diff --name-only origin/main..HEAD | grep -vE "^world_lab/pieces/minimap/|^world_lab/test/minimap.test.mjs$" | sort | tr '\n' ' '
+  EXPECT: (empty)
+  EVIDENCE: (no output; the pre-existing uncommitted opencode.json harness edit is not staged, same decision as G14)
+
+- [x] F7: the piece README says in one line what was fixed
+  CHECK: grep -c "FIXED in one line" world_lab/pieces/minimap/README.md
+  EXPECT: 1
+  EVIDENCE: 1 (FIX note above the STUDY note, with the quoting test name and the reason every symmetric case is unchanged)

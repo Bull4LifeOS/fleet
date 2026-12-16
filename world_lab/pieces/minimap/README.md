@@ -26,6 +26,17 @@ CHANGE ONLY paths, touch no other file, and exclude the harness `opencode.json`
 edit (left uncommitted). A test pins this note and the literal FILES block so
 the answer cannot silently rot.
 
+## FIX (phone review): `frameFromOrtho` zoomed an asymmetric frustum about the wrong point
+
+FIXED in one line: `frameFromOrtho` divided left/right/top/bottom each by `zoom` about the
+origin, so with `zoom != 1` and an asymmetric frustum — exactly what a host gets when it
+copies its main camera's planes, zoom and target (the example below) — the frame rectangle
+came out shifted; it now divides the frustum's half-extents by `zoom` about the frustum's
+centre, the same math `THREE.OrthographicCamera.updateProjectionMatrix` applies. Test
+`frameFromOrtho scales an asymmetric frustum about its centre, as THREE.OrthographicCamera
+zoom does` is red on the old line and green on this one; every symmetric case (all earlier
+tests and the bench) is unchanged, because a symmetric frustum has its centre on both.
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout on
@@ -120,7 +131,8 @@ focusFromClick(projection, {px, py}, { clamp = true })
   // -> {x, z} click-to-focus target, clamped into the bounds unless clamp:false
 frameToMinimapRect(projection, frame)       // frame {minX, maxX, minZ, maxZ} -> {x, y, w, h} pixels, unclamped
 frameFromOrtho({target, left, right, top, bottom, zoom = 1})
-  // a top-down orthographic camera spec -> its world frame rectangle
+  // a top-down orthographic camera spec -> its world frame rectangle; zoom
+  // scales the frustum's half-extents about its centre, as three.js does
 sameFrame(a, b)                             // frames (or null) equal by value
 createChangeTracker()                       // {dirty, sceneVersion, frame, setSceneVersion,
                                             //  setCameraFrame, update, invalidate, consume, stats}
@@ -200,8 +212,10 @@ Guarantees and host notes:
   positions the canvas in the corner, and owns the main camera. The view owns only its
   ortho camera, annotation scene, tracker and line geometry.
 - **Tilted main cameras are schematic.** `frameFromOrtho` is exact for a top-down ortho
-  main camera (centre ± frustum extents). For a tilted perspective main camera the true
-  ground footprint is a projected quadrilateral, not a rectangle; pass the schematic
+  main camera (centre ± frustum extents, where the centre is the target's {x, z} plus the
+  frustum centre and zoom shrinks the extents about it — see the FIX note above). For a
+  tilted perspective main camera the true ground footprint is a projected quadrilateral,
+  not a rectangle; pass the schematic
   centre-and-extents rect (or compute your own four corners and pass their bounds) — the
   minimap draws whatever frame rect it is given, honestly labelled as that rect.
 - **Two WebGL contexts (host note, unverified in-repo).** With a second renderer the JS

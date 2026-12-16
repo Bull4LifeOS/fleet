@@ -123,6 +123,51 @@ test('frameFromOrtho maps an ortho spec with zoom to a world frame', () => {
   }), RangeError);
 });
 
+test('frameFromOrtho scales an asymmetric frustum about its centre, as THREE.OrthographicCamera zoom does', () => {
+  // The README host pattern copies the main camera's planes, zoom and target, so the
+  // frame must be the rectangle that camera shows. three.js divides the frustum's
+  // half-extents by zoom about its CENTRE (OrthographicCamera.updateProjectionMatrix),
+  // never each plane about the origin: an off-centre frustum keeps its centre when
+  // zoomed, and a plane-by-plane division shifts it.
+  const spec = { target: { x: 2, z: -7 }, left: -10, right: 6, top: 8, bottom: -4, zoom: 2 };
+  const frame = frameFromOrtho(spec);
+  // centreX = 2 + (-10 + 6)/2 = 0, halfW = (6 - -10)/2/2 = 4
+  // centreZ = -7 - (8 + -4)/2 = -9, halfZ = (8 - -4)/2/2 = 3
+  assert.deepEqual(frame, { minX: -4, maxX: 4, minZ: -12, maxZ: -6 });
+  // the zoomed extents are the unzoomed ones divided by zoom about that same centre
+  const plain = frameFromOrtho({ ...spec, zoom: 1 });
+  assert.ok(near(plain.minX + plain.maxX, frame.minX + frame.maxX), 'centre X survives zoom');
+  assert.ok(near(plain.minZ + plain.maxZ, frame.minZ + frame.maxZ), 'centre Z survives zoom');
+  assert.ok(near(frame.maxX - frame.minX, (plain.maxX - plain.minX) / 2), 'extent X shrinks by zoom');
+  assert.ok(near(frame.maxZ - frame.minZ, (plain.maxZ - plain.minZ) / 2), 'extent Z shrinks by zoom');
+
+  // Cross-check through a real orthographic camera holding the same planes and zoom:
+  // every frame corner must land on an NDC edge, and the frustum centre on the middle.
+  const camera = new THREE.OrthographicCamera(spec.left, spec.right, spec.top, spec.bottom, 0.1, 1000);
+  camera.up.set(0, 0, -1);
+  camera.position.set(spec.target.x, 50, spec.target.z);
+  camera.lookAt(spec.target.x, 0, spec.target.z);
+  camera.zoom = spec.zoom;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+  const ndc = (x, z) => {
+    const v = new THREE.Vector3(x, 0, z).project(camera);
+    return [v.x, v.y];
+  };
+  // screen-up is -Z, so minZ is the top edge: NDC y = +1.
+  const corners = [
+    ['minX/minZ', frame.minX, frame.minZ, -1, 1],
+    ['maxX/minZ', frame.maxX, frame.minZ, 1, 1],
+    ['maxX/maxZ', frame.maxX, frame.maxZ, 1, -1],
+    ['minX/maxZ', frame.minX, frame.maxZ, -1, -1],
+    ['frustum centre', 0, -9, 0, 0],
+  ];
+  for (const [name, x, z, wantX, wantY] of corners) {
+    const [nx, ny] = ndc(x, z);
+    assert.ok(near(nx, wantX) && near(ny, wantY), `${name} -> ndc ${nx},${ny}, want ${wantX},${wantY}`);
+  }
+});
+
 test('sameFrame compares frames by value and handles null', () => {
   const f = { minX: 0, maxX: 1, minZ: 2, maxZ: 3 };
   assert.equal(sameFrame(null, null), true);

@@ -204,6 +204,13 @@ export function frameToMinimapRect(projection, frame) {
  * top-down camera, so the top plane maps to minZ. For a tilted main camera
  * this is the schematic centre-and-extents rectangle (see README), exact
  * only for a top-down ortho.
+ *
+ * The planes are measured from the target's {x, z}, so zoom divides the
+ * frustum's half-extents by the factor about its CENTRE, exactly as
+ * THREE.OrthographicCamera.updateProjectionMatrix does
+ * (centre +- (right - left) / (2 * zoom)). Dividing each plane by zoom about
+ * the origin instead would move the centre of any asymmetric frustum and
+ * hand the host a shifted rectangle.
  */
 export function frameFromOrtho(spec) {
   if (!spec || typeof spec !== 'object') throw new TypeError('spec must be an object {target, left, right, top, bottom, zoom?}');
@@ -215,11 +222,16 @@ export function frameFromOrtho(spec) {
   const zoom = spec.zoom === undefined ? 1 : positiveNumber(spec.zoom, 'zoom');
   if (left > right) throw new RangeError('left must not exceed right');
   if (bottom > top) throw new RangeError('bottom must not exceed top');
+  // Frustum centre in world coordinates, then the zoomed half-extents about it.
+  const centreX = target.x + (left + right) / 2;
+  const centreZ = target.z - (top + bottom) / 2;
+  const halfX = (right - left) / (2 * zoom);
+  const halfZ = (top - bottom) / (2 * zoom);
   return {
-    minX: target.x + left / zoom,
-    maxX: target.x + right / zoom,
-    minZ: target.z - top / zoom,
-    maxZ: target.z - bottom / zoom,
+    minX: centreX - halfX,
+    maxX: centreX + halfX,
+    minZ: centreZ - halfZ,
+    maxZ: centreZ + halfZ,
   };
 }
 
