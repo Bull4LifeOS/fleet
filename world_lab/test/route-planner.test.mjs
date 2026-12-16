@@ -293,6 +293,56 @@ test('closing a cut-set yields the explicit no-route result, never a throw', () 
   assert.equal(planRoute(split, 'Z', 'Z').status, 'found');
 });
 
+// ---------- DONE-WHEN 2 (cont.): space-containing node ids resolve leg pairs unambiguously ----------
+
+test('closing a pair that names no leg is refused even when a space-joined key collides', () => {
+  // Nodes 'a', 'b c', 'a b', 'c' with the single leg ('a b','c') -> id 'a b-c'.
+  // The space-joined pair key 'a b c' collides with the absent pair ('a','b c'): the flat
+  // `${a} ${b}` index resolved closing ['a','b c'] to leg 'a b-c' instead of refusing an
+  // unknown leg. Pair keys are now the endpoint pair (a, b), so no collision and a refusal.
+  const g = buildRouteGraph({
+    nodes: ['a', 'b c', 'a b', 'c'],
+    legs: [{ a: 'a b', b: 'c', cost: 1 }],
+  });
+  assert.throws(
+    () => planRoute(g, 'a', 'b c', { closedLegs: [['a', 'b c']] }),
+    /route-planner:.*unknown closed leg/,
+  );
+  // The real leg still resolves and closes by its own pair.
+  const closed = planRoute(g, 'a b', 'c', { closedLegs: [['a b', 'c']] });
+  assert.deepEqual(closed.excludedLegs, ['a b-c']);
+  assert.equal(closed.status, 'no-route');
+  assert.deepEqual(closed.path, []);
+});
+
+test('distinct legs whose space-joined pair keys collide both build and close by their own pair', () => {
+  // ('a b','c') and ('a','b c') both join to 'a b c' but are different legs over four
+  // different nodes: the pair index must not reject one as a duplicate, and each closes
+  // by its own pair while the other leg's route stays intact.
+  const g = buildRouteGraph({
+    nodes: ['a', 'b c', 'a b', 'c'],
+    legs: [
+      { a: 'a b', b: 'c', cost: 1 },
+      { a: 'a', b: 'b c', cost: 2 },
+    ],
+  });
+  assert.deepEqual(
+    g.legs.map((l) => [l.id, l.a, l.b]).sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)),
+    [
+      ['a b-c', 'a b', 'c'],
+      ['a-b c', 'a', 'b c'],
+    ],
+  );
+  const closeFirst = planRoute(g, 'a', 'b c', { closedLegs: [['a', 'b c']] });
+  assert.deepEqual(closeFirst.excludedLegs, ['a-b c']);
+  assert.equal(closeFirst.status, 'no-route');
+  const closeSecond = planRoute(g, 'a b', 'c', { closedLegs: [['a b', 'c']] });
+  assert.deepEqual(closeSecond.excludedLegs, ['a b-c']);
+  assert.equal(closeSecond.status, 'no-route');
+  assert.deepEqual(planRoute(g, 'a b', 'c', { closedLegs: [['a', 'b c']] }).path, ['a b', 'c']);
+  assert.deepEqual(planRoute(g, 'a', 'b c', { closedLegs: [['a b', 'c']] }).path, ['a', 'b c']);
+});
+
 // ---------- DONE-WHEN 3: flow/weather threshold, both directions ----------
 
 test('flow costs flip the route exactly when the cheaper-through-detour condition holds', () => {

@@ -105,9 +105,12 @@ function normaliseLeg(raw, rank, seenIds, seenPairs) {
   const aIn = raw.a ?? raw.from;
   const bIn = raw.b ?? raw.to;
   const [a, b] = canonicalPair(aIn, bIn, rank, `leg ${raw.id ?? `${aIn}-${bIn}`}`);
-  const pairKey = `${a} ${b}`;
-  if (seenPairs.has(pairKey)) refuse(`duplicate leg ${a}-${b}`);
-  seenPairs.add(pairKey);
+  // Pair presence keyed by endpoint (a -> set of b), never by `${a} ${b}`: node ids may
+  // contain spaces, so 'a b'/'c' and 'a'/'b c' are different legs and must not collide.
+  const seenByA = seenPairs.get(a) ?? new Set();
+  if (seenByA.has(b)) refuse(`duplicate leg ${a}-${b}`);
+  seenByA.add(b);
+  seenPairs.set(a, seenByA);
   const id = raw.id ?? `${a}-${b}`;
   if (typeof id !== 'string' || id === '') refuse(`leg ${a}-${b} needs a non-empty string id`);
   if (seenIds.has(id)) refuse(`duplicate leg id ${id}`);
@@ -217,7 +220,8 @@ export function buildRouteGraph(input) {
   }
   const rank = nodeRanksOf(nodes);
   const seenIds = new Set();
-  const seenPairs = new Set();
+  // a -> set of b: node ids may contain spaces, so `${a} ${b}` is not a unique pair key.
+  const seenPairs = new Map();
   const legs = rawLegs.map((raw) => normaliseLeg(raw, rank, seenIds, seenPairs));
   legs.sort((x, y) => (rank.get(x.a) - rank.get(y.a)) || (rank.get(x.b) - rank.get(y.b)));
   return { nodes: [...nodes], legs };
@@ -361,7 +365,7 @@ function resolveClosedEntry(entry, graph, rank, legById, legByPair) {
   if (Array.isArray(entry)) {
     if (entry.length !== 2) refuse(`closed leg pair must name two nodes, got ${JSON.stringify(entry)}`);
     const [a, b] = canonicalPair(entry[0], entry[1], rank, `closed leg ${entry[0]}-${entry[1]}`);
-    const id = legByPair.get(`${a} ${b}`);
+    const id = legByPair.get(a)?.get(b);
     if (id === undefined) refuseUnknown(`unknown closed leg ${entry[0]}-${entry[1]}`);
     return id;
   }
@@ -374,7 +378,7 @@ function resolveClosedEntry(entry, graph, rank, legById, legByPair) {
     const b = entry.b ?? entry.to;
     if (a !== undefined && b !== undefined) {
       const [lo, hi] = canonicalPair(a, b, rank, `closed leg ${a}-${b}`);
-      const id = legByPair.get(`${lo} ${hi}`);
+      const id = legByPair.get(lo)?.get(hi);
       if (id === undefined) refuseUnknown(`unknown closed leg ${a}-${b}`);
       return id;
     }
@@ -452,7 +456,18 @@ export function planRoute(graph, fromId, toId, scenario = {}) {
   if (typeof opts !== 'object' || Array.isArray(opts)) refuse('scenario must be an object {closedLegs, flowByLeg, weatherByLeg}');
 
   const legById = new Map(g.legs.map((l) => [l.id, l]));
-  const legByPair = new Map(g.legs.map((l) => [`${l.a} ${l.b}`, l.id]));
+  // Leg id by canonical endpoint pair (a, b), nested so node ids containing spaces collide
+  // with nothing: 'a b'/'c' and 'a'/'b c' are different keys. A flat `${a} ${b}` key closed
+  // the wrong leg for space-containing ids (pair ['a','b c'] resolved to leg ('a b','c')).
+  const legByPair = new Map();
+  for (const leg of g.legs) {
+    let byA = legByPair.get(leg.a);
+    if (!byA) {
+      byA = new Map();
+      legByPair.set(leg.a, byA);
+    }
+    byA.set(leg.b, leg.id);
+  }
 
   const excluded = new Set(g.legs.filter((l) => l.closed).map((l) => l.id));
   const closedInput = opts.closedLegs ?? [];

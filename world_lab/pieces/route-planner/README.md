@@ -9,6 +9,10 @@ its length, and lets road-flow congestion and weather load raise a leg's price t
 multipliers, so a storm-hit or congested direct road loses to a detour exactly when the
 detour becomes cheaper.
 
+## Fixed in this row (t_261216081233bb8c1a)
+
+planRoute closed the wrong leg for space-containing node ids: the leg-pair index was keyed by `${a} ${b}`, so closing ['a', 'b c'] resolved to leg ('a b', 'c') instead of refusing an unknown leg; pair keys are now the endpoint pair (a, b) in a nested map, so space-containing ids collide with nothing and unknown pairs are refused by name.
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout
