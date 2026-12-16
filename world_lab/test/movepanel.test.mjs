@@ -203,6 +203,58 @@ test('panelRows covers the whole registry in order and ignores unknown ids', () 
   assert.equal(panelRows().length, moves.length);
 });
 
+test('panelRows never throws: an args-map entry whose getter throws previews that move with no args', () => {
+  const map = { ...VALID };
+  Object.defineProperty(map, 'gpu_loop.pace', {
+    enumerable: true,
+    get() { throw new Error('unreadable args entry'); },
+  });
+  const rows = panelRows(map);
+  assert.equal(rows.length, moves.length);
+  assert.ok(Object.isFrozen(rows));
+  assert.deepEqual(rows.map((r) => r.id), moves.map((m) => m.id));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  // an unreadable entry reads as a missing one: no args, so the schema refuses the move
+  const paced = byId.get('gpu_loop.pace');
+  assert.equal(paced.state, 'refused');
+  assert.equal(paced.refusal.code, 'missing_arg');
+  assert.equal(paced.previewText, null);
+  assert.equal(paced.canConfirm, false);
+  // every other row is exactly the row the good map gives
+  const good = panelRows(VALID);
+  for (let i = 0; i < moves.length; i += 1) {
+    if (moves[i].id === 'gpu_loop.pace') continue;
+    assert.deepEqual({ ...rows[i] }, { ...good[i] }, moves[i].id);
+  }
+  // reading the caller's map never mutates it
+  assert.deepEqual(Object.keys(map), Object.keys(VALID));
+});
+
+test('panelRows never throws: args whose getter throws preview that move with no args', () => {
+  const args = {};
+  Object.defineProperty(args, 'machine', {
+    enumerable: true,
+    get() { throw new Error('unreadable arg value'); },
+  });
+  const rows = panelRows({ ...VALID, 'gpu_loop.pace': args });
+  assert.equal(rows.length, moves.length);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const paced = byId.get('gpu_loop.pace');
+  assert.equal(paced.state, 'refused');
+  assert.equal(paced.refusal.code, 'missing_arg');
+  // the planted text reaches no row, its panel or its audit
+  for (const r of rows) assert.ok(!JSON.stringify(r).includes('unreadable'), r.id);
+  // a no-arg move with unreadable args still previews with no args, like a missing entry
+  const burstArgs = Object.defineProperty({}, 'x', {
+    enumerable: true,
+    get() { throw new Error('unreadable arg value'); },
+  });
+  const bare = new Map(panelRows({ ...VALID, 'burst.on': burstArgs }).map((r) => [r.id, r]));
+  assert.equal(bare.get('burst.on').state, 'preview');
+  assert.equal(bare.get('burst.on').previewText, 'burst on');
+  assert.equal(bare.get('land').state, 'confirm-required');
+});
+
 test('previewPanel never mutates caller args, frozen or not', () => {
   const frozen = Object.freeze({ row: ROW });
   const p = previewPanel({ id: 'b4l_run.submit', args: frozen });

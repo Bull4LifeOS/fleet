@@ -7,6 +7,55 @@ account), a confirm step only for the destructive subset, and the audit line aft
 This piece renders that panel as a pure model plus an injected-document DOM view;
 it never runs a command — there is no launcher here at all.
 
+## Fix (row t_261216080226796d92, 2026-12-16)
+
+**What was fixed:** `panelRows` honored its "Never throws" contract only for well-behaved
+maps — a throwing getter in the args-by-id map, or inside one move's args, propagated out of
+`previewPanel` through the map; an unreadable entry now previews that move with no args, like a
+missing entry, so the list view never throws.
+
+### STUDY note (FIRST-GO for this row, five parts, written before the first code line)
+
+- **ASKS:** Fix exactly one named defect, nothing else: `panelRows(argsById)` documents
+  "Never throws" (`panel.mjs:138`, part of the landed diff), yet a throwing getter in the
+  args map (`given[m.id]`) or inside one move's args (read by `refusal`/`preview`) escapes the
+  function. Reproduce it with a RED node test in the piece's own test file, fix it, watch it
+  green; keep every other test green; never edit `src/feed/` or `data/`; no new package.
+- **BEST:** The house pattern for an absolute never-throw rule already exists: `pieces/daylight`
+  degrades an unreadable value to a safe one inside a guarded read (`daylight.mjs:78-99`), and
+  `pieces/asks-lane` pre-validates instead of catching (`asks-lane.mjs:79-98`). No descriptor
+  check can read a property without invoking its getter, so catch-then-degrade is the only
+  honest guard, and the degradation target is already fixed by this very docblock's first
+  clause — "a missing entry previews with no args and refuses on the schema" — so an unreadable
+  entry reads as missing with no new contract, no new refusal code and no new export.
+- **DATA:** Measured 2026-12-16 in this checkout: `panel.mjs:142-145` is the whole defect (one
+  unguarded property read plus one unguarded `previewPanel` call); both throw sources are real —
+  `moves.mjs:61` `Object.entries(args)` and `moves.mjs:176` `args[field]` invoke arg getters.
+  Of the 17 registered moves only `burst.on`/`burst.off` preview with no args (`moves.mjs:148-149`),
+  so the missing-entry path refuses every other move as `missing_arg`. The test file is flat
+  `node:test` (`assert.throws` precedent at `test/movepanel.test.mjs:327-338`), 15 cases, no
+  `describe`. Baseline before any edit: suite `# pass 1021 | # fail 0` (this file 15/0) after
+  `npm ci --ignore-scripts`; repo pytest 6152 passed, 4 skipped, 868 xfailed. `tools/` holds only
+  `study_freshness_check.py` — `tools/test_study_door.py` is absent in this clone, so the note
+  ships here and no door pass is claimed.
+- **PLAN:** TDD. (1) RED: two flat cases in `world_lab/test/movepanel.test.mjs` — a map entry
+  whose getter throws, and an args object whose getter throws — asserting the row count, registry
+  order, frozen rows, the unreadable move previewing with no args (`missing_arg` refusal for an
+  arg-requiring move, a plain preview for `burst.on`), every other row unchanged and the planted
+  text nowhere in the output; watch both fail with the planted error propagating. (2) GREEN: a
+  per-move guard in `panelRows` — build the row inside `try`, and on any throw rebuild the same
+  row with no caller args, a path that reads only the frozen registry and so cannot throw again.
+  No change to `previewPanel`, `confirmPanel`, `auditLine`, the view or the bench. (3) Docs: the
+  jsdoc clause for the unreadable entry (keeping "Never throws.") and this README section.
+  (4) Checks: file suite, whole suite, bench one-JSON-line, repo pytest, no-edit-outside-FILES.
+- **DONE-10/10:** (1) RED watched — both new cases fail on the old line with the planted error.
+  (2) GREEN watched — both pass, file `# fail 0`. (3) whole suite `# fail 0` and
+  `# pass 1023` (baseline + 2). (4) bench prints its one JSON line with unchanged shape.
+  (5) repo pytest green. (6) `git status` shows only the two FILES paths. (7) privacy DENY
+  patterns absent from the diff (suite includes `test/privacy.test.mjs`). (8) README carries the
+  one-line fix above plus this note's five parts. (9) committed with the row id in the message.
+  (10) no cap, rule or package added that the brief did not ask for.
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 - **ASKS:** Build `world_lab/pieces/movepanel/` + `world_lab/test/movepanel.test.mjs`:

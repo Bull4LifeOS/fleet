@@ -135,11 +135,24 @@ export function confirmPanel(panel, opts = {}) {
 /**
  * One panel per registered move, in registry order, for a list view. `argsById` maps move id to
  * its args (a missing entry previews with no args and refuses on the schema); unknown ids in the
- * map are ignored, and a non-object map previews every move with no args. Never throws.
+ * map are ignored, and a non-object map previews every move with no args. An entry that cannot
+ * be read — a throwing getter in the map, or one inside the move's own args — reads as a missing
+ * entry: that move previews with no args, never an error out of this function. Never throws.
  * @param {Object<string, object>} [argsById]
  * @returns {object[]} frozen panels, one per move in `moves`
  */
 export function panelRows(argsById = {}) {
   const given = argsById && typeof argsById === 'object' ? argsById : {};
-  return Object.freeze(moves.map((m) => previewPanel({ id: m.id, args: given[m.id] })));
+  // Reading a caller's entry, or the args it holds, can run a throwing getter; a row that cannot
+  // be built with its caller args is rebuilt with none — a path that reads only the frozen
+  // registry and therefore cannot throw again — so one unreadable entry costs its own row's args
+  // and nothing else.
+  const row = (m) => {
+    try {
+      return previewPanel({ id: m.id, args: given[m.id] });
+    } catch {
+      return previewPanel({ id: m.id });
+    }
+  };
+  return Object.freeze(moves.map(row));
 }
