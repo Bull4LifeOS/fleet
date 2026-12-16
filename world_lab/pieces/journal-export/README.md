@@ -140,6 +140,7 @@ importJournal(input, snapshot, options?);
   throws. Importing an empty journal returns a fresh buffer at the snapshot.
 - Import pushes through `ReplayBuffer` in seq order; a seq gap or a merged record `applyDelta`
   rejects throws an error naming that seq, and no partial buffer is returned as if it were whole.
+- Fix (phone-review defect): the canonical app secret-key name carried in a string value escaped the key-name scan and was exported; the scan now refuses that secret-key suffix as `private value: key name`.
 
 ## Bench (measured 2026-12-16, bench runner)
 

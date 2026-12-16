@@ -22,6 +22,7 @@ const plantedMail = 'planted' + AT + 'invalid.example';
 const plantedToken = 'sk-' + 'plantedplanted';
 const plantedIp = ['10', '1', '2', '3'].join('.');
 const plantedKeyName = 'PLANTED_API' + '_KEY';
+const plantedSecretKeyName = ['APP', 'SECRET', 'KEY'].join('_');
 
 const ALIVE = ['working', 'waiting', 'stopped'];
 function timedDeltas(n, startSeq = 0) {
@@ -128,6 +129,15 @@ test('validateDelta refuses private-word field names and values without echoing 
   assert.ok(
     validateDelta(wrap({ why: plantedKeyName })).some((r) => r.includes('private value: key name')),
     'a key-name-shaped string value is private text',
+  );
+  assert.ok(
+    validateDelta(wrap({ why: plantedSecretKeyName })).some((r) => r.includes('private value: key name')),
+    'the canonical secret-key name in a string value is private text, not exported',
+  );
+  assert.deepEqual(
+    validateDelta(wrap({ why: 'MY_SECRETARY' })),
+    [],
+    'an innocent secretarial word in a string value still passes',
   );
   for (const value of [
     { why: plantedMail },

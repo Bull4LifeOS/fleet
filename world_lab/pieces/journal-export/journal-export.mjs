@@ -23,7 +23,7 @@ const PRIVATE_VALUE_PATTERNS = [
   ['address', new RegExp('[\\w.+-]+' + AT + '[\\w-]+\\.[\\w.]+')],
   ['network number', /\b\d{1,3}(?:\.\d{1,3}){3}\b/],
   ['token', /\b(?:sk|ghp|gho|xoxb|xoxp)-[A-Za-z0-9_-]{8,}/],
-  ['key name', new RegExp('\\b[A-Z][A-Z0-9_]*(?:_API' + '_KEY|_KEY' + '_ID|_KEY' + '_SECRET|_SECRET)\\b')],
+  ['key name', new RegExp('\\b[A-Z][A-Z0-9_]*(?:_API' + '_KEY|_KEY' + '_ID|_KEY' + '_SECRET|_SECRET' + '_KEY|_SECRET)\\b')],
   ['path', /[A-Za-z]:[\\/]|\/(?:Users|home)\//],
   ['money', /\$\s?-?\d/],
 ];
