@@ -6,6 +6,8 @@ region's fires, and the region's move names as data only — never executed.
 `panelData` builds the panel, `renderText` prints one line per reading, so a
 Suite port is a copy. No DOM, no renderer, no I/O, no mutation of the snapshot.
 
+Fixed: `panelData` now reads an explicitly null/undefined collection in a partial snapshot as empty when deriving fires, instead of spreading the null over the empty-array default and crashing.
+
 ## STUDY note (FIRST-GO, five parts, written before the first production code line of this row)
 
 Measured in this checkout on 2026-12-16: `tools/test_study_door.py` is absent

@@ -88,9 +88,12 @@ export function panelData(snapshot, regionId) {
   }
 
   // firesFrom walks units/meters/machines/quests directly; hand it a normalised view so a
-  // partial snapshot reads as empty collections instead of throwing mid-panel. The input
-  // snapshot itself is never touched.
-  const normalised = { units: [], jobs: [], meters: [], machines: [], quests: [], ...snapshot };
+  // partial snapshot (missing, null or undefined collections) reads as empty collections
+  // instead of throwing mid-panel. The input snapshot itself is never touched.
+  const normalised = { ...snapshot };
+  for (const coll of COLLECTIONS) {
+    if (!Array.isArray(normalised[coll])) normalised[coll] = [];
+  }
   const fires = firesFrom(normalised).filter((f) => f.region === regionId);
 
   return {

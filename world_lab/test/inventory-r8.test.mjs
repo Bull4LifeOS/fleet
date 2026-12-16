@@ -215,6 +215,22 @@ test('a partial snapshot (missing collections) reads as empty segments, never a 
   assert.deepEqual(panel.fires, []);
 });
 
+test('a partial snapshot with explicitly null/undefined collections reads them as empty for fires', () => {
+  const empty = panelData({
+    schema: 'b4l-world/1', at: 'x', sources: {},
+    units: null, jobs: undefined, meters: null, machines: undefined, quests: null,
+  }, 'R8');
+  assert.deepEqual(empty.readings, []);
+  assert.deepEqual(empty.fires, []);
+  // A valid sibling collection still contributes its fires while null siblings read as empty.
+  const s = small();
+  s.units = null;
+  s.jobs = undefined;
+  s.machines = undefined;
+  s.quests = null;
+  assert.deepEqual(panelData(s, 'R8').fires.map((f) => f.id), ['meter:m_r8red']);
+});
+
 // ---------- rule 4: renderText ----------
 
 test('renderText: one line per reading, literal "<name> = <value> [<source> @ <at>]" shape', () => {
