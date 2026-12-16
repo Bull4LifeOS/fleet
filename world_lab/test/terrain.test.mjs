@@ -10,6 +10,7 @@ import {
   hexCountForUnitCount,
   HEXES_PER_UNIT,
   MIN_PATCH_HEXES,
+  ROAD_WIDTH,
   TERRAIN_COLORS,
 } from '../pieces/terrain/terrain.mjs';
 
@@ -298,5 +299,48 @@ test('an optional scene passed in receives the meshes', () => {
   assert.ok(children.has(layer.borders), 'scene did not receive the borders');
   if (layer.roads) assert.ok(children.has(layer.roads), 'scene did not receive the roads');
   assert.throws(() => createTerrainLayer(THREE, terrain, { scene: {} }), /scene\.add is required/);
+  layer.dispose();
+});
+
+test('a road count past the argument limit builds ribbons instead of a RangeError', () => {
+  // Phone-review defect (row t_261216081230920b48): the road-weight normaliser spread every
+  // road's shared count as function arguments — Math.max(...roads.map((r) => r.shared || 0), 1)
+  // — so past the engine's call-argument limit (measured at ~125k-200k roads on node v22.23.5)
+  // createTerrainLayer threw a RangeError before it built a single buffer. A world heavier than
+  // the snapshot's 18 roads must still build its ribbons, normalised by the true heaviest count.
+  const ROADS = 500_000; // past the measured spread band; the million-road case reproduces too
+  const HEAVY = 4242; // the unique heaviest shared count, carried by road 0
+  // Every road shares these two endpoints, which keeps a half-million-road synthetic world's
+  // memory bounded; each road is still a non-degenerate segment, so each one draws its quad.
+  const from = { x: 0, y: 0 };
+  const to = { x: 900, y: 600 };
+  const roads = new Array(ROADS);
+  for (let i = 0; i < ROADS; i += 1) {
+    roads[i] = { shared: i === 0 ? HEAVY : (i % 500) + 1, from, to, heightFrom: 1, heightTo: 2 };
+  }
+  const hexes = [{ x: from.x, y: from.y, radius: 4, height: 1, kind: 'mid' }];
+  let layer;
+  assert.doesNotThrow(() => { layer = createTerrainLayer(THREE, { hexes, roads, borders: [] }); });
+  assert.ok(layer.roads, 'past the argument limit the merged roads mesh is still built');
+  const pos = layer.roads.geometry.getAttribute('position');
+  assert.equal(pos.count, ROADS * 6, 'one quad per road in the merged ribbon geometry');
+  // Ribbon width of road i: the distance between its first two vertices (a and b), which sit
+  // `half` either side of the road's start point.
+  const widthOf = (i) => Math.hypot(
+    pos.getX(6 * i) - pos.getX(6 * i + 1),
+    pos.getZ(6 * i) - pos.getZ(6 * i + 1),
+  );
+  const heaviest = widthOf(0);
+  assert.ok(
+    Math.abs(heaviest - ROAD_WIDTH) < 1e-6,
+    `the heaviest ribbon is ${heaviest} wide, not roadWidth ${ROAD_WIDTH}`,
+  );
+  const light = widthOf(1); // road 1's own shared count, a small fraction of HEAVY
+  const expected = ROAD_WIDTH * (0.6 + 0.4 * (roads[1].shared / HEAVY));
+  assert.ok(
+    Math.abs(light - expected) < 1e-6,
+    `road 1's ribbon is ${light} wide, not the normalised ${expected}`,
+  );
+  assert.ok(light < heaviest, 'the heaviest road does not get the widest ribbon');
   layer.dispose();
 });

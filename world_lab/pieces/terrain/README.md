@@ -150,3 +150,14 @@ agreement, prism orientation, the no-frame-scheduled at-rest proof, and the opti
    port must pin the same `{width, height, seed, unitRadius}` for terrain, units and roads or the
    ground and the units standing on it can silently disagree. (Same ask as pieces/layout; engine
    decides.)
+
+## History
+
+- Fixed: `createTerrainLayer` crashed with a RangeError on about one million roads (phone-review
+  row t_261216081230920b48) because the road-weight normaliser spread every road's shared count as
+  `Math.max` arguments, which hits the engine's call-argument limit past ~125k-200k roads
+  (measured) and killed the whole layer; it now folds the same maximum in a loop, so the
+  heaviest-count normalisation is bit-identical and any road count builds its ribbons.
+- 2026-12-16 v1 (row t_261216031557536967, fleet main c4b1d6aa732d): the piece as first built —
+  seeded hex terrain per region, region borders and roads between regions that share work, with
+  the measured numbers in STUDY note, Bench and Tests above.

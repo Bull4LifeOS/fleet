@@ -403,7 +403,13 @@ export function createTerrainLayer(THREE, terrain, options = {}) {
   // Roads: one merged ribbon BufferGeometry — a quad per road, vertex-coloured by shared weight.
   let roadsMesh = null;
   if (terrain.roads.length > 0) {
-    const maxShared = Math.max(...terrain.roads.map((r) => r.shared || 0), 1);
+    // The heaviest shared count folds in a loop rather than as Math.max arguments: spreading one
+    // argument per road hits the engine's call-argument limit with a RangeError past ~125k-200k
+    // roads (phone-review row t_261216081230920b48), which killed the whole layer on a world with
+    // about a million roads. The loop keeps the old fold's order and coercion (start at 1, then
+    // Math.max with every road's count), so the normalisation is unchanged at any road count.
+    let maxShared = 1;
+    for (const road of terrain.roads) maxShared = Math.max(maxShared, road.shared || 0);
     const low = new THREE.Color(ROAD_COLOR_LOW);
     const high = new THREE.Color(ROAD_COLOR_HIGH);
     const positions = [];
