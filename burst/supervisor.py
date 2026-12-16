@@ -399,6 +399,71 @@ def store_activity(wt, db=OC_DB):
     return best
 
 
+# CHECK-PASS (engine 12-16, the admin's ask A333: full power must reach every harness, the runners included). The runner meter of
+# 12-15 by model (child sessions / sessions): muse-ember-1.1 636/1076 and step-5-preview 137/200, but gemini-4-hydrogen 4/157,
+# gemma-4-31b-it 9/212 and beam-contributor 2/149: the DELEGATE line asks every model for a fan-out and the weaker tool-callers skip
+# it, so 20 of 50 runner seats read 'not full burn'. The supervisor now makes the check sure, as the phone app's checker does
+# (Checker.kt; the 12-13 study: beam-contributor alone 7 of 13, with the checker 12 of 14): a turn that changed the branch and
+# started no sub-agent gets ONE more turn in the same session, told to send the checker and the reader now and fix what they find.
+CHECK_S = 15 * 60
+CHECK_PROMPT = ('CHECK PASS (the supervisor, before your branch is pushed): your turn changed this branch and started no sub-agent. '
+                'Now, in ONE message, call the task tool twice: (1) the checker sub-agent runs `python3 -m pytest -q` and every '
+                'check the brief names, and reports each pass or fail with its numbers; (2) the reader sub-agent re-reads '
+                '`git diff origin/main` against the brief (its DONE WHEN and FILES) and lists every gap. Then fix every fault they '
+                'found yourself, commit, and end with one line: what the check found and what you fixed.')
+_SID = re.compile(r'"session_?[iI][dD]"\s*:\s*"([^"]+)"')
+
+
+def session_of(out):
+    """the session id an `opencode run --format json` turn names (the first sessionID of its events), or None"""
+    m = _SID.search(out or '')
+    return m.group(1) if m else None
+
+
+def _store_rows(sql, args, db):
+    """the rows of one read-only query on OpenCode's store, the new table (session_v2) then the old one (session); [] when
+    neither answers"""
+    import sqlite3
+    if not os.path.exists(db):
+        return []
+    try:
+        con = sqlite3.connect('file:' + db.replace('\\', '/') + '?mode=ro', uri=True, timeout=5)
+    except sqlite3.Error:
+        return []
+    try:
+        for table in ('session_v2', 'session'):
+            try:
+                return con.execute(sql % table, args).fetchall()
+            except sqlite3.Error:
+                continue
+        return []
+    finally:
+        con.close()
+
+
+def root_session(wt, db=OC_DB):
+    """the newest top-level session run in folder `wt` (when the stream named none), or None"""
+    got = _store_rows('select id from %s where parent_id is null and (directory = ? or directory like ?) order by rowid desc '
+                      'limit 1', (wt, wt.rstrip('/\\') + '/%'), db)
+    return got[0][0] if got else None
+
+
+def children_of(sid, db=OC_DB):
+    """how many sub-agent sessions session `sid` started; 0 when none, when `sid` is None or the store cannot be read"""
+    if not sid:
+        return 0
+    got = _store_rows('select count(*) from %s where parent_id = ?', (sid,), db)
+    return int(got[0][0]) if got else 0
+
+
+def check_cmd(model, sid, prompt):
+    """the CHECK-PASS turn: the same session when its id is known, else a new turn that carries the row's prompt"""
+    cmd = ['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model]
+    if sid:
+        return cmd + ['--session', sid, CHECK_PROMPT]
+    return cmd + [CHECK_PROMPT + '\n\nThe row you just worked on:\n' + prompt]
+
+
 def http_why(e):
     """A board refusal in the public log: its HTTP code and route, never a query, a token or a body."""
     if isinstance(e, urllib.error.HTTPError):
@@ -580,6 +645,19 @@ def run_row(name, hub, row, entries, offset, until):
         hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s); the row stays open for the lead'
                  % (name, took, rc, tried_text(tried)))
         return 'nothing'
+    sid = session_of(out) or root_session(wt)
+    if CHECK_S and model and not children_of(sid) and until - time.time() > 360:   # CHECK-PASS: no sub-agent ran on a changed branch
+        t1 = time.time()
+        crc, cout = run_agent(check_cmd(model, sid, prompt), cwd=wt, env=dict(env, OC_KEY=key),
+                              budget=max(60, min(CHECK_S, until - time.time() - 300)), alive=lambda: store_activity(wt))
+        kids = children_of(sid or session_of(cout))
+        log(name, rid, 'check pass rc', crc, 'in', int(time.time() - t1), 's,', kids, 'sub-agent(s), session', sid or 'new')
+        out += cout
+        with open(os.path.join(OUT, '%s_%s.jsonl' % (name, rid)), 'a', encoding='utf-8') as f:
+            f.write(cout)
+        sh(['git', 'add', '-A', '--', '.', ':!opencode.json'], cwd=wt, env=dict(os.environ, **genv))
+        sh(['git', 'commit', '-q', '-m', '%s: the check pass left these changes uncommitted' % rid], cwd=wt,
+           env=dict(os.environ, **genv))
     trc, tout = sh([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider'], cwd=wt, timeout=TEST_S)
     tail = [ln for ln in tout.strip().splitlines() if ln.strip()][-1:] or ['no test output']
     _, sha = sh(['git', 'rev-parse', 'HEAD'], cwd=wt)
@@ -895,6 +973,25 @@ def selftest():
     assert mid == 'x-openrouter/stealth/tinsel-alpha' and cfg['provider']['x-openrouter']['options']['baseURL'] == DOORS['openrouter']
     assert 'stealth/tinsel-alpha' in cfg['provider']['x-openrouter']['models'] and '{env:OC_KEY}' in json.dumps(cfg)
     assert oc_config('opencode-go', 'beam-contributor')[1] == 'opencode-go/beam-contributor'
+    # CHECK-PASS: the session id of a turn, its sub-agents in the store, and the turn that sends the checker and the reader
+    assert session_of('{"type":"step_start","sessionID":"ses_ab1","part":{}}') == 'ses_ab1' and session_of('no json') is None
+    assert session_of('{"session_id": "ses_x2"}') == 'ses_x2'
+    import sqlite3
+    import tempfile
+    tdb = os.path.join(tempfile.mkdtemp(), 'oc.db')
+    con = sqlite3.connect(tdb)
+    con.execute('create table session_v2 (id text, parent_id text, directory text, model text)')
+    con.executemany('insert into session_v2 values (?, ?, ?, ?)', [('ses_p', None, '/w/t_1', '{}'), ('ses_c1', 'ses_p', '/w/t_1', '{}'),
+                                                                  ('ses_q', None, '/w/t_2', '{}')])
+    con.commit()
+    con.close()
+    assert children_of('ses_p', tdb) == 1 and children_of('ses_q', tdb) == 0 and children_of(None, tdb) == 0
+    assert children_of('ses_p', tdb + '.missing') == 0
+    assert root_session('/w/t_2', tdb) == 'ses_q' and root_session('/w/t_9', tdb) is None
+    c = check_cmd('m/x', 'ses_q', 'P')
+    assert c[-3:] == ['--session', 'ses_q', CHECK_PROMPT] and 'task tool twice' in CHECK_PROMPT
+    c = check_cmd('m/x', None, 'ROW PROMPT')
+    assert '--session' not in c and c[-1].startswith(CHECK_PROMPT) and c[-1].endswith('ROW PROMPT')
     for p in ('opencode-go', next(iter(DOORS))):      # sub-agents on every door: the task tool allowed, a reader and a checker
         c = oc_config(p, 'm')[0]
         assert c['permission']['task'] == 'allow' and sorted(c['agent']) == ['checker', 'reader']
