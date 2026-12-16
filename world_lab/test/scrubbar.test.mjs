@@ -93,6 +93,17 @@ test('windowBounds refuses unsorted or unreadable times', () => {
   assert.throws(() => windowBounds([BASE], -1), RangeError);
 });
 
+test('windowBounds refuses sparse-array holes as unreadable times', () => {
+  // A hole is not an explicit undefined: Array.prototype.map skips holes, so a
+  // checkTimes built on map never hands a hole to parseTime and windowBounds
+  // would derive bounds from undefined (minMs NaN, maxMs undefined). Holes at
+  // every position must reject exactly like any other unreadable time.
+  assert.throws(() => windowBounds(new Array(1)), TypeError);
+  assert.throws(() => windowBounds([, BASE]), TypeError);
+  assert.throws(() => windowBounds([BASE, , BASE + HOUR]), TypeError);
+  assert.throws(() => windowBounds([BASE, BASE + HOUR, ,]), TypeError);
+});
+
 test('fraction and time convert both ways and clamp at the ends', () => {
   assert.equal(fractionToTime(0.5, 0, 1000), 500);
   assert.equal(fractionToTime(-1, 0, 1000), 0);

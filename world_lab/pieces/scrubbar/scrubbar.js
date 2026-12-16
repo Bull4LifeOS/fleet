@@ -48,7 +48,7 @@ function checkWindowMs(windowMs) {
  */
 function checkTimes(times, what = 'times') {
   if (!Array.isArray(times)) throw new TypeError(`${what} must be an array of times`);
-  const out = times.map((t, i) => parseTime(t, `${what}[${i}]`));
+  const out = Array.from(times, (t, i) => parseTime(t, `${what}[${i}]`));
   for (let i = 1; i < out.length; i++) {
     if (out[i] < out[i - 1]) {
       throw new RangeError(`${what} must not go backwards (${new Date(out[i - 1]).toISOString()} then ${new Date(out[i]).toISOString()})`);

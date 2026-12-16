@@ -171,3 +171,7 @@ on input; and a source scan proving no frame loop or timer is scheduled.
 None. The widget needs no feed change: it consumes the existing snapshot and
 delta boundary through `ReplayBuffer.seek` and `range()`, and the piece takes
 the store by injection.
+
+## History
+
+- 2026-12-16 (review fix t_26121607023628684d): `checkTimes` now densifies with `Array.from` instead of `times.map`, so sparse-array holes reach `parseTime` and reject as unreadable times instead of yielding `{minMs: NaN, maxMs: undefined}` bounds.
