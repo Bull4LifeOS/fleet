@@ -18,7 +18,10 @@
 //   `report().skipped`; if no playlist preset survives any more the tour reports `empty`
 //   (current null, camera retained at the last pose) and never throws. A leg already flying
 //   to a preset deleted mid-leg still lands on its snapshot; the deletion takes effect at the
-//   next attempt that would visit it again.
+//   next attempt that would visit it again. The initial placement from `startName` wraps the
+//   same way — it attempts the named stop, then the stops after it, then the stops before it —
+//   so a deleted start stop lands on the first surviving stop and only an all-deleted playlist
+//   reports `empty`.
 // - `goto(name)` to a name outside the playlist is a RangeError naming it, state untouched;
 //   to a deleted playlist preset it records the skip and stays.
 import { planFocus, clampState, createCameraState, normalizeLimits, DEFAULT_FOCUS_STEPS } from '../camera/camera.mjs';
@@ -131,7 +134,8 @@ function samePose(a, b) {
  *   store           a preset store ({get(name)}) as the live resolver — mutually
  *                   exclusive with resolvePreset;
  *   resolvePreset   fn(name) -> preset object | undefined/null (deleted);
- *   startName       playlist name to start on instead of the first entry.
+ *   startName       playlist name to start on instead of the first entry; when that stop is
+ *                   deleted, placement wraps to the first surviving stop.
  * With neither store nor resolvePreset, preset objects handed in at construction are the
  * source (copied); name strings then resolve to nothing and the tour reports empty.
  * @returns a frozen tour handle {tick, pause, resume, next, prev, goto, removePreset, state, report}
@@ -359,10 +363,16 @@ export function createCameraTour(options = {}) {
     return snapshot(0, true);
   }
 
-  // --- initial placement: first surviving stop at or after the start, instantly ---------------
+  // --- initial placement: first surviving stop at or after the start, wrapping round the
+  // playlist, instantly ----------------------------------------------------------------------
+  // The scan attempts `startIndex`, then the stops after it, then the stops before it back to
+  // `startIndex - 1` — exactly the walk's candidateOrder from an unset origin. A deleted start
+  // stop (or a run of deleted stops after it) must not hide a surviving earlier stop, and only a
+  // playlist with no surviving stop at all reports empty.
   const startIndex = startName === undefined ? 0 : indexByName.get(startName);
   let placed = false;
-  for (let i = startIndex; i < entries.length; i++) {
+  for (let k = 0; k < entries.length; k++) {
+    const i = (startIndex + k) % entries.length;
     const parsed = resolvePreset(entries[i].name);
     if (!parsed) {
       recordSkipped(entries[i].name);

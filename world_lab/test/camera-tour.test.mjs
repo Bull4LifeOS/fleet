@@ -353,6 +353,68 @@ test('an all-deleted tour reports empty at construction and never throws', () =>
   assert.deepEqual(noStops.report().skipped, []);
 });
 
+test('startName lands on the named stop at construction', () => {
+  const store = createPresetStore();
+  for (const p of presetsABC()) store.save(p);
+  const tour = makeTour(['alpha', 'bravo', 'charlie'], { store, startName: 'bravo' });
+  const s = tour.state();
+  assert.equal(s.status, 'dwell');
+  assert.equal(s.name, 'bravo');
+  assert.equal(s.index, 1);
+  assert.deepEqual(s.camera, preset('bravo', 1).camera);
+  assert.deepEqual(s.visited, ['bravo']);
+  assert.deepEqual(tour.report().skipped, []);
+});
+
+test('startName naming a deleted stop at the playlist end lands on a surviving earlier stop', () => {
+  const store = createPresetStore();
+  for (const p of presetsABC()) store.save(p);
+  store.delete('charlie');
+  const tour = makeTour(['alpha', 'bravo', 'charlie'], { store, startName: 'charlie' });
+  const s = tour.state();
+  assert.equal(s.status, 'dwell');
+  assert.equal(s.name, 'alpha');
+  assert.equal(s.index, 0);
+  assert.deepEqual(s.camera, preset('alpha', 0).camera);
+  assert.deepEqual(s.visited, ['alpha']);
+  assert.deepEqual(tour.report().skipped, ['charlie']);
+  // The tour keeps playing from the stop it landed on and never reports empty.
+  tour.tick(1000); // alpha dwell expires: the walk heads for bravo
+  assert.equal(tour.state().name, 'bravo');
+  assert.deepEqual(driveToDwell(tour).state.camera, preset('bravo', 1).camera);
+});
+
+test('startName naming a deleted mid-playlist stop wraps to the first surviving stop', () => {
+  const store = createPresetStore();
+  store.save(preset('alpha', 0));
+  store.save(preset('bravo', 1));
+  store.save(preset('charlie', 2));
+  store.save(preset('delta', 3));
+  store.delete('bravo');
+  store.delete('charlie');
+  store.delete('delta');
+  const tour = makeTour(['alpha', 'bravo', 'charlie', 'delta'], { store, startName: 'bravo' });
+  const s = tour.state();
+  assert.equal(s.status, 'dwell');
+  assert.equal(s.name, 'alpha');
+  assert.equal(s.index, 0);
+  assert.deepEqual(s.camera, preset('alpha', 0).camera);
+  assert.deepEqual(tour.report().skipped, ['bravo', 'charlie', 'delta']);
+});
+
+test('a startName whose whole playlist is deleted still reports empty with every name skipped', () => {
+  const store = createPresetStore();
+  const tour = makeTour(['alpha', 'bravo'], { store, startName: 'bravo' });
+  const s = tour.state();
+  assert.equal(s.status, 'empty');
+  assert.equal(s.name, null);
+  assert.equal(s.index, -1);
+  // Skipped names stay in encounter order: the named start is attempted first, then the wrap.
+  assert.deepEqual(tour.report().skipped, ['bravo', 'alpha']);
+  assert.equal(tour.tick(5000).framesRendered, 0);
+  assert.equal(tour.next().status, 'empty');
+});
+
 test('goto a deleted playlist preset records it skipped and stays; goto an unknown name throws untouched', () => {
   const store = createPresetStore();
   for (const p of presetsABC()) store.save(p);

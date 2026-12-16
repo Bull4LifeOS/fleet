@@ -1,5 +1,9 @@
 # piece: camera-tour — an ordered playlist tour over saved scene presets
 
+## Fix (row t_261216100226197fbb, PHONE-REVIEW)
+
+Fixed: construction placement wrapped round the playlist — the initial scan starts at `startName`, continues past the end and back to the stop before it, so a deleted stop named by `startName` no longer reports the whole tour `empty` with surviving earlier stops recorded as skipped: placement lands on the first surviving stop, and only an all-deleted playlist reports `empty`.
+
 ## STUDY note (FIRST-GO, five parts)
 
 Written before the first code line of this row (2026-12-16). The kit preamble names
@@ -106,7 +110,9 @@ deltas from the host (a fake clock in tests, a render-loop frame delta in the Su
   - `frameMs` — simulated ms per transition frame (default `1000/60`); `wrap` — loop at the
     ends instead of stopping (default `false`); `autoplay` — start playing at the first stop
     (default `true`; `false` starts paused); `limits` — camera limits forwarded to preset
-    validation and `planFocus`; `startName` — playlist name to start on (refused if absent).
+    validation and `planFocus`; `startName` — playlist name to start on (refused if absent);
+   when the named stop is deleted, the initial placement wraps round the playlist to the
+    first surviving stop.
   - Live preset source, exactly one: `store` (a scene-presets store, read through its `get`) or
     `resolvePreset(name)` returning a preset object or `undefined`/`null` for deleted. Passing
     both is refused. With neither, preset objects handed in at construction are the source
@@ -190,7 +196,10 @@ dwell expiry through to `done`, per-stop dwell overrides, and reviving a finishe
 `removePreset` marking (including a leg already flying to the deleted preset landing, then
 skipping it on the way back), `goto` to a deleted preset staying put while naming the skip,
 and an all-deleted tour reporting `empty` — at construction and mid-tour — without ever
-throwing; invalid configuration plants (missing/non-array presets, duplicates, negative dwell,
+throwing; construction placement wrapping from a deleted `startName` to the first surviving
+stop (at the playlist end and mid-playlist), an all-deleted playlist with a valid `startName`
+still reporting `empty` with every name skipped, and a live `startName` landing exactly on the
+named stop; invalid configuration plants (missing/non-array presets, duplicates, negative dwell,
 zero `frameMs`, zero/fractional budgets, non-boolean `wrap`, `store`+`resolvePreset` together,
 unknown option/wrapper keys, bad `startName`, an invalid preset object, bad `tick(ms)`) each
 refused with the field named, and an invalid resolver preset throwing `camera.polar` rather
