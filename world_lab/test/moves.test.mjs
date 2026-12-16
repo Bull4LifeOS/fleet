@@ -134,6 +134,17 @@ test('a key value in args is refused with the key reason, never echoed', () => {
   }
 });
 
+test('fused key labels in say text are refused with the key reason, never echoed', () => {
+  for (const text of ['apikey abc123', 'keyvalue abc123']) {
+    const args = { to: SEAT, text };
+    assert.equal(preview('cc.say', args), null, text);
+    const r = refusal('cc.say', args);
+    assert.equal(r.code, 'hard_line', text);
+    assert.equal(r.line, 'key_value', text);
+    assert.ok(!JSON.stringify(r).includes('abc123'), 'reason must not echo the value');
+  }
+});
+
 test('an order or a bot restart plant is refused with the live-bot reason', () => {
   const cases = [
     ['agent.restart', { agent: 'bot' }],

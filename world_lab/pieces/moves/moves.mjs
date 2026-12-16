@@ -81,11 +81,13 @@ function keyLine(key) {
 function valueLine(raw) {
   const tokens = tokensOf(raw);
   // A key word as a whole word in free text ("token abc123", "my password is …") or glued to a
-  // value ("api_key=…") is a key value. A compound id such as a job named token_split is not:
+  // value ("api_key=…") is a key value, as are the fused labels keyLine refuses as arg names
+  // ("apikey abc123", "keyvalue abc123"). A compound id such as a job named token_split is not:
   // its whitespace word is neither the bare key word nor a key=value pair.
   const words = raw.split(/\s+/).map((w) => w.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''));
   if (
-    KEY_VALUE_PATTERNS.some((rx) => rx.test(raw)) || /api[_.\-]?key\s*[:=]/i.test(raw) ||
+    KEY_VALUE_PATTERNS.some((rx) => rx.test(raw)) || /api[_.\-]?key/i.test(raw) ||
+    tokens.includes('keyvalue') ||
     hasPair(tokens, 'api', 'key') || hasPair(tokens, 'key', 'value') ||
     words.some((w) => KEY_STEMS.some((s) => w === s || w === `${s}s`))
   ) return 'key_value';

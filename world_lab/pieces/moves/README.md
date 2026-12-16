@@ -174,3 +174,38 @@ zero-call execution proof, and the source scan.
 4. Region R2 (the bot, read only) refuses every preview in this piece. No seeded lever targets R2;
    if engine wants a read-only bot status move later, the contract should say which R2 moves may
    preview. Engine decides.
+
+## STUDY note (fix row t_26121607323567694d, before first code edit, 2026-12-16)
+
+- **ASKS**: Fix only the named defect — fused key labels in `cc.say` text preview: `apikey abc123`
+  and `keyvalue abc123` render although `keyLine` expressly treats those fused labels as key names
+  for `key_value`. Reproduce RED with a node test in `world_lab/test/moves.test.mjs`, fix it, keep
+  every other test green, and say in one line in this README what was fixed. Nothing outside
+  `world_lab/pieces/moves/` and `world_lab/test/moves.test.mjs` changes.
+- **BEST**: Mirror `keyLine`'s fused-label checks (`moves.mjs:72`: `/api[_.\-]?key/` and
+  `tokens.includes('keyvalue')`) inside `valueLine`, the only gate on free-text values
+  (`moves.mjs:216`), rather than importing journal-export's compound splitter (it would break the
+  pinned `token_split` near-miss, `moves.mjs:83-85`). Do not transplant `tokens.some(keyToken)`
+  onto values: the existing whitespace-word stem check already covers that intent without the
+  `token_split` false positive.
+- **DATA**: `tokensOf` splits on camelCase and non-alphanumerics only (`moves.mjs:47-52`), so
+  `apikey` stays one token and `keyvalue` stays one token — no adjacent `api`/`key` or `key`/`value`
+  pair for `hasPair` (`moves.mjs:89`). `valueLine` also requires `[:=]` after the api-key label
+  (`moves.mjs:88`), so a space-separated value slips through, and `abc123` matches no
+  `KEY_VALUE_PATTERNS` entry (`moves.mjs:34-39`). Existing coverage pins fused labels only as arg
+  names (`moves.test.mjs:213`); the value-side key cases (`moves.test.mjs:202-208`) have no fused
+  form, and the `token_split` near-miss (`moves.test.mjs:219-224`) must keep previewing.
+- **PLAN**: Add a test after the dedicated key-value test (`moves.test.mjs:135`): both texts give
+  `preview === null` and `refusal` `{code: 'hard_line', line: 'key_value'}` with no echoed value.
+  Watch it RED on the current piece. Minimal fix in `valueLine`: drop the `\s*[:=]` qualifier from
+  the api-key regex and add `tokens.includes('keyvalue')`, reusing the computed `tokens`.
+  Then GREEN on `moves.test.mjs`, the full node suite and `python3 -m pytest -q`.
+- **DONE-10/10**: the new test is RED on the old line and GREEN on the fix; every other test in
+  `node --test "test/*.test.mjs"` and `python3 -m pytest -q` stays green; `token_split` still
+  previews; this README's History carries the one-line fix; no file outside the brief's FILES is
+  edited.
+
+## History
+
+- Fixed fused key labels in `cc.say` text preview: `apikey abc123` and `keyvalue abc123` now refuse
+  as `key_value` instead of rendering, mirroring `keyLine`'s arg-name fused-label checks.
