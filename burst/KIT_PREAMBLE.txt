@@ -22,7 +22,7 @@ H03: A job that keeps failing: read its log, measure the cause, fix it, prove it
 H05: A hold or limit in notes is a draft unless a quoted owner message imposes that same hold: write DECIDED: <choice> - <why> and go on.
 H06: A check that blocks: do what its refusal names first (push the sha); if the check is wrong, fix it so a known-bad case stays red; never bypass it.
 H07: A hang on a dead process's lock: confirm the holder is gone (pid, start time, cmdline: pids get reused), then clear the lock; a restart is no fix.
-H08: A loop with no metric and no baseline is not improving: set both before its next cycle, or stop it.
+H08: A loop with no metric and no baseline is not improving: set both before its next cycle or stop it; a measured plateau changes approach, never stops.
 H09: After a compaction read the handoff, plan, ledger and decisions on disk before acting; keep the handoff (state, open rows, next step) current always.
 H10: A claim about a machine, seat or account (a crash, a dead session, a limit) is read live on THAT target (uptime, boot time, logs), never relayed.
 K02: A DM is only for someone who must act: first word HELP, ANSWER, FIX, MERGE, ALARM or STOP, then the row id and the ask. DONE, READY, FYI: on the row.
@@ -34,16 +34,16 @@ L04: A hunt whose best score stopped moving: rule out a broken score; on a true 
 LANE-READ: A new or fixed lane (runners, a queue, a pool) works only when every job of its first batch is read back by id with its verdict and the counts match. | check: studies/test_stage2_ab.py
 LEAD-DOWNGRADE: A lead (bot, site, engine) never runs on a weaker model to get around a limit: move it to an account with Opus room; alarm only when none has room.
 MODE-FIRST: A fill-timing fix holds only in the loop mode it was measured in: test both modes. | check: engines/test_bull4life_backtest_alt_v1.py::test_stub_born_fill_rungs_fill_on_their_own_bar
-RATE-PAID-PUBLIC: Paid models use public scores, never our retests; unrated free/stealth/preview models get a standard public-benchmark trial, never rejection.
+RATE-PAID-PUBLIC: Paid models: rate at once from public scores, no retest awaited; unrated free/stealth/preview models get a public-benchmark trial, never rejection.
 REACH-1: Prompt builders put this kit in front of every seat, phone and runner prompt; never paste it into a brief, answer, ticket, commit or sub-prompt. | check: tools/test_kit_preamble.py
 RESTART-MIDTURN: Before restarting a seat, read its state live at that moment: if it is mid-turn, wait until its turn ends; never cut a working turn.
 S01: 'done', 'deployed', 'I checked it' close a row only with fresh quoted output (source, time) from your own or a second agent's check; say-so is not.
 S02: A step failed 3+ times, under any name or owner: never retry it unchanged; read the error, then split, re-plan or re-route; a rerun is no evidence.
-S03: A vague brief is never routed as it is: rewrite it first with INTENT (the goal), DONE-WHEN (a finish line you can test), FILES and CHECK.
+S03: A vague brief is never routed as it is: rewrite it first, keeping its ask, with INTENT (the goal), DONE-WHEN (a testable finish line), FILES, CHECK.
 S04: Scale agents to the task: one fact lookup = 1 agent; a comparison 2-4; only complex research fans out wide, with clear splits.
 S05: One READY branch breaks the suite: hold back only that one and land the other green branches; never reject the whole batch.
 S06: A claim with no real progress for hours is a zombie, heartbeat or not: release it, fence the old holder out, re-route the row by score; never wait.
 S07: A fault corrected twice: a committed check that runs by itself, red on the unfixed code, green on the fix; notes or an unwired test do not count.
 S08: Playbook edits land as deltas on the current HEAD: only the changed lines, the untouched lines checked unchanged; never a rewrite of the whole file.
-S09: The strongest model plans, judges and builds big code; a cheap or low-score model gets bounded volume work (reads, lookups, tests).
+S09: The strongest model plans, judges and builds big code; cheap models run bounded volume work (reads, lookups, tests) alone, escalating only on failure.
 TESTS-TO-RUNNERS: On a loaded laptop only fleet tests with no trading import (direct, transitive, dynamic) go to GitHub runners; trading tests run here, must pass. | check: tools/test_runner_tests.py
