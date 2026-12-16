@@ -434,6 +434,26 @@ test('a bare fire id cards from its prefix joined to the snapshot record', () =>
   assert.equal(meterCard.source.why, 'because');
 });
 
+test('a null entry before the matching record is skipped in the record lookup, never crashed on', () => {
+  // The phone-review defect (fix row t_261216080225481089): the record lookup's find dereferenced
+  // r.id on every entry, so a null collection entry sitting before the matching record threw a
+  // TypeError instead of carding the fire. The collection is chosen per fire kind, so both a meters
+  // and a units hole are carded; a hole where no record matches still reads as no record.
+  const s = small([null, meter('alpha_beta', 'R1', 'RED'), meter('other_one', 'R2', 'AMBER')], [], {
+    units: [null, { id: 'seat_x', region: 'R4', kind: 'free_seat', alive: 'stopped' }],
+  });
+  const card = buildFireCard(contractFire('meter:alpha_beta', 'alpha_beta'), { snapshot: s, at: iso(T0) });
+  assert.deepEqual(card.source.record, { value: 7, level: 'RED', target: 'tgt' }, 'the record after the null hole is found');
+  assert.equal(card.region, 'R1');
+  assert.equal(card.level, 'RED');
+  const unitCard = buildFireCard('unit:seat_x', { snapshot: s, at: iso(T0) });
+  assert.deepEqual(unitCard.source.record, { alive: 'stopped', unit_kind: 'free_seat' });
+  assert.equal(unitCard.level, 'AMBER');
+  const missing = buildFireCard(contractFire('meter:nobody', 'nobody'), { snapshot: s, at: iso(T0) });
+  assert.equal(missing.source.record, null, 'no matching record reads as no record, never a crash');
+  assert.equal(missing.source.name, 'vitals', 'the collection provenance still reads');
+});
+
 test('a quest fire cards its own row as the naming row', () => {
   const s = small([], [quest('q_blocked', 'R8', 'unblock the thing', 'blocked', 'seat_c')]);
   const fire = { id: 'quest:q_blocked', region: 'R8', source: 'quest', ref: 'q_blocked', level: 'AMBER', why: 'unblock the thing' };

@@ -2,6 +2,52 @@
 
 STUDY-QUALITY 12-10 (stale info is poison). Sources dated; anything outside its window sits under History.
 
+Fixed (row t_261216080225481089, 2026-12-16): `cardFrom`'s snapshot record lookup no longer crashes on a null entry of a snapshot collection sitting before the matching record — the find predicate now guards the entry (`r && r.id === ref`), the same guard this piece's by-id index build already applies.
+
+## STUDY note (fix row t_261216080225481089, before first code edit, 2026-12-16)
+
+- **ASKS**: A phone seat reviewed this piece's landed diff and named one defect, checked by code:
+  `cardFrom` crashes on a null snapshot collection entry sitting before the matching record, because
+  the record lookup's `find` dereferences `r.id` on every entry
+  (`fire-card.mjs:439`: `(collection && Array.isArray(snapshot?.[collection]) ? snapshot[collection] : []).find((r) => r.id === ref) ?? null`).
+  (1) Reproduce it with a RED node test in `../../test/fire-card.test.mjs`; (2) fix only that defect —
+  the piece stays what the world already builds on, so every other piece, `src/feed/`, `data/` and
+  every existing test stays exactly as it is; (3) the piece README says in one line what was fixed.
+  Nothing outside `pieces/fire-card/` and `../../test/fire-card.test.mjs` changes.
+- **BEST**: The piece already guards this exact lookup on its other door: `buildFireCards` indexes each
+  collection by id once with `filter((r) => r && r.id)` (`fire-card.mjs:625`) and the batch path reads
+  records through that Map, so the defect lives only on the linear path `buildFireCard` takes
+  (`recordsByCollection` is null there). The fix mirrors the piece's own guard instead of inventing a
+  rule — `.find((r) => r && r.id === ref)` — the settled repo convention for a collection lookup that
+  must survive a null hole (`../inventory-r3/panel.mjs:47`, `../seat-card/seat-card.mjs:165`;
+  `../drilldown/drilldown.mjs:87`). No cap, limit or new rule is added: a null entry is skipped, a miss
+  still reads `?? null`.
+- **DATA**: Measured 2026-12-16 in this checkout: the crash reproduces through the public door —
+  `buildFireCard({id:'meter:alpha_beta',...}, {snapshot})` with `meters: [null, {id:'alpha_beta'}]`
+  throws `TypeError: Cannot read properties of null (reading 'id')`; a null entry after the matching
+  record throws nothing (find stops at the match), and the `buildFireCards` path throws nothing (its
+  Map build filters holes). The snapshot cutter never writes a null entry
+  (`world_lab/tools/snapshot.py:103,131,151` build records in guarded loops;
+  `../../src/feed/apply.js:23-28` splices removals out), so the hole comes from a caller's own
+  snapshot — and the house stance is that a collection reader survives it anyway
+  (`test/drilldown.test.mjs:464` "detailForRegion skips null records instead of crashing",
+  `test/seat-card.test.mjs:342`, `test/quest-card.test.mjs:267`).
+- **PLAN**: TDD, the defect first. (1) Add one test to `../../test/fire-card.test.mjs`: a synthetic
+  snapshot whose collection carries a null entry before the matching record (meters, plus units since
+  the collection is chosen per fire kind, plus a no-match case), carded through `buildFireCard`; watch
+  it RED on the old line with the TypeError quoted. (2) Change only the find predicate on
+  `fire-card.mjs:439` to `(r) => r && r.id === ref`. (3) Watch the new test GREEN and the whole piece
+  file green. (4) Run the row CHECK (`npm ci --ignore-scripts && node --test "test/*.test.mjs"`) and
+  `python3 -m pytest -q`. (5) README: this note, the one-line fix statement, Tests count 25 -> 26 and a
+  History entry. (6) Commit on the row branch.
+- **DONE-10/10**: (1) the new test is RED on the old line (TypeError quoted) and GREEN on the fixed
+  line, the old-line revert re-checked RED; (2) only the named find predicate changed in the piece — no
+  other line, no other file; (3) every other test in `world_lab/test/` stays green under the row's own
+  CHECK command; (4) `python3 -m pytest -q` passes; (5) this five-part note ships in the README before
+  the first code edit; (6) the README says in one line what was fixed; (7) the Tests section names the
+  new test; (8) a dated History entry records the fix; (9) the commit touches only `pieces/fire-card/`
+  files and `test/fire-card.test.mjs`; (10) no edit to `src/feed/`, `data/` or any other piece.
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout on 2026-12-16:

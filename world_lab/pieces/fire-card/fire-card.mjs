@@ -434,9 +434,11 @@ function cardFrom({ parts, snapshot, events, readMs, seenMs, trustEnriched = fal
   const { id, kind, ref, raw } = parts;
   const collection = kind ? COLLECTION_BY_KIND[kind] : null;
   const byId = collection ? recordsByCollection?.get(collection) : undefined;
+  // A null hole in the collection (a record the caller's snapshot no longer carries) is skipped, not
+  // crashed on — the same guard the by-id index build below applies, so both doors read the same record.
   const record = byId
     ? byId.get(ref) ?? null
-    : (collection && Array.isArray(snapshot?.[collection]) ? snapshot[collection] : []).find((r) => r.id === ref) ?? null;
+    : (collection && Array.isArray(snapshot?.[collection]) ? snapshot[collection] : []).find((r) => r && r.id === ref) ?? null;
   const gens = generationsOf(events);
   const last = gens[gens.length - 1] ?? null;
 
