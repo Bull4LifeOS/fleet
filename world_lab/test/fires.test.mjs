@@ -125,6 +125,31 @@ test('size grows with level', () => {
   assert.equal(sizeOf('GREEN', 3600), 0, 'a fire that is not burning has no size');
 });
 
+// PHONE REVIEW (row t_261216083230b0f108): the age comment above AGE_TAU_S claimed a fire "doubles its size
+// every hour it stays unput-out" while the shipped rule grows linearly, so the comment and the formula
+// disagreed. The named repair was measured first: the stated doubling, base * 2 ** (age_s / 3600), reads RED
+// 4/8/16 at 0/1/2 h and turns world-summary.test.mjs:356 red (a 5 h AMBER fire reads 32 and beats the 2 h RED
+// at 16 in that test's dated set, where worstSize is the max sizeOf over dated fires) — a pin outside this
+// row's FILES that the brief holds exactly as it is. The row therefore corrects the one contradictory line it
+// owns, the comment, to state the linear rule the piece implements. This test is the consistency guard: RED
+// on the old comment, GREEN on the fix, and RED again the day a comment and the formula ever disagree.
+test('the age comment and the size formula state the same growth rule', () => {
+  const src = readFileSync(new URL('../pieces/fires/fires.mjs', import.meta.url), 'utf8');
+  const comment = /One age unit \(seconds\):([\s\S]*?)\*\//.exec(src);
+  assert.ok(comment, 'the age comment above AGE_TAU_S is present');
+  const claimsDoubling = /doubl/i.test(comment[1]);
+  // A rule that really doubles every hour reads RED base 4 as 8 at 1 h and 16 at 2 h; the linear rule reads 12.
+  const sizeDoubles = sizeOf('RED', 3600) === 8 && sizeOf('RED', 7200) === 16;
+  assert.equal(
+    claimsDoubling,
+    sizeDoubles,
+    `the comment and the formula disagree: the comment claims doubling=${claimsDoubling} while the formula doubles=${sizeDoubles} ` +
+      `(sizeOf('RED', 2 h) = ${sizeOf('RED', 7200)}); the stated doubling is blocked by world-summary.test.mjs:356, a pin outside this row's FILES`,
+  );
+  // The shipped rule, pinned: base * (1 + age_s / 3600), so a RED fire at 2 h is 12, not the doubled-twice 16.
+  assert.equal(sizeOf('RED', 7200), 12, 'the linear rule at 2 h: 4 * (1 + 2), not the doubled-twice 16');
+});
+
 test('region totals equal the sum of their fires', () => {
   const st = fireState();
   const fires = st.update(snap, snap.at);

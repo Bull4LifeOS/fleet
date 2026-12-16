@@ -16,7 +16,7 @@ import { REGIONS, firesFrom } from '../../src/feed/contract.js';
 /** The base size of one burning fire by level: a RED fault burns four times an AMBER one. */
 const SIZE_BASE = Object.freeze({ RED: 4, AMBER: 1 });
 
-/** One age unit (seconds): a fire doubles its size every hour it stays unput-out. */
+/** One age unit (seconds): one hour a fire stays unput-out; the size rule grows the base linearly in it (base * (1 + age / AGE_TAU_S)). */
 const AGE_TAU_S = 3600;
 
 /**

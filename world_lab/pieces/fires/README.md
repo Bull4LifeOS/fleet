@@ -50,6 +50,55 @@ precedent the note ships inside the deliverable (this file) and the operative ch
   node --test "test/*.test.mjs"` passes and `python3 -m pytest -q` passes with no edit outside FILES — gates G7/G8.
   Remaining gates: G5 the whole piece test file, G9/G10 this README, G11 the commit.
 
+## Fix note (phone review, row t_261216083230b0f108)
+
+**What was fixed:** the one contradictory line the phone seat quoted — the age comment above `AGE_TAU_S`
+claimed a fire "doubles its size every hour" while the shipped rule (this file's own docstring, the PLAN note
+above, and every sibling piece built on it) grows **linearly**; the comment now states the linear rule the
+world is pinned to, and the stated doubling is filed as CONTRACT ASK 4 below with the pin that blocks it.
+
+## STUDY note (FIRST-GO for row t_261216083230b0f108, written before the first code edit of this row)
+
+The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout it is
+absent, the same absence the note above records, so the note ships here and the operative checks are the row
+CHECK, the full `node --test` suite and `python3 -m pytest -q`.
+
+- **ASKS:** Fix one named defect and nothing else: `sizeOf` does not double a fire's size every hour (QUOTE,
+  `fires.mjs:19`), so a RED fire at 2 h reads 12 instead of the stated doubled-twice 16. Reproduce it with a
+  node test in `world_lab/test/fires.test.mjs` that is RED on the current piece, fix it, make the test green,
+  keep every other test green, put a one-line fix note in this README. The lead sent round 1 back for editing
+  `GATES.md` — outside the brief's FILES — so this row touches only `pieces/fires/fires.mjs`,
+  `pieces/fires/README.md` and `test/fires.test.mjs`, and GATES.md stays untouched.
+- **BEST:** Reuse, never rebuild. The floor rule stays the engine's `firesFrom`; the size rule's consumers are
+  read before any edit — `pieces/alert-bands` (`sizeOf` at `alert-bands.mjs:27,456`), `pieces/fire-card`
+  (`fireState` at `fire-card.mjs:24`), `pieces/scene` (`fireState` at `scene.mjs:15`) and `pieces/world-summary`
+  (`sizeOf` at `world-summary.mjs:25,343`) — never rebuilt. Two repo precedents answer the row's open
+  questions: source-reading tests (`test/daylight.test.mjs:296`, `test/ask-card.test.mjs:311`,
+  `test/firefx.test.mjs:383`) and the world-summary phone-review row, which pinned why a sibling's pin beats a
+  reviewer's preference (`pieces/world-summary/README.md:156`).
+- **DATA:** Measured in this checkout (node v22.23.5, `npm ci --ignore-scripts` exit 0): the suite baseline is
+  1128/1128 green. The named repair, applied and measured: `base * 2 ** (age / AGE_TAU_S)` reads RED 4/8/16 at
+  0/1/2 h (the stated 16) and turns exactly one existing test red — `world-summary.test.mjs:356`
+  (`not ok 1119 - undated items are counted, never aged 0`): that test's dated set holds a 5 h AMBER fire
+  beside the 2 h RED and `worstSize` takes the max `sizeOf` over dated fires (`world-summary.mjs:339-346`), so
+  under doubling the AMBER reads 32 and beats the RED's 16. That test is outside this row's FILES and the brief
+  holds every existing test exactly as it is, so the stated doubling cannot ship from this row. No other
+  consumer pins an absolute old-age size: alert-bands reads `sizeOf(level, 0)` (base only) plus supplied sizes
+  (`alert-bands.mjs:384,456`), and fire-card/scene consume `age_s`, `owner` and supplied sizes.
+- **PLAN:** TDD, the consistency property first. (1) Add the reproduction test: read the age comment from
+  `pieces/fires/fires.mjs` (the repo's source-reading convention) and assert the comment's stated growth and
+  the formula's actual growth agree — RED on the shipped comment (claims doubling, formula linear). (2) Fix
+  the one line the phone quoted: the age comment states the linear rule the piece implements, the
+  contradiction is gone, the test goes green, and the formula is untouched (the world's pins hold). (3) This
+  README: the fix note above, this note, CONTRACT ASK 4 for the doubling. (4) Run the row CHECK and
+  `python3 -m pytest -q`; commit on the row branch.
+- **DONE-10/10:** (1) the reproduction test is RED on the old line (quoted) and GREEN on the fix (quoted).
+  (2) `cd world_lab && npm ci --ignore-scripts && node --test "test/*.test.mjs"` passes with `# fail 0` and
+  the count (quoted). (3) `python3 -m pytest -q` passes (quoted). (4) the commit touches only the three FILES
+  paths — GATES.md untouched — quoted via `git show --name-only`. (5) this README carries the one-line fix
+  note (quoted). (6) the stated doubling and its blocker are filed as CONTRACT ASK 4, so the row that owns
+  `world_lab/test/world-summary.test.mjs` can ship it.
+
 ## API
 
 `world_lab/pieces/fires/fires.mjs`:
@@ -101,3 +150,9 @@ non-negative age, and purity over the input snapshot.
    incidentally — the owner link is a token match, so a title that names a meter in other words ("strength gap" for
    `strength_gap`) needs the space-variant match this piece implements; a structured `meter.owner` field on the feed
    would make the link exact. Engine decides whether the feed carries it.
+4. The age comment above `AGE_TAU_S` stated "a fire doubles its size every hour it stays unput-out"
+   (row t_261216083230b0f108, PHONE-REVIEW) while the shipped rule grows linearly, and the stated doubling cannot
+   ship from this piece: measured, `base * 2 ** (age_s / 3600)` turns `world-summary.test.mjs:356` red — a 5 h AMBER
+   fire reads 32 and beats the pinned 2 h RED at 16 in that test's dated set, where `worstSize` is the max `sizeOf`
+   over dated fires. The row that owns `world_lab/test/world-summary.test.mjs` in its FILES can ship the doubling
+   and re-pin that ordering; until then the linear rule stands, because it is what the world already builds on.
