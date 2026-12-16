@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import {
-  THRESHOLDS, HEAT_COLORS, PUFS_PER_MACHINE, NO_READING,
+  THRESHOLDS, HEAT_COLORS, PUFFS_PER_MACHINE, NO_READING,
   provenanceOf, machineWeather, loadBand, heatBand, ramBand,
   regionWeather, weatherByRegion, createWeatherOverlay,
 } from '../pieces/weather/weather.mjs';
@@ -46,8 +46,8 @@ function clearRanges(ov) {
 }
 function visiblePuffs(ov, machineIndex) {
   let n = 0;
-  for (let p = 0; p < PUFS_PER_MACHINE; p += 1) {
-    if (scaleAt(ov.mesh, machineIndex * PUFS_PER_MACHINE + p)[0] > 0) n += 1;
+  for (let p = 0; p < PUFFS_PER_MACHINE; p += 1) {
+    if (scaleAt(ov.mesh, machineIndex * PUFFS_PER_MACHINE + p)[0] > 0) n += 1;
   }
   return n;
 }
@@ -244,7 +244,7 @@ test('pure functions never mutate the snapshot', () => {
 test('the three layer builds puffs, tint and no-reading rings over the rect', () => {
   const ov = createWeatherOverlay(THREE, snap, { rect: RECT });
   assert.equal(ov.machineCount, 5);
-  assert.equal(ov.mesh.count, 5 * PUFS_PER_MACHINE);
+  assert.equal(ov.mesh.count, 5 * PUFFS_PER_MACHINE);
   assert.equal(ov.markerMesh.count, 5);
   assert.equal(ov.ids().length, 5);
   assert.equal(ov.tintMesh.visible, true);
@@ -268,7 +268,7 @@ test('the three layer builds puffs, tint and no-reading rings over the rect', ()
     assert.ok(x >= -1e-6 && x <= 200 + 1e-6 && z >= -1e-6 && z <= 100 + 1e-6, `puff ${i} outside rect`);
     assert.ok(y > 0, `puff ${i} altitude`);
   }
-  assert.equal(ov.idAt(idx.desktop * PUFS_PER_MACHINE), 'desktop');
+  assert.equal(ov.idAt(idx.desktop * PUFFS_PER_MACHINE), 'desktop');
   assert.equal(ov.idAt(-1), null);
   assert.equal(ov.idAt(ov.mesh.count), null);
   assert.equal(ov.indexOfId('runners_5'), idx.runners_5);
@@ -285,7 +285,7 @@ test('heat tints puffs and the region plane; load sets only the puff count', () 
   assertColorAt(ov.mesh, 0, HEAT_COLORS.hot, 'hot puff');
   const want = new THREE.Color(HEAT_COLORS.hot);
   assert.ok(Math.abs(ov.tintMesh.material.color.r - want.r) < 1e-6, 'tint plane follows heat');
-  assert.equal(visiblePuffs(ov, 0), PUFS_PER_MACHINE, 'saturated-ish load fills every puff slot');
+  assert.equal(visiblePuffs(ov, 0), PUFFS_PER_MACHINE, 'saturated-ish load fills every puff slot');
   const cool = createWeatherOverlay(THREE, fakeSnap([machine('cool1', { temp_c: 40, cpu_pct: 10, gpu_pct: 10, ram_free_gb: 9, ram_total_gb: 10 })]), { rect: RECT });
   assertColorAt(cool.mesh, 0, HEAT_COLORS.cool, 'cool puff');
   assert.equal(visiblePuffs(cool, 0), 1, 'low but present load still shows one puff');
@@ -302,9 +302,9 @@ test('update rewrites only the changed machine instances and reports them', () =
   };
   assert.deepEqual(ov.update(changedSnap), ['laptop']);
   const idx = ov.indexOfId('laptop');
-  assert.deepEqual(ov.mesh.instanceMatrix.updateRanges, [{ start: idx * PUFS_PER_MACHINE * 16, count: PUFS_PER_MACHINE * 16 }]);
-  assert.deepEqual(ov.mesh.instanceColor.updateRanges, [{ start: idx * PUFS_PER_MACHINE * 3, count: PUFS_PER_MACHINE * 3 }]);
-  assertColorAt(ov.mesh, idx * PUFS_PER_MACHINE, HEAT_COLORS.critical, 'new heat tint');
+  assert.deepEqual(ov.mesh.instanceMatrix.updateRanges, [{ start: idx * PUFFS_PER_MACHINE * 16, count: PUFFS_PER_MACHINE * 16 }]);
+  assert.deepEqual(ov.mesh.instanceColor.updateRanges, [{ start: idx * PUFFS_PER_MACHINE * 3, count: PUFFS_PER_MACHINE * 3 }]);
+  assertColorAt(ov.mesh, idx * PUFFS_PER_MACHINE, HEAT_COLORS.critical, 'new heat tint');
   assert.equal(ov.weather().heat_c, 90);
   assert.equal(ov.weather().heat_band, 'critical');
   // A no-reading machine gaining a reading loses its ring and ghost.
@@ -327,14 +327,14 @@ test('update appends and removes machines with stable mesh identity', () => {
   assert.ok(changed.includes('extra'));
   assert.equal(ov.mesh, meshBefore, 'mesh identity survives growth');
   assert.equal(ov.machineCount, 6);
-  assert.equal(ov.mesh.count, 6 * PUFS_PER_MACHINE);
+  assert.equal(ov.mesh.count, 6 * PUFFS_PER_MACHINE);
   assert.equal(ov.ids().at(-1), 'extra');
   const removed = { ...added, machines: added.machines.filter((m) => m.id !== 'box') };
   const changed2 = ov.update(removed);
   assert.ok(changed2.includes('box'));
   assert.equal(ov.machineCount, 5);
   assert.ok(!ov.ids().includes('box'));
-  assert.equal(ov.mesh.count, 5 * PUFS_PER_MACHINE);
+  assert.equal(ov.mesh.count, 5 * PUFFS_PER_MACHINE);
 });
 
 test('the layer draws 0 frames at rest and one frame per change through pieces/rest', () => {
@@ -452,5 +452,30 @@ test('an empty machines region still builds a hidden tint and no instances', () 
   assert.equal(ov.weather().load_pct, null);
   assert.deepEqual(ov.weather().no_reading_machines, []);
   assert.deepEqual(ov.update(fakeSnap([])), []);
+  ov.destroy();
+});
+
+test('the puff-per-machine constant exports under its full spelling and sizes the default puffs', () => {
+  // Regression (fix row t_2612160752335be5f4): the constant was exported misspelled
+  // (PUFS_PER_MACHINE), so a caller importing PUFFS_PER_MACHINE failed to link. On the old piece
+  // this whole file fails to load with the link error — that is the RED. The fix is the spelling
+  // only: the value and the default-sizing path below are the frozen contract the Suite port reads.
+  assert.equal(PUFFS_PER_MACHINE, 6, 'the frozen default the API, bench and README publish');
+  assert.ok(Number.isInteger(PUFFS_PER_MACHINE) && PUFFS_PER_MACHINE >= 1 && PUFFS_PER_MACHINE <= 64);
+  assert.ok(!weatherSrc.includes('PUFS_PER_MACHINE'), 'the misspelled export name is gone from the piece');
+  // The default puff sizing reads the exported constant, never a hardcoded number.
+  const prov = provenanceOf(fakeSnap([]));
+  const w = machineWeather(machine('d1', { cpu_pct: 46.7, gpu_pct: 0, ram_free_gb: 10, ram_total_gb: 10 }), prov);
+  assert.equal(w.cloud_puffs,
+    Math.max(1, Math.min(PUFFS_PER_MACHINE, Math.round((w.load_pct / 100) * PUFFS_PER_MACHINE))),
+    'cloud_puffs is round(density * PUFFS_PER_MACHINE), clamped to 1..PUFFS_PER_MACHINE');
+  // The overlay default allocates and links puff instances through the same constant.
+  const ov = createWeatherOverlay(THREE, snap, { rect: RECT });
+  assert.equal(ov.mesh.count, 5 * PUFFS_PER_MACHINE);
+  for (const [i, id] of ov.ids().entries()) {
+    assert.equal(ov.idAt(i * PUFFS_PER_MACHINE), id, `first puff of ${id}`);
+    assert.equal(ov.idAt(i * PUFFS_PER_MACHINE + PUFFS_PER_MACHINE - 1), id, `last puff of ${id}`);
+  }
+  assert.equal(ov.idAt(5 * PUFFS_PER_MACHINE), null);
   ov.destroy();
 });

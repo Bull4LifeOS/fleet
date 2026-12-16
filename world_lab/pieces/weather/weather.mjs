@@ -43,7 +43,7 @@ export const THRESHOLDS = Object.freeze({
 });
 
 /** Puffs allocated per machine; a machine's visible count is its cloud density made countable. */
-export const PUFS_PER_MACHINE = 6;
+export const PUFFS_PER_MACHINE = 6;
 
 /** The tint each heat band draws in (plus grey for "no reading"). Frozen for the Suite port. */
 export const HEAT_COLORS = Object.freeze({
@@ -79,7 +79,7 @@ export function heatBand(heatC) { return bandIn(heatC, THRESHOLDS.heat_c); }
 export function ramBand(ramUsedPct) { return bandIn(ramUsedPct, THRESHOLDS.ram_used_pct); }
 
 /** Visible puffs for a cloud density: 0 stays 0 (clear sky is a real reading), any positive density shows at least one. */
-function puffsForDensity(density, perMachine = PUFS_PER_MACHINE) {
+function puffsForDensity(density, perMachine = PUFFS_PER_MACHINE) {
   if (density === null) return null;
   if (density <= 0) return 0;
   return Math.max(1, Math.min(perMachine, Math.round(density * perMachine)));
@@ -241,7 +241,7 @@ function signature(reading) {
  * @param {{width:number,height:number}} [options.canvas] the canvas the rect was laid out on; when
  *   given, world position is (rect - canvas/2) * scale, matching a centred ground scene
  * @param {string} [options.regionId='R7'] the region whose machines this overlay shows
- * @param {number} [options.puffsPerMachine=PUFS_PER_MACHINE] puff instances allocated per machine
+ * @param {number} [options.puffsPerMachine=PUFFS_PER_MACHINE] puff instances allocated per machine
  * @param {number} [options.altitude] puff altitude in world units (default: 18% of the rect's
  *   smaller scaled side, so the overlay scales with its rect)
  * @param {number} [options.scale=1] world units per layout canvas unit
@@ -271,7 +271,7 @@ export function createWeatherOverlay(THREE, snapshot, options = {}) {
   }
   const regionId = opts.regionId ?? 'R7';
   if (!REGIONS.some((r) => r.id === regionId)) throw new Error(`unknown region ${regionId}`);
-  const puffsPerMachine = opts.puffsPerMachine ?? PUFS_PER_MACHINE;
+  const puffsPerMachine = opts.puffsPerMachine ?? PUFFS_PER_MACHINE;
   if (!Number.isInteger(puffsPerMachine) || puffsPerMachine < 1 || puffsPerMachine > 64) {
     throw new RangeError('createWeatherOverlay: puffsPerMachine must be an integer between 1 and 64');
   }

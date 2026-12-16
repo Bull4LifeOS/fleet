@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { layout } from '../layout/layout.mjs';
 import { createRenderLoop, createManualClock } from '../rest/rest.js';
-import { PUFS_PER_MACHINE, createWeatherOverlay } from './weather.mjs';
+import { PUFFS_PER_MACHINE, createWeatherOverlay } from './weather.mjs';
 
 const snap = JSON.parse(readFileSync(new URL('../../data/snapshot/world.json', import.meta.url), 'utf8'));
 const CANVAS = { width: 1600, height: 1200, seed: 7 };
@@ -29,7 +29,7 @@ const loop = createRenderLoop({
 const constructStart = performance.now();
 const overlay = createWeatherOverlay(THREE, snap, { rect, canvas: CANVAS, renderLoop: loop });
 const constructionMs = performance.now() - constructStart;
-if (overlay.machineCount !== snap.machines.length || overlay.mesh.count !== snap.machines.length * PUFS_PER_MACHINE) {
+if (overlay.machineCount !== snap.machines.length || overlay.mesh.count !== snap.machines.length * PUFFS_PER_MACHINE) {
   throw new Error(`bench guard: expected ${snap.machines.length} machines, overlay holds ${overlay.machineCount}`);
 }
 if (overlay.weather().no_reading_machines.join(',') !== 'runners_5') {
@@ -73,8 +73,8 @@ console.log(JSON.stringify({
   piece: 'weather',
   region: 'R7',
   machines: snap.machines.length,
-  puffs_per_machine: PUFS_PER_MACHINE,
-  puff_instances: snap.machines.length * PUFS_PER_MACHINE,
+  puffs_per_machine: PUFFS_PER_MACHINE,
+  puff_instances: snap.machines.length * PUFFS_PER_MACHINE,
   updates: UPDATES,
   changed_per_update: 4,
   ms: round(updateMs / UPDATES, 4),

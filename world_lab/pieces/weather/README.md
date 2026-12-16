@@ -102,13 +102,13 @@ pieces record (`pieces/layout/README.md:7-11`). Per that precedent the note ship
   30/60/85/∞, `heat_c` bands cool/warm/hot/critical below 55/70/85/∞, `ram_used_pct` bands
   comfortable/pressured/critical below 70/85/∞. A value on a boundary falls in the harder band.
 - `HEAT_COLORS` — frozen tint hex per heat band plus `no-reading` grey (0x8a8f98).
-  `PUFS_PER_MACHINE` (6), `NO_READING` ('no-reading').
+  `PUFFS_PER_MACHINE` (6), `NO_READING` ('no-reading').
 - `loadBand(v)` / `heatBand(v)` / `ramBand(v)` — band name, or `no-reading` for a non-finite value.
 - `provenanceOf(snapshot)` -> `{source, at, age_s}` for `sources.machines` (see DECIDED).
 - `machineWeather(machine, provenance?)` -> one reading `{id, region, state, cpu_pct, gpu_pct,
   ram_used_pct, ram_band, load_pct, load_band, cloud_density, cloud_puffs, heat_c, heat_band, tint,
   reading ('complete'|'partial'|'no-reading'), no_reading, label, missing[], source, at, age_s}`.
-  `cloud_puffs` is `round(density * PUFS_PER_MACHINE)` clamped to at least 1 for any positive
+  `cloud_puffs` is `round(density * PUFFS_PER_MACHINE)` clamped to at least 1 for any positive
   density, 0 for a real 0, and **null** when there is no load reading. Pure; never mutates input.
 - `regionWeather(snapshot, regionId = 'R7')` -> `{region, machines[], machines_total,
   machines_reporting_load, machines_reporting_heat, no_reading_machines[], load_pct, load_band,
@@ -173,7 +173,9 @@ counts/colours, tint plane geometry/position, canvas-centred placement, exact up
 one-machine change, append/remove and pure-reorder with stable mesh identity, `puffsPerMachine`
 at 2, 12 and 64 with puffs inside the rect, a grey ghost on a hot-but-unreadable machine, rings only
 for no-reading, destroy semantics, invalid-input refusals) plus the 0-frames-at-rest behaviour
-through the real pieces/rest loop on a manual clock. 21 tests.
+through the real pieces/rest loop on a manual clock, and the constant exported under its full
+spelling `PUFFS_PER_MACHINE` sizing the default puffs and the overlay instance stride (fix row
+t_2612160752335be5f4). 22 tests.
 
 ## CONTRACT ASK
 
@@ -194,8 +196,48 @@ through the real pieces/rest loop on a manual clock. 21 tests.
    `pieces/units` CONTRACT ASK 1). If engine wants one canonical layout version per snapshot so a
    saved view and a fresh overlay cannot silently disagree, that is a contract decision.
 
+## STUDY note (fix row t_2612160752335be5f4, before first code edit, 2026-12-16)
+
+- **ASKS**: Fix the phone-review defect in this landed piece and nothing else: the exported constant
+  is misspelled `PUFS_PER_MACHINE` where the piece's own vocabulary says `PUFFS_PER_MACHINE`
+  (the option `puffsPerMachine`, the private `puffsForDensity`, the field `cloud_puffs`), so a
+  caller importing `PUFFS_PER_MACHINE` fails to link. Reproduce it with a RED node test in
+  `world_lab/test/weather.test.mjs`, fix it, keep every other test green, and say in one line
+  here what was fixed. Changes only inside `pieces/weather/` and `test/weather.test.mjs`.
+- **BEST**: An ESM export binds by exact name at link time, so the only honest fix is one total
+  rename — declaration and every use in the same change set, with no intermediate state that breaks
+  a caller. No legacy alias: it would keep the typo importable and add a name the brief did not
+  ask for. The value 6 is untouched (the Suite port reads the same numbers; the bench line
+  `puffs_per_machine: 6`, `puff_instances: 30` stays), so the piece's behaviour and its published
+  measurements do not move.
+- **DATA**: 21 use sites, all inside this row's FILES: `weather.mjs` 46 (export), 82 (the default
+  parameter named in the quote), 244 (jsdoc), 274 (option default); `bench.mjs` 14, 32, 76, 77;
+  `weather.test.mjs` 10, 49, 50, 247, 271, 288, 305, 306, 307, 330, 337. `PUFFS_PER_MACHINE` has
+  zero occurrences anywhere in the worktree (grep, 2026-12-16), so today nothing fails to link —
+  the typo is self-consistent, which is why no test and no reviewer-of-code caught it. Other pieces
+  import this module's functions only (`machineWeather`, `loadBand`, `regionWeather`,
+  `weatherByRegion`), so they are unaffected by the rename; no Python test references `world_lab`
+  (grep, 2026-12-16), so `python3 -m pytest -q` is untouched.
+- **PLAN**: (1) import `PUFFS_PER_MACHINE` in the weather test file and add one test pinning the
+  name, the value 6, the default-size path (`cloud_puffs` recomputed through the constant; overlay
+  `mesh.count == 5 * PUFFS_PER_MACHINE`; the `idAt` stride) and the absence of the misspelled name
+  in the piece source; (2) run `node --test test/weather.test.mjs` against the unmodified piece and
+  record RED — the file fails to link, the caller failing to link exactly as reported; (3) rename
+  the four sites in `weather.mjs`, four in `bench.mjs`, eleven in the test; (4) verify the weather
+  file GREEN, then `npm ci --ignore-scripts` + `node --test "test/*.test.mjs"` + the bench +
+  `python3 -m pytest -q`; (5) README: rename the two API mentions, the test count and list; GATES.md
+  gets one gate pinned to the new test's name.
+- **DONE-10/10**: every claim above is verified with fresh output quoted in this commit: RED on the
+  old line (link failure naming the export), GREEN after the rename (the weather file, then the full
+  `node --test "test/*.test.mjs"` suite, then the bench, then pytest), the one-line fix recorded
+  under History, and `git status` shows no file outside the brief's FILES.
+
 ## History
 
+- Fixed the exported constant's spelling: `PUFS_PER_MACHINE` is now `PUFFS_PER_MACHINE`
+  (one F -> two, matching `puffsForDensity` / `puffsPerMachine` / `cloud_puffs`), so a caller
+  importing `PUFFS_PER_MACHINE` links; the value (6) and every behaviour are unchanged
+  (fix row t_2612160752335be5f4).
 - three 0.186.1 (the Suite's pinned version, `world_lab/package.json:19`) used as in `pieces/units`:
   injected module object, `InstancedMesh.setColorAt` lazily creating `instanceColor`,
   `BufferAttribute.addUpdateRange` element ranges + `needsUpdate` version bump. No renderer is
