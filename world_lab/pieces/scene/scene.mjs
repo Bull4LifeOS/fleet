@@ -137,8 +137,10 @@ export function createWorldScene(opts = {}) {
   const sceneObj = options.scene ?? new T.Scene();
   let cameraObj = options.camera;
   if (!cameraObj) {
-    cameraObj = new T.PerspectiveCamera(50, ground.width / ground.height, 0.1, 4000);
     const dist = Math.max(ground.width / ground.scale, ground.height / ground.scale);
+    // Near/far scale with the camera distance, so any positive ground scale stays framed.
+    const reach = Math.hypot(dist * 0.9, dist * 1.05);
+    cameraObj = new T.PerspectiveCamera(50, ground.width / ground.height, reach * 0.01, reach * 20);
     cameraObj.position.set(0, dist * 0.9, dist * 1.05);
     cameraObj.lookAt(0, 0, 0);
   }

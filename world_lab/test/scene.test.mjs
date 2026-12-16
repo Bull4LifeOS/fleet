@@ -233,6 +233,34 @@ test('a passed-in scene and camera are the ones drawn into', () => {
   } finally { world.dispose(); }
 });
 
+test('default camera frames the whole ground between near and far at tiny and huge positive scales', () => {
+  for (const scale of [0.1, 20000]) {
+    const { world } = rig(synthSnap(), { scale });
+    try {
+      const camera = world.camera;
+      camera.updateMatrixWorld(true);
+      const halfW = 1200 / (2 * scale);
+      const halfH = 800 / (2 * scale);
+      for (const x of [-halfW, halfW]) {
+        for (const z of [-halfH, halfH]) {
+          const corner = new THREE.Vector3(x, 0, z);
+          const view = corner.clone().applyMatrix4(camera.matrixWorldInverse);
+          const depth = -view.z;
+          assert.ok(
+            depth > camera.near && depth < camera.far,
+            `scale ${scale} corner (${x}, 0, ${z}) depth ${depth} outside near/far (${camera.near}, ${camera.far})`,
+          );
+          const ndc = corner.clone().project(camera);
+          assert.ok(
+            Number.isFinite(ndc.z) && ndc.z >= -1 && ndc.z <= 1,
+            `scale ${scale} corner (${x}, 0, ${z}) projected z ${ndc.z} clipped`,
+          );
+        }
+      }
+    } finally { world.dispose(); }
+  }
+});
+
 test('construction without a frame source refuses before touching the passed scene', () => {
   const scene = new THREE.Scene();
   assert.throws(
