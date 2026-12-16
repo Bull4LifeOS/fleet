@@ -415,6 +415,38 @@ test('a startName whose whole playlist is deleted still reports empty with every
   assert.equal(tour.next().status, 'empty');
 });
 
+test('startName absent from a non-empty playlist is refused with RangeError before placement', () => {
+  // The wrapped placement scan can only run with a numeric startIndex: the constructor
+  // refuses an absent startName against indexByName first, so it never computes NaN or
+  // dereferences entries[NaN] as a TypeError.
+  const byName = new Map([['alpha', preset('alpha', 0)], ['bravo', preset('bravo', 1)]]);
+  let resolverCalls = 0;
+  let caught;
+  try {
+    createCameraTour({
+      presets: ['alpha', 'bravo'],
+      startName: 'ghost',
+      resolvePreset: (name) => {
+        resolverCalls += 1;
+        return byName.get(name);
+      },
+    });
+  } catch (err) {
+    caught = err;
+  }
+  assert.ok(caught instanceof RangeError, 'absent startName is a RangeError, not a TypeError from NaN indexing');
+  assert.ok(!(caught instanceof TypeError));
+  assert.match(caught.message, /startName: "ghost" is not in the tour playlist/);
+  assert.equal(resolverCalls, 0, 'placement never runs when startName is absent');
+
+  const store = createPresetStore();
+  store.save(preset('alpha', 0));
+  assert.throws(
+    () => makeTour(['alpha'], { store, startName: 'ghost' }),
+    (err) => err instanceof RangeError && /startName: "ghost" is not in the tour playlist/.test(err.message),
+  );
+});
+
 test('goto a deleted playlist preset records it skipped and stays; goto an unknown name throws untouched', () => {
   const store = createPresetStore();
   for (const p of presetsABC()) store.save(p);

@@ -1,5 +1,9 @@
 # piece: camera-tour — an ordered playlist tour over saved scene presets
 
+## Review (row t_261216165046bd5e04, PHONE-REVIEW — not a defect)
+
+Not a defect: a `startName` absent from a non-empty playlist is refused at construction with `RangeError` naming `startName` before placement, so the wrapped scan always receives a numeric `startIndex` and never computes `NaN`.
+
 ## Fix (row t_261216100226197fbb, PHONE-REVIEW)
 
 Fixed: construction placement wrapped round the playlist — the initial scan starts at `startName`, continues past the end and back to the stop before it, so a deleted stop named by `startName` no longer reports the whole tour `empty` with surviving earlier stops recorded as skipped: placement lands on the first surviving stop, and only an all-deleted playlist reports `empty`.
