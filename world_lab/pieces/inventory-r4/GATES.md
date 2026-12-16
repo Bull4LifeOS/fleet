@@ -60,8 +60,8 @@ they run under the checker's default /bin/sh as well as bash).
 
 - [x] G10: STUDY note (FIRST-GO) ships inside the piece README with all five parts
   CHECK: grep -cE "ASKS:|BEST:|DATA:|PLAN:|DONE-10/10" world_lab/pieces/inventory-r4/README.md
-  EXPECT: 5
-  EVIDENCE: 5
+  EXPECT: 10
+  EVIDENCE: 10
 
 - [x] G11: README carries the sibling-piece sections (API, Bench, Tests, CONTRACT ASK)
   CHECK: grep -cE "^## (API|Bench|Tests|CONTRACT ASK)" world_lab/pieces/inventory-r4/README.md
@@ -77,3 +77,8 @@ they run under the checker's default /bin/sh as well as bash).
   CHECK: cd world_lab && node --test test/inventory-r4.test.mjs > /tmp/opencode/inv-r4-tap.txt 2>&1; printf "purity ok=%d filefail=%d\n" $(grep -c "^ok .*never mutates" /tmp/opencode/inv-r4-tap.txt) $(grep -c "^not ok" /tmp/opencode/inv-r4-tap.txt)
   EXPECT: purity ok=1 filefail=0
   EVIDENCE: purity ok=1 filefail=0
+
+- [x] G14: fix row t_2612160713043ce4b6 — a present false or 0 model prints verbatim, not as -
+  CHECK: cd world_lab && node --test test/inventory-r4.test.mjs > /tmp/opencode/inv-r4-tap.txt 2>&1; printf "model-falsy ok=%d filefail=%d\n" $(grep -c "^ok .*present false or 0 model" /tmp/opencode/inv-r4-tap.txt) $(grep -c "^not ok" /tmp/opencode/inv-r4-tap.txt)
+  EXPECT: model-falsy ok=1 filefail=0
+  EVIDENCE: model-falsy ok=1 filefail=0 (RED 13 pass/1 fail on the old line, re-checked by revert; piece 14/14; full node suite 1022 pass/0 fail; pytest 6152 passed, 4 skipped, 868 xfailed, 2026-12-16)

@@ -186,6 +186,32 @@ test('null fields print as - and a region absent from snapshot.regions falls bac
   assert.equal(readingOf(panel, 'quests/q1').value, 'todo | a quest');
 });
 
+test('a present false or 0 model prints verbatim, not as -', () => {
+  // Regression (fix row t_2612160713043ce4b6): the units line used
+  // `rec.model || '-'`, collapsing a present false/0 model to '-' while every
+  // field around it goes through dash(), which only dashes null/undefined/''.
+  const panel = panelData(mini({
+    units: [
+      unit('u-false', 'R4', { model: false }),
+      unit('u-zero', 'R4', { model: 0 }),
+      unit('u-null', 'R4', { model: null }),
+      unit('u-empty', 'R4', { model: '' }),
+      unit('u-missing', 'R4', { model: undefined }),
+    ],
+  }), 'R4');
+  assert.equal(readingOf(panel, 'units/u-false').value,
+    'working | free_seat | false | rating 5 | full_power true');
+  assert.equal(readingOf(panel, 'units/u-zero').value,
+    'working | free_seat | 0 | rating 5 | full_power true');
+  // Controls: absent models still print '-', never a blank hole.
+  assert.equal(readingOf(panel, 'units/u-null').value,
+    'working | free_seat | - | rating 5 | full_power true');
+  assert.equal(readingOf(panel, 'units/u-empty').value,
+    'working | free_seat | - | rating 5 | full_power true');
+  assert.equal(readingOf(panel, 'units/u-missing').value,
+    'working | free_seat | - | rating 5 | full_power true');
+});
+
 test('all ten regions build, and their readings partition the snapshot entities', () => {
   let total = 0;
   for (const rid of REGION_IDS) {

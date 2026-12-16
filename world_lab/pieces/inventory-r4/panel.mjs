@@ -61,7 +61,7 @@ function valueOf(coll, rec) {
   const dash = (v) => (v === null || v === undefined || v === '') ? '-' : v;
   switch (coll) {
     case 'units':
-      return `${dash(rec.alive)} | ${dash(rec.kind)} | ${rec.model || '-'} | rating ${dash(rec.rating)} | full_power ${dash(rec.full_power)}`;
+      return `${dash(rec.alive)} | ${dash(rec.kind)} | ${dash(rec.model)} | rating ${dash(rec.rating)} | full_power ${dash(rec.full_power)}`;
     case 'jobs':
       return `enabled ${dash(rec.enabled)} | every_s ${dash(rec.every_s)} | owner ${rec.owner || '-'}`;
     case 'meters':

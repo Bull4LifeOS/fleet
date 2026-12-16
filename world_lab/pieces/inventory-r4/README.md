@@ -88,6 +88,36 @@ the named door test passes.
   Tests/CONTRACT ASK sections — gate G11. (9) committed on the row branch —
   gate G12. (10) `panelData` never mutates its snapshot — gate G13.
 
+### Fix study (row t_2612160713043ce4b6, before first code edit)
+
+- **ASKS:** Fix only the phone-review defect: `valueOf` for `units` collapses a
+  present `false` or `0` model to `-` because that one field uses
+  `rec.model || '-'` while its neighbours use `dash()`. Reproduce with a RED
+  node test in `world_lab/test/inventory-r4.test.mjs`, fix that line, keep
+  every other piece, `src/feed/`, `data/` and test exactly as they are.
+- **BEST:** Reuse the in-scope `dash` (`panel.mjs:61`: only `null`/`undefined`/`''`
+  become `-`) — it matches the doc comment at `panel.mjs:55-58` ("the boolean
+  false of a real field stays 'false'") and the existing preservation of
+  `full_power false`, `enabled false` and `gpu 0` in the tests. A nullish
+  `?? '-'` would wrongly let `''` print as a blank hole.
+- **DATA:** `valueOf` is private, reached only via `panelData` (`panel.mjs:102`);
+  tests use `mini()`/`unit(..., {model:false|0})`/`readingOf(...).value`.
+  Valid snapshot models are non-empty strings, so the fix is behaviour-identical
+  on valid data and only preserves present falsy values off-contract, which
+  `panelData` (no validation) can still be handed. The same `|| '-'` idiom
+  survives for `owner`/`state`/`title` — DECIDED: leave them, the brief fixes
+  this defect and nothing else.
+- **PLAN:** Add one RED test (false/0 models print verbatim; null/''/undefined
+  controls still print `-`), watch it fail on the old line, change only
+  `rec.model || '-'` to `dash(rec.model)`, watch it pass, then run the piece
+  test, the full `node --test "test/*.test.mjs"` suite and `python3 -m pytest -q`.
+- **DONE-10/10:** New test fails on the old line and passes on the fix; piece
+  and full world_lab suites plus pytest stay green; this README says in one
+  line what was fixed (below); no file outside `pieces/inventory-r4/` and
+  its test file changes.
+
+Fixed: a present `false` or `0` units model now prints verbatim via `dash(rec.model)` instead of collapsing to `-`.
+
 ## API
 
 `world_lab/pieces/inventory-r4/panel.mjs`:
@@ -143,8 +173,9 @@ the `missing-source` flag on a source-less copy, fires exactly equal to the
 filtered reference rule, moves strings-only and copied per call, the
 `renderText` line shape and count (including folding a line break carried in a
 value), the unknown-region `RangeError`, values of null or empty fields
-printing `-`, a whitespace-only source name counting as no source, and purity
-over the input snapshot.
+printing `-`, a present `false`/`0` model printing verbatim (fix row
+t_2612160713043ce4b6), a whitespace-only source name counting as no source,
+and purity over the input snapshot.
 
 ## CONTRACT ASK
 
