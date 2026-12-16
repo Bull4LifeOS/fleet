@@ -248,6 +248,59 @@ checks are the row CHECK, the full `node --test` suite and `python3 -m pytest -q
   `FILES` is edited (`git show --name-only` after the commit lists only the piece dir and the
   test file). Remaining: this row's gates in `GATES.md` and the commit.
 
+## STUDY note (phone review fix t_261216195054fd558d, before first code edit, 2026-12-16)
+
+The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout it is
+absent (`tools/` holds only `study_freshness_check.py`), the same absence recorded by this piece's
+earlier rows (lines 7-11, 75-82, 137-143, 197-202). Per that precedent the note ships inside the
+deliverable (this file) and the operative checks are the row CHECK, the full `node --test` suite and
+`python3 -m pytest -q`; no claim is made that the named door test passes.
+
+- **ASKS:** Fix, and only fix, the phone-review defect this row names: the widened `ACCOUNT_ID`
+  (`ask-card.mjs:50`) still caps the match at the first digit tail, so a repeated-id account
+  identifier whose digits appear after a NON-final id word — `account id id 9 id 10` or
+  `account id 100 id 200` — is only partially scrubbed and later identifier digits survive in
+  every card field (id/text/state/owner/linked_row), falsifying the fix's stated invariant
+  ("The whole identifier, keyword to last digit, becomes the one placeholder"). Reproduce it with a
+  node test in `../../test/ask-card.test.mjs` that is RED on the current line, fix the one line,
+  watch it GREEN; every other test stays green; this README says in one line what was fixed.
+- **BEST:** The defect is real and one line: `(?:id[-_ =:]*)*\d[\w-]*` matches the keyword, the
+  optional id words, then the FIRST digit run and stops at the next separator — `account id id 9
+  id 10` matches only `account id id 9` and `account id 100 id 200` only `account id 100`. The fix
+  keeps this line's house style — keyword, separator class `[-_ =:]`, plain `\b`, no lookarounds
+  (`test/privacy.test.mjs:10-18`, `tools/snapshot.py:28-50`) — by allowing the separator-led
+  id-word-and-digit run to repeat after the first digits:
+  `(?:[-_ =:]*(?:id[-_ =:]*)*\d[\w-]*)*`. A digit still starts every run and the keyword stays a
+  whole word, so every existing form is unchanged (`acct_987654321`, `account id: 987654321`,
+  `account_id=987654321`, `account id id 987654321`), the false-positive guards stay untouched
+  (`accounting 5 units`, `the accounting ledger id list`, `the account id id is unknown`,
+  `accounts id id 9`) and no shape beyond the id-word family is claimed. The replacement stays
+  `<account>` and scrubbing still runs before the 80-char cut, so no card field can carry the
+  digits.
+- **DATA:** Measured on this checkout 2026-12-16 (node v22.23.5): after adding the new regression
+  test against the old line, `node --test test/ask-card.test.mjs` -> 14 pass / 1 fail, actual
+  `see <account> id 10 today` for `account id id 9 id 10` — exactly the leaked tail. After changing
+  only `ask-card.mjs:50`: the new test passes and the file passes 15/15; `node --test
+  "test/*.test.mjs"` -> 1171 pass / 0 fail; `bench.mjs` still prints one JSON line with unchanged
+  snapshot counts (`{"piece":"ask-card","asks_carded":100,"truncated":25,"undated":0,"no_link":100,...}`);
+  `python3 -m pytest -q` -> 6163 passed, 4 skipped, 868 xfailed, exit 0. Callers: the piece is
+  self-contained (only `bench.mjs` and `../../test/ask-card.test.mjs` import it; no registry,
+  engine or feed wiring), so no expected value moves elsewhere.
+- **PLAN:** TDD, the fix line watched RED first. (1) Add one new test (no existing test is edited)
+  in `../../test/ask-card.test.mjs` asserting each spelling scrubs to `see <account> today` with no
+  digit surviving, plus a full `askCard` showing the digits absent from every card field, plus the
+  false-positive guards that must NOT match. Watch it RED on the old line (watched: 14 pass / 1
+  fail, actual `...id 10 today`). (2) Change only `ask-card.mjs:50` to the repeating-run form.
+  Watch it GREEN (watched: 15/15). (3) Re-run the file, then the full suite, the bench and the kit
+  pytest suite. (4) Record the one-line fix in this README (History) and add this row's gates to
+  `GATES.md`.
+- **DONE-10/10:** (1) the new test is RED on the old line and GREEN on the fix, both watched;
+  (2) `node --test test/ask-card.test.mjs` passes 15/15; (3) the full `node --test
+  "test/*.test.mjs"` suite passes `# fail 0` (1171/1171); (4) `python3 -m pytest -q` passes
+  (6163 passed); (5) the piece bench still prints one JSON line with unchanged snapshot counts;
+  (6) this README's History carries the one-line fix and this STUDY note is on disk; (7) no file
+  outside the brief's `FILES` is edited; (8) the row's gates G1-G4 are fully checked with evidence.
+
 ## API
 
 `world_lab/pieces/ask-card/ask-card.mjs`:
@@ -329,6 +382,7 @@ from the whole card JSON, plus the false-positive guards that stay unscrubbed.
 
 ## History
 
+- 2026-12-16 (phone review fix t_261216195054fd558d): "Fixed account identifier digits leaking after a non-final id word — `ACCOUNT_ID` (`ask-card.mjs:50`) now repeats the separator-led id-word-and-digit run after the first digits (`(?:[-_ =:]*(?:id[-_ =:]*)*\d[\w-]*)*`), so `account id id 9 id 10` and `account id 100 id 200` scrub whole to `<account>`; the whole identifier, keyword to last digit, becomes the one placeholder."
 - 2026-12-16 (review fix t_261216152050ae5698): "Fixed repeated `id` words leaking through unchanged — `ACCOUNT_ID` (`ask-card.mjs:50`) now repeats the separator-led `id` group (`(?:id[-_ =:]*)*`), so `account id id 987654321` and `account_id-id-987654321` scrub to `<account>`."
 - 2026-12-16 (review fix t_261216073239cd0a7c): "Fixed the natural account identifier `account id 987654321` leaking through unchanged — `ACCOUNT_ID` (`ask-card.mjs:48`) now matches an optional separator-led `id` word between the keyword and the digits, so it scrubs to `<account>`."
 - 2026-12-16 v1 (t_261216044742527f90): the piece landed — one privacy-capped ask detail card.

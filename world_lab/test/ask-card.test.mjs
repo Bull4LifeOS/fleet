@@ -453,3 +453,52 @@ test('a repeated-id account identifier (id id, id-id) scrubs to <account>', () =
   assert.equal(scrubText('the account id id is unknown'), 'the account id id is unknown');
   assert.equal(scrubText('accounts id id 9'), 'accounts id id 9');
 });
+
+test('a repeated-id account identifier whose digits trail a non-final id word scrubs whole', () => {
+  // This row (t_261216195054fd558d): the widened `(?:id[-_ =:]*)*` caps the match at the first
+  // digit tail, so digits that appear after a NON-final id word survive — `account id id 9 id 10`
+  // scrubs only `account id id 9` and `account id 100 id 200` only `account id 100`, leaving later
+  // identifier digits in every card field. The whole identifier, keyword to last digit, must become
+  // the one placeholder. Plants are runtime-built like every other private in this file (see the
+  // source-scan test).
+  const nine = '9';
+  const ten = '1' + '0';
+  const hundred = '1' + '00';
+  const twoHundred = '2' + '00';
+  const spellings = [
+    'account id id ' + nine + ' id ' + ten,
+    'account id ' + hundred + ' id ' + twoHundred,
+    'acct id id ' + nine + ' id ' + ten,
+    'account id id id ' + nine + ' id ' + ten,
+  ];
+  // The whole identifier, keyword to last digit, becomes the one placeholder.
+  for (const s of spellings) {
+    const out = scrubText(`see ${s} today`);
+    assert.equal(out, 'see <account> today', s);
+    assert.ok(!/\d/.test(out), 'no identifier digit survives: ' + s);
+  }
+  // Scrub runs before the 80-char cut, so no card field can carry the digits.
+  const repeated = 'account id id ' + nine + ' id ' + ten;
+  const card = askCard({
+    id: `ask ${repeated}`,
+    text: `see ${repeated} today`,
+    state: `held ${repeated}`,
+    owner: repeated,
+    linked_row: `row ${repeated}`,
+    created_at: '2026-12-15T12:00:00.000Z',
+  }, PINNED);
+  const json = JSON.stringify(card);
+  assert.ok(!json.includes(nine) && !json.includes(ten), 'the repeated-id digits reached a card field');
+  assert.equal(card.text, 'see <account> today');
+  assert.equal(card.owner, '<account>');
+  assert.equal(card.state, 'held <account>');
+  assert.equal(card.linked_row, 'row <account>');
+  for (const [k, v] of Object.entries(card)) {
+    if (typeof v === 'string') assert.ok(v.length <= TEXT_CAP, `${k} exceeds 80 chars`);
+  }
+  // The keyword stays a whole word and a digit must still follow: the fix adds no false positives.
+  assert.equal(scrubText('the accounting ledger id list'), 'the accounting ledger id list');
+  assert.equal(scrubText('accounting 5 units'), 'accounting 5 units');
+  assert.equal(scrubText('the account id id is unknown'), 'the account id id is unknown');
+  assert.equal(scrubText('accounts id id 9'), 'accounts id id 9');
+});

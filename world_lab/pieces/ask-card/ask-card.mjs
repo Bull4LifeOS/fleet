@@ -47,7 +47,7 @@ const TOKENISH = /\b(?:sk|ghp|gho|xoxb|xoxp)[-_][A-Za-z0-9_-]{4,}|\b(?:sk|ghp|gh
 const AWS_KEY_ID = /\bAKIA[0-9A-Z]{16}\b/g;
 const LONG_HEX = /\b[0-9a-fA-F]{32,}\b/g;
 const UUID_SHAPE = /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g;
-const ACCOUNT_ID = /\b(?:acct|account)[-_ =:]*(?:id[-_ =:]*)*\d[\w-]*/gi;
+const ACCOUNT_ID = /\b(?:acct|account)[-_ =:]*(?:id[-_ =:]*)*\d[\w-]*(?:[-_ =:]*(?:id[-_ =:]*)*\d[\w-]*)*/gi;
 const SPACED_DIGITS = /\b\d{4}(?:[ -]\d{4}){2,}\b/g;
 const LONG_DIGITS = /\b\d{12,}\b/g;
 const FUNDCTX = /\b(fund|twin|pnl|equity|balance|drawdown|gain|loss|live week|wallet|account)\b/i;

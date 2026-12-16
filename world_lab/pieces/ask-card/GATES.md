@@ -117,3 +117,24 @@ The phone-review defect: repeated `id` words between the account keyword and the
   CHECK: python3 -m pytest -q 2>&1 | grep -E "^[0-9]+ passed|failed" | tail -1
   EXPECT: passed
   EVIDENCE: 2026-12-16 builder rerun: 6159 passed, 4 skipped, 868 xfailed in 87.93s
+
+## Fix row t_261216195054fd558d (2026-12-16): digits after a non-final id word leak
+
+The phone-review defect: the widened `(?:id[-_ =:]*)*` caps the match at the first digit tail, so
+`account id id 9 id 10` scrubs only `account id id 9` and `account id 100 id 200` only
+`account id 100` — later identifier digits survive in every card field (owner/text/state/linked_row/id).
+Fix: `ask-card.mjs:50` repeats the separator-led id-word-and-digit run after the first digits;
+no other piece change.
+
+- [x] G20: the regression test (repeated-id digits trailing a non-final id word scrub to <account>) passes, name-pinned
+  CHECK: cd world_lab && T=$(node --test test/ask-card.test.mjs 2>&1) && printf "digits ok=%d filefail=%d\n" $(grep -c "^ok .*digits trail a non-final" <<< "$T") $(grep -c "^not ok" <<< "$T")
+  EXPECT: digits ok=1 filefail=0
+  EVIDENCE: old line watched RED first: 14 pass / 1 fail, actual `see <account> id 10 today`; after the fix: digits ok=1 filefail=0 (15 pass / 0 fail)
+- [x] G21: DONE WHEN 1 — every other test green (whole world_lab suite via the exact CI check) and the piece bench still prints its one JSON line with unchanged snapshot counts
+  CHECK: cd world_lab && npm ci --ignore-scripts >/dev/null && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (pass|fail)" && node pieces/ask-card/bench.mjs
+  EXPECT: # fail 0
+  EVIDENCE: # pass 1171 / # fail 0; bench {"piece":"ask-card","asks_carded":100,"truncated":25,"undated":0,"no_link":100,"ms":1.105,...} (counts unchanged)
+- [x] G22: DONE WHEN 2 — this README's History carries the one-line fix, and no file outside the brief's FILES is edited
+  CHECK: git diff --cached --name-only | grep -vE "^world_lab/(pieces/ask-card/|test/ask-card\.test\.mjs$)" | wc -l
+  EXPECT: 0
+  EVIDENCE: staged name-only lists exactly the four FILES paths (ask-card.mjs, README.md, GATES.md, test/ask-card.test.mjs); outsiders = 0
