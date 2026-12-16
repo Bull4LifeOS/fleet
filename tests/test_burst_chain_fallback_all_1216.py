@@ -1,0 +1,44 @@
+"""Two cooling doors never idle the runners: the chain walks every listed free model after the floor pair (engine 12-16,
+row t_2612161959388eea18; gitlead REPORT 19:07Z: 0 working, 40 idle, 10 stalled of 50 on a two-model chain)."""
+import importlib.util
+import json
+import pathlib
+
+BURST = pathlib.Path(__file__).resolve().parents[1] / 'burst'
+FLOOR = ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview']
+NO_TOOL_CALL = ('google/gemini-3.8-flash', 'google/gemma-4-31b-it', 'openrouter/google/gemma-4-31b-it:free')
+
+
+def supervisor():
+    spec = importlib.util.spec_from_file_location('supervisor', BURST / 'supervisor.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def chain():
+    return json.loads((BURST / 'model_chain.json').read_text(encoding='utf-8'))['chain']
+
+
+def test_the_floor_pair_leads_and_fallbacks_follow():
+    c = chain()
+    assert c[:2] == FLOOR
+    assert len(c) >= 5, c
+
+
+def test_fallbacks_reach_three_doors_beyond_orca_and_nvidia():
+    doors = {m.partition('/')[0] for m in chain()[2:]}
+    assert {'google', 'opencode-go', 'openrouter'} <= doors, doors
+
+
+def test_every_fallback_is_on_the_money_guard_and_none_is_a_measured_no_tool_model():
+    s = supervisor()
+    allowed = s.free_models()
+    assert not [m for m in chain() if m not in allowed]
+    assert not [m for m in chain() if m in NO_TOOL_CALL]
+
+
+def test_a_runner_with_only_gemini_keys_still_gets_a_model():
+    s = supervisor()
+    got = s.chain_for(s.FALLBACK_CHAIN, {'GEMINI_1': 'k'}, s.free_models())
+    assert got and got[0][0] == 'google/gemini-4-hydrogen', got

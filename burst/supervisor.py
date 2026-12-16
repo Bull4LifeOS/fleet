@@ -292,7 +292,12 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
 # CHECK-PASS (engine read 2026-12-16 04:14Z: muse-ember 0.78/0.74, step-5-preview 0.78/0.73/0.83), strongest public
 # rating first. Under-0.5 models get no new seat until their check pass spawns at >=0.5 (see model_chain.json why).
 # STRONGEST-LISTED (t_261216161801adb1a0): the muse free id left the Go list (12-16); the listed free Orca DeepSeek leads
-FALLBACK_CHAIN = ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview']
+# CHAIN-FALLBACK-ALL (engine 12-16 19:5xZ, t_2612161959388eea18): the floor-passing pair first, then every listed free model as a
+# fallback, so two cooling doors never idle 40 of 50 runners (gitlead 19:07Z: 0/40/10); model_chain.json's why has the order.
+FALLBACK_CHAIN = ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview', 'google/gemini-4-hydrogen',
+                  'opencode-go/beam-contributor', 'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b',
+                  'openrouter/nvidia/nemotron-3.5-super-vl:free', 'google/gemini-3.6-flash', 'nvidia/poolside/laguna-xs-2.1',
+                  'opencode-go/subq-savant-1.4-free']
 
 
 def effective_chain(chain):
