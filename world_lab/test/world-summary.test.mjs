@@ -410,6 +410,38 @@ test('worst size class follows the fires base sizes when no RED fire burns', () 
   assert.ok(r.line.includes('worst=AMBER'));
 });
 
+test('worst slot keeps the size class, not the dated size, on a complete snapshot with dated fires', () => {
+  // PHONE REVIEW (row t_261216080224503413): a phone seat read the line and
+  // expected the worst slot to print `fires.worstSize` via sizeOf (the old
+  // AMBER's 101) instead of `fires.worstLevel`. Reproduced first (RED on the
+  // shipped line — it renders worst=RED, never worst=101), then adjudicated:
+  // DECIDED (README, worst size class) the slot is the worst size CLASS
+  // present — the largest base among open fires, so a present RED beats a
+  // bigger-dated AMBER — while `worstSize` is the breakdown-only field,
+  // because a long-burning AMBER out-sizes a fresh RED and that size must
+  // never masquerade as the world's worst. This test pins why the line is
+  // right: the class in the line, the size in the breakdown, nothing lost.
+  const s = synth({
+    units: [{ id: 's_work', region: 'R4', kind: 'free_seat', alive: 'working', last_seen_at: '2026-12-15T19:00:00Z' }],
+    quests: [{ id: 'q_todo', region: 'R8', title: 'todo', status: 'todo', lane: 'free', assignee: '', difficulty: 2, age_h: 5 }],
+    machines: [{ id: 'mach1', region: 'R7', kind: 'server', state: 'ok', cpu_pct: 50, gpu_pct: 50, ram_free_gb: 5, ram_total_gb: 10 }],
+    meters: [
+      { id: 'm_red_fresh', region: 'R1', value: 1, level: 'RED', target: 't', why: 'w', seen_at: '2026-12-15T19:00:00Z' },
+      { id: 'm_amber_old', region: 'R1', value: 1, level: 'AMBER', target: 't', why: 'w', seen_at: '2026-12-11T16:00:00Z' },
+    ],
+  });
+  const r = summaryData(s);
+  assert.equal(r.fires.complete, true);
+  assert.equal(r.fires.dated, 2);
+  // The dated size belongs to the 100 h AMBER and stays in the breakdown.
+  assert.equal(r.fires.worstSize, sizeOf('AMBER', 100 * 3600), 'the dated size is the old AMBER: 101, not the fresh RED 8');
+  assert.equal(r.fires.worstLevel, 'RED', 'the worst size CLASS present is RED: base 4 beats the AMBER base 1');
+  // The line carries the class; the sizeOf number never enters it.
+  assert.equal(r.line, 'seats working=1 alive=1 total=1 | quests todo=1 claimed=0 blocked=0 | fires open=2 RED=1 AMBER=1 worst=RED | silent=none | qold=5h | fold=4d | machines loaded=50% | gaps=0');
+  assert.ok(!r.line.includes('worst=101'), 'the raw sizeOf number never enters the line');
+  assert.ok(LINE_RE.test(r.line));
+});
+
 test('a missing or non-object snapshot is refused, never summarised', () => {
   for (const bad of [null, undefined, 42, 'snap', []]) {
     assert.throws(() => summaryData(bad), TypeError);

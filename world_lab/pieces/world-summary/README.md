@@ -153,6 +153,8 @@ over dated fires at a resolvable pin (null when no fire is dated, or the
 pin is unresolvable). The two can point at different fires: a long-burning
 AMBER out-sizes a fresh RED, and both facts are reported as defined here.
 
+FIX note (phone review, row t_261216080224503413): the `worst` slot is unchanged and confirmed correct — it renders the worst fire size class present (`RED`/`AMBER`, `none` when none), while `fires.worstSize` stays the breakdown-only field it is by DECIDED, because a long-burning AMBER out-sizes a fresh RED (dated size 101 vs 8) and that number must never masquerade as the world's worst.
+
 DECIDED (sections and gaps): the input sections are `units`, `quests`,
 `meters`, `machines` and the pinned read time (`opts.at`, else
 `snapshot.at`). A section is present when it is an array (collections;
@@ -235,8 +237,11 @@ records (no record text, no newline, template-shaped, ≤ 200 chars); ages
 from per-record timestamps and from quest `age_h` at a later pin, future
 timestamps clamping to `now`; undated seats/quests/fires counted and never
 aged 0 (null age, `?` slot); `done`/`void` quests excluded; worst size
-class by the fires base sizes; refusal of a missing/non-object snapshot;
-unparseable pin as the `at` gap; purity over synthetic and real inputs.
+class by the fires base sizes, and on a complete snapshot with dated fires
+the slot keeps the class (a present RED) while the dated size (the older
+AMBER's 101) stays in the breakdown and never enters the line; refusal of a
+missing/non-object snapshot; unparseable pin as the `at` gap; purity over
+synthetic and real inputs.
 
 ## CONTRACT ASK
 
