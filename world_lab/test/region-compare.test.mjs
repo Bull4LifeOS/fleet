@@ -498,6 +498,45 @@ test('renderText shows both sides delta winner and marks no reader yet', () => {
   }), '');
 });
 
+test('region readings handle two million finite quest ages without spreading into a call', () => {
+  // Regression for the phone-review defect: Math.max(...xs) over ~2,000,000 finite
+  // age_h values throws RangeError (engine argument limit) instead of returning
+  // quests_oldest_age_h. The planted max sits mid-array (not first/last), so a
+  // truncated or last-element scan fails too; the oracle is the planted literal,
+  // never a spread in the test itself.
+  const quests = new Array(2_000_000);
+  for (let i = 0; i < quests.length; i += 1) {
+    quests[i] = quest(`q${i}`, 'R1', 'todo', { age_h: i % 1000 });
+  }
+  quests[1_234_567] = quest('q1234567', 'R1', 'todo', { age_h: 424242.5 });
+  const { values } = regionReadings(synth({ quests }), 'R1');
+  assert.equal(values.quests_total, 2_000_000);
+  assert.equal(values.quests_oldest_age_h, 424242.5);
+  // Semantics the loop must keep: non-finite reports are not reporters, and an
+  // all-negative finite set maxes to its largest (least negative) value, not 0.
+  const neg = synth({
+    quests: [
+      quest('n1', 'R2', 'todo', { age_h: -5 }),
+      quest('n2', 'R2', 'todo', { age_h: -2 }),
+      quest('n3', 'R2', 'todo', { age_h: Number.NaN }),
+      quest('n4', 'R2', 'todo', { age_h: Infinity }),
+      quest('n5', 'R2', 'todo', { age_h: null }),
+      quest('n6', 'R2', 'todo', { age_h: '9' }),
+    ],
+  });
+  assert.equal(regionReadings(neg, 'R2').values.quests_oldest_age_h, -2);
+  // Signed zero: Math.max(-0, +0) is +0 under both the old spread and the loop.
+  const zeros = synth({
+    quests: [
+      quest('z0a', 'R2', 'todo', { age_h: -0 }),
+      quest('z0b', 'R2', 'todo', { age_h: 0 }),
+    ],
+  });
+  assert.ok(Object.is(regionReadings(zeros, 'R2').values.quests_oldest_age_h, 0));
+  const noFinite = synth({ quests: [quest('z1', 'R2', 'todo', { age_h: null })] });
+  assert.equal(regionReadings(noFinite, 'R2').values.quests_oldest_age_h, null);
+});
+
 test('compare never mutates the snapshot and repeat calls agree', () => {
   const before = structuredClone(snap);
   const first = compare(snap, 'R4', 'R7');

@@ -94,6 +94,46 @@ the file's failure total, so a gate cannot pass because the named test never ran
   EXPECT: # fail 0
   EVIDENCE: checker sub-agent (ses_d82ccc3acffeFjy7oHUlMTqy02): 11/11 region tests, bench pairs=45 fields=29 no_reader=378, full suite 653/653 after npm ci, DONE-WHEN 1-5 re-verified 5/5 by direct node one-liners; reviewer sub-agent: DONE 2/3 hold, DONE 1/4 hold under the README DECIDED notes, no fabricated 0 or direction error found; its coverage gaps (region fallback, absent machines/quests, malformed-entry guard) were fixed and re-tested green (11/11) before this tick. Parent re-run: # pass 11 | # fail 0
 
+- [x] G17: fix-row RED→GREEN — 2,000,000 finite-age quests in one region return quests_total=2000000 and quests_oldest_age_h=planted max without RangeError (fails on old Math.max(...xs) line)
+  CHECK: cd world_lab && T=$(node --test test/region-compare.test.mjs 2>&1) && printf "big ok=%d filefail=%d\n" $(printf '%s\n' "$T" | grep -c "^ok .*two million finite quest ages" || true) $(printf '%s\n' "$T" | grep -c "^not ok" || true)
+  EXPECT: big ok=1 filefail=0
+  EVIDENCE: big ok=1 filefail=0; RED on old line (reversal with final test): not ok 11, RangeError Maximum call stack size exceeded at region-compare.mjs:80, # pass 11 # fail 1; restored fix: # pass 12 # fail 0
+
+- [x] G18: semantics preserved — null on no finite reporter, non-finite filtered, negatives handled (existing hand-checked + missing tests still pass)
+  CHECK: cd world_lab && T=$(node --test test/region-compare.test.mjs 2>&1) && printf "sem ok=%d filefail=%d\n" $(printf '%s\n' "$T" | grep -cE "^ok .*(hand-checked counts|missing on both sides|missing on one side never fabricates)" || true) $(printf '%s\n' "$T" | grep -c "^not ok" || true)
+  EXPECT: sem ok=3 filefail=0
+  EVIDENCE: sem ok=3 filefail=0; new test also pins negative-only max -2, NaN/Infinity/null/string filtered, no-finite null, and Math.max(-0,+0)=+0
+
+- [x] G19: full world_lab suite passes
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: # tests 1022 | # pass 1022 | # fail 0 (after npm ci --ignore-scripts; re-run after final test additions also 1022/1022)
+
+- [x] G20: python3 -m pytest -q passes
+  CHECK: python3 -m pytest -q 2>&1 | tail -1
+  EXPECT: passed
+  EVIDENCE: 6152 passed, 4 skipped, 868 xfailed, 2 warnings in 74.53s
+
+- [x] G21: piece README says in one line what was fixed
+  CHECK: grep -c "no longer crashes with RangeError" world_lab/pieces/region-compare/README.md
+  EXPECT: 1
+  EVIDENCE: 1
+
+- [x] G22: commit touches only FILES (world_lab/pieces/region-compare/ and world_lab/test/region-compare.test.mjs)
+  CHECK: git show --name-only --format= HEAD | grep -vE "^world_lab/(pieces/region-compare/|test/region-compare\.test\.mjs$)" | grep -v "^$" | wc -l
+  EXPECT: 0
+  EVIDENCE: 0 (verified on HEAD after committing only the four FILES paths; harness-dirty opencode.json excluded)
+
+- [x] G23: bench still prints one JSON line for region-compare
+  CHECK: cd world_lab && node pieces/region-compare/bench.mjs
+  EXPECT: {"piece":"region-compare"
+  EVIDENCE: {"piece":"region-compare","pairs":45,"fields_per_pair":29,"no_reader_count":378,"no_reader_both_count":127,"reps":200,"ms_all_pairs":1.178,"ms_per_pair":0.026}
+
+- [x] G24: independent checker runs row checks and a reader re-reads diff against brief in one message before done
+  CHECK: cd world_lab && node --test test/region-compare.test.mjs 2>&1 | grep -E "^# (pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: checker: piece 12/12, bench pairs=45 fields=29 no_reader=378, full suite 1022/1022, no Math.max(...xs) remains; reader: DONE-WHEN held, no code gaps (its -0/string and stale-line-ref notes fixed and re-tested 12/12 + 1022/1022 before this tick); parent re-run # pass 12 | # fail 0
+
 <!--
 Gate discipline (unlazy): gates were written unticked with EVIDENCE pending before the first
 code line; each CHECK was run from that unticked state (red before the module existed:

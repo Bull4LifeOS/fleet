@@ -74,10 +74,13 @@ function meanOrNull(values) {
   return xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 }
 
-/** Maximum of the finite numeric values, or null when nothing reported. */
+/** Maximum of the finite numeric values, or null when nothing reported. Single pass: spreading ~2M finite values into Math.max throws RangeError (argument limit). */
 function maxOrNull(values) {
-  const xs = values.filter(isFiniteNum);
-  return xs.length > 0 ? Math.max(...xs) : null;
+  let max = null;
+  for (const v of values) {
+    if (isFiniteNum(v)) max = max === null ? v : Math.max(max, v);
+  }
+  return max;
 }
 
 function assertSnapshot(snapshot) {

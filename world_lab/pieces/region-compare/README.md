@@ -204,6 +204,40 @@ the pair count, fields per pair and both no-reader counts match that recount.
 the real snapshot plus synthetic snapshots for the missing-collection and direction
 edges; purity (snapshot never mutated, repeat calls agree); refusals.
 
+## Fix row t_261216070235740a1f (W-world-fix region-compare)
+
+- **ASKS:** regionReadings/compare must not crash with RangeError when one region has
+  ~2,000,000 quests with finite `age_h`; `quests_oldest_age_h` must return the max finite
+  age instead. Fix only that defect; every other piece, src/feed/, data/ and existing
+  test stays as-is.
+- **BEST:** Replace the spread `Math.max(...xs)` (region-compare.mjs pre-fix :80) with a fused
+  single-pass loop keeping the existing `isFiniteNum` filter and the null-on-no-reporter
+  rule (null sentinel, `Math.max(max, v)` accumulation — preserves -0/+0 and negative
+  maxima, no O(n) intermediate array, no argument-count limit). Loop idiom matches
+  pieces/picking, minimap, layout and region-scoreboard single-pass aggregates;
+  `meanOrNull` in the same file already uses reduce, but loop avoids a second pass.
+- **DATA:** Verified in this checkout: `maxOrNull` at region-compare.mjs:77-81 (pre-fix) is the
+  only spread-max in this piece; its sole caller is :146-147 (pre-fix; :149-150 post-fix) for `quests_oldest_age_h`;
+  `isFiniteNum` (:59) filters NaN/Infinity/non-numbers before the max today. Real
+  snapshot is tiny (100 quests), so the defect is latent there and needs a synthetic
+  2,000,000-quest test. Repo-wide, weather.mjs:183 has the same shape over machines —
+  out of scope for this row (FILES limits the fix to region-compare).
+- **PLAN:** TDD: add a RED test in test/region-compare.test.mjs constructing
+  2,000,000 R1 quests via the existing `synth`/`quest` helpers with a planted known max
+  (never a spread oracle in the test), asserting `quests_total` and
+  `quests_oldest_age_h` via one `regionReadings` call; watch it throw RangeError; then
+  apply the loop fix; re-run the piece test, the full world_lab suite and
+  `python3 -m pytest -q`.
+- **DONE-10/10:** (1) RED test fails on old line with RangeError — G17. (2) Test passes
+  on fix with exact planted max and total — G17. (3) Semantics preserved: null when no
+  finite age reports, negative/finite filtering unchanged (existing tests) — G18.
+  (4) Full world_lab suite green — G19. (5) `python3 -m pytest -q` green — G20.
+  (6) README one-line fix note — G21. (7) No edit outside FILES — G22. (8) Bench still
+  prints one JSON line — G23. (9) Independent checker + reviewer re-read diff — G24.
+  (10) Commit scoped to FILES with row id — G22.
+
+Fixed: `quests_oldest_age_h` no longer crashes with RangeError at ~2,000,000 finite ages — `maxOrNull` now scans in a loop instead of spreading into `Math.max(...xs)`.
+
 ## CONTRACT ASK
 
 1. **A temperature field on machines.** The contract `Machine` has no heat field
