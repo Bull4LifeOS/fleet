@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, renameSync, existsSync } from 'node:fs';
 import { ageLabel, compact, sourceOf, meterLine, machineLine, questLine } from '../pieces/hud/format.js';
 import { REGION_IDS, firesFrom } from '../src/feed/contract.js';
 import { loadHudComponent, renderHudRegion } from '../pieces/hud/server.mjs';
