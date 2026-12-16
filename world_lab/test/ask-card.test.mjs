@@ -359,3 +359,52 @@ test('a natural account id (keyword + id word + digits) scrubs to <account>', ()
   assert.equal(scrubText('accounting 5 units'), 'accounting 5 units');
   assert.equal(scrubText('the account id is unknown'), 'the account id is unknown');
 });
+
+test('a punctuated account identifier (id word, colon, equals, separator runs) scrubs to <account>', () => {
+  // The phone-review defect (fix row t_2612161012276cbc76): the widened ACCOUNT_ID still let the
+  // punctuated spellings of the very shape it was added for through unscrubbed — (?:[-_ ]?id)*
+  // cannot step over `:` or `=`, and the trailing [-_ ]? admits only ONE `-`/`_`/space before the
+  // digits — so `account id: 987654321`, `account_id=987654321`, `account id - 987654321` and a
+  // double-spaced `account id  987654321` kept their digits in every card field. The plants are
+  // runtime-built like every other private in this file (the sent-back-fix convention, see the
+  // source-scan test).
+  const digits = '987654321';
+  const spellings = [
+    'account id: ' + digits,
+    'account_id=' + digits,
+    'account id - ' + digits,
+    'account id  ' + digits,
+    'acct: ' + digits,
+    'acct=' + digits,
+    'account: ' + digits,
+    'account id--' + digits,
+  ];
+  // The whole identifier, keyword to last digit, becomes the one placeholder.
+  for (const s of spellings) {
+    const out = scrubText(`see ${s} today`);
+    assert.equal(out, 'see <account> today', s);
+    assert.ok(!out.includes(digits), s);
+  }
+  // Scrub runs before the 80-char cut, so no card field can carry the digits.
+  const card = askCard({
+    id: 'ask account id: ' + digits,
+    text: 'ref account_id=' + digits,
+    state: 'held account id - ' + digits,
+    owner: 'account id  ' + digits,
+    linked_row: 'row acct: ' + digits,
+    created_at: '2026-12-15T12:00:00.000Z',
+  }, PINNED);
+  const json = JSON.stringify(card);
+  assert.ok(!json.includes(digits), 'the punctuated account digits reached a card field');
+  assert.equal(card.text, 'ref <account>');
+  assert.equal(card.owner, '<account>');
+  assert.equal(card.state, 'held <account>');
+  assert.equal(card.linked_row, 'row <account>');
+  for (const [k, v] of Object.entries(card)) {
+    if (typeof v === 'string') assert.ok(v.length <= TEXT_CAP, `${k} exceeds 80 chars`);
+  }
+  // The keyword stays a whole word and a digit must still follow: the fix adds no false positives.
+  assert.equal(scrubText('the accounting ledger id list'), 'the accounting ledger id list');
+  assert.equal(scrubText('accounting 5 units'), 'accounting 5 units');
+  assert.equal(scrubText('the account id is unknown'), 'the account id is unknown');
+});

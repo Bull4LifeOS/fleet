@@ -134,6 +134,66 @@ file) and the operative checks are the row CHECK, the full `node --test` suite a
   commit lists only the piece dir and the test file). Remaining: G13-G15 in `GATES.md` and the
   commit.
 
+## STUDY note (phone review fix t_2612161012276cbc76, before first code edit, 2026-12-16)
+
+The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout on
+2026-12-16 it is absent (`tools/` holds only `study_freshness_check.py`), the same absence recorded
+by this piece's original row (lines 7-11) and the first fix row (lines 75-82). Per that precedent
+the note ships inside the deliverable (this file) and the operative checks are the row CHECK, the
+full `node --test` suite and `python3 -m pytest -q`; no claim is made that the named door test passes.
+
+- **ASKS:** Fix, and only fix, the phone-review defect this row names: the widened `ACCOUNT_ID`
+  (`ask-card.mjs:49`) still lets the punctuated spellings of the very shape it was added for through
+  unscrubbed — `account id: 987654321`, `account_id=987654321`, `account id - 987654321` and
+  `account id  987654321` (two spaces) — so `scrubText` hands the digits back and `askCard` writes
+  them into the card's `text`/`state`/`owner`/`linked_row`/`id`. Reproduce it with a node test in
+  `../../test/ask-card.test.mjs` that is RED on the current line, fix the one line, watch it GREEN.
+  Every other test stays green; this README says in one line what was fixed.
+- **BEST:** The defect is real (reproduced below) and it is one line, for the two reasons the row's
+  own note names: `(?:[-_ ]?id)*` cannot step over `:` or `=`, and the trailing `[-_ ]?` admits only
+  ONE `-`/`_`/space before the digits; `SPACED_DIGITS`/`LONG_DIGITS` do not cover it either (groups
+  of four digits / 12+ digits, while 9 digits leak). The fix stays in this line's established style
+  — keyword, separator classes, plain `\b`, no lookarounds (the house style) — by letting any run of
+  the separator/punctuation chars `[-_ =:]` sit between the keyword, the optional `id` word and the
+  digits: `\b(?:acct|account)[-_ =:]*(?:id[-_ =:]*)?\d[\w-]*`. A digit is still required after the
+  run and the keyword stays a whole word, so every existing form is unchanged, every false-positive
+  guard stays untouched (`the accounting ledger id list`, `accounting 5 units`, `the account id is
+  unknown`) and `accounts id 9` is still deliberately not matched — no new shape beyond the
+  separator-run family is claimed. The same run also closes the keyword-level spellings of the same
+  mechanism (`acct=987654321`, `account: 987654321`), which the old line missed for the identical
+  reason. The replacement stays `<account>` and the scrub still runs before the cut, so the digits
+  never reach any card field.
+- **DATA:** Measured on this checkout 2026-12-16 (node v22.23.5): baseline
+  `node --test test/ask-card.test.mjs` -> 12 pass / 0 fail, so the row starts green. Reproduction
+  against the unedited piece, quoted from `node -e`: `scrubText('see account id: 987654321 today')`,
+  `scrubText('fix account_id=987654321 now')`, `scrubText('log account id - 987654321 done')` and
+  `scrubText('log account id  987654321 done')` each return their input unchanged (the leak), while
+  the already-covered `scrubText('see account id 987654321 today')` -> `see <account> today`; a full
+  `askCard` with the four spellings planted into `id`/`text`/`state`/`owner`/`linked_row` keeps
+  `987654321` in every one of those fields. The candidate line probed against all 8 existing forms,
+  the 4 named spellings, the same-family keyword-level forms and 4 negative guards: all correct;
+  0 of 100 snapshot quest titles match it (`data/snapshot/world.json`), so card counts on real data
+  cannot change. Callers: the piece is self-contained (only `bench.mjs` and
+  `../../test/ask-card.test.mjs` import it; no registry, engine or feed wiring) and both existing
+  account plants in those files are the one-word `acct_987654321` form, so no expected value moves.
+- **PLAN:** TDD, the fix line watched RED first. (1) Add one new test (no existing test is edited)
+  in `../../test/ask-card.test.mjs` asserting the four punctuated spellings scrub whole — and stay
+  absent from the whole card JSON through a full `askCard` — plus the same-family keyword-level
+  forms and the false-positive guards that must NOT match. Watch it RED on the current line.
+  (2) Change only the `ACCOUNT_ID` line (`ask-card.mjs:49`) to the separator-run form. Watch it
+  GREEN. (3) Re-run the file, then the full `node --test "test/*.test.mjs"` suite, `bench.mjs` and
+  `python3 -m pytest -q`. (4) Record the one-line fix in this README (History) and add this row's
+  gates to `GATES.md`.
+- **DONE-10/10:** (1) the new test is RED on the old line and GREEN on the fix, both watched; (2)
+  the old-line revert is re-watched RED (the test catches the defect it was written for); (3)
+  `node --test test/ask-card.test.mjs` passes 13/13; (4) the full `node --test
+  "test/*.test.mjs"` suite passes `# fail 0`; (5) `python3 -m pytest -q` passes; (6) the piece bench
+  still prints one JSON line with unchanged snapshot counts (`bench.mjs` guards green); (7) this
+  README's History carries the one-line fix and this study note is on disk before the first code
+  edit; (8) no file outside the brief's FILES is edited (`git show --name-only` after the commit
+  lists only the piece dir and the test file). Remaining: this row's gates in `GATES.md` and the
+  commit.
+
 ## API
 
 `world_lab/pieces/ask-card/ask-card.mjs`:
