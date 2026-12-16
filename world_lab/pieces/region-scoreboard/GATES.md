@@ -78,3 +78,65 @@ after. EXPECT strings are literal substrings of CHECK output, re-measured 2026-1
 to ok=4 when the run showed the bench test name also matches). G11's EVIDENCE was recorded for the
 file list this row commits (only FILES paths are added; verified with git show after committing).
 -->
+
+## Fix row t_261216074232d7f7a6 — baseSizeOf coerces non-string levels
+
+STUDY note (FIRST-GO, before the first code edit of this fix row):
+
+- ASKS: fix only the phone-review defect — `baseSizeOf` (`region-scoreboard.mjs:58`,
+  `return Object.hasOwn(FIRE_SIZE_BASE, level) ? FIRE_SIZE_BASE[level] : 0;`) coerces a
+  non-string level (`['RED']`, `new String('RED')`) to a known fire with base 4, while
+  `sizeClassOf` (`:67-71`, strict `===`) and the RED/AMBER bucket (`:247`, strict `===`)
+  treat it as unknown, so `sizeAtAge0` no longer equals large*4 + small*1; reproduce RED
+  in `world_lab/test/region-scoreboard.test.mjs`, fix, keep every other test green, one
+  README line. Nothing outside `pieces/region-scoreboard/` + its test file changes.
+- BEST: the piece's own strict paths are the model — `sizeClassOf` uses `===` (`:68-70`)
+  and the bucket uses `===` (`:247`); the piece's pervasive `typeof x === 'string'` guard
+  idiom (`:78-79`, `:139-140`, `:226`, `:356`) short-circuits before any property-key
+  conversion, and keeping `Object.hasOwn` after the guard still blocks inherited keys
+  like `'toString'`/`'constructor'`. Sibling fix rows pin the same shape: STUDY note in
+  GATES.md before the first edit, RED test first, one README fix line
+  (`pieces/notifications/GATES.md:72-92`, `pieces/daylight/README.md:194-223`).
+- DATA: `FIRE_SIZE_BASE` frozen `{RED: 4, AMBER: 1}` (`region-scoreboard.mjs:35`); the
+  defect line `:58` is the only level-keyed `Object.hasOwn` in the piece (the others,
+  `:93`/`:115`/`:320`, take internally derived string keys); its only internal caller is
+  the fires loop `:250` beside the strict bucket/class at `:247`/`:249`; contract
+  `firesFrom` copies a meter level verbatim when `!== 'GREEN'`
+  (`src/feed/contract.js:105`), so a non-string meter level reaches that loop; README
+  DECIDED (`README.md:99-102`) promises anything else is `unknown`, base 0; existing
+  direct pin (`region-scoreboard.test.mjs:397-407`) covers only primitive
+  strings/`undefined`, and the unknown-`PURPLE` integration pin (`:266-269`) expects
+  `sizeAtAge0: 0`. Note: `tools/test_study_door.py` named by the kit does not exist in
+  this checkout (`tools/` holds only `study_freshness_check.py`); no door pass is claimed.
+- PLAN: (1) add one test after the existing fire-size pin — direct `baseSizeOf`/
+  `sizeClassOf` for `['RED']`/`['AMBER']`/`new String(...)`/custom-`toString`/symbol
+  plus a synthetic `['RED']`-level meter through `buildScoreboard` asserting the
+  unknown bucket/class, `sizeAtAge0: 0` and the large*4+small*1 invariant — watch it go
+  RED on the old line; (2) minimal fix at `:58` only: `typeof level === 'string' &&`
+  before the existing `Object.hasOwn` lookup; (3) one-line README fix note and the
+  23->24 test count; (4) full world_lab node suite plus `python3 -m pytest -q`.
+- DONE-10/10: (1) new test RED on the old line for the coercion reason (base 4/1, not
+  0) and GREEN after; (2) primitive `'RED'`/`'AMBER'` bases unchanged (4/1); (3)
+  already-strict `sizeClassOf`/bucket behaviour pinned unchanged, no symmetric fix
+  needed; (4) region-scoreboard file, full world_lab suite and pytest all green;
+  (5) piece README says in one line what was fixed; (6) no edit outside FILES.
+
+- [ ] F1: a test that fails on the old line and passes on the fix (non-string levels base 0, unknown end to end)
+  CHECK: cd world_lab && T=$(node --test test/region-scoreboard.test.mjs 2>&1) && printf "coerce ok=%d filefail=%d\n" $(printf '%s\n' "$T" | grep -c "^ok .*rejects non-string levels" || true) $(printf '%s\n' "$T" | grep -c "^not ok" || true)
+  EXPECT: coerce ok=1 filefail=0
+  EVIDENCE: pending
+
+- [ ] F2: the whole world_lab suite passes (the brief's Check command, after npm ci --ignore-scripts)
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: pending
+
+- [ ] F3: python3 -m pytest -q passes with zero failures
+  CHECK: OUT=$(python3 -m pytest -q 2>&1); printf "pytest_exit=%d %s\n" $? "$(printf %s "$OUT" | tail -1)"
+  EXPECT: pytest_exit=0
+  EVIDENCE: pending
+
+- [ ] F4: piece README says in one line what was fixed, and no file outside FILES changed
+  CHECK: printf "readme_fix=%d outside=%d\n" $(grep -c "non-string" world_lab/pieces/region-scoreboard/README.md) $(git show --name-only --format= HEAD | grep -vE "^world_lab/(pieces/region-scoreboard/|test/region-scoreboard\.test\.mjs$)" | grep -v "^$" | wc -l)
+  EXPECT: readme_fix=1 outside=0
+  EVIDENCE: pending

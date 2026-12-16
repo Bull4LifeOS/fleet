@@ -164,7 +164,7 @@ instead of printing a lying rate), then times 200 builds. Measured
 
 ## Tests
 
-`world_lab/test/region-scoreboard.test.mjs` (23 tests, `node --test`):
+`world_lab/test/region-scoreboard.test.mjs` (24 tests, `node --test`):
 reconciliation against independent plain-count oracles plus literal totals
 for the 2026-12-15 cut; zero-with-source; missing-kind no-reader (machines
 and meters deletions, empty snapshot); missing-source flagging; unmapped
@@ -190,3 +190,7 @@ and the bench JSON line spawned as a subprocess. Run:
    `firesFrom`; this scoreboard reports sources but derives no staleness
    fires. If the feed wants staleness fires, it needs a rule (threshold +
    region for a collection-level source) in the contract first.
+
+## History
+
+- Fix t_261216074232d7f7a6: `baseSizeOf(level)` now requires a primitive string level, so a non-string level that property-key coercion would turn into `'RED'`/`'AMBER'` (e.g. `['RED']`, `new String('RED')`) takes base 0 like every unknown level, and `sizeAtAge0` again equals large*4 + small*1.

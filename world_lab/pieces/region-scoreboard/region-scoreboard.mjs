@@ -55,7 +55,7 @@ const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  * @returns {number}
  */
 export function baseSizeOf(level) {
-  return Object.hasOwn(FIRE_SIZE_BASE, level) ? FIRE_SIZE_BASE[level] : 0;
+  return typeof level === 'string' && Object.hasOwn(FIRE_SIZE_BASE, level) ? FIRE_SIZE_BASE[level] : 0;
 }
 
 /**

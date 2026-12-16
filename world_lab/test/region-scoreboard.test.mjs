@@ -406,6 +406,35 @@ test('fire size classes: RED large base 4, AMBER small base 1, else none', () =>
   assert.equal(baseSizeOf(undefined), 0);
 });
 
+test('baseSizeOf rejects non-string levels that coerce to RED or AMBER', () => {
+  // Property-key lookup coerces ['RED'] and new String('RED') to 'RED'; the
+  // strict sizeClassOf/bucket paths never do, so a non-string level is unknown
+  // (class null, base 0) on every path, never a known fire.
+  assert.equal(sizeClassOf(['RED']), null);
+  assert.equal(sizeClassOf(['AMBER']), null);
+  assert.equal(baseSizeOf(['RED']), 0);
+  assert.equal(baseSizeOf(['AMBER']), 0);
+  assert.equal(baseSizeOf(new String('RED')), 0);
+  assert.equal(baseSizeOf(new String('AMBER')), 0);
+  assert.equal(baseSizeOf({ toString: () => 'RED' }), 0);
+  assert.equal(baseSizeOf(Symbol('RED')), 0);
+  // Inherited property names are not own bases either.
+  assert.equal(baseSizeOf('toString'), 0);
+  assert.equal(baseSizeOf('constructor'), 0);
+  // Primitive strings are unchanged.
+  assert.equal(baseSizeOf('RED'), 4);
+  assert.equal(baseSizeOf('AMBER'), 1);
+  // End to end: a meter at level ['RED'] is an unknown fire in its region,
+  // and the size total reconciles with the size classes (large*4 + small*1).
+  const sb = buildScoreboard(synth({ meters: [meter('mtC', 'R1', ['RED'])] }));
+  const fires = byId(sb).R1.fires;
+  assert.deepEqual(fires, {
+    total: 1, RED: 0, AMBER: 0, unknown: 1,
+    bySizeClass: { large: 0, small: 0, unknown: 1 }, sizeAtAge0: 0,
+  });
+  assert.equal(fires.sizeAtAge0, fires.bySizeClass.large * 4 + fires.bySizeClass.small * 1);
+});
+
 test('updateScoreboard reuses unchanged rows and returns prev for an equal snapshot', () => {
   const before = synth();
   const sb0 = buildScoreboard(before);
