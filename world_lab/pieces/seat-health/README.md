@@ -110,9 +110,10 @@ is reported as an alias of the `alive` count only, never a fifth bucket.
 
 DECIDED (timestamps): a seat's timestamp is the first present field of
 `last_seen, lastSeen, seen_at, last_seen_at, updated_at, updatedAt, timestamp,
-at` (present = not `undefined`; an unparseable first-present field makes the seat
-`undated` — no fall-through to a later field, no guessing). Strings parse via
-`Date.parse`, finite numbers are epoch ms, `Date` objects use their time.
+at` (present = not `undefined` and not `null`; a JSON `null` carries no timestamp
+so the next field decides; an unparseable first-present field makes the seat
+`undated` — no fall-through past an unparseable value, no guessing). Strings parse
+via `Date.parse`, finite numbers are epoch ms, `Date` objects use their time.
 Snapshot seats with no per-seat field inherit `sources.units.at` (the collection
 read time every sibling panel stamps on unit readings); array seats inherit
 `options.sourceAt` when given. An explicit `sourceAt`/`readTime` option that
@@ -249,7 +250,9 @@ counting dated seats whose state is in `state`/`status` instead of `alive`
 (a temp-mirror snapshot spawn — the fix-row regression test below); a JSON
 `null` state field falling through to the next of `alive`/`state`/`status` in
 both the piece and the bench oracle, while a dated seat with every state field
-null/missing is still refused and the null-timestamp rule stays unchanged.
+null/missing is still refused; and a JSON `null` timestamp field falling through
+to the next timestamp field or collection fallback, while an unparseable
+first-present timestamp still reads undated.
 
 ## CONTRACT ASK
 
@@ -310,3 +313,4 @@ null/missing is still refused and the null-timestamp rule stays unchanged.
 
 - Fixed the bench oracle (`bench.mjs:37-38`) bucketing a dated seat by `u.alive` only, so a seat whose state is in `state` or `status` produced bucket `undefined` (`expected.undefined` NaN) and a false `bench broken` exit 1; it now reads raw state with the module's `alive` > `state` > `status` precedence and maps `working`/`alive` to the `alive` bucket.
 - Fixed the state/status fallback in both the piece and the bench oracle treating only `undefined` as absent: a JSON `null` state field blocked the fallback (yielding a `null` bucket and `expected.null = NaN` in the bench), so `alive`/`state`/`status` now each fall through when missing or `null` (fix row t_261216093234693916).
+- Fixed the timestamp chain applying the same null-means-absent rule: a JSON `null` first-present timestamp no longer blocks the later field or collection fallback (yielding an `undated` seat and `expected.undated` inflation in the bench), so `SEAT_TIME_FIELDS` now each fall through when missing or `null` (fix row t_2612161940557618f1).

@@ -74,3 +74,11 @@ file of its own, which also keeps the README's five-part count unchanged.
   `node --test "test/*.test.mjs"` suite and `python3 -m pytest -q` pass; the
   README carries the one-line fix under History; no file outside
   `pieces/seat-health/` and `world_lab/test/seat-health.test.mjs` is edited.
+
+# STUDY note (fix row t_2612161940557618f1, before the first code edit, 2026-12-16)
+
+- **ASKS:** Fix only the timestamp-chain half of the null-means-absent principle: a JSON `null` first-present timestamp must not block the later field or collection fallback, while an unparseable first-present timestamp still reads `undated`; every other piece, `src/feed/`, `data/` and existing test stays as it is.
+- **BEST:** Mirror the state-field fix (`seat-health.mjs` `rawStateOf` and `bench.mjs` raw-state loop) in the adjacent timestamp chain: skip `undefined` *and* `null` before treating a field as present, so a null carries no timestamp and the next field decides; keep unparseable (non-null) values terminal so a garbage first field is never rescued by a later one.
+- **DATA:** Measured 2026-12-16 on the current tree. The cut snapshot has no per-seat timestamp, so all 77 units inherit `sources.units.at` (2026-12-15T19:31:27Z); the defect is reachable through delta / `{seats}` / bare-array inputs and hand-built records where a null timestamp field is possible. `parseSeatTime(null)` already returns `null`, so only the presence test (`!== undefined`) needed widening.
+- **PLAN:** TDD. Add two node tests (`a JSON null first-present timestamp falls through to the next timestamp field`, `bench counts a seat whose first-present timestamp is JSON null`) that are RED on the old lines and GREEN on the fix; widen the presence test in `normalizeSeat` and the bench oracle loop; update the README timestamp decision and History; leave `GATES.md` untouched.
+- **DONE-10/10:** both new tests fail on the old lines and pass on the fix (revert re-checked RED); a null-only timestamp falls back to the collection time, an unparseable first-present timestamp stays `undated`; the real-snapshot bench is unchanged (77, 17/56/4/0, seat-kinds 24); full node suite 1171 pass / 0 fail; `python3 -m pytest -q` 6163 passed.

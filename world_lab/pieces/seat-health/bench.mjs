@@ -19,21 +19,49 @@ const SEAT_KINDS = ['free_seat', 'paid_seat', 'phone_seat'];
 const report = seatHealth(snap);
 const seatKinds = seatHealth(snap, { kinds: SEAT_KINDS });
 
-// Independent re-derivation straight off the snapshot: a unit's timestamp is its
-// `last_seen` when the shape carries one, else the collection time
-// sources.units.at (unparseable = silent pick impossible); undated takes the
+// Independent re-derivation straight off the snapshot: a unit's timestamp is the
+// first present (non-null) field of SEAT_TIME_FIELDS when the shape carries one,
+// else the collection time sources.units.at (an unparseable first-present field
+// makes the seat undated with no fall-through; a JSON null carries no timestamp
+// so the next field decides — fix row t_2612161940557618f1); undated takes the
 // bucket first, then raw state (alive field, else state, else status, treating a
 // JSON null as absent like a missing field — fix row t_261216093234693916) with
 // working/alive -> alive, waiting, stopped.
 const sourceMs = Date.parse(snap.sources?.units?.at ?? '');
 const readMs = Date.parse(snap.at);
+const SEAT_TIME_FIELDS = ['last_seen', 'lastSeen', 'seen_at', 'last_seen_at', 'updated_at', 'updatedAt', 'timestamp', 'at'];
+function parseBenchTime(value) {
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? ms : NaN;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && Math.abs(value) <= 8640000000000000 ? value : NaN;
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text === '') return NaN;
+    const ms = Date.parse(text);
+    return Number.isNaN(ms) ? NaN : ms;
+  }
+  return NaN;
+}
 const expected = { alive: 0, waiting: 0, stopped: 0, undated: 0 };
 const expectedRegions = new Map();
 let expectedBest = null;
 let kindSeats = 0;
 const kindCounts = { alive: 0, waiting: 0, stopped: 0, undated: 0 };
 for (const u of snap.units) {
-  const seenMs = u.last_seen !== undefined ? Date.parse(u.last_seen) : sourceMs;
+  let seenMs = NaN;
+  let hasTimeField = false;
+  for (const field of SEAT_TIME_FIELDS) {
+    if (u[field] !== undefined && u[field] !== null) {
+      hasTimeField = true;
+      seenMs = parseBenchTime(u[field]);
+      break;
+    }
+  }
+  if (!hasTimeField) seenMs = sourceMs;
   const dated = Number.isFinite(seenMs);
   let raw;
   for (const field of ['alive', 'state', 'status']) {

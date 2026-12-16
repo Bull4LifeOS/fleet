@@ -487,13 +487,13 @@ test('a JSON null state field falls through to the next state in the bench oracl
     /n4.*state|state.*n4/s,
   );
   assert.throws(() => seatHealth([{ id: 'n5', region: 'R4', last_seen: T('11:00:00') }], { readTime: READ }), TypeError);
-  // The timestamp chain is untouched: a null first-present timestamp reads undated,
-  // even when a later field or the collection fallback would parse as a time.
+  // Timestamp chain now follows null-means-absent too: a null first-present
+  // timestamp falls through to a later field or the collection fallback.
   const nullTime = seatHealth([
     { id: 'n6', region: 'R4', alive: 'working', updated_at: null, updatedAt: T('11:00:00') },
     { id: 'n7', region: 'R4', alive: 'working', updated_at: null },
   ], { readTime: READ, sourceAt: T('11:00:00') });
-  assert.deepEqual(nullTime.counts, { alive: 0, waiting: 0, stopped: 0, undated: 2 });
+  assert.deepEqual(nullTime.counts, { alive: 2, waiting: 0, stopped: 0, undated: 0 });
 
   const units = [
     { id: 'n1', region: 'R4', kind: 'free_seat', alive: null, state: 'working', last_seen: T('11:00:00') },
@@ -528,6 +528,75 @@ test('a JSON null state field falls through to the next state in the bench oracl
     assert.deepEqual(j.counts, { alive: 2, waiting: 1, stopped: 0, undated: 0 });
     assert.equal(j.seat_kinds_in, 2, 'the runner seat stays out of the seat-kind subset');
     assert.deepEqual(j.seat_kind_counts, { alive: 2, waiting: 0, stopped: 0, undated: 0 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+// Phone-review fix row t_2612161940557618f1: the null-means-absent principle
+// was applied only to the state fields, so a JSON null first-present timestamp
+// blocked the later field or collection fallback and counted the seat undated.
+test('a JSON null first-present timestamp falls through to the next timestamp field', () => {
+  const times = [
+    { id: 't1', region: 'R4', alive: 'working', last_seen: null, updated_at: T('11:00:00') },
+    { id: 't2', region: 'R6', alive: 'waiting', last_seen: null },
+    { id: 't3', region: 'R4', alive: 'stopped', last_seen: 'not-a-time', updated_at: T('11:00:00') },
+  ];
+  const report = seatHealth(times, { readTime: READ, sourceAt: T('11:00:00') });
+  assert.equal(report.seats_in, 3);
+  assert.deepEqual(report.counts, { alive: 1, waiting: 1, stopped: 0, undated: 1 });
+  // An unparseable first-present timestamp still reads undated: no fall-through
+  // past a value that is present but garbage.
+  assert.equal(report.regions.R4.counts.undated, 1);
+
+  const health = createSeatHealth(times, { readTime: READ, sourceAt: T('11:00:00') });
+  assert.equal(health.seats()[0].seen_ms, Date.parse(T('11:00:00')),
+    'a null first timestamp falls through to the next timestamp field');
+  assert.equal(health.seats()[1].seen_ms, Date.parse(T('11:00:00')),
+    'a null-only timestamp falls back to the collection time');
+  const before = health.report();
+  assert.equal(before.counts.undated, 1);
+  const after = health.apply({ ops: [{ op: 'upsert', coll: 'units', id: 't3', value: { last_seen: T('10:00:00') } }] });
+  assert.equal(after.counts.undated, 0, 'the upsert moves the seat out of undated');
+  assert.equal(after.counts.stopped, 1, 'the seat now counts by its state');
+  assert.equal(health.seats()[2].seen_ms, Date.parse(T('10:00:00')));
+});
+
+test('bench counts a seat whose first-present timestamp is JSON null', () => {
+  const units = [
+    { id: 't1', region: 'R4', kind: 'free_seat', alive: 'working', last_seen: null, updated_at: T('11:00:00') },
+    { id: 't2', region: 'R6', kind: 'runner', alive: 'waiting', last_seen: null },
+    { id: 't3', region: 'R4', kind: 'paid_seat', alive: 'stopped', last_seen: 'not-a-time', updated_at: T('11:00:00') },
+  ];
+  const dir = mkdtempSync(join(tmpdir(), 'seat-health-nulltime-'));
+  try {
+    mkdirSync(join(dir, 'pieces/seat-health'), { recursive: true });
+    mkdirSync(join(dir, 'src/feed'), { recursive: true });
+    mkdirSync(join(dir, 'data/snapshot'), { recursive: true });
+    copyFileSync(
+      fileURLToPath(new URL('../pieces/seat-health/bench.mjs', import.meta.url)),
+      join(dir, 'pieces/seat-health/bench.mjs'),
+    );
+    copyFileSync(
+      fileURLToPath(new URL('../pieces/seat-health/seat-health.mjs', import.meta.url)),
+      join(dir, 'pieces/seat-health/seat-health.mjs'),
+    );
+    copyFileSync(
+      fileURLToPath(new URL('../src/feed/contract.js', import.meta.url)),
+      join(dir, 'src/feed/contract.js'),
+    );
+    writeFileSync(join(dir, 'data/snapshot/world.json'), JSON.stringify(synthSnap({ units })));
+    const res = spawnSync(process.execPath, [join(dir, 'pieces/seat-health/bench.mjs')], { encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+    const lines = res.stdout.trim().split('\n');
+    assert.equal(lines.length, 1, 'the bench prints one JSON line and nothing else');
+    const j = JSON.parse(lines[0]);
+    assert.equal(j.piece, 'seat-health');
+    assert.equal(j.seats_in, 3);
+    assert.deepEqual(j.counts, { alive: 1, waiting: 1, stopped: 0, undated: 1 });
+    assert.equal(j.seat_kinds_in, 2, 'the runner seat stays out of the seat-kind subset');
+    assert.deepEqual(j.seat_kind_counts, { alive: 1, waiting: 0, stopped: 0, undated: 1 });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

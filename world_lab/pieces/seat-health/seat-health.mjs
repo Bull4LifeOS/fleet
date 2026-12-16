@@ -33,8 +33,9 @@ export const SEAT_BUCKETS = Object.freeze(['alive', 'waiting', 'stopped', 'undat
 
 /**
  * Per-seat timestamp fields in precedence order: the first field present (not
- * `undefined`) is the seat's timestamp — even when unparseable, in which case the
- * seat is undated and no later field is consulted.
+ * `undefined` and not `null`) is the seat's timestamp — a JSON `null` carries no
+ * timestamp, so the next field decides. An unparseable first-present field makes
+ * the seat undated and no later field is consulted.
  */
 export const SEAT_TIME_FIELDS = Object.freeze([
   'last_seen', 'lastSeen', 'seen_at', 'last_seen_at', 'updated_at', 'updatedAt', 'timestamp', 'at',
@@ -99,7 +100,9 @@ function normalizeSeat(rec, fallbackMs, index) {
   let seenMs = null;
   let hasField = false;
   for (const field of SEAT_TIME_FIELDS) {
-    if (rec[field] !== undefined) {
+    // A JSON `null` carries no timestamp, just like a missing field, so the
+    // next field decides (null-means-absent, fix row t_2612161940557618f1).
+    if (rec[field] !== undefined && rec[field] !== null) {
       hasField = true;
       seenMs = parseSeatTime(rec[field]);
       break;
