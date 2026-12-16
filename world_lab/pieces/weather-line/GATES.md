@@ -76,3 +76,68 @@ Demonstration note: every CHECK/EXPECT here must run red first (before weather-l
 test file fails to load with ERR_MODULE_NOT_FOUND), then green after the module. The gate file is the
 row's own ledger; the unlazy gate-check script re-runs every CHECK before the row is called done.
 -->
+
+# Gates: W-world-fix weather-line (t_261216112552da5f32) — bench recount equivalent to the gap rule
+
+Row: t_261216112552da5f32 · Piece: world_lab/pieces/weather-line · Tests: world_lab/test/weather-line.test.mjs
+Scope: the phone-review defect only. `bench.mjs`'s "independent" recount of R7's gaps added only the heat
+gap and the no-reading-machine list, dropping the load gap and the age gap that `regionWeatherData` also
+pushes, so any cut with R7's load missing or an unresolvable pin made the guard throw on a correct piece.
+The recount now covers every gap source the piece implements and nothing else; the piece itself is untouched.
+
+- [x] G14: the bench's R7 gap recount covers the load gap the piece implements (a cut with no R7 load stays green)
+  CHECK: cd world_lab && node --test test/weather-line.test.mjs 2>&1 | grep -cE "^ok .*gap recount covers the load gap"
+  EXPECT: 1
+  EVIDENCE: 1
+
+- [x] G15: the bench's R7 gap recount covers the age gap the piece implements (an unresolvable pin stays green)
+  CHECK: cd world_lab && node --test test/weather-line.test.mjs 2>&1 | grep -cE "^ok .*gap recount covers the age gap"
+  EXPECT: 1
+  EVIDENCE: 1
+
+- [x] G16: the bench still prints its one JSON line on the real pinned cut (the fix keeps the guard green)
+  CHECK: cd world_lab && node --test test/weather-line.test.mjs 2>&1 | grep -cE "^ok .*bench stays green on the real pinned cut"
+  EXPECT: 1
+  EVIDENCE: 1
+
+- [x] G17: the full weather-line test file passes with the three new bench tests
+  CHECK: cd world_lab && node --test test/weather-line.test.mjs 2>&1 | grep -E "^# (pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: # pass 17 | # fail 0
+
+- [x] G18: the whole world_lab suite passes (all test/*.test.mjs green)
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: # pass 1129 | # fail 0
+
+- [x] G19: the piece README names the fix in one line and the history carries the row
+  CHECK: grep -cE "no longer throws|t_261216112552da5f32" world_lab/pieces/weather-line/README.md
+  EXPECT: 2
+  EVIDENCE: 2
+
+- [x] G20: the row CHECK runs end to end (npm ci, node tests, bench)
+  CHECK: cd world_lab && npm ci --ignore-scripts >/dev/null 2>&1 && node --test "test/*.test.mjs" >/dev/null 2>&1 && node pieces/weather-line/bench.mjs | grep -cE '^\{"piece":"weather-line".*"regions":10.*"gap_count":20'
+  EXPECT: 1
+  EVIDENCE: 1
+
+- [x] G21: the outer python suite passes (KEEP: every existing test stays green)
+  CHECK: python3 -m pytest -q 2>&1 | tail -1
+  EXPECT: passed
+  EVIDENCE: 6152 passed, 4 skipped, 868 xfailed, 2 warnings in 101.21s
+
+- [x] G22: no committed file outside the row's FILES (world_lab/pieces/weather-line/, world_lab/test/weather-line.test.mjs)
+  CHECK: test -z "$(git show --name-only --format= HEAD | grep -vE '^world_lab/(pieces/weather-line/|test/weather-line\.test\.mjs$)')" && echo clean
+  EXPECT: clean
+  EVIDENCE: clean
+
+- [x] G23: the commit lands exactly this row's four files and nothing else
+  CHECK: git show --name-only --format= HEAD | grep -c '^world_lab/'
+  EXPECT: 4
+  EVIDENCE: 4
+
+<!--
+Red-first demonstration for this row: on the old bench line the two recount tests fail with the bench's own
+"bench broken: R7 gaps N != weather recount M" (N = load gap / age gap added, M = the old heat+machines
+recount); the fix makes both green and every other test stays green. G16 locks the real-cut output the
+recount change must preserve: a term added or dropped in the recount turns it red.
+-->

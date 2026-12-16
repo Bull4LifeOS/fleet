@@ -106,13 +106,14 @@ the pinned cut (Node v22.23.5):
 
 Mean 0.051–0.057 ms to build all ten lines (measured 2026-12-16, three consecutive runs; the
 longest of the ten real lines is 52 chars, well inside the 96-char cap). The guards recount
-the regions lined, the R7 gap count against the weather piece's own breakdown, the gap total, every
-machine-less region's zero machine count, the cap and the determinism before any timing, and throw
-rather than print a lying rate.
+the regions lined, the R7 gap count over every gap source the piece implements (load, heat, the
+age slot when the weather input is undated or the pinned read time does not resolve, and one per
+no-reading machine), the gap total, every machine-less region's zero machine count, the cap and
+the determinism before any timing, and throw rather than print a lying rate.
 
 ## Tests
 
-`world_lab/test/weather-line.test.mjs` — 14 tests: the template's exact slots; R7's slots
+`world_lab/test/weather-line.test.mjs` — 17 tests: the template's exact slots; R7's slots
 reconciling with the weather breakdown on the real snapshot (load 54.52% busy, heat gap,
 machines 5/4, gaps 2 = heat + `runners_5`); all ten lines in contract order; a machine-less region
 rendering `?` and counting it; removing one region's input flipping only its line (both directions);
@@ -120,7 +121,9 @@ determinism at a pinned read time (ISO, epoch-ms and Date pins; an unresolvable 
 planted extremes inside the cap (a 99-char natural line cut to the hand-derived expected 96); ages
 computed from the weather input timestamps; undated weather counted and never fresh; unknown region
 ids refused; the snapshot never mutated; the composition rule (weather piece imported, no clock, no
-randomness); and the all-regions entry adding up.
+randomism); the all-regions entry adding up; and the bench's guard: its independent recount of R7's
+gaps stays equivalent to the gap rule the piece implements on a cut with no R7 load and on a cut
+whose read time cannot be resolved, and the bench keeps printing its one JSON line on the real cut.
 
 ## CONTRACT ASK
 
@@ -139,3 +142,7 @@ randomness); and the all-regions entry adding up.
 
 - 2026-12-16: first build (row t_26121607160905d118). Composes `pieces/weather`'s `regionWeather`,
   `pieces/hud`'s `ageLabel` and the contract's `REGION_IDS`; adds no reading of its own.
+- 2026-12-16: bench fix (row t_261216112552da5f32, phone review): the bench's independent recount
+  of R7's gaps now covers the load gap and the age gap the piece implements, not only heat and the
+  no-reading machines, so a cut with a missing load or an unresolvable read time no longer throws
+  on a correct piece. The piece itself is unchanged.

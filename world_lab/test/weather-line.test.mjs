@@ -7,7 +7,11 @@
 // never mutated.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { REGION_IDS } from '../src/feed/contract.js';
 import { ageLabel } from '../pieces/hud/format.js';
 import { regionWeather } from '../pieces/weather/weather.mjs';
@@ -298,4 +302,80 @@ test('weatherLines builds all ten regions with counts that add up', () => {
   const pinned = weatherLines(snap, { at: '2026-12-25T19:34:26Z' });
   for (const line of pinned.lines) assert.ok(line.endsWith('age=14d'), line);
   assert.equal(pinned.at, '2026-12-25T19:34:26.000Z');
+});
+
+// ---------- 8. the bench's independent recount (phone-review fix, row t_261216112552da5f32) ----------
+// The bench hardcodes ../../data/snapshot/world.json relative to its own location and takes no input
+// injection, so a planted cut reaches it only through a temp mirror of that layout (bench + piece +
+// the three modules it imports + the contract). The bench must stay green on a correct piece on every
+// cut: its recount of R7's gaps has to cover the same gap rule the piece implements.
+function benchOn(planted) {
+  const dir = mkdtempSync(join(tmpdir(), 'weather-line-bench-'));
+  try {
+    mkdirSync(join(dir, 'pieces/weather-line'), { recursive: true });
+    mkdirSync(join(dir, 'pieces/weather'), { recursive: true });
+    mkdirSync(join(dir, 'pieces/hud'), { recursive: true });
+    mkdirSync(join(dir, 'src/feed'), { recursive: true });
+    mkdirSync(join(dir, 'data/snapshot'), { recursive: true });
+    copyFileSync(fileURLToPath(new URL('../pieces/weather-line/bench.mjs', import.meta.url)), join(dir, 'pieces/weather-line/bench.mjs'));
+    copyFileSync(fileURLToPath(new URL('../pieces/weather-line/weather-line.mjs', import.meta.url)), join(dir, 'pieces/weather-line/weather-line.mjs'));
+    copyFileSync(fileURLToPath(new URL('../pieces/weather/weather.mjs', import.meta.url)), join(dir, 'pieces/weather/weather.mjs'));
+    copyFileSync(fileURLToPath(new URL('../pieces/hud/format.js', import.meta.url)), join(dir, 'pieces/hud/format.js'));
+    copyFileSync(fileURLToPath(new URL('../src/feed/contract.js', import.meta.url)), join(dir, 'src/feed/contract.js'));
+    writeFileSync(join(dir, 'data/snapshot/world.json'), JSON.stringify(planted));
+    const res = spawnSync(process.execPath, [join(dir, 'pieces/weather-line/bench.mjs')], { encoding: 'utf8' });
+    return {
+      status: res.status,
+      lines: res.stdout.trim().split('\n'),
+      json: res.status === 0 ? JSON.parse(res.stdout.trim()) : null,
+      stderr: res.stderr,
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("the bench's R7 gap recount covers the load gap the piece implements", () => {
+  // A cut in which no R7 machine reports load: the piece counts load + heat + one gap per no-reading
+  // machine (7 here); a recount of only heat + machines (6) throws on a correct piece.
+  const noLoad = { ...snap, machines: snap.machines.map((m) => ({ ...m, cpu_pct: null, gpu_pct: null, ram_free_gb: null, ram_total_gb: null })) };
+  const pieceSays = regionWeatherData(noLoad, 'R7');
+  assert.deepEqual(pieceSays.gaps.map((g) => g.slot), ['load', 'heat', 'machine', 'machine', 'machine', 'machine', 'machine']);
+  assert.equal(pieceSays.gapCount, 7);
+  const run = benchOn(noLoad);
+  assert.equal(run.status, 0, `the bench must stay green on a correct piece: ${run.stderr}`);
+  assert.equal(run.lines.length, 1, 'the bench prints one JSON line and nothing else');
+  assert.equal(run.json.piece, 'weather-line');
+  assert.equal(run.json.gap_count, 25, "R7's 7 gaps + 9 machine-less regions at 2 each");
+});
+
+test("the bench's R7 gap recount covers the age gap the piece implements", () => {
+  // A cut whose read time cannot be resolved: the bench calls weatherLines(snap) with no opts, so the
+  // pin falls through to snapshot.at and every age is a counted gap; a recount without the age gap
+  // throws on a correct piece.
+  const noPin = { ...snap, at: 'not-a-time' };
+  const pieceSays = regionWeatherData(noPin, 'R7');
+  assert.deepEqual(pieceSays.gaps.map((g) => g.slot), ['heat', 'age', 'machine']);
+  assert.equal(pieceSays.gapCount, 3);
+  const run = benchOn(noPin);
+  assert.equal(run.status, 0, `the bench must stay green on a correct piece: ${run.stderr}`);
+  assert.equal(run.lines.length, 1, 'the bench prints one JSON line and nothing else');
+  assert.equal(run.json.gap_count, 30, "R7's 3 gaps (heat, age, runners_5) + 9 machine-less regions at 3 each");
+});
+
+test('the bench stays green on the real pinned cut and prints its one JSON line', () => {
+  // Locks the real-cut output the recount change must preserve: a term added or dropped in the
+  // recount turns this red, so the guard cannot be loosened into a lying rate.
+  const benchPath = fileURLToPath(new URL('../pieces/weather-line/bench.mjs', import.meta.url));
+  const res = spawnSync(process.execPath, [benchPath], { encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr);
+  const lines = res.stdout.trim().split('\n');
+  assert.equal(lines.length, 1, 'the bench prints one JSON line and nothing else');
+  const j = JSON.parse(lines[0]);
+  assert.equal(j.piece, 'weather-line');
+  assert.equal(j.regions, 10);
+  assert.equal(j.regions_lined, 10);
+  assert.equal(j.gap_count, 20);
+  assert.equal(j.line, 'R7 load=busy 54.5% heat=? machines=5/4 gaps=2 age=4d');
+  assert.equal(j.max_line_chars, MAX_LINE_CHARS);
 });
