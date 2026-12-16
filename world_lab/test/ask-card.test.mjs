@@ -408,3 +408,48 @@ test('a punctuated account identifier (id word, colon, equals, separator runs) s
   assert.equal(scrubText('accounting 5 units'), 'accounting 5 units');
   assert.equal(scrubText('the account id is unknown'), 'the account id is unknown');
 });
+
+test('a repeated-id account identifier (id id, id-id) scrubs to <account>', () => {
+  // The phone-review defect (fix row t_261216152050ae5698): the optional id group accepted at most
+  // one `id`, so repeated-id spellings of the account shape kept their digits in every card field.
+  // Plants are runtime-built like every other private in this file (see the source-scan test).
+  const digits = '987' + '654321';
+  const spellings = [
+    'account id id ' + digits,
+    'account_id-id-' + digits,
+    'acct id id id ' + digits,
+    'account id - id - ' + digits,
+    'account_id_id=' + digits,
+    'account id id: ' + digits,
+  ];
+  // The whole identifier, keyword to last digit, becomes the one placeholder.
+  for (const s of spellings) {
+    const out = scrubText(`see ${s} today`);
+    assert.equal(out, 'see <account> today', s);
+    assert.ok(!out.includes(digits), s);
+  }
+  // Scrub runs before the 80-char cut, so no card field can carry the digits.
+  const repeated = 'account id id ' + digits;
+  const card = askCard({
+    id: `ask ${repeated}`,
+    text: `see ${repeated} today`,
+    state: `held ${repeated}`,
+    owner: repeated,
+    linked_row: `row ${repeated}`,
+    created_at: '2026-12-15T12:00:00.000Z',
+  }, PINNED);
+  const json = JSON.stringify(card);
+  assert.ok(!json.includes(digits), 'the repeated-id account digits reached a card field');
+  assert.equal(card.text, 'see <account> today');
+  assert.equal(card.owner, '<account>');
+  assert.equal(card.state, 'held <account>');
+  assert.equal(card.linked_row, 'row <account>');
+  for (const [k, v] of Object.entries(card)) {
+    if (typeof v === 'string') assert.ok(v.length <= TEXT_CAP, `${k} exceeds 80 chars`);
+  }
+  // The keyword stays a whole word and a digit must still follow: the fix adds no false positives.
+  assert.equal(scrubText('the accounting ledger id list'), 'the accounting ledger id list');
+  assert.equal(scrubText('accounting 5 units'), 'accounting 5 units');
+  assert.equal(scrubText('the account id id is unknown'), 'the account id id is unknown');
+  assert.equal(scrubText('accounts id id 9'), 'accounts id id 9');
+});

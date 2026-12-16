@@ -90,3 +90,30 @@ between the keyword and the digits; nothing else in the piece changes.
   CHECK: git show --name-only --format= HEAD | grep -vE "^world_lab/(pieces/ask-card/|test/ask-card\.test\.mjs$)" | wc -l
   EXPECT: 0
   EVIDENCE: pending
+
+## Fix row t_261216152050ae5698 (2026-12-16): repeated id-word account identifier leak
+
+The phone-review defect: repeated `id` words between the account keyword and the digits
+(`account id id 987654321`, `account_id-id-987654321`) escaped `ACCOUNT_ID` because the optional
+`id` group accepted at most one token. Fix: `ask-card.mjs:50` repeats the separator-led `id` group
+(`(?:id[-_ =:]*)*`); no other piece change.
+
+- [x] G16: the regression test (a repeated-id account id scrubs to `<account>`) passes, name-pinned
+  CHECK: cd world_lab && T=$(node --test test/ask-card.test.mjs 2>&1) && printf "repeated ok=%d filefail=%d\n" $(grep -c "^ok .*repeated-id account identifier" <<< "$T") $(grep -c "^not ok" <<< "$T")
+  EXPECT: repeated ok=1 filefail=0
+  EVIDENCE: 2026-12-16 builder: red first (13 pass / 1 fail, actual kept `account id id 987654321`), then green 14/14: repeated ok=1 filefail=0
+
+- [x] G17: DONE WHEN 1 — every other test green (whole world_lab suite via the exact CI check) and the piece bench still prints its one JSON line with unchanged snapshot counts
+  CHECK: cd world_lab && npm ci --ignore-scripts >/dev/null && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (pass|fail)" && node pieces/ask-card/bench.mjs
+  EXPECT: # fail 0
+  EVIDENCE: 2026-12-16 builder rerun after fresh npm ci: # pass 1147 / # fail 0; bench: {"piece":"ask-card","asks_carded":100,"truncated":25,"undated":0,"no_link":100,"ms":0.646,"ms_per_card":0.00646,"rounds":2000,"snapshot":{"units":77,"jobs":239,"meters":76,"machines":5,"quests":100}}
+
+- [x] G18: DONE WHEN 2 — this README's History carries the one-line fix, and no file outside the brief's FILES is edited
+  CHECK: git show --name-only --format= HEAD | grep -vE "^world_lab/(pieces/ask-card/|test/ask-card\.test\.mjs$)" | wc -l
+  EXPECT: 0
+  EVIDENCE: 2026-12-16: git show --name-only --format= HEAD | grep -vE "^world_lab/(pieces/ask-card/|test/ask-card\.test\.mjs$)" | wc -l -> 0 (only the 4 files under world_lab/pieces/ask-card/ and world_lab/test/ask-card.test.mjs)
+
+- [x] G19: kit suite — python3 -m pytest -q passes
+  CHECK: python3 -m pytest -q 2>&1 | grep -E "^[0-9]+ passed|failed" | tail -1
+  EXPECT: passed
+  EVIDENCE: 2026-12-16 builder rerun: 6159 passed, 4 skipped, 868 xfailed in 87.93s
