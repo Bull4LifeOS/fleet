@@ -290,10 +290,12 @@ function normalizeVec(v, name) {
  * convention). The ground-plane point under the cursor stays under the cursor: the target
  * moves toward/away from that anchor by the same ratio the radius changes, using the
  * CLAMPED radius ratio, so hitting a zoom limit does not break the anchor. At the exact
- * centre the anchor is the target itself and the target is returned bit-identical. If the
- * cursor ray misses the plane (parallel, or the plane is behind the camera), the zoom
- * falls back to zooming about the target. Target bounds, when set, clamp last and can
- * break the anchor — there is no pose that both keeps the anchor and leaves the bounds.
+ * centre on the target's own plane (the default) the anchor is the target itself and the
+ * target is returned bit-identical; an explicit planeY away from the target still anchors
+ * on that plane. If the cursor ray misses the plane (parallel, or the plane is behind
+ * the camera), the zoom falls back to zooming about the target. Target bounds, when set,
+ * clamp last and can break the anchor — there is no pose that both keeps the anchor and
+ * leaves the bounds.
  * Options: {fov = 50, aspect = 1, planeY = target.y, limits}.
  */
 export function zoomAtCursor(state, factor, ndc, options = {}) {
@@ -306,9 +308,8 @@ export function zoomAtCursor(state, factor, ndc, options = {}) {
   const aspect = options.aspect === undefined ? 1 : positiveNumber(options.aspect, 'aspect');
   const limits = normalizeLimits(limitsFrom(options));
   const base = clampState(state, limits);
-  if (ndc.x === 0 && ndc.y === 0) return zoomBy(base, factor, { limits });
-
   const planeY = options.planeY === undefined ? base.target.y : finiteNumber(options.planeY, 'planeY');
+  if (ndc.x === 0 && ndc.y === 0 && planeY === base.target.y) return zoomBy(base, factor, { limits });
   const pos = cameraPosition(base);
   const backward = {
     x: Math.sin(base.polar) * Math.sin(base.azimuth),

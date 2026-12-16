@@ -361,6 +361,22 @@ test('wheel zoom at the screen centre leaves the target untouched, and a missed 
   assert.throws(() => zoomAtCursor(s, 1.5, { x: 0, y: 0 }, { fov: 180 }), RangeError);
 });
 
+test('zoomAtCursor at the exact centre honours an explicit planeY away from the target', () => {
+  const s = createCameraState({ target: { x: 0, y: 0, z: 0 }, radius: 20, azimuth: 0, polar: 0.65 });
+  const zoomed = zoomAtCursor(s, 2, { x: 0, y: 0 }, { planeY: 10 });
+  assertNear(zoomed.radius, 10);
+  assertNear(zoomed.target.x, 0);
+  assertNear(zoomed.target.y, 5);
+  assertNear(zoomed.target.z, 5 * Math.tan(0.65), 1e-9, 'centre zoom preserves the anchor on planeY=10');
+  assertNear(zoomed.azimuth, 0);
+  assertNear(zoomed.polar, 0.65);
+
+  const samePlane = zoomAtCursor(s, 2, { x: 0, y: 0 }, { planeY: 0 });
+  assert.deepEqual(samePlane.target, s.target, 'centre on the target plane: target is bit-identical');
+  assertNear(samePlane.radius, 10);
+  assert.throws(() => zoomAtCursor(s, 2, { x: 0, y: 0 }, { planeY: Number.NaN }), TypeError);
+});
+
 test('factorForWheel turns wheel deltas into zoom factors, lines included', () => {
   assert.ok(factorForWheel(-100) > 1, 'scroll up zooms in');
   assert.ok(factorForWheel(100) < 1, 'scroll down zooms out');

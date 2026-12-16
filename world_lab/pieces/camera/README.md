@@ -38,6 +38,14 @@
   test + G5 and bench gate G6. The whole `node --test "test/*.test.mjs"` suite and `python3 -m pytest -q` pass
   with no edit outside FILES — gates G8/G9/G10.
 
+### Fix study: `zoomAtCursor` at the exact centre ignores `planeY`
+
+- **ASKS:** Fix only the phone-review defect: at `ndc {x:0,y:0}` with an explicit `planeY` different from the target's y, zoom must preserve the plane anchor instead of returning the target unchanged.
+- **BEST:** Keep the existing anchor math (`camera.mjs` ray-to-plane intersection and clamped-radius ratio) and only guard the centre shortcut on the plane passing through the target, so the default centre case stays bit-identical.
+- **DATA:** Brief case target (0,0,0), azimuth 0, polar 0.65, radius 20, factor 2, `planeY` 10: anchor (0,10,7.602044), expected target (0,5,3.801022) at radius 10; current code returns the unchanged target because the centre return runs before `planeY` is read.
+- **PLAN:** Add a red node test for that case (plus explicit `planeY` equal to target y staying bit-identical and an invalid `planeY` at centre throwing), then resolve `planeY` before the centre shortcut and guard it on `planeY === target.y`; say what was fixed in one line in this README and correct the `zoomAtCursor` doc comment and API bullet.
+- **DONE-10/10:** New test fails on the old line and passes on the fix; every other camera and world_lab test stays green; no file outside this piece and its test changes.
+
 ## API
 
 `world_lab/pieces/camera/camera.mjs` imports nothing (no three, no DOM) and never mutates a
@@ -70,11 +78,14 @@ overhead. Defaults (`createCameraState()`): target origin, azimuth 0, polar 0.65
   factor > 1 zooms in.
 - `zoomAtCursor(state, factor, ndc, opts?)` — zoom about a cursor point in NDC (y up, as
   picking takes). The ground point under the cursor stays under it, including when the zoom
-  limit clamps the radius (the clamped ratio is used); at the exact centre the target is
-  returned bit-identical; if the cursor ray misses the plane `y = opts.planeY` (default the
-  target's y) it falls back to zooming about the target. Options: `{fov = 50, aspect = 1}`.
+  limit clamps the radius (the clamped ratio is used); at the exact centre on the target's
+  own plane the target is returned bit-identical, while an explicit `planeY` away from the
+  target anchors on that plane; if the cursor ray misses the plane `y = opts.planeY`
+  (default the target's y) it falls back to zooming about the target. Options:
+  `{fov = 50, aspect = 1, planeY = target.y, limits}`.
   When target bounds are set they clamp after the anchor shift and can break the anchor —
   no pose both keeps the anchor and stays in bounds.
+  Fix: `zoomAtCursor` at the exact centre now honours an explicit `planeY` away from the target instead of ignoring it.
 - `factorForWheel(deltaY, opts?)` / `wheelZoom(state, deltaY, ndc, opts?)` — wheel deltas
   normalized by DOM mode (0 pixels, 1 lines x16, 2 pages x800) into
   `exp(-delta * zoomSpeed)`, zoomSpeed default 0.0015; scroll up zooms in.
