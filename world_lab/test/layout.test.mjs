@@ -187,6 +187,43 @@ test('an empty unit list still returns all regions', () => {
   assert.equal(out.units.length, 0);
 });
 
+test('an empty snapshot on an extreme-aspect canvas positively tiles instead of NaN rects', () => {
+  for (const { width, height } of [
+    { width: 5e-324, height: 1e308 },
+    { width: 1e308, height: 5e-324 },
+  ]) {
+    const out = layout({ units: [] }, { width, height });
+    assert.equal(out.units.length, 0);
+    assert.equal(out.regions.length, 10);
+    const canvasArea = width * height;
+    let totalArea = 0;
+    let perCell = null;
+    for (const rect of out.regions) {
+      for (const k of ['x', 'y', 'w', 'h']) {
+        assert.ok(Number.isFinite(rect[k]), `${rect.id} ${k} is not finite on a ${width}x${height} canvas`);
+      }
+      assert.ok(rect.w > 0 && rect.h > 0, `${rect.id} has no positive area on a ${width}x${height} canvas`);
+      assert.ok(rect.x >= 0 && rect.y >= 0, `${rect.id} starts off canvas`);
+      assert.ok(rect.x + rect.w <= width * (1 + 1e-9), `${rect.id} escapes the canvas on the right`);
+      assert.ok(rect.y + rect.h <= height * (1 + 1e-9), `${rect.id} escapes the canvas on the bottom`);
+      const area = rect.w * rect.h;
+      totalArea += area;
+      if (perCell === null) perCell = area / rect.cells;
+      assert.ok(Math.abs(area / rect.cells - perCell) <= 1e-6 * perCell, `${rect.id} area not proportional to cells`);
+    }
+    assert.ok(Math.abs(totalArea - canvasArea) <= 1e-6 * canvasArea, 'rects do not tile the canvas');
+    for (let i = 0; i < out.regions.length; i += 1) {
+      for (let j = i + 1; j < out.regions.length; j += 1) {
+        const a = out.regions[i];
+        const b = out.regions[j];
+        const separated = a.x + a.w <= b.x * (1 + 1e-9) + width * 1e-12 || b.x + b.w <= a.x * (1 + 1e-9) + width * 1e-12
+          || a.y + a.h <= b.y * (1 + 1e-9) + height * 1e-12 || b.y + b.h <= a.y * (1 + 1e-9) + height * 1e-12;
+        assert.ok(separated, `${a.id} and ${b.id} overlap on a ${width}x${height} canvas`);
+      }
+    }
+  }
+});
+
 test('the radius option is respected in output and spacing', () => {
   const out = layout(snap, { ...OPTS, radius: 4 });
   assert.ok(out.units.every((u) => u.r === 4));

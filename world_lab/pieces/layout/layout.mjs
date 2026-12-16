@@ -78,74 +78,88 @@ export function regionWeights(snapshot, regionIds) {
 }
 
 /**
- * Worst aspect ratio of a row of areas summing to S laid along a side of length `side`:
+ * Log2 of the worst aspect ratio of a row laid along a side of length `side`:
  * max(side^2 * maxArea / S^2, S^2 / (side^2 * minArea)) — the standard squarified-treemap metric
- * (Bruls, Huizing & van Wijk, 2000); lower is squarer.
+ * (Bruls, Huizing & van Wijk, 2000); lower is squarer. Areas here are cell-proportional
+ * (area_i = remainingArea * cells_i / remCells), so with S_c/min/max the row's cell sum/min/max and
+ * logArea = log2(width) + log2(height) the two terms become
+ *   2*log2(side) + log2(max) + log2(remCells) - logArea - 2*log2(S_c) and its reciprocal form.
+ * Comparing in log space keeps every intermediate finite for any positive finite canvas: the
+ * direct form squares `side` and the areas, which underflow to 0 (or overflow to Infinity) on
+ * extreme-aspect canvases such as 5e-324 x 1e308 and turn the comparison NaN.
  */
-function worstAspect(row, side) {
+function worstAspectLog(row, side, remCells, logArea) {
   let sum = 0;
   let min = Infinity;
   let max = 0;
   for (const item of row) {
-    sum += item.area;
-    min = Math.min(min, item.area);
-    max = Math.max(max, item.area);
+    sum += item.cells;
+    min = Math.min(min, item.cells);
+    max = Math.max(max, item.cells);
   }
-  const sideSq = side * side;
-  return Math.max((sideSq * max) / (sum * sum), (sum * sum) / (sideSq * min));
+  const logSide = Math.log2(side);
+  const logSum = Math.log2(sum);
+  const logRem = Math.log2(remCells);
+  return Math.max(
+    2 * logSide + Math.log2(max) + logRem - logArea - 2 * logSum,
+    logArea + 2 * logSum - 2 * logSide - Math.log2(min) - logRem,
+  );
 }
 
 /**
- * Squarified treemap: place `items` ({id, area}, widest first) as rects tiling (x, y, w, h) by growing
+ * Squarified treemap: place `items` ({id, cells}, biggest first) as rects tiling (x, y, w, h) by growing
  * a row along the shorter side while the row stays squarer. Deterministic for a given item order, and
- * fills the last rect with whatever remains so the rects always tile exactly.
+ * fills the last rect with whatever remains so the rects always tile exactly. Strip and item sizes are
+ * cell fractions of a single canvas dimension — (rowCells/remCells) * w, (itemCells/rowCells) * h — never
+ * quotients of areas, so no intermediate underflows or overflows on extreme-aspect canvases.
  */
-function squarify(items, x, y, w, h, out) {
+function squarify(items, x, y, w, h, out, remCells) {
   if (items.length === 0) return;
   if (items.length === 1) {
     out.set(items[0].id, { x, y, w, h });
     return;
   }
   const side = Math.min(w, h);
+  const logArea = Math.log2(w) + Math.log2(h);
   const row = [items[0]];
   let rest = items.slice(1);
   for (let i = 1; i < items.length; i += 1) {
-    if (worstAspect([...row, items[i]], side) > worstAspect(row, side)) break;
+    if (worstAspectLog([...row, items[i]], side, remCells, logArea) > worstAspectLog(row, side, remCells, logArea)) break;
     row.push(items[i]);
     rest = items.slice(i + 1);
   }
-  const rowArea = row.reduce((sum, item) => sum + item.area, 0);
+  const rowCells = row.reduce((sum, item) => sum + item.cells, 0);
   let remaining;
   if (w >= h) {
-    const stripW = rowArea / h;
+    const stripW = (rowCells / remCells) * w;
     let cy = y;
     for (const item of row) {
-      const itemH = item.area / stripW;
+      const itemH = (item.cells / rowCells) * h;
       out.set(item.id, { x, y: cy, w: stripW, h: itemH });
       cy += itemH;
     }
     remaining = { x: x + stripW, y, w: w - stripW, h };
   } else {
-    const stripH = rowArea / w;
+    const stripH = (rowCells / remCells) * h;
     let cx = x;
     for (const item of row) {
-      const itemW = item.area / stripH;
+      const itemW = (item.cells / rowCells) * w;
       out.set(item.id, { x: cx, y, w: itemW, h: stripH });
       cx += itemW;
     }
     remaining = { x, y: y + stripH, w, h: h - stripH };
   }
-  squarify(rest, remaining.x, remaining.y, remaining.w, remaining.h, out);
+  squarify(rest, remaining.x, remaining.y, remaining.w, remaining.h, out, remCells - rowCells);
 }
 
 /** Rects tiling a width x height canvas, areas proportional to cells, biggest region first placed. */
 function regionRects(ids, cellsOf, width, height) {
   const totalCells = ids.reduce((sum, id) => sum + cellsOf(id), 0);
   const items = ids
-    .map((id, index) => ({ id, index, area: (cellsOf(id) / totalCells) * width * height }))
-    .sort((a, b) => (b.area - a.area) || (a.index - b.index));
+    .map((id, index) => ({ id, index, cells: cellsOf(id) }))
+    .sort((a, b) => (b.cells - a.cells) || (a.index - b.index));
   const out = new Map();
-  squarify(items, 0, 0, width, height, out);
+  squarify(items, 0, 0, width, height, out, totalCells);
   return out;
 }
 

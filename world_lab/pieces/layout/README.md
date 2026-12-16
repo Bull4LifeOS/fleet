@@ -1,5 +1,43 @@
 # piece: layout — the 10 regions and every unit inside its own
 
+Fix (t_2612160713030bfd75, 2026-12-16): extreme-aspect canvases such as 5e-324 x 1e308 now positively tile instead of returning NaN-width, zero-height rects.
+
+## STUDY note for this fix row (FIRST-GO, five parts, written before the first code edit on this row)
+
+The kit preamble names `tools/test_study_door.py` as this note's check; as recorded below at lines 7-11 in this
+file's original note, that file was already absent in this checkout on 2026-12-16, so the operative checks are
+the row CHECK (`cd world_lab && npm ci --ignore-scripts && node --test "test/*.test.mjs"`), this layout test
+file, and `python3 -m pytest -q`; no claim is made that the named door test passes.
+
+- **ASKS:** Fix only the quoted defect: `layout({units: []}, {width: 5e-324, height: 1e308})` returns
+  NaN-width, zero-height region rects instead of positively tiling the canvas; the quoted line is the area
+  computation at `pieces/layout/layout.mjs:145`. Change only `world_lab/pieces/layout/` and
+  `world_lab/test/layout.test.mjs`; every other test and piece stays as-is.
+- **BEST:** Considered on 2026-12-16: (a) area-first reordering `(cells/total) * (width*height)` alone —
+  rejected, because the strip quotients at `layout.mjs:120-136` still yield zero-width rects once squarify's
+  `side*side` at `layout.mjs:94` underflows to 0; (b) refusing extreme-aspect canvases — rejected, because the
+  row asks for positively tiling rects, not a new refusal; (c) chosen: carry integer cells through squarify,
+  compare worst-aspect in log2 space, and size strips/items as cell-fractions of a canvas dimension
+  (`(rowCells/remCells)*side`, `(itemCells/rowCells)*other`), which never forms `width*height` per item,
+  `side*side`, or an area quotient, and matches the old squarified result on normal canvases within test
+  tolerances.
+- **DATA:** Reproduced 2026-12-16 with node importing `pieces/layout/layout.mjs`: the empty-units snapshot at
+  5e-324 x 1e308 returned 10 regions (default R1-R10, each 1 cell) all with `w` NaN and `h` 0; the swapped
+  canvas returned overlapping zero-height rects. Cause chain measured in the same session: `(1/10)*5e-324`
+  underflows to 0 at `layout.mjs:145`, `worstAspect` at `layout.mjs:85-95` becomes NaN, and `0/0` at
+  `layout.mjs:132` poisons widths. Existing coverage (`test/layout.test.mjs:96-115,163-188`) never combined
+  empty units with extreme dimensions.
+- **PLAN:** TDD: add one node test asserting finite, positive, on-canvas, cell-proportional tiling rects for
+  the quoted canvas and its transpose; watch it fail on the current piece; rework `worstAspect`, `squarify`
+  and `regionRects` to the cells/log/ratio form in BEST (c), keeping the public API, ordering, slot logic and
+  error paths unchanged; run the layout file, the full world_lab suite and `python3 -m pytest -q`.
+- **DONE-10/10:** (1) defect reproduced red before the fix; (2) new test fails on the old line and passes on
+  the fix; (3) quoted canvas yields finite positive rects; (4) rects lie on the canvas and tile it (areas sum
+  to width*height); (5) areas stay proportional to cells; (6) transposed extreme canvas also tiles positively;
+  (7) all pre-existing layout tests unchanged and green; (8) full `node --test "test/*.test.mjs"` green;
+  (9) `python3 -m pytest -q` green; (10) diff confined to `world_lab/pieces/layout/` and
+  `world_lab/test/layout.test.mjs`, with this README's one-line fix note above.
+
 STUDY-QUALITY 12-10 (stale info is poison). Sources dated; anything outside its window sits under History.
 
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
