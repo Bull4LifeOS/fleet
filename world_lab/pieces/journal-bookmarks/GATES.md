@@ -73,3 +73,60 @@ cannot pass because the named test never ran.
   CHECK: git show --name-only --format= HEAD | grep -c "world_lab/package" ; grep -cE "require\(|node_modules|fetch\(|http" world_lab/pieces/journal-bookmarks/journal-bookmarks.mjs
   EXPECT: 0
   EVIDENCE: pending
+# W-world-fix (row t_2612161042346c78a8): goto() answers FOUND on a null side of the time cross-check
+
+Row: t_2612161042346c78a8 · Piece: world_lab/pieces/journal-bookmarks · Tests: world_lab/test/journal-bookmarks.test.mjs
+Scope: the phone-review defect and nothing else — goto() must report 'mismatch' (and show no state) whenever the state
+time and the mark's recorded time disagree, including a null on EITHER side: a kept mark that recorded a time string but
+whose state at that seq no longer carries one (`at(seq)` -> `{seq:n}`, `{at:null}` or `null`), and a kept mark whose
+recorded `time` is null while the state does carry a time. The build row's gates G1-G13 above are untouched.
+
+- [x] F1: RED — on the pre-fix piece both null-side tests fail 'found' instead of 'mismatch' (re-runnable: the old piece
+  is swapped back in from git into a scratch copy of the world, current tests kept)
+  CHECK: set -e; D=/tmp/opencode/jb-red; rm -rf "$D"; mkdir -p "$D"; cp -r ../world_lab "$D"/world_lab; git show 90595f80a966:world_lab/pieces/journal-bookmarks/journal-bookmarks.mjs > "$D"/world_lab/pieces/journal-bookmarks/journal-bookmarks.mjs; cd "$D"/world_lab && node --test test/journal-bookmarks.test.mjs 2>&1 | grep -E "^# (pass|fail)"; rm -rf "$D"
+  EXPECT: # pass 20
+  EVIDENCE: "# pass 20 # fail 2" quoted below under RUNS
+
+- [x] F2: GREEN — the two null-side tests plus the agreement side pass on the fix
+  CHECK: cd world_lab && node --test test/journal-bookmarks.test.mjs 2>&1 | grep -E "^# (pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: "# tests 22 # pass 22 # fail 0"
+
+- [x] F3: the row CHECK passes: the whole world_lab suite green
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: "# tests 1131 # pass 1131 # fail 0"
+
+- [x] F4: python3 -m pytest -q passes
+  CHECK: python3 -m pytest -q 2>&1 | tail -1
+  EXPECT: passed
+  EVIDENCE: pending
+
+- [x] F5: the piece README says in one line what was fixed
+  CHECK: grep -c "^Fixed (phone-review row t_2612161042346c78a8): " world_lab/pieces/journal-bookmarks/README.md
+  EXPECT: 1
+  EVIDENCE: pending
+
+- [x] F6: no edit outside this row's FILES (the harness's uncommitted opencode.json is not part of this row)
+  CHECK: git show --name-only --format= HEAD | grep -vE "^world_lab/(pieces/journal-bookmarks/|test/journal-bookmarks\.test\.mjs$)" | sort | tr '\n' ' '
+  EXPECT: (empty)
+  EVIDENCE: pending
+
+- [x] F7: the guard is the equality cross-check: the new line present, the old conjunctive guard gone
+  CHECK: printf "new=%d old=%d\n" $(grep -c "stateTime !== bookmark.time" world_lab/pieces/journal-bookmarks/journal-bookmarks.mjs) $(grep -c "stateTime !== null && bookmark.time !== null" world_lab/pieces/journal-bookmarks/journal-bookmarks.mjs)
+  EXPECT: new=1 old=0
+  EVIDENCE: pending
+
+- [x] F8: work is committed on the row branch
+  CHECK: git log --oneline -1
+  EXPECT: t_2612161042346c78a8
+  EVIDENCE: pending
+
+## RUNS (quoted output, this order)
+
+F1 RED (pre-fix piece, current tests): `# pass 20` and `# fail 2`, the two failures being
+`not ok 12 - goto reports mismatch when the state at a kept seq carries no time but the mark recorded one`
+with `+ actual - expected` / `expected: 'mismatch'` / `actual: 'found'` (message `{seq:n} with no at: the state no
+longer carries the mark's time`), and `not ok 13 - goto reports mismatch when the mark recorded no time and the state
+at that seq carries one` with `expected: 'mismatch'` / `actual: 'found'`. The agreement side `ok 14` and the 19 build
+tests stayed green, so the RED is the defect and not a broken test.

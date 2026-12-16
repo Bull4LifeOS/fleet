@@ -254,7 +254,9 @@ export class JournalBookmarks {
    * can never answer with a newer state. A mark past the journal head reports 'ahead'; an unknown name
    * reports 'not-found'. When the journal's state at a kept seq no longer carries the time recorded
    * with the mark, the report is 'mismatch': these marks belong to a different journal, and showing
-   * that state anyway would be a silent wrong seek.
+   * that state anyway would be a silent wrong seek. The two times agree exactly when they are equal,
+   * so the cross-check reads a null on either side (a state that carries no time at all, or a mark
+   * whose recorded time is null) as that same disagreement — never as a FOUND.
    * @param {string} name
    * @returns {object} the report {status, name, bookmark, window} (+ state / reason / times)
    */
@@ -276,7 +278,10 @@ export class JournalBookmarks {
     }
     const state = this.#journal.at(bookmark.seq);
     const stateTime = isPlainObject(state) && typeof state.at === 'string' ? state.at : null;
-    if (stateTime !== null && bookmark.time !== null && stateTime !== bookmark.time) {
+    // PHONE-REVIEW fix (row t_2612161042346c78a8): the two times agree exactly when they are equal,
+    // so a null on either side — a state that carries no time ({seq:n}, {at:null}, null) or a mark
+    // recorded with a null time — is the docstring's disagreement: 'mismatch', never a silent FOUND.
+    if (stateTime !== bookmark.time) {
       return {
         status: STATUS.MISMATCH, name: label, bookmark: copyBookmark(bookmark),
         recorded_time: bookmark.time, state_time: stateTime, window: window_,

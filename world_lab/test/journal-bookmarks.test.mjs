@@ -286,6 +286,70 @@ test('a bookmark whose recorded time disagrees with the state at that seq report
   assert.equal(journal.seekCalls, 0);
 });
 
+// --- PHONE-REVIEW fix (row t_2612161042346c78a8): the time cross-check's null side ---------------------------------
+// The defect: goto's guard compared the two times only when BOTH existed, so a null on either side
+// fell through to FOUND and handed the admin the journal's state — the silent wrong seek goto's own
+// docstring refuses. Two sides to the defect, plus the agreement side the fix must NOT refuse.
+
+/**
+ * A journal dialect whose kept states are exactly what atState(s) returns (no time, {at:null}, null
+ * or a real one): the cross-check must read the state's own `at`, whatever the keeping dialect holds.
+ */
+function dialectJournal(atState, { seq = 10, oldestSeq = 3 } = {}) {
+  return {
+    get seq() { return seq; },
+    get oldestSeq() { return oldestSeq; },
+    at(s) { return atState(s); },
+  };
+}
+
+test('goto reports mismatch when the state at a kept seq carries no time but the mark recorded one', () => {
+  for (const [shape, atState] of [
+    ['{seq:n} with no at', (s) => ({ schema: SCHEMA, seq: s })],
+    ['{at:null}', (s) => ({ schema: SCHEMA, seq: s, at: null })],
+    ['a null state', () => null],
+  ]) {
+    const journal = dialectJournal(atState);
+    const marks = JournalBookmarks.parse({
+      format: BOOKMARK_FORMAT,
+      version: BOOKMARK_VERSION,
+      bookmarks: [{ name: 'kept-time', seq: 5, time: atOf(5), note: null }],
+    }, journal);
+    const got = marks.goto('kept-time');
+    assert.equal(got.status, STATUS.MISMATCH, `${shape}: the state no longer carries the mark's time`);
+    assert.equal(got.recorded_time, atOf(5), `${shape}: the mark's recorded time is named`);
+    assert.equal(got.state_time, null, `${shape}: the state carries no time`);
+    assert.ok(!('state' in got), `${shape}: no state is shown under a mismatch`);
+  }
+});
+
+test('goto reports mismatch when the mark recorded no time and the state at that seq carries one', () => {
+  const journal = fakeJournal({ seq: 10, oldestSeq: 3 });
+  const marks = JournalBookmarks.parse({
+    format: BOOKMARK_FORMAT,
+    version: BOOKMARK_VERSION,
+    bookmarks: [{ name: 'no-recorded-time', seq: 5, time: null, note: null }],
+  }, journal);
+  const got = marks.goto('no-recorded-time');
+  assert.equal(got.status, STATUS.MISMATCH);
+  assert.equal(got.recorded_time, null, 'the mark recorded no time');
+  assert.equal(got.state_time, atOf(5), 'the state at that seq carries one');
+  assert.ok(!('state' in got), 'no state is shown under a mismatch, whatever at or seek would answer');
+  assert.equal(journal.seekCalls, 0);
+});
+
+test('a mark and a state that both carry no time still answer found: the seq route stays exact', () => {
+  // The agreement side: a journal whose states carry no `at` records time null at add time, so both
+  // sides of the cross-check agree and the fix must not over-refuse this honest seek.
+  const journal = dialectJournal((s) => ({ seq: s }));
+  const marks = new JournalBookmarks(journal);
+  const added = marks.add('no-times-here', 5);
+  assert.equal(added.bookmark.time, null);
+  const got = marks.goto('no-times-here');
+  assert.equal(got.status, STATUS.FOUND);
+  assert.deepEqual(got.state, { seq: 5 });
+});
+
 // --- serialise / parse -------------------------------------------------------------------------------------------
 
 test('serialise->parse round-trips every bookmark exactly (plain object and JSON text)', () => {
