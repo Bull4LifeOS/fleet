@@ -100,11 +100,13 @@ DECIDED (buckets partition): `alive + waiting + stopped + undated === seats_in`
 always, per region and in total, by construction — each seat lands in exactly
 one bucket: `undated` first if its timestamp is missing/unparseable (its state
 is then not counted in any state bucket, per the brief's "never assumed alive or
-dead"), else by state (`working`/`alive` → `alive`, `waiting`, `stopped`). A
-dated seat whose state is missing/unknown is refused with a `TypeError` naming
-the seat (the contract can never produce one: `ALIVE` is validated at
-`contract.js:27,56`) rather than bucketed by a guess. `working` is reported as
-an alias of the `alive` count only, never a fifth bucket.
+dead"), else by state (`working`/`alive` → `alive`, `waiting`, `stopped`). A dated
+seat's state text is the first of `alive`, `state`, `status` that is not absent
+(a missing or JSON `null` field falls through to the next, fix row
+t_261216093234693916). A dated seat whose state is missing/unknown is refused
+with a `TypeError` naming the seat (the contract can never produce one: `ALIVE`
+is validated at `contract.js:27,56`) rather than bucketed by a guess. `working`
+is reported as an alias of the `alive` count only, never a fifth bucket.
 
 DECIDED (timestamps): a seat's timestamp is the first present field of
 `last_seen, lastSeen, seen_at, last_seen_at, updated_at, updatedAt, timestamp,
@@ -225,7 +227,7 @@ checked before timing, so the rate cannot describe a shrunken rollup.
 
 ## Tests
 
-`world_lab/test/seat-health.test.mjs` (node --test, 19 tests): the partition
+`world_lab/test/seat-health.test.mjs` (node --test, 20 tests): the partition
 sums on planted fixtures per region and in total (undated precedence, future-dated
 state bucket, zero-filled regions); longest-silent exactness at a pinned time with
 the id tie-break and per-region picks; `apply(delta)` moving exactly one bucket
@@ -244,7 +246,10 @@ unknown/missing region grouping beside R1..R10 (including a `__proto__` region
 listed as its own key); dormant-seat promotion merging onto the held base and
 removal by id; out-of-range numeric timestamps counting undated; the bench
 counting dated seats whose state is in `state`/`status` instead of `alive`
-(a temp-mirror snapshot spawn — the fix-row regression test below).
+(a temp-mirror snapshot spawn — the fix-row regression test below); a JSON
+`null` state field falling through to the next of `alive`/`state`/`status` in
+both the piece and the bench oracle, while a dated seat with every state field
+null/missing is still refused and the null-timestamp rule stays unchanged.
 
 ## CONTRACT ASK
 
@@ -304,3 +309,4 @@ counting dated seats whose state is in `state`/`status` instead of `alive`
 ## History
 
 - Fixed the bench oracle (`bench.mjs:37-38`) bucketing a dated seat by `u.alive` only, so a seat whose state is in `state` or `status` produced bucket `undefined` (`expected.undefined` NaN) and a false `bench broken` exit 1; it now reads raw state with the module's `alive` > `state` > `status` precedence and maps `working`/`alive` to the `alive` bucket.
+- Fixed the state/status fallback in both the piece and the bench oracle treating only `undefined` as absent: a JSON `null` state field blocked the fallback (yielding a `null` bucket and `expected.null = NaN` in the bench), so `alive`/`state`/`status` now each fall through when missing or `null` (fix row t_261216093234693916).

@@ -83,3 +83,28 @@ file's failure total, so a gate cannot pass because the named test never ran.
   CHECK: cd world_lab && T=$(node --test test/seat-health.test.mjs 2>&1) && printf "benchstate ok=%d filefail=%d\n" $(printf '%s\n' "$T" | grep -cE "^ok .*bench counts a dated seat" || true) $(printf '%s\n' "$T" | grep -c "^not ok" || true)
   EXPECT: benchstate ok=1 filefail=0
   EVIDENCE: benchstate ok=1 filefail=0; RED re-checked by stashing the bench fix (19 tests: 18 pass / 1 fail, `bench broken ... "undefined":null`), GREEN after restore (19 pass / 0 fail); `npm ci --ignore-scripts && node --test "test/*.test.mjs"` = 1022 pass / 0 fail; `python3 -m pytest -q` = 6152 passed, 4 skipped, 868 xfailed (2026-12-16)
+
+- [x] G16: fix row t_261216093234693916 — JSON null state field falls through to the next state (alive > state > status) in both the piece resolver and the bench oracle; test RED on the old lines, GREEN on the fix
+  CHECK: cd world_lab && T=$(node --test test/seat-health.test.mjs 2>&1) && printf "nullstate ok=%d filefail=%d\n" $(printf '%s\n' "$T" | grep -cE "^ok .*JSON null state field" || true) $(printf '%s\n' "$T" | grep -c "^not ok" || true)
+  EXPECT: nullstate ok=1 filefail=0
+  EVIDENCE: nullstate ok=1 filefail=0; RED with old bench line + fixed module (19 pass / 1 fail, `bench broken ... "null":null`); RED with old module line + fixed bench (19 pass / 1 fail, `seatHealth: seat n1 has unknown state null`); GREEN 20 pass / 0 fail; real snapshot bench unchanged (77 seats, 17/56/4/0, seat-kinds 24)
+
+- [x] G17: README records in one line what the state/status null fix changed (History) and the Tests/decisions sections stay accurate
+  CHECK: grep -c "Fixed the state/status fallback in both the piece and the bench oracle" world_lab/pieces/seat-health/README.md
+  EXPECT: 1
+  EVIDENCE: 1
+
+- [x] G18: row CHECK — npm ci --ignore-scripts && node --test "test/*.test.mjs" is green with no failures
+  CHECK: cd world_lab && node --test "test/*.test.mjs" 2>&1 | grep -E "^# (pass|fail)"
+  EXPECT: # fail 0
+  EVIDENCE: # pass 1147 | # fail 0 (after npm ci --ignore-scripts, 20/20 seat-health tests)
+
+- [x] G19: full python3 -m pytest -q suite is green with zero failures
+  CHECK: python3 -m pytest -q 2>&1 | tail -1
+  EXPECT: passed
+  EVIDENCE: 6159 passed, 4 skipped, 868 xfailed in 90.84s (2026-12-16)
+
+- [x] G20: diff touches only the row's FILES (world_lab/pieces/seat-health/ and world_lab/test/seat-health.test.mjs)
+  CHECK: git diff --name-only HEAD -- world_lab | grep -vE "^world_lab/(pieces/seat-health/|test/seat-health\.test\.mjs$)" | grep -v "^$" | wc -l
+  EXPECT: 0
+  EVIDENCE: 0 (changed: pieces/seat-health/GATES.md, README.md, STUDY-fix.md, bench.mjs, seat-health.mjs; test/seat-health.test.mjs)

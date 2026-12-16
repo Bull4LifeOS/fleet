@@ -22,7 +22,8 @@ const seatKinds = seatHealth(snap, { kinds: SEAT_KINDS });
 // Independent re-derivation straight off the snapshot: a unit's timestamp is its
 // `last_seen` when the shape carries one, else the collection time
 // sources.units.at (unparseable = silent pick impossible); undated takes the
-// bucket first, then raw state (alive field, else state, else status) with
+// bucket first, then raw state (alive field, else state, else status, treating a
+// JSON null as absent like a missing field — fix row t_261216093234693916) with
 // working/alive -> alive, waiting, stopped.
 const sourceMs = Date.parse(snap.sources?.units?.at ?? '');
 const readMs = Date.parse(snap.at);
@@ -34,7 +35,13 @@ const kindCounts = { alive: 0, waiting: 0, stopped: 0, undated: 0 };
 for (const u of snap.units) {
   const seenMs = u.last_seen !== undefined ? Date.parse(u.last_seen) : sourceMs;
   const dated = Number.isFinite(seenMs);
-  const raw = u.alive !== undefined ? u.alive : u.state !== undefined ? u.state : u.status;
+  let raw;
+  for (const field of ['alive', 'state', 'status']) {
+    if (u[field] !== undefined && u[field] !== null) {
+      raw = u[field];
+      break;
+    }
+  }
   const bucket = !dated ? 'undated' : (raw === 'working' || raw === 'alive') ? 'alive' : raw;
   expected[bucket] += 1;
   if (!expectedRegions.has(u.region)) {

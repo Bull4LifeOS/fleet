@@ -67,10 +67,14 @@ export function parseSeatTime(value) {
   return null;
 }
 
-/** A seat's raw state text: `alive` first (the contract field), then `state`, then `status`. */
+/**
+ * A seat's raw state text: `alive` first (the contract field), then `state`, then
+ * `status`. A JSON `null` carries no state just like a missing field, so the next
+ * field decides (fix row t_261216093234693916).
+ */
 function rawStateOf(rec) {
   for (const field of ['alive', 'state', 'status']) {
-    if (rec[field] !== undefined) return rec[field];
+    if (rec[field] !== undefined && rec[field] !== null) return rec[field];
   }
   return undefined;
 }
