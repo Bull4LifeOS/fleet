@@ -147,7 +147,10 @@ against the hand-counted fixture and against an independent oracle over the real
 undated asks counted never aged 0, state/owner word tolerance and missing-state DECIDED,
 answered-today null-vs-carried (answered asks only), a bad pinned now and its ordering,
 huge-numeric stamps that must never throw, cross-state and id-less duplicates, non-string
-owners, malformed inputs never throwing, and input purity.
+owners, malformed inputs never throwing, and input purity. The phone-review fix adds the
+blank-word cases: a blank state never masks the real status word (state '' + status 'done'
+reads closed), a blank state alone still reads open, and a blank timestamp word falls
+through to the carried one.
 
 ## CONTRACT ASK
 
@@ -167,6 +170,7 @@ owners, malformed inputs never throwing, and input purity.
 
 ## History
 
+- 2026-12-16 (row t_261216075230646b5c, W-world-fix): phone-review fix — `pick()` now reads a blank string (empty or whitespace-only) as absent, so a blank `state` never masks the real state word and a closed ask (`state:''`, `status:'done'`) no longer leaks into the OPEN lane with closed_count 0; a blank state alone still reads open (the DECIDED rule unchanged).
 - 2026-12-16: no `asks` shape, `answered_at`, or open/answered/closed vocabulary exists anywhere
   in `world_lab/` (grep, this row); `engine/current/plan/world-wave2-brief.md` is not in this
   checkout (it lives on the hub). The brief quoted in the row is the source for the 80-char and

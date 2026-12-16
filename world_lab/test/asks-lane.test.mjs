@@ -392,3 +392,36 @@ test('malformed entries are counted, and asks_in counts object records only', ()
   assert.equal(summary.malformed_skipped, 3);
   assert.equal(summary.asks_in + summary.malformed_skipped, 4);
 });
+
+// PHONE-REVIEW fix (row t_261216075230646b5c): a blank state word is absent, not present — it
+// must never mask the real word carried on the next key, or a closed ask leaks into the open
+// lane (state '' + status 'done' bucketed open, closed_count 0).
+test('a blank state never masks the real status word: state "" with status "done" reads closed', () => {
+  const { lane, summary } = buildAsksLane(
+    [
+      { id: 'blank-done', text: 'Blank state, done status', state: '', status: 'done', at: '2026-12-10T12:00:00Z' },
+      { id: 'blank-todo', text: 'Blank state, todo status', state: '', status: 'todo', at: '2026-12-16T11:00:00Z' },
+      { id: 'blank-only', text: 'Blank state and no other word', state: '' },
+    ],
+    { now: NOW },
+  );
+  assert.equal(lane.length, 2); // the done ask is closed, not in the open lane
+  assert.equal(lane[0].id, 'blank-todo');
+  assert.equal(lane[0].raw_state, 'todo'); // the real word is read, not the blank in front of it
+  assert.equal(lane[1].id, 'blank-only');
+  assert.equal(lane[1].raw_state, null); // DECIDED unchanged: a blank state alone still reads open
+  assert.equal(summary.closed_count, 1);
+  assert.equal(summary.open_count, 2);
+  assert.equal(summary.asks_in, 3);
+});
+
+test('a blank timestamp word never masks the carried one: at "" falls through to created_at', () => {
+  const { lane } = buildAsksLane(
+    [{ id: 'blank-at', text: 'Blank at word', at: '', created_at: '2026-12-16T11:00:00Z' }],
+    { now: NOW },
+  );
+  assert.equal(lane.length, 1);
+  assert.equal(lane[0].at_source, 'carried');
+  assert.equal(lane[0].undated, false);
+  assert.equal(lane[0].age_s, 3600);
+});

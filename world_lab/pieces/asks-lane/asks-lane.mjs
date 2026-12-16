@@ -109,10 +109,21 @@ function usableAgeH(rec) {
     : null;
 }
 
-/** The first present value among `keys` on a record, else null. */
+/**
+ * The first present value among `keys` on a record, else null. A nullish word and a blank
+ * string (empty or whitespace-only) are both absent — the piece's own convention for state
+ * (`''` reads null above), id and owner (cleanOwner). Present means non-blank, so a blank
+ * `state` never masks a real `status`: with `''` counted present, `{state:'', status:'done'}`
+ * read as a missing word, bucketed open, and a closed ask leaked into the open lane with
+ * closed_count 0 (the PHONE-REVIEW defect this row fixes).
+ * @param {object} rec
+ * @param {string[]} keys the words to try, in order
+ * @returns {unknown} the first non-blank value, else null
+ */
 function pick(rec, keys) {
   for (const k of keys) {
-    if (rec[k] != null) return rec[k];
+    const value = rec[k];
+    if (value != null && !(typeof value === 'string' && value.trim() === '')) return value;
   }
   return null;
 }
