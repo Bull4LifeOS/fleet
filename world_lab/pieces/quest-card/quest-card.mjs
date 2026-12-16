@@ -43,6 +43,9 @@ const REGION_KEYWORDS = Object.freeze([
 const regionById = new Map(REGIONS.map((r) => [r.id, r]));
 const round6 = (x) => Math.round(x * 1e6) / 1e6;
 const HOUR_MS = 3600000;
+// Largest |ms| a Date can hold: finite numbers beyond this (e.g. 1e20) pass Number.isFinite
+// but new Date(ms).toISOString() throws RangeError, so they read as unreadable pins, not crashes.
+const MAX_DATE_MS = 8.64e15;
 
 /** Epoch ms for a pinned time in any caller form (ISO string, Date, epoch ms); null when unreadable. */
 function parseMs(v) {
@@ -50,7 +53,7 @@ function parseMs(v) {
     : v instanceof Date ? v.getTime()
     : typeof v === 'string' ? Date.parse(v)
     : Number.NaN;
-  return Number.isFinite(ms) ? ms : null;
+  return Number.isFinite(ms) && Math.abs(ms) <= MAX_DATE_MS ? ms : null;
 }
 
 /**

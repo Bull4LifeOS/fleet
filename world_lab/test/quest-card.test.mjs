@@ -280,6 +280,45 @@ test('malformed quests, deltas and snapshots never crash and read as unknown', (
   assert.deepEqual(backwards.events.map((e) => e.dwell_h), [5, null]);
 });
 
+test('finite numeric pinned times outside the Date range read as unreadable, never RangeError', () => {
+  // 1e20 is finite, so it passes a Number.isFinite-only parser, but no Date can hold it:
+  // new Date(1e20).toISOString() throws RangeError. Such a pin is unreadable (exactly like
+  // NaN/Infinity/a garbage string): read_at/source_at null, never a throw.
+  const atOnly = questCard(q(), { at: 1e20 });
+  assert.equal(atOnly.age.read_at, null);
+  assert.equal(atOnly.age.source_at, null);
+  assert.equal(atOnly.age.age_h_at_read, 5); // no readable pin, so the record age stands
+  const sourceOnly = questCard(q(), { sourceAt: 1e20, at: T(2) });
+  assert.equal(sourceOnly.age.source_at, null);
+  assert.equal(sourceOnly.age.read_at, new Date(T(2)).toISOString());
+  assert.equal(sourceOnly.age.age_h_at_read, null); // exactly one readable pin: no projection
+  const readUnusable = questCard(q(), { sourceAt: T(0), at: 1e20 });
+  assert.equal(readUnusable.age.read_at, null);
+  assert.equal(readUnusable.age.source_at, new Date(T(0)).toISOString());
+  assert.equal(readUnusable.age.age_h_at_read, null);
+  const negative = questCard(q(), { at: -1e20, sourceAt: -1e20 });
+  assert.equal(negative.age.read_at, null);
+  assert.equal(negative.age.source_at, null);
+  // The same pin arriving as a whole snapshot must not crash the batch builder either.
+  for (const badPin of [1e20, -1e20, 8640000000000001]) {
+    const { cards, summary } = questCards({ at: badPin, quests: [q({ id: 'q1' }), q({ id: 'q2' })] });
+    assert.equal(cards.length, 2, String(badPin));
+    assert.ok(cards.every((c) => c.age.read_at === null && c.age.source_at === null), String(badPin));
+    assert.equal(summary.read_at, null, String(badPin));
+  }
+  // History reads the same pins through the same parser: an out-of-range read pin is unknown
+  // dwell, not an enormous invented one, and an invalid Date object already read unreadable.
+  assert.equal(stageHistoryFromDeltas('q1', journal(), { ...BASE, at: 1e20 }).current_dwell_h, null);
+  assert.equal(questCard(q(), { at: new Date(1e20) }).age.read_at, null);
+  // The exact Date bounds stay readable: +/-8.64e15 ms is a real Date, one ms past it is not.
+  const maxEdge = questCard(q(), { at: 8640000000000000, sourceAt: 8640000000000000 });
+  assert.equal(maxEdge.age.read_at, new Date(8640000000000000).toISOString());
+  assert.equal(maxEdge.age.source_at, new Date(8640000000000000).toISOString());
+  assert.equal(maxEdge.age.age_h_at_read, 5);
+  const minEdge = questCard(q(), { at: -8640000000000000, sourceAt: -8640000000000000 });
+  assert.equal(minEdge.age.read_at, new Date(-8640000000000000).toISOString());
+});
+
 test('cards are frozen pure outputs: inputs never mutated, repeat calls equal', () => {
   const beforeSnap = JSON.stringify(snap);
   const journalText = JSON.stringify(journal());

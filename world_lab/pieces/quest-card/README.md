@@ -160,7 +160,7 @@ snapshot.
 
 ## Tests
 
-`world_lab/test/quest-card.test.mjs` (node --test, 16 tests): the card fields with sources and the
+`world_lab/test/quest-card.test.mjs` (node --test, 17 tests): the card fields with sources and the
 pinned-age projection incl. the one-pin null and clamp (DONE WHEN 1); regionOf verbatim/fallthrough/
 keyword-priority/case-insensitivity and the counted reasons (DONE WHEN 1); exactly this row's journal
 events in order with dwell, other rows/collections/age-only patches never leaking (DONE WHEN 2);
@@ -168,7 +168,8 @@ events in order with dwell, other rows/collections/age-only patches never leakin
 done->removed->todo rendering as re-opened entries (DONE WHEN 4); the landed ReplayBuffer route
 equalling the delta journal (one change per delta) and the pinned intra-delta collapse; snapshot
 baseline/removal/reappearance diffing and malformed-status skipping; the real snapshot against a
-plain oracle (100 cards, 51 unmapped R8, 6 sitting, 100 no-reader); malformed inputs never crashing;
+plain oracle (100 cards, 51 unmapped R8, 6 sitting, 100 no-reader); finite out-of-Date-range pins
+read unreadable, never RangeError; malformed inputs never crashing;
 frozen/pure outputs; backwards-time dwell nulling only the backwards step; and the bench's single
 JSON line parsed and checked field by field.
 
@@ -194,6 +195,8 @@ None required to land. Four asks for engine, in order of value:
    `regionOf` moves into `contract.js` as the one source both read. Engine decides.
 
 ## History
+
+- 2026-12-16 (review fix t_2612160643155eb218): finite numeric pinned times outside the Date range (e.g. 1e20) now read as unreadable — null `read_at`/`source_at`, never a RangeError from `questCard`/`questCards` — because `parseMs` bounds pins to ±8.64e15 ms. Tests 16 -> 17, all green.
 
 - 2026-12-16: built against the 2026-12-15 snapshot. Candidate readings rejected on the data/shape:
   re-deriving region by keywords for every quest (the record region is authoritative; derivation is
