@@ -11,7 +11,7 @@ nous/stealth/tinsel-alpha
 openrouter/stealth/tinsel-alpha
 vercel/stealth/tinsel-alpha
 google/gemini-4-hydrogen
-orca/deepseek/deepseek-v4.1-flash-free
+orca/deepseek/deepseek-v4.1-flash-1214-free   # request price 0 on https://api.orcarouter.ai/v1/models (read 2026-12-16); the undated -free id is no longer listed
 nvidia/stepfun-ai/step-5-preview
 orca/tencent/hy3-free
 google/gemma-4-31b-it

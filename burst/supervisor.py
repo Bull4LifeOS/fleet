@@ -291,7 +291,8 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
 # RUNNER-BURN-MODELS (D4, t_2612160415091d4c95): the chain holds ONLY models measured >=0.5 child/session since
 # CHECK-PASS (engine read 2026-12-16 04:14Z: muse-ember 0.78/0.74, step-5-preview 0.78/0.73/0.83), strongest public
 # rating first. Under-0.5 models get no new seat until their check pass spawns at >=0.5 (see model_chain.json why).
-FALLBACK_CHAIN = ['opencode-go/muse-ember-1.1-free', 'nvidia/stepfun-ai/step-5-preview']
+# STRONGEST-LISTED (t_261216161801adb1a0): the muse free id left the Go list (12-16); the listed free Orca DeepSeek leads
+FALLBACK_CHAIN = ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview']
 
 
 def effective_chain(chain):
@@ -1193,7 +1194,7 @@ def selftest():
     cool('p/m0', 0, 1, 3)
     assert COOL.get(('p/m0', 0), 0) > time.time() and COOL.get(('p/m0', 1), 0) == 0
     COOL.clear()
-    assert effective_chain([])[0] == 'opencode-go/muse-ember-1.1-free' and effective_chain(['x/y']) == ['x/y']
+    assert effective_chain([])[0] == 'orca/deepseek/deepseek-v4.1-flash-1214-free' and effective_chain(['x/y']) == ['x/y']
     assert keyless(['google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'],
                    chain_for(['google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'], {'GEMINI_1': 'k'},
                              {'google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'}),

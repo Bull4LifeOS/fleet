@@ -71,22 +71,24 @@ def test_hang_cools_every_key_of_the_model():
 def test_missing_chain_uses_public_score_fallback_not_beam_alone():
     assert sup.load_chain(os.path.join(ROOT, 'burst', 'no_such_chain_file.json')) == []
     eff = sup.effective_chain([])
-    assert eff[0] == 'opencode-go/muse-ember-1.1-free', eff
-    # D4 (RUNNER-BURN-MODELS): fallback holds only >=0.5-burn models, muse then step-5 (beam excluded, 0.33/0.29)
-    assert eff == ['opencode-go/muse-ember-1.1-free', 'nvidia/stepfun-ai/step-5-preview'], eff
+    assert eff[0] == 'orca/deepseek/deepseek-v4.1-flash-1214-free', eff
+    # 12-16 BURST-STRONGEST (t_261216161801adb1a0): muse left the Go list; the strongest listed free model leads, step-5 after it
+    assert eff == ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview'], eff
     assert sup.effective_chain(['x/y']) == ['x/y']           # a real chain is walked verbatim
 
 
 def test_chain_holds_only_burn_qualifying_models():
     """RUNNER-BURN-MODELS (D4, t_2612160415091d4c95): seats go only to models measured
     >=0.5 child/session since CHECK-PASS (cbeab32), strongest public rating first:
-    muse-ember (41) then step-5-preview (29). Under-0.5 models (beam 0.33/0.29,
+    muse-ember (41) then step-5-preview (29). 12-16 BURST-STRONGEST (t_261216161801adb1a0): muse left the Go list, so
+    the strongest listed free model (Orca DeepSeek 1214, AA 41) leads instead; strength won over its child-session
+    floor. Under-0.5 models (beam 0.33/0.29,
     hydrogen 0.40/0.00, deepseek 0.43/0.21/0.00, gemini-3.8 0/28 - engine read
     2026-12-16 04:14Z) hold no seat until a check pass spawns at >=0.5."""
     chain = sup.load_chain()
-    assert chain == ['opencode-go/muse-ember-1.1-free', 'nvidia/stepfun-ai/step-5-preview'], chain
+    assert chain == ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview'], chain
     assert set(chain) <= sup.free_models()          # money guard intact
-    assert sup.effective_chain([]) == chain          # missing file walks the same two, never an under-0.5 door
+    assert sup.effective_chain([]) == chain          # missing file walks the same two, no third door
 
 
 def test_keyless_entries_are_named():
