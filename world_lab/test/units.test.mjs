@@ -472,3 +472,25 @@ test('malformed ops are refused atomically and consume no seq', () => {
   layer.apply({ schema: 'b4l-world/1', seq: 1, ops: [{ op: 'upsert', coll: 'units', id: 'a', value: { alive: 'stopped' } }] });
   assert.equal(layer.unit('a').alive, 'stopped');
 });
+
+// ---------- phone-review fix (row t_261216082215c2d4d9): a sparse units array is refused, not skipped ----------
+// The defect: the constructor built its id table with units.forEach, and forEach skips holes.
+// units[1]={id:'later'} with a hole at 0 stored indexById 'later'->1 while records compacted to
+// index 0, so indexOfId('later') read out of range and a later upsert to 'later' crashed in
+// writeInstance on an undefined spot. A hole is an absent unit, so every slot must be read and
+// the same per-unit validation must refuse it.
+test('a sparse units array is refused by the per-unit validation, not skipped', () => {
+  // The phone seat's exact case: a hole at 0, a unit at 1. The old line built the layer anyway,
+  // with the id table holding index 1 while records held one record.
+  assert.throws(() => createUnitLayer(THREE, [, unit('later')]), /units\[0\] needs a non-empty string id/);
+  // A hole between two units.
+  const middle = [unit('first')];
+  middle[2] = unit('later');
+  assert.throws(() => createUnitLayer(THREE, middle), /units\[1\] needs a non-empty string id/);
+  // A hole at the end (a deleted slot).
+  const tail = [unit('a'), unit('b')];
+  delete tail[1];
+  assert.throws(() => createUnitLayer(THREE, tail), /units\[1\] needs a non-empty string id/);
+  // Well-formed arrays build exactly as before.
+  assert.equal(createUnitLayer(THREE, [unit('a'), unit('b')]).count, 2);
+});

@@ -67,6 +67,40 @@ door test passes.
   edit outside FILES — gate G5. Remaining gates: G6 size/ring, G7 delta forms and atomicity,
   G8 this README and the commit.
 
+## STUDY note — phone-review fix (row t_261216082215c2d4d9, written before the first code line)
+
+Same FIRST-GO precedent as the note above: `tools/test_study_door.py` is absent in this checkout
+(measured 2026-12-16), so the row CHECK, the full `node --test` suite and `python3 -m pytest -q` are
+the operative checks; no claim is made that the named door test passes.
+
+- **Fixed (the one line):** the constructor walked the caller's `units` with `forEach`, and
+  `forEach` skips holes, so `units[1]={id:'later'}` with a hole at 0 stored `indexById
+  'later'->1` while `records` compacted to index 0 — `indexOfId` went out of range and a later
+  upsert to `later` crashed in `writeInstance` on an undefined spot; every slot is now read, so a
+  hole fails the same per-unit validation as any other invalid unit.
+- **ASKS:** make the phone seat's quoted defect impossible, RED test first in
+  `world_lab/test/units.test.mjs`, fix only that defect, and keep every other rule, test and file
+  exactly as they are.
+- **BEST:** the validation line itself is right — only its iteration skipped slots. Reading
+  `units[i]` through an index loop makes a hole `undefined`, which the existing `!u` check already
+  refuses, so the fix adds no new rule, no new message and no behavior change for a well-formed
+  array (the snapshot's 77 units and every delta path are untouched).
+- **DATA (measured 2026-12-16 in this checkout):** baseline `node --test test/units.test.mjs` =
+  18/18 green before the edit; at the base piece the new test fails because the layer is wrongly
+  built from a hole (`indexById` holds index 1 while `records` holds one record); hole-skipping
+  reproduced with `[unit('first'), , unit('later')]` and with a hole at 0.
+- **PLAN:** (1) regression test asserting a hole is refused with `units[<i>] needs a non-empty
+  string id`, watched red at the old line; (2) replace the `forEach` with an index loop; (3) run the
+  piece suite, the whole `world_lab` suite, the bench and `python3 -m pytest -q`; (4) record this
+  note and the one-line fix here; (5) commit only the two FILES.
+- **DONE-10/10:** (1) the new test is red at the old line and green on the fix; (2) all 18 existing
+  tests untouched and green; (3) the whole world_lab suite is green, privacy included; (4)
+  `python3 -m pytest -q` is green; (5) no file outside the row's FILES is created, changed or
+  committed; (6) the piece README carries this note and the one-line fix claim; (7) the bench still
+  prints its one JSON line and its guard holds at 1,000 units; (8) no new rule, cap or message is
+  added by the diff; (9) the row CHECK command (`npm ci --ignore-scripts` then
+  `node --test "test/*.test.mjs"`) runs end to end; (10) the commit names the row and the fix.
+
 ## API
 
 `world_lab/pieces/units/units.mjs`:
@@ -118,7 +152,8 @@ prototype-key alive values), the 1-unit-delta update ranges, `idAt` over every i
 size-by-rating and the ring rule (including ring removal by delta), delta forms,
 mixed-collection filtering, partial merge, append/remove, growth with stable mesh identity and
 faithful copies, fallback-grid slot reuse after a remove, atomic seq/schema/malformed-op refusal,
-position forms and fallback, and input purity.
+position forms and fallback, input purity, and the phone-review fix: a sparse `units` array
+(a hole) is refused by the per-unit validation instead of skipping it.
 
 ## CONTRACT ASK
 
@@ -141,6 +176,11 @@ position forms and fallback, and input purity.
    field+range would let the fallback go.
 
 ## History
+
+- 2026-12-16, phone-review fix (row t_261216082215c2d4d9): the constructor's `forEach` skipped holes
+  in the caller's `units` array, so `records` compacted past the index `indexById` stored and a
+  later upsert crashed in `writeInstance`; an index loop now reads every slot and the same
+  validation refuses a hole. Regression test added; benchmark unchanged.
 
 - three 0.186.1 (the Suite's pinned version, `world_lab/package.json:19`) verified 2026-12-16 against
   the published tarball sources: `src/objects/InstancedMesh.js` (`setColorAt` lazily creates

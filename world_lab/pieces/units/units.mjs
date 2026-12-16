@@ -136,7 +136,12 @@ export function createUnitLayer(THREE, units, positions) {
   const gridSlots = [];
   const usedGridSlots = new Set();
   const indexById = new Map();
-  units.forEach((u, i) => {
+  // An index loop, not forEach: forEach skips holes, and a hole is an absent unit that must fail
+  // this validation like any other slot. A skipped hole once stored the raw index in the id table
+  // while records compacted past it, so indexOfId read out of range and a later upsert crashed in
+  // writeInstance on an undefined spot (phone-review fix, row t_261216082215c2d4d9).
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i];
     if (!u || typeof u !== 'object' || typeof u.id !== 'string' || u.id.length === 0) {
       throw new TypeError(`createUnitLayer: units[${i}] needs a non-empty string id`);
     }
@@ -145,7 +150,7 @@ export function createUnitLayer(THREE, units, positions) {
     records.push({ ...u });
     spots.push(null); // resolved below, once the resolver exists
     gridSlots.push(-1);
-  });
+  }
 
   let capacity = 0;
   let mesh = null;
