@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { SCHEMA, REGIONS } from '../src/feed/contract.js';
 import {
   createUnitTrails,
@@ -361,4 +365,44 @@ test('a delta with an unparseable time is refused before anything moves', () => 
   assert.equal(trails.trail('u1'), before);
   assert.equal(trails.stats().seq, 3);
   assert.equal(trails.currentRegion('u1'), 'R6');
+});
+
+// Regression (the phone-review defect): the bench assumed the snapshot it loads has seq 0 and
+// journaled from seq 1, so a snapshot carrying seq 41 had its first delta refused by
+// src/feed/apply.js (the first delta must be (snap.seq ?? 0) + 1) and printed no JSON line.
+// The bench takes no snapshot input — it loads ../../data/snapshot/world.json relative to
+// itself — so the seq-41 snapshot reaches it through a mirrored tree in tmpdir, the house
+// pattern of test/seat-health.test.mjs; world_lab/data/ is never written.
+test('bench.mjs prints one JSON line for a snapshot carrying seq 41', () => {
+  const real = JSON.parse(readFileSync(new URL('../data/snapshot/world.json', import.meta.url), 'utf8'));
+  const dir = mkdtempSync(join(tmpdir(), 'unit-trails-bench-'));
+  try {
+    mkdirSync(join(dir, 'pieces/unit-trails'), { recursive: true });
+    mkdirSync(join(dir, 'src/feed'), { recursive: true });
+    mkdirSync(join(dir, 'data/snapshot'), { recursive: true });
+    for (const rel of [
+      'pieces/unit-trails/bench.mjs',
+      'pieces/unit-trails/unit-trails.mjs',
+      'src/feed/contract.js',
+      'src/feed/apply.js',
+    ]) {
+      copyFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), join(dir, rel));
+    }
+    writeFileSync(join(dir, 'data/snapshot/world.json'), JSON.stringify({ ...real, seq: 41 }));
+    const res = spawnSync(process.execPath, [join(dir, 'pieces/unit-trails/bench.mjs')], { encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+    const lines = res.stdout.trim().split('\n');
+    assert.equal(lines.length, 1, 'the bench prints one JSON line and nothing else');
+    const bench = JSON.parse(lines[0]);
+    assert.equal(bench.piece, 'unit-trails');
+    assert.equal(bench.units, 77);
+    assert.equal(bench.deltas, 59);
+    assert.equal(bench.units_trailed, 30);
+    assert.equal(bench.total_points, 83);
+    assert.equal(bench.no_history, 47);
+    assert.equal(bench.dropped, 6);
+    assert.ok(Number.isFinite(bench.ms) && bench.ms >= 0, `ms sane: ${bench.ms}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -15,14 +15,21 @@ const baseMs = Date.parse(snap.at);
 
 const journal = [];
 const current = new Map(snap.units.map((u) => [u.id, u.region]));
-let seq = 0;
+// The journal anchors at the snapshot's own seq (0 when it carries none, as the on-disk one
+// does): src/feed/apply.js refuses any first delta that is not (snap.seq ?? 0) + 1, so a
+// snapshot cut with seq 41 journals from seq 42 — starting at 1 would break the chain on the
+// first delta and print no line. `step` is a separate counter for the one-minute `at` spacing
+// from snap.at, so the timeline does not shift with the seq chain.
+let seq = snap.seq ?? 0;
+let step = 0;
 function pushMove(id) {
   const from = current.get(id);
   const to = REGION_IDS[(REGION_IDS.indexOf(from) + 1) % REGION_IDS.length];
   seq += 1;
+  step += 1;
   journal.push({
     schema: SCHEMA,
-    at: new Date(baseMs + seq * 60_000).toISOString(),
+    at: new Date(baseMs + step * 60_000).toISOString(),
     seq,
     ops: [{ op: 'upsert', coll: 'units', id, value: { region: to } }],
   });
@@ -39,8 +46,8 @@ const st = trails.stats();
 
 // Guards: the printed numbers must be the scripted truth, or the line would lie. The first
 // unit moved 21 times (22 raw points, cap 16 -> 6 dropped); 30 units trailed, 47 untouched.
-if (st.units !== 77 || st.units_trailed !== 30 || st.no_history !== 47 || st.dropped !== 6 || st.deltas !== seq) {
-  throw new Error(`bench guard: unexpected stats ${JSON.stringify(st)} for ${seq} scripted deltas`);
+if (st.units !== 77 || st.units_trailed !== 30 || st.no_history !== 47 || st.dropped !== 6 || st.deltas !== journal.length || st.seq !== seq) {
+  throw new Error(`bench guard: unexpected stats ${JSON.stringify(st)} for ${journal.length} scripted deltas ending at seq ${seq}`);
 }
 for (const id of trails.ids()) {
   const pts = trails.trail(id);

@@ -138,9 +138,11 @@ with 3 points + 20 units with 2 points = 83; 6 dropped from the first unit's 22 
 runs on this runner the same day); the bench throws rather than print a line whose counts
 disagree with the scripted journal.
 
+Fix (t_2612160732347b4bc7): the bench now anchors its journal at `(snap.seq ?? 0) + 1`, so a snapshot carrying seq 41 journals from seq 42 and still prints the line above (the on-disk snapshot carries no `seq`, so its numbers are unchanged).
+
 ## Tests
 
-`world_lab/test/unit-trails.test.mjs` (node:test, 20 tests): fake-journal trails in seq order
+`world_lab/test/unit-trails.test.mjs` (node:test, 21 tests): fake-journal trails in seq order
 ending at the current region with no cross-unit leak; the stated cap (oldest dropped and
 counted, a one-point maximum, an exact fit dropping nothing, one delta overflowing);
 pure aging at pinned times (opacity boundaries, pre-event clamping, reads never mutating the
@@ -149,8 +151,9 @@ one delta extending only its unit by reference and a no-change delta changing no
 `buildTrails` equalling stepwise application; sequential ops in one delta; insert/remove
 registration semantics including insert-then-remove and remove-then-reinsert in one delta;
 atomic refusals (seq gap, unknown region, backwards time, unparseable time, bad options,
-snapshots and read times); frozen trails and the shared empty array; and the real snapshot
-seeding 77 units untouched until a real region change.
+snapshots and read times); frozen trails and the shared empty array; the real snapshot
+seeding 77 units untouched until a real region change; and the bench printing one JSON line
+for a snapshot carrying seq 41.
 
 ## CONTRACT ASK
 
