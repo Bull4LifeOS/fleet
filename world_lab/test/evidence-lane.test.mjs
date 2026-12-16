@@ -181,8 +181,11 @@ test('kindOf reads board-note shapes and rejects FIXED and lowercase kinds', () 
     [{ note: 'SEEN:x' }, 'SEEN', 'colon-attached SEEN counts'],
     [{ note: 'READY:: double' }, 'READY', 'a KIND: prefix counts however many colons follow (startswith)'],
     [{ note: 'RED:hot' }, 'RED', 'colon-attached RED counts the same way'],
-    [{ kind: 'READY:' }, 'READY', 'an explicit kind may carry one trailing colon'],
-    [{ kind: 'READY::' }, null, 'an explicit kind with two trailing colons is not a member'],
+    [{ kind: 'READY:' }, null, 'a phone-review fix pin: an explicit kind must be an exact member, colon included'],
+    [{ kind: 'READY::' }, null, 'an explicit kind with two trailing colons is not a member either'],
+    [{ kind: 'READY: ' }, null, 'the colon survives trimming, so the stripped-for member is still not one'],
+    [{ type: 'READY:' }, null, 'the type field reads the same way as kind'],
+    [{ kind: 'READY :' }, null, 'a colon before trailing space is no member either'],
     [{ note: 'LANDED br abc1234' }, 'LANDED'],
     [{ note: 'SEEN: evidence here' }, 'SEEN'],
     [{ note: 'SEEN evidence here' }, 'SEEN'],
@@ -205,6 +208,40 @@ test('kindOf reads board-note shapes and rejects FIXED and lowercase kinds', () 
     ['READY br abc1234', null, 'a bare string event carries no explicit kind field'],
   ];
   for (const [input, want, why] of cases) assert.equal(kindOf(input), want, why ?? JSON.stringify(input));
+});
+
+test('an explicit kind carrying a trailing colon reads unknown-kind and lands nothing', () => {
+  // PHONE-REVIEW fix (row t_261216073238e6009e). The landed line was
+  // `if (k.endsWith(':')) k = k.slice(0, -1);` in kindOf's explicit-kind branch: it stripped one
+  // trailing colon, so `{kind: 'READY:'}` counted as a ready event and could produce a first-try
+  // land. An explicit kind must be an exact EVENT_KINDS member after trimming; an unknown explicit
+  // kind reads null, never falls through to the note text, and never becomes a READY.
+  for (const [input, field] of [[{ kind: 'READY:' }, 'kind'], [{ type: 'READY:' }, 'type']]) {
+    assert.equal(kindOf(input), null, `an explicit ${field} carrying a colon is unknown-kind`);
+  }
+  const got = evidenceData([
+    { row: 'k1', kind: 'READY:', at: at(1) }, // the defect: a colon-attached explicit READY
+    { row: 'k1', kind: 'READY:', at: at(2) },
+    E('k1', 'LANDED', at(3)),
+    E('k2', 'READY', at(1)), // the control: a clean explicit kind still reads
+    E('k2', 'LANDED', at(2)),
+  ]);
+  assert.equal(got.totals.eventsIn, 5);
+  assert.equal(got.totals.unknownKindEvents, 2, 'both READY: events are unknown-kind, not ready events');
+  assert.equal(got.totals.datedEvents, 3);
+  assert.equal(got.totals.eventsIn, got.totals.malformedEvents + got.totals.unknownKindEvents + got.totals.undatedEvents + got.totals.datedEvents);
+  const rows = byRow(got);
+  assert.equal(rows.k1.readyCount, 0, 'the READY: event never enters the ready count');
+  assert.equal(rows.k1.landedNoReady, 1, 'its LANDED lands-no-ready, not first-try');
+  assert.equal(rows.k1.firstTryLands, 0);
+  assert.equal(rows.k1.firstTryLand, false);
+  assert.equal(rows.k1.lane, 'landed-no-ready');
+  assert.equal(rows.k2.firstTryLand, true, 'the control row still lands first-try');
+  assert.equal(got.totals.firstTryLands, 1, 'only the clean control row lands');
+  // the note-text colon rule is a different branch and is untouched by the fix
+  assert.equal(kindOf({ note: 'READY: br abc1234' }), 'READY', 'a note prefix still counts (ready_note.py)');
+  assert.equal(kindOf({ note: 'READY:: double' }), 'READY', 'a KIND: prefix counts however many colons follow');
+  assert.equal(kindOf({ note: 'FIXED it' }), null, 'FIXED is still not FIX');
 });
 
 test('parseEventTime reads ISO, epoch seconds, epoch ms and Dates, and returns null for undated spellings', () => {

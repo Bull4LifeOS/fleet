@@ -70,3 +70,21 @@ never ran.
   CHECK: git log --oneline -1
   EXPECT: t_261216044730dbff2b
   EVIDENCE: (this commit) t_261216044730dbff2b: evidence lane, READY and FIX events over time
+
+## Phone-review fix (row t_261216073238e6009e) — explicit kind `READY:` read as READY
+
+The defect a phone seat named in the landed diff, checked by a code judge and not refuted:
+`kindOf` stripped one trailing colon from an explicit `kind`/`type`, so `{kind: 'READY:'}` counted
+as a ready event that could produce a first-try land. Fixed in one line — the strip is deleted, the
+explicit branch now trims and then tests exact membership — and the note-text `KIND:` prefix rule
+(`ready_note.py:96-103`) is untouched. One test reproduces it, red on the landed line, green after.
+
+- [x] G13: the phone-review test reproduces the defect (an explicit kind/type carrying a trailing colon reads unknown-kind and lands nothing) and the whole file stays green
+  CHECK: cd world_lab && T=$(node --test test/evidence-lane.test.mjs 2>&1) && printf "done13 ok=%d filefail=%d\n" $(printf '%s' "$T" | grep -cE "^ok .*trailing colon reads unknown-kind") $(printf '%s' "$T" | grep -c "^not ok")
+  EXPECT: done13 ok=1 filefail=0
+  EVIDENCE: done13 ok=1 filefail=0 (direct run of this CHECK, 2026-12-16, after the fix; watched red first on the landed line: `# pass 18 | # fail 2`, both failures the explicit-colon assertions)
+
+- [x] G14: the note-text colon rule is untouched by the fix (`READY:`/`READY::` prefixes still count, `FIXED` still not FIX) and only the explicit branch changed
+  CHECK: cd world_lab && node --test test/evidence-lane.test.mjs 2>&1 | grep -cE "^ok .*(trailing colon reads unknown-kind|board-note shapes and rejects)"
+  EXPECT: 2
+  EVIDENCE: 2 — the phone-review test and the case-table test both green in the same run, the note-path pins (`{note:'READY:: double'}` -> READY, `{note:'RED:hot'}` -> RED, `{note:'FIXED it'}` -> null) asserted inside them; the code diff (row commit) touches kindOf's explicit branch and its docstring only

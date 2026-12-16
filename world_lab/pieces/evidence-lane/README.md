@@ -2,6 +2,67 @@
 
 STUDY-QUALITY 12-10 (stale info is poison). Sources dated; anything outside its window sits under History.
 
+## Phone-review fix (row t_261216073238e6009e — the defect a phone seat named)
+
+**Fixed in one line:** `kindOf` no longer strips a trailing colon from an explicit `kind`/`type`
+field, so an event with kind `READY:` reads unknown-kind (never a ready event that can produce a
+first-try land), while the note-text `READY:`/`READY::` prefix rule — the `ready_note.py:96-103`
+rule — is untouched.
+
+STUDY note (FIRST-GO), written before the first code edit of this row. The kit preamble names
+`tools/test_study_door.py` as this note's check; measured in this checkout on 2026-12-16:
+`ls tools/test_study_door.py` -> absent, the same absence the build row recorded below. Per that
+precedent the note ships inside the deliverable (this file) and the operative checks are this row's
+CHECK, the full `node --test` suite and `python3 -m pytest -q`.
+
+- **ASKS:** A phone seat reviewed this piece's whole landed diff and named one defect; a code judge
+  checked that its QUOTE is a real line of that diff and a second seat did not refute it.
+  `kindOf` accepted an explicit kind `READY:` as READY, so such an event counted as a ready event
+  that could produce a first-try land instead of reading unknown-kind. QUOTE:
+  `if (k.endsWith(':')) k = k.slice(0, -1);` — one line in `kindOf`'s explicit-kind branch,
+  `evidence-lane.mjs:46`. Fix exactly that and nothing else, so the piece stays what the world
+  already builds on: reproduce it with a node test in `world_lab/test/evidence-lane.test.mjs` that
+  is RED on the landed line, make it green, and say in one line here what was fixed.
+- **BEST:** Nothing to build — the rule is already stated twice in this repo and the code disagreed
+  with both. `kindOf`'s own docstring (`evidence-lane.mjs:31-33`): an explicit kind "must be an
+  exact EVENT_KINDS member after trimming — an unknown explicit kind reads null rather than falling
+  through to the note text". This README's API section said exactly that before "(one trailing `:`
+  tolerated)" was appended. The siblings classify by exact membership after a normalise, with no
+  punctuation strip: `pieces/notifications/notifications.mjs:92-96` (trim, lowercase, separators,
+  then `KIND_SET.has`), `pieces/firefx/firefx.mjs:77-89` and `pieces/fire-card/fire-card.mjs:370-371`
+  (`Object.hasOwn` -> unknown/null), `pieces/alert-bands/alert-bands.mjs:191-197` (a non-member
+  transition reads null). The colon-as-prefix rule belongs to note text and only there:
+  `superleader/ready_note.py:96-103` is `text.startswith('READY:')`, which the piece's note-text
+  branch already implements at `evidence-lane.mjs:53-54` plus the first-token strip at `:57` — a
+  different branch this fix does not touch. So the fix is a deletion, not an invention, and the
+  note-text path keeps its own colon handling byte-for-byte.
+- **DATA:** Measured in this checkout on 2026-12-16, on the landed piece, before any edit:
+  `kindOf({kind:'READY:'})` -> `'READY'` (wrong), `kindOf({type:'READY:'})` -> `'READY'` (wrong),
+  `kindOf({kind:'READY::'})` -> `null`, `kindOf({kind:'READY '})` -> `null`; and end to end
+  `evidenceData([{row:'k1',kind:'READY:',at:t1},{row:'k1',kind:'LANDED',at:t2}]).totals` ->
+  `{unknownKindEvents: 0, firstTryLands: 1}`, row lane `'first-try-land'` — the defect: a
+  colon-attached label booked the row a first-try land. The note-text path is a different mechanism
+  and is pinned green: `{note:'READY:: double'}` -> READY (`startswith`), `{note:'FIXED it'}` -> null.
+  The bench plants clean kinds only and its guard already demands zero unknown-kind events, so the
+  bench moves by nothing.
+- **PLAN:** TDD, one rule. (1) Add the reproducing test to the piece's own test file: an explicit
+  `kind`/`type` carrying a trailing colon reads null (unknown-kind), and through `evidenceData` such
+  an event counts in `totals.unknownKindEvents`, never in `readyCount`, and lands nothing (a LANDED
+  after it is `landed-no-ready`, never a first-try land); plus the control that a clean explicit kind
+  still reads and that the note-text colon rule still counts. Flip the two case-table pins that
+  asserted the strip on the explicit branch. (2) Watch it RED on the landed line. (3) Delete the
+  strip so the explicit branch trims and then tests exact membership — one line of behaviour, one
+  line of code. (4) Update `kindOf`'s docstring, the API line and the Tests section here, GATES.md,
+  then commit.
+- **DONE-10/10:** (1) the new test fails on the landed line and passes on the fix; (2) the explicit
+  branch strips no colon and the note-text path is unchanged; (3) an event with kind `READY:` is
+  unknown-kind in `totals` and produces no first-try land; (4) every sibling spellings pin stays
+  green (`READY::` note, `RED:hot`, `FIXED`, lowercase, `WAT`); (5) the case-table pins for the
+  explicit branch read null with the membership reason; (6) full `node --test` suite and
+  `python3 -m pytest -q` green with no edit outside FILES; (7) the bench still prints its one
+  guarded JSON line with the same counts; (8) this README's fix line, API line and Tests section are
+  truthful; (9) GATES.md carries this row's gate with real output; (10) the commit on the row branch.
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout on
@@ -135,7 +196,8 @@ a later segment; the lane names where the row ended.
 
 - `EVENT_KINDS` — frozen `['SEEN', 'READY', 'LANDED', 'FIX', 'RED']`.
 - `kindOf(event)` -> the kind string or `null`. An explicit `kind` (else `type`) field wins and
-  must be an exact member of `EVENT_KINDS` after trimming (one trailing `:` tolerated); else the
+  must be an exact member of `EVENT_KINDS` after trimming, colon included (`READY:` reads unknown:
+  the `KIND:` prefix rule below is a note-text rule, never a spelling for the field); else the
   note text (`note`, else `text`) is parsed exactly as `ready_note.py:84-104` + `RED`: any `KIND:`
   prefix counts (`startswith`, so `FIX:tests failed` and `READY::` count), else the first
   whitespace token must be the kind, BOM ignored, exact uppercase only: `READY branch sha`,
@@ -203,7 +265,8 @@ no lane row (`ghost` rows never appear), frozen-input non-mutation with shuffle-
 classification, empty/malformed inputs giving zeroed totals, SEEN/RED timeline kinds that open
 no round, and post-land segments that never revoke a first-try land. Reviewer pins added after
 the first green run: colon-attached kinds (`READY:br`, `FIX:tests`, `READY::`) read exactly like
-the source parser's `startswith` rule, an explicit `READY:` counts while `READY::` does not,
+the source parser's `startswith` rule, while an explicit `kind: 'READY:'` reads unknown-kind and
+lands nothing (the phone-review fix, row t_261216073238e6009e),
 conflicting region/piece labels keep the first carried value, an undated LANDED lands nothing,
 and a record carrying both `notes` and `events` arrays reads `notes` only.
 

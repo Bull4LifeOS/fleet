@@ -31,19 +31,20 @@ function firstField(obj, fields) {
  * Read one event's evidence kind, or null when it carries none. An explicit `kind` (else `type`)
  * field wins and must be an exact EVENT_KINDS member after trimming — an unknown explicit kind
  * reads null rather than falling through to the note text, so a deliberate label is never
- * overruled by a guess. Otherwise the board note text (`note`, else `text`) is parsed exactly
- * as ready_note.py:84-104 does, with RED accepted the same way: a `KIND:` prefix counts however
- * the rest of the line runs (`FIX:tests failed`, `READY::` — the source's startswith checks),
- * else the first whitespace token must be the kind (`READY br sha`, a bare `FIX`, tab-separated
- * and BOM-led lines count); `FIXED`, lowercase kinds and free text do not.
+ * overruled by a guess. Trimming is the only spelling forgiven on that branch: a trailing colon is
+ * not trimmed away, so an explicit `READY:` is an unknown kind (the `KIND:` prefix rule below is a
+ * note-text rule, never a spelling for the field). Otherwise the board note text (`note`, else
+ * `text`) is parsed exactly as ready_note.py:84-104 does, with RED accepted the same way: a `KIND:`
+ * prefix counts however the rest of the line runs (`FIX:tests failed`, `READY::` — the source's
+ * startswith checks), else the first whitespace token must be the kind (`READY br sha`, a bare
+ * `FIX`, tab-separated and BOM-led lines count); `FIXED`, lowercase kinds and free text do not.
  */
 export function kindOf(event) {
   if (!isRecord(event)) return null;
   const explicit = firstField(event, ['kind', 'type']);
   if (explicit.found) {
     if (typeof explicit.value !== 'string') return null;
-    let k = explicit.value.trim();
-    if (k.endsWith(':')) k = k.slice(0, -1);
+    const k = explicit.value.trim();
     return KIND_SET.has(k) ? k : null;
   }
   const note = firstField(event, ['note', 'text']);
