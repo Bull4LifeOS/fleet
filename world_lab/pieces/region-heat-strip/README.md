@@ -125,7 +125,7 @@ region exactly its samples in time order with no leaking, journal-delta machine 
 region, unknown-region readings skipped, cap/downsample with the oldest trimmed named, under-cap no
 trim, empty strips counted no-reader never zeros, the real-snapshot R7 count, addSample reference
 stability (byte-identical untouched regions), re-sorting and re-trimming, refusals, determinism and
-input purity. 17 tests.
+input purity. 18 tests.
 
 ## CONTRACT ASK
 
@@ -135,4 +135,4 @@ journal dialect from `pieces/fire-card`) and never edits them.
 
 ## History
 
-- None yet; this row's first landing.
+- Fixed: replay-delta journal readings now accept only `op.op === 'upsert'` on the machines collection, so remove/other ops never emit phantom load/heat samples.

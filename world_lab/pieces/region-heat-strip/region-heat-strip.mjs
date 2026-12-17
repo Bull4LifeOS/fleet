@@ -92,7 +92,7 @@ function readingsOf(snapshot, journal) {
       const machines = [];
       if (Array.isArray(entry.ops)) {
         for (const op of entry.ops) {
-          if (op && op.coll === 'machines' && op.value && typeof op.value === 'object' && !Array.isArray(op.value)) {
+          if (op && op.op === 'upsert' && op.coll === 'machines' && op.value && typeof op.value === 'object' && !Array.isArray(op.value)) {
             machines.push(op.value);
           }
         }

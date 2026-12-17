@@ -116,6 +116,22 @@ test('samples from journal deltas (machine upserts) are bucketed by the machine 
   assert.deepEqual(r9.samples.map((s) => s.source), ['m3']);
 });
 
+test('replay-delta machine ops that are not upserts emit no readings', () => {
+  const journal = [
+    deltaEntry(1, '2026-12-15T11:10:00Z', [
+      { coll: 'machines', op: 'remove', id: 'gone', value: plain('gone', 'R7', 80) },
+      { coll: 'machines', op: 'update', id: 'odd', value: plain('odd', 'R3', 70) },
+    ]),
+    deltaEntry(2, '2026-12-15T11:11:00Z', [machineOp('live', 'R5', { cpu_pct: 25 })]),
+  ];
+  const result = buildStrips({ ...snap, machines: [] }, journal);
+  const byRegion = Object.fromEntries(result.regions.map((s) => [s.region, s]));
+  assert.equal(byRegion.R7.count, 0, 'a remove op carrying a machine value emits no reading');
+  assert.equal(byRegion.R3.count, 0, 'a non-upsert op carrying a machine value emits no reading');
+  assert.equal(byRegion.R5.count, 1, 'an upsert op still emits its reading');
+  assert.equal(result.totalSamples, 1, 'only the upsert contributes samples');
+});
+
 test('readings in regions outside the contract are skipped, never forced into a strip', () => {
   const journal = [journalEntry(1, '2026-12-15T10:00:00Z', machine('m', 'R99', { cpu_pct: 50 }))];
   const result = buildStrips({ ...snap, machines: [] }, journal);
