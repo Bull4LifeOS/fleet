@@ -50,8 +50,12 @@ const DEG = Math.PI / 180;
 const TAU = Math.PI * 2;
 const UP = new Vector3(0, 1, 0);
 
-/** Maximum ships drawn at the quays (`min(docked, 12)`). */
+/** Maximum ships drawn at the quays (`min(docked, 12)`): one per berth. */
 export const MAX_SHIPS = 12;
+/** Berths on the two quays (the same cap the quay pips count). */
+export const BERTH_COUNT = MAX_SHIPS;
+/** Maximum tally pips lit for `landedLastHour` on the sign readout. */
+export const MAX_LANDED = 12;
 /** Number of quay cranes (the brief asks for two to four). */
 export const CRANE_COUNT = 3;
 /** Seconds one crane swing takes (out and back to its parked pose). */
@@ -88,13 +92,19 @@ function toCount(value) {
  * Parse the harbour row into the shape the piece draws.
  *
  * `docked` and `landedLastHour` are non-negative integers (bad or negative values
- * become 0); `ships` is `min(docked, MAX_SHIPS)`.
+ * become 0); `ships` is `min(docked, MAX_SHIPS)` (one per berth) and `tallyLit`
+ * is `min(landedLastHour, MAX_LANDED)`, the landed rows the sign readout shows.
  */
 export function parseHarbour(data) {
   const row = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
   const docked = toCount(row.docked);
   const landedLastHour = toCount(row.landedLastHour);
-  return { docked, landedLastHour, ships: Math.min(docked, MAX_SHIPS) };
+  return {
+    docked,
+    landedLastHour,
+    ships: Math.min(docked, MAX_SHIPS),
+    tallyLit: Math.min(landedLastHour, MAX_LANDED),
+  };
 }
 
 /** Convert lat/lon (degrees) to a unit vector on the sphere (Y up, matches L3/L7). */
@@ -103,6 +113,20 @@ export function latLonToUnit(lat, lon, out = new Vector3()) {
   const lo = (Number(lon) || 0) * DEG;
   const cl = Math.cos(la);
   return out.set(cl * Math.cos(lo), Math.sin(la), cl * Math.sin(lo));
+}
+
+/**
+ * Quaternion that maps local +Y onto the sphere point `latLonToUnit(lat, lon)`:
+ * a piece placed with it stands upright on the planet. The poles are guarded
+ * (a half turn about +X at the south pole, identity at the north) because
+ * `setFromUnitVectors` has no unique axis there.
+ */
+export function orientationAt(lat, lon, out = new Quaternion()) {
+  const n = latLonToUnit(lat, lon);
+  const dot = UP.dot(n);
+  if (dot <= -1 + 1e-12) return out.set(1, 0, 0, 0);
+  if (dot >= 1 - 1e-12) return out.set(0, 0, 0, 1);
+  return out.setFromUnitVectors(UP, n);
 }
 
 /**
@@ -122,6 +146,9 @@ export function swingSchedule(landedLastHour, craneCount = CRANE_COUNT) {
   }
   return swings;
 }
+
+/** Public alias of `swingSchedule` (the check and the app both call `planSwings`). */
+export const planSwings = swingSchedule;
 
 /** Total seconds the crane swings occupy for a landed count (0 when none). */
 export function swingDuration(landedLastHour, craneCount = CRANE_COUNT) {
@@ -695,10 +722,17 @@ const SURFACE_VERTEX = `
   varying vec3 vNormalW;
   varying vec3 vWorldW;
   void main() {
-    vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    #ifdef USE_INSTANCING
+      mat4 instMatrix = instanceMatrix;
+    #else
+      mat4 instMatrix = mat4(1.0);
+    #endif
+    vec4 world = modelMatrix * instMatrix * vec4(position, 1.0);
     vWorldW = world.xyz;
-    vNormalW = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
-    #ifdef USE_COLOR
+    vNormalW = normalize(mat3(modelMatrix) * mat3(instMatrix) * normal);
+    #ifdef USE_INSTANCING_COLOR
+      vColor = color * instanceColor;
+    #elif defined(USE_COLOR)
       vColor = color;
     #else
       vColor = vec3(1.0);
@@ -706,3 +740,465 @@ const SURFACE_VERTEX = `
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
+
+/**
+ * Warm golden key light for every solid part of the piece (quays, hulls, cranes,
+ * bollards): one key direction, a sky/ground hemisphere wrap and a golden rim that
+ * keeps the silhouette readable at a three-quarter angle. The same uniforms are
+ * shared by the static merge and every InstancedMesh, so instanced parts and the
+ * merged quay read as one object under one light.
+ */
+const SURFACE_FRAGMENT = `
+  uniform vec3 uKeyDir;
+  uniform vec3 uKeyColor;
+  uniform float uKeyIntensity;
+  uniform vec3 uSkyColor;
+  uniform vec3 uGroundColor;
+  uniform float uAmbient;
+  uniform vec3 uRimColor;
+  uniform float uRimIntensity;
+  varying vec3 vColor;
+  varying vec3 vNormalW;
+  varying vec3 vWorldW;
+  void main() {
+    vec3 N = normalize(vNormalW);
+    vec3 V = normalize(cameraPosition - vWorldW);
+    float diff = max(dot(N, uKeyDir), 0.0);
+    float hemi = N.y * 0.5 + 0.5;
+    vec3 ambient = mix(uGroundColor, uSkyColor, hemi) * uAmbient;
+    float facing = max(dot(N, V), 0.0);
+    float rim = pow(1.0 - facing, 2.5) * uRimIntensity;
+    vec3 col = vColor * (uKeyColor * uKeyIntensity * diff + ambient) + uRimColor * rim;
+    gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+/** Warm key-light direction shared by the piece (world space, towards the sun). */
+const KEY_DIR = new Vector3(-0.42, 0.66, 0.62).normalize();
+
+function makeSurfaceUniforms() {
+  return {
+    uKeyDir: { value: KEY_DIR.clone() },
+    uKeyColor: { value: new Color(0xffd9a0) },
+    uKeyIntensity: { value: 1.35 },
+    uSkyColor: { value: new Color(0x6f88b0) },
+    uGroundColor: { value: new Color(0x8a4a1e) },
+    uAmbient: { value: 0.5 },
+    uRimColor: { value: new Color(0xffb35c) },
+    uRimIntensity: { value: 0.5 },
+  };
+}
+
+const SIGN_W_CANVAS = 480;
+const SIGN_H_CANVAS = 200;
+
+/**
+ * Draw the warehouse sign board: the harbour name plus the two numbers the piece
+ * reads (`docked` at the quays, `landedLastHour` as crane swings). Words are laid
+ * out whole and centred so the canvas never cuts one mid-word.
+ */
+function drawSign(ctx, docked, tallyLit) {
+  ctx.fillStyle = '#241a12';
+  ctx.fillRect(0, 0, SIGN_W_CANVAS, SIGN_H_CANVAS);
+  ctx.strokeStyle = '#d9a441';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, SIGN_W_CANVAS - 8, SIGN_H_CANVAS - 8);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffd88f';
+  ctx.font = "600 40px 'Georgia', 'Times New Roman', serif";
+  ctx.fillText('H A R B O U R', SIGN_W_CANVAS / 2, 46);
+  ctx.fillStyle = '#f3e2bd';
+  ctx.font = "600 56px 'Georgia', 'Times New Roman', serif";
+  ctx.fillText(`DOCKED ${docked}`, SIGN_W_CANVAS * 0.26, 122);
+  ctx.fillStyle = '#f3e2bd';
+  ctx.fillText(`LANDED ${tallyLit}`, SIGN_W_CANVAS * 0.74, 122);
+  ctx.fillStyle = '#c8a06a';
+  ctx.font = "500 26px 'Georgia', 'Times New Roman', serif";
+  ctx.fillText(`ONE CRANE SWING PER LANDED ROW`, SIGN_W_CANVAS / 2, 172);
+}
+
+/** Build (and return) the sign canvas texture for the current numbers. */
+function makeSignTexture(docked, tallyLit) {
+  const canvas = document.createElement('canvas');
+  canvas.width = SIGN_W_CANVAS;
+  canvas.height = SIGN_H_CANVAS;
+  const ctx = canvas.getContext('2d');
+  drawSign(ctx, docked, tallyLit);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** Berth x positions (six per quay, two quays, twelve berths in total). */
+const BERTH_XS = [-0.0396, -0.0238, -0.0080, 0.0080, 0.0238, 0.0396];
+const NEAR_BERTH_Z = 0.0102;
+const FAR_BERTH_Z = 0.0332;
+
+/**
+ * Instance transform for berth `i`: ships sit bow-to-bow along the two quays, the
+ * near row facing east (+X) and the far row west, all upright on the planet
+ * (local +Y is the surface normal the group orientation supplies).
+ */
+function berthMatrix(i, out = new Object3D()) {
+  const near = i < BERTH_XS.length;
+  const x = BERTH_XS[i % BERTH_XS.length];
+  const z = near ? NEAR_BERTH_Z : FAR_BERTH_Z;
+  out.position.set(x, 0.0022, z);
+  out.rotation.set(0, near ? 0 : Math.PI, 0);
+  out.scale.set(1, 1, 1);
+  out.updateMatrix();
+  return out;
+}
+
+const dummy = new Object3D();
+
+/**
+ * Build the harbour piece and add it to `scene` as one group named
+ * `l9-harbour`, placed upright at `{ lat, lon, scale }` on a planet of radius 1.
+ *
+ * Returns the module API `{ setData(data), update(dt), dispose() }` plus the demo
+ * hooks `getStats()`, `setMotion(on)`, `setLite(flag)` and `invalidate()`. The
+ * piece is fully instanced: ships (4 meshes), cranes (3 meshes), bollards,
+ * containers and quay pips are each one InstancedMesh, so the whole port draws
+ * in a handful of calls and `update(dt)` returns false once every crane has
+ * finished its swing (0 frames at rest).
+ */
+export function addPiece(scene, camera, opts = {}) {
+  const lat = Number.isFinite(opts.lat) ? opts.lat : 0;
+  const lon = Number.isFinite(opts.lon) ? opts.lon : 0;
+  const scale = Number.isFinite(opts.scale) && opts.scale > 0 ? opts.scale : 1;
+  const radius = Number.isFinite(opts.radius) && opts.radius > 0 ? opts.radius : 1;
+  const onInvalidate = typeof opts.onInvalidate === 'function' ? opts.onInvalidate : null;
+
+  const group = new Group();
+  group.name = 'l9-harbour';
+  const normal = latLonToUnit(lat, lon);
+  group.position.copy(normal).multiplyScalar(radius);
+  group.quaternion.copy(orientationAt(lat, lon));
+  group.scale.setScalar(scale);
+
+  const uniforms = makeSurfaceUniforms();
+  const surfaceMaterial = new ShaderMaterial({
+    uniforms,
+    vertexShader: SURFACE_VERTEX,
+    fragmentShader: SURFACE_FRAGMENT,
+    vertexColors: true,
+  });
+  const emissiveMaterial = new MeshBasicMaterial({ vertexColors: true });
+  const waterMaterial = new ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: WATER_VERTEX,
+    fragmentShader: WATER_FRAGMENT,
+  });
+
+  // Static merged quay, warehouse, lamps and breakwater: one draw call.
+  const staticMesh = new Mesh(buildStaticGeometry(), surfaceMaterial);
+  staticMesh.name = 'harbour-static';
+  group.add(staticMesh);
+
+  const emissiveMesh = new Mesh(buildEmissiveGeometry(), emissiveMaterial);
+  emissiveMesh.name = 'harbour-windows';
+  group.add(emissiveMesh);
+
+  // Water basin between the two quays: ripples only while the port works.
+  const waterGeo = new PlaneGeometry(0.086, 0.026, 24, 8);
+  const water = new Mesh(waterGeo, waterMaterial);
+  water.name = 'harbour-water';
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(0, WATER_Y, 0.0215);
+  group.add(water);
+
+  // Instanced ships: merged hull, mast, sail and flag share one transform per berth.
+  const shipBodyMat = surfaceMaterial.clone();
+  shipBodyMat.side = DoubleSide;
+  const sailMat = surfaceMaterial.clone();
+  const flagMat = surfaceMaterial.clone();
+  const shipParts = [
+    new InstancedMesh(buildShipBodyGeometry(), shipBodyMat, BERTH_COUNT),
+    new InstancedMesh(buildShipMastGeometry(), sailMat, BERTH_COUNT),
+    new InstancedMesh(buildShipSailGeometry(), sailMat, BERTH_COUNT),
+    new InstancedMesh(buildShipFlagGeometry(), flagMat, BERTH_COUNT),
+  ];
+  shipParts.forEach((mesh, part) => {
+    mesh.name = `harbour-ship-${part}`;
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  });
+  const sailPaints = [0xf6ead0, 0xdfe6ea, 0xf2dfc0];
+  const flagPaints = [0xc85a3c, 0xe0b23c, 0x2f8f8a];
+  const shipColor = new Color();
+  const flagColor = new Color();
+
+  // Instanced cranes: static tower, swinging jib with its load, mast beacon.
+  const cranes = new InstancedMesh(buildCraneTowerGeometry(), surfaceMaterial.clone(), CRANE_COUNT);
+  cranes.name = 'harbour-cranes';
+  cranes.frustumCulled = false;
+  const jibs = new InstancedMesh(buildCraneJibGeometry(), surfaceMaterial.clone(), CRANE_COUNT);
+  jibs.name = 'harbour-jibs';
+  jibs.frustumCulled = false;
+  const beacons = new InstancedMesh(UNIT_ORB, emissiveMaterial.clone(), CRANE_COUNT);
+  beacons.name = 'harbour-beacons';
+  beacons.frustumCulled = false;
+  group.add(cranes, jibs, beacons);
+  for (let c = 0; c < CRANE_COUNT; c++) {
+    dummy.position.set(CRANE_XS[c], QUAY_TOP, CRANE_Z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    cranes.setMatrixAt(c, dummy.matrix);
+    dummy.position.y = QUAY_TOP + 0.0305;
+    dummy.scale.set(0.0013, 0.0013, 0.0013);
+    dummy.updateMatrix();
+    beacons.setMatrixAt(c, dummy.matrix);
+    dummy.position.y = CRANE_PIVOT_Y;
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    jibs.setMatrixAt(c, dummy.matrix);
+  }
+  cranes.instanceMatrix.needsUpdate = true;
+  beacons.instanceMatrix.needsUpdate = true;
+  jibs.instanceMatrix.needsUpdate = true;
+
+  // Bollards along the quay kerb, containers stacked on the quay, quay pips.
+  const bollards = new InstancedMesh(buildBollardGeometry(), surfaceMaterial.clone(), 10);
+  bollards.name = 'harbour-bollards';
+  bollards.frustumCulled = false;
+  for (let i = 0; i < 10; i++) {
+    dummy.position.set(-0.0405 + i * 0.009, QUAY_TOP + 0.0015, 0.0042);
+    dummy.rotation.set(0, i * 0.7, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    bollards.setMatrixAt(i, dummy.matrix);
+  }
+  bollards.instanceMatrix.needsUpdate = true;
+  group.add(bollards);
+
+  const containerGeo = new BoxGeometry(0.0072, 0.0034, 0.0040);
+  const containerMat = surfaceMaterial.clone();
+  const containers = new InstancedMesh(containerGeo, containerMat, 6);
+  containers.name = 'harbour-containers';
+  containers.frustumCulled = false;
+  const CONTAINER_SPOTS = [
+    [0.0125, -0.0125, 0], [0.0300, -0.0125, 0.6], [0.0415, -0.0125, 0],
+    [0.0415, -0.0075, 0.3], [0.0125, -0.0060, 1.2], [0.0300, -0.0060, 0],
+  ];
+  const containerColors = [0xc85a3c, 0x2f6f8a, 0xb5822f, 0x39534a, 0xc85a3c, 0x2f6f8a];
+  for (let i = 0; i < CONTAINER_SPOTS.length; i++) {
+    const [x, z, ry] = CONTAINER_SPOTS[i];
+    dummy.position.set(x, QUAY_TOP + 0.0017, z);
+    dummy.rotation.set(0, ry, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    containers.setMatrixAt(i, dummy.matrix);
+    containers.setColorAt(i, colorOf(containerColors[i]));
+  }
+  containers.instanceMatrix.needsUpdate = true;
+  if (containers.instanceColor) containers.instanceColor.needsUpdate = true;
+  group.add(containers);
+
+  const pipGeo = new BoxGeometry(0.0038, 0.0007, 0.0007);
+  const pipMat = surfaceMaterial.clone();
+  const pips = new InstancedMesh(pipGeo, pipMat, BERTH_COUNT);
+  pips.name = 'harbour-quay-pips';
+  pips.frustumCulled = false;
+  for (let i = 0; i < BERTH_COUNT; i++) {
+    dummy.position.set(-0.0432 + i * 0.00786, 0.0071, 0.0052);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    pips.setMatrixAt(i, dummy.matrix);
+  }
+  pips.instanceMatrix.needsUpdate = true;
+  group.add(pips);
+
+  // Warehouse sign board: the two numbers, redrawn from setData.
+  const signTexture = makeSignTexture(0, 0);
+  const sign = new Mesh(
+    new PlaneGeometry(0.0120, 0.0050),
+    new MeshBasicMaterial({ map: signTexture, toneMapped: true }),
+  );
+  sign.name = 'harbour-sign';
+  sign.position.set(-0.0395, 0.0134, -0.00715);
+  group.add(sign);
+
+  // The breakwater rocks, quay masonry and warehouse stay in the static merge;
+  // the lite flag hides the decorative bollards and containers to save calls.
+  scene.add(group);
+
+  // --- state -----------------------------------------------------------------
+  let docked = 0;
+  let landedLastHour = 0;
+  let ships = 0;
+  let tallyLit = 0;
+  let swings = [];
+  let swingTotal = 0;
+  let swingT = 0;
+  let elapsed = 0;
+  let forcedMotion = false;
+  let lite = false;
+  let destroyed = false;
+
+  function applyShipInstances() {
+    for (const mesh of shipParts) mesh.count = ships;
+    for (let i = 0; i < ships; i++) {
+      berthMatrix(i, dummy);
+      const m = dummy.matrix;
+      for (const mesh of shipParts) mesh.setMatrixAt(i, m);
+      shipColor.set(sailPaints[i % sailPaints.length]);
+      flagColor.set(flagPaints[i % flagPaints.length]);
+      shipParts[2].setColorAt(i, shipColor);
+      shipParts[3].setColorAt(i, flagColor);
+      shipParts[1].setColorAt(i, shipColor);
+    }
+    for (const mesh of shipParts) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  function applyQuayPips() {
+    for (let i = 0; i < BERTH_COUNT; i++) {
+      const lit = i < ships;
+      pips.setColorAt(i, colorOf(lit ? 0xffcf7a : 0x2a2622));
+    }
+    if (pips.instanceColor) pips.instanceColor.needsUpdate = true;
+  }
+
+  function applySign() {
+    const canvas = signTexture.image;
+    const ctx = canvas.getContext('2d');
+    drawSign(ctx, docked, tallyLit);
+    signTexture.needsUpdate = true;
+  }
+
+  function applyCranePose() {
+    for (let c = 0; c < CRANE_COUNT; c++) {
+      const yaw = craneYawAt(landedLastHour, c, swingT, CRANE_COUNT);
+      dummy.position.set(CRANE_XS[c], CRANE_PIVOT_Y, CRANE_Z);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      jibs.setMatrixAt(c, dummy.matrix);
+    }
+    jibs.instanceMatrix.needsUpdate = true;
+  }
+
+  function setData(data) {
+    if (destroyed) return false;
+    const parsed = parseHarbour(data);
+    docked = parsed.docked;
+    landedLastHour = parsed.landedLastHour;
+    ships = parsed.ships;
+    tallyLit = parsed.tallyLit;
+    swings = planSwings(landedLastHour);
+    swingTotal = swingDuration(landedLastHour);
+    swingT = 0;
+    applyShipInstances();
+    applyQuayPips();
+    applySign();
+    applyCranePose();
+    if (onInvalidate) onInvalidate();
+    return true;
+  }
+
+  function swingsDoneAt(t) {
+    let done = 0;
+    for (const swing of swings) if (swing.end <= t + 1e-9) done += 1;
+    return done;
+  }
+
+  function getStats() {
+    const motion = !destroyed && (forcedMotion || swingT < swingTotal);
+    return {
+      docked,
+      landedLastHour,
+      ships,
+      shipsShown: ships,
+      tallyLit,
+      swingsScheduled: swings.length,
+      swingsDone: swingsDoneAt(swingT),
+      craneCount: CRANE_COUNT,
+      craneSwingSeconds: SWING_DURATION,
+      motion,
+      motionLeft: Math.max(0, swingTotal - swingT),
+      time: elapsed,
+      lite,
+      destroyed,
+    };
+  }
+
+  function update(dt) {
+    if (destroyed) return false;
+    const step = Math.max(0, Number(dt) || 0);
+    const busy = forcedMotion || swingT < swingTotal;
+    if (!busy) return false;
+    swingT += step;
+    if (swingT >= swingTotal && forcedMotion) swingT = 0;
+    swingT = Math.min(swingT, swingTotal);
+    elapsed += step;
+    waterMaterial.uniforms.uTime.value += step;
+    applyCranePose();
+    return true;
+  }
+
+  function setMotion(on) {
+    if (destroyed) return false;
+    forcedMotion = Boolean(on);
+    if (!forcedMotion && swingT < swingTotal) {
+      // Turning forced motion off finishes the scheduled swings at once: the
+      // cranes park and the piece rests (update() then returns false).
+      swingT = swingTotal;
+    }
+    if (forcedMotion && onInvalidate) onInvalidate();
+    return true;
+  }
+
+  function setLite(flag) {
+    if (destroyed) return false;
+    lite = Boolean(flag);
+    bollards.visible = !lite;
+    containers.visible = !lite;
+    if (onInvalidate) onInvalidate();
+    return lite;
+  }
+
+  function invalidate() {
+    if (onInvalidate) onInvalidate();
+  }
+
+  function dispose() {
+    if (destroyed) return;
+    destroyed = true;
+    scene.remove(group);
+    group.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) mat.dispose();
+      }
+    });
+    signTexture.dispose();
+    shipBodyMat.dispose();
+    sailMat.dispose();
+    flagMat.dispose();
+    emissiveMaterial.dispose();
+    waterMaterial.dispose();
+    surfaceMaterial.dispose();
+  }
+
+  return {
+    group,
+    setData,
+    update,
+    dispose,
+    getStats,
+    setMotion,
+    setLite,
+    invalidate,
+  };
+}

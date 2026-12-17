@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>L9 · the Harbour — world look</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #05070d; }
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #f4dcb0; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .title { position: fixed; left: 22px; top: 18px; pointer-events: none; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,224,170,.86); text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+    .subtitle { position: fixed; left: 22px; top: 38px; pointer-events: none; font-size: 11px; letter-spacing: .08em; color: rgba(244,220,176,.52); }
+    .hud { position: fixed; left: 18px; bottom: 16px; pointer-events: none; font-size: 11px; line-height: 1.55; letter-spacing: .04em; color: rgba(255,231,190,.9); background: rgba(5,8,14,.62); border: 1px solid rgba(255,210,140,.16); border-radius: 6px; padding: 8px 11px; white-space: pre; }
+    .controls { position: fixed; right: 18px; bottom: 16px; display: flex; gap: 8px; align-items: center; }
+    .controls button { font: inherit; font-size: 11px; letter-spacing: .04em; color: #ffe7be; background: rgba(10,14,22,.78); border: 1px solid rgba(255,210,140,.32); border-radius: 6px; padding: 8px 11px; cursor: pointer; }
+    .controls button:hover { border-color: rgba(255,224,170,.8); background: rgba(24,20,12,.88); }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div class="title">L9 · the Harbour</div>
+  <div class="subtitle">ships at the quays = docked · one crane swing per landed row</div>
+  <div class="hud" id="hud">loading three.js r186…</div>
+  <div class="controls">
+    <button id="btn-data-0" type="button">docked 2 · landed 1</button>
+    <button id="btn-data-1" type="button">docked 7 · landed 5</button>
+    <button id="btn-data-2" type="button">docked 12 · landed 9</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import {
+      addPiece, createOnDemandLoop, parseHarbour, planSwings, orientationAt,
+      latLonToUnit, BERTH_COUNT, CRANE_COUNT, SWING_DURATION,
+    } from './harbour.js';
+
+    const hud = document.getElementById('hud');
+    const DEMO_LAT = 16;
+    const DEMO_LON = 34;
+
+    // Synthetic demo data only (never hub data): { docked, landedLastHour }.
+    function buildDemoData() {
+      return [
+        { docked: 2, landedLastHour: 1 },
+        { docked: 7, landedLastHour: 5 },
+        { docked: 12, landedLastHour: 9 },
+      ];
+    }
+
+    const canvas = document.getElementById('scene');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.setClearColor(0x05070d, 1);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    document.body.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    // Three-quarter close-up: the piece alone on a plain unit sphere, seen from
+    // above the quay at a three-quarter angle so the basin and the far quay read.
+    const focus = latLonToUnit(DEMO_LAT, DEMO_LON);
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const east = new THREE.Vector3().crossVectors(worldUp, focus).normalize();
+    const north = new THREE.Vector3().crossVectors(focus, east).normalize();
+
+    const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.01, 100);
+    camera.up.copy(focus);
+    camera.position.copy(focus).multiplyScalar(1.182).addScaledVector(east, 0.045).addScaledVector(north, 0.035);
+    camera.lookAt(focus.clone().multiplyScalar(1.025));
+
+    // Plain planet in warm golden key light: the harbour sits on the surface.
+    const key = new THREE.DirectionalLight(0xffd9a0, 3.0);
+    key.position.set(-3.5, 4.5, 5.5);
+    scene.add(key);
+    const fill = new THREE.HemisphereLight(0xffe0b0, 0x120b06, 1.1);
+    scene.add(fill);
+
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 96, 64),
+      new THREE.MeshStandardMaterial({ color: 0x8a5a2c, roughness: 0.88, metalness: 0.04 }),
+    );
+    sphere.name = 'plain-sphere';
+    scene.add(sphere);
+
+    let piece = null;
+    let benchmarking = false;
+    let dataIndex = 0;
+
+    function renderFrame({ dt }) {
+      const moving = piece ? piece.update(dt) : false;
+      renderer.render(scene, camera);
+      if (!benchmarking) updateHud();
+      return moving;
+    }
+    const loop = createOnDemandLoop({ render: renderFrame });
+
+    function meshCount() {
+      let n = 0;
+      scene.traverse((obj) => { if (obj.name === 'l9-harbour') n += 1; });
+      return n;
+    }
+
+    function collectStats() {
+      const ps = piece ? piece.getStats() : {
+        docked: 0, landedLastHour: 0, ships: 0, shipsShown: 0, tallyLit: 0,
+        swingsScheduled: 0, swingsDone: 0, craneCount: CRANE_COUNT,
+        motion: false, motionLeft: 0, time: 0, lite: false, destroyed: true,
+      };
+      const info = renderer.info.render;
+      const gl = renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      return {
+        ...ps,
+        triangles: info.triangles,
+        drawCalls: info.calls,
+        frames: loop.framesRendered,
+        meshCount: meshCount(),
+        renderInfo: { triangles: info.triangles, calls: info.calls, lines: info.lines, points: info.points, frame: info.frame },
+        glVersion: gl.getParameter(gl.VERSION),
+        glRenderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        pixelRatio: renderer.getPixelRatio(),
+      };
+    }
+
+    function updateHud() {
+      if (!piece) { hud.textContent = 'piece disposed'; return; }
+      const s = collectStats();
+      hud.textContent =
+        `docked ${s.docked} · ships at quay ${s.shipsShown}/${BERTH_COUNT}\n` +
+        `landed last hour ${s.landedLastHour} · crane swings ${s.swingsDone}/${s.swingsScheduled}\n` +
+        `cranes ${s.craneCount} · swing ${SWING_DURATION.toFixed(2)}s each\n` +
+        `piece triangles ${s.triangles} · draw calls ${s.drawCalls} · ${s.motion ? 'working' : 'resting'}\n` +
+        `frames ${s.frames} · loop on-demand`;
+    }
+
+    // 300 moving frames with the port at work: the swings re-arm under forced
+    // motion, so every frame is a moving frame of the same piece.
+    function benchmarkMoving(frameCount = 300) {
+      benchmarking = true;
+      loop.cancelPending();
+      if (piece) piece.setMotion(true);
+      const gl = renderer.getContext();
+      let animatedFrames = 0;
+      const t0 = performance.now();
+      for (let i = 0; i < frameCount; i++) {
+        const r = loop.renderOnce(1 / 60);
+        if (r && r.result === true) animatedFrames += 1;
+      }
+      gl.finish();
+      const totalMs = performance.now() - t0;
+      if (piece) piece.setMotion(false);
+      loop.cancelPending();
+      benchmarking = false;
+      updateHud();
+      return {
+        frames: frameCount,
+        totalMs,
+        msPerFrame: totalMs / Math.max(1, frameCount),
+        animatedFrames,
+        stats: collectStats(),
+      };
+    }
+
+    function disposePiece() {
+      const before = meshCount();
+      const old = piece;
+      if (piece) piece.dispose();
+      piece = null;
+      loop.cancelPending();
+      const updateAfterDisposeFalse = old ? old.update(1 / 60) === false : true;
+      renderer.render(scene, camera);
+      updateHud();
+      return {
+        before,
+        after: meshCount(),
+        updateAfterDisposeFalse,
+        statsDestroyed: collectStats().destroyed,
+        renderInfo: { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls },
+      };
+    }
+
+    function updateProbe() {
+      if (!piece) return { updateReturnedTrue: false, stats: collectStats() };
+      const updateReturnedTrue = Boolean(piece.update(1 / 60));
+      return { updateReturnedTrue, stats: collectStats() };
+    }
+
+    function applyData(index) {
+      if (!piece) return;
+      dataIndex = ((index % 3) + 3) % 3;
+      piece.setData(buildDemoData()[dataIndex]);
+      updateHud();
+    }
+
+    document.getElementById('btn-data-0').addEventListener('click', () => applyData(0));
+    document.getElementById('btn-data-1').addEventListener('click', () => applyData(1));
+    document.getElementById('btn-data-2').addEventListener('click', () => applyData(2));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      if (piece) piece.invalidate();
+    });
+
+    piece = addPiece(scene, camera, {
+      lat: DEMO_LAT,
+      lon: DEMO_LON,
+      scale: 1,
+      lite: false,
+      onInvalidate: () => loop.invalidate(),
+    });
+    applyData(0);
+
+    window.__worldLook = {
+      ready: false,
+      api: { parseHarbour, planSwings, orientationAt, latLonToUnit, createOnDemandLoop, BERTH_COUNT, CRANE_COUNT, SWING_DURATION },
+      getStats: collectStats,
+      getFrames: () => loop.framesRendered,
+      onDemandStats: () => loop.stats(),
+      demoData: buildDemoData,
+      parse: parseHarbour,
+      setMotion(on) {
+        if (!piece) return false;
+        const state = piece.setMotion(Boolean(on));
+        if (state) loop.invalidate();
+        return state;
+      },
+      setLite(flag) {
+        if (!piece) return false;
+        return piece.setLite(Boolean(flag));
+      },
+      setData(data) { if (piece) piece.setData(data); },
+      meshCount,
+      benchmarkMoving,
+      updateProbe,
+      disposePiece,
+    };
+    window.__worldLook.ready = true;
+  </script>
+</body>
+</html>

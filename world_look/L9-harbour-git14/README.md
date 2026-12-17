@@ -75,3 +75,53 @@ hub data, global state or network I/O: every visual comes from `setData(data)`.
   GL that ran headless, triangles and draw calls, frames at rest, and the study recipe
   with file, section and credits; (4) only `world_look/L9-harbour-git14/` changed;
   (5) `python3 -m pytest -q` passes.
+
+## API
+
+- `addPiece(scene, camera, opts)` — `opts = { lat, lon, scale, lite, onInvalidate }`
+  adds one group named `l9-harbour` to `scene`, upright at `{ lat, lon }` on a planet
+  of radius 1 (local +Y = the surface normal). Returns
+  `{ setData(data), update(dt) -> bool, dispose(), getStats(), setMotion(on),
+  setLite(flag), invalidate(), group }`.
+- `setData(data)` — data shape `{ docked: n, landedLastHour: n }` (bad or negative
+  values read as 0). Every visual comes from here: ships at the quays
+  (`min(docked, 12)`), lit quay pips (the same 12 berths), the warehouse sign
+  redrawn with both numbers, and one crane swing per landed row scheduled across the
+  three cranes (then everything parks).
+- `update(dt)` — advances the swing clock and the water ripple while the port works
+  and returns `true`; returns `false` once every scheduled swing is done (the demo
+  loop then renders 0 frames at rest — the water freezes calm too).
+- `dispose()` — removes the group and disposes every geometry, material and the sign
+  texture; `update()` is a no-op afterwards.
+- Pure helpers (no WebGL): `parseHarbour`, `planSwings` (= `swingSchedule`),
+  `swingDuration`, `swingPhaseAt`, `craneYawAt`, `orientationAt`, `latLonToUnit`,
+  `createOnDemandLoop`, and the constants `MAX_SHIPS` / `BERTH_COUNT` (12),
+  `CRANE_COUNT` (3), `SWING_DURATION` (0.8 s), `MAX_LANDED` (12).
+- Demo hooks: `window.__worldLook` exposes `ready`, `api`, `getStats`,
+  `onDemandStats`, `getFrames`, `setData`, `setMotion`, `setLite`, `meshCount`,
+  `benchmarkMoving`, `updateProbe`, `disposePiece` (the check drives all of them).
+
+## What each number looks like on screen
+
+- `docked` — ships moored at the two quays (up to 12) and the same count as lit quay
+  pips; the warehouse sign reads `DOCKED n`.
+- `landedLastHour` — one crane swing per landed row across the three cranes
+  (`swingsDone / swingsScheduled` in the demo HUD); the sign reads `LANDED n`
+  (capped at the 12 pips' worth). The swings are the port "working"; when they
+  finish the piece rests.
+
+## Measured (2026-12-17, `node world_look/L9-harbour-git14/check.mjs`)
+
+- GL that ran headless: `WebGL 2.0 (OpenGL ES 3.0 Chromium)` on
+  `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)` —
+  a **software** rasteriser, so these numbers are a conservative upper bound for a
+  laptop-class GPU.
+- **ms per frame: 0.120 ms/frame** over 300 moving frames (36.0 ms total), with the
+  piece swinging and the water rippling (the brief asks for 8 ms or less).
+- **Triangles 18 696, draw calls 15** (plain sphere, static quay merge, emissive
+  windows, water basin, 4 ship instanced meshes, crane/jib/beacon instanced meshes,
+  bollards, containers, quay pips, sign).
+- **Frames at rest: 0** over 10 s after `update()` returns `false`.
+- Data changes differ by **6.911 %** and **6.490 %** of pixels (the check requires
+  over 0.5 % each) with the ships going 2 → 7 → 12 and the sign following.
+- `still.png` is 1707x960, committed in this folder.
