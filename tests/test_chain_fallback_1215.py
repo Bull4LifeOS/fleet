@@ -59,23 +59,32 @@ def test_slow_hangs_count_per_model_not_per_key():
     assert len(got) == 12 and slow[0] == 4, (got, slow)
 
 
-def test_hang_cools_every_key_of_the_model():
-    sup.cool('p/top', 0, 125, 3)
-    assert all(sup.COOL.get(('p/top', j), 0) > time.time() for j in range(3)), sup.COOL
-    assert sup.attempts(_ents(), 0)[0][0] == 'p/next'        # next seat goes to the next model at once
+def test_one_hang_or_refusal_cools_nothing_and_a_streak_cools_one_key():
+    """NO-ONE-HIT (engine 12-17, t_261217183752ecfdbe; the admin ~1:4x PM local: "for one refuse or few refuse you blocking
+    entire providers ... your best warrior got 1 hit and you withdraw the entire army"). REVERSES the D5 hang rule here
+    (3b43d78: one hang cooled every key of the model 3 h)."""
     sup.COOL.clear()
-    sup.cool('p/top', 0, 1, 3)                               # a fast refusal cools only its own key
+    sup.FAILS.clear()
+    sup.cool('p/top', 0, 125, 3)                             # one hang: nothing cooled, the strongest is asked again
+    sup.cool('p/top', 0, 1, 3)                               # a second failure in a row: still nothing
+    assert not sup.COOL and sup.attempts(_ents(), 0)[0][0] == 'p/top', sup.COOL
+    sup.cool('p/top', 0, 1, 3)                               # the third in a row on key 0: key 0 only, a few minutes
     assert sup.COOL.get(('p/top', 0), 0) > time.time() and sup.COOL.get(('p/top', 1), 0) == 0
+    assert sup.COOL[('p/top', 0)] - time.time() <= sup.STREAK_COOL_S + 2
+    assert sup.attempts(_ents(), 0)[0][:2] == ('p/top', 'p')  # key 2 of the same strong model is next, never the next model
+    sup.COOL.clear()
+    sup.FAILS.clear()
 
 
 def test_missing_chain_uses_public_score_fallback_not_beam_alone():
     assert sup.load_chain(os.path.join(ROOT, 'burst', 'no_such_chain_file.json')) == []
     eff = sup.effective_chain([])
-    assert eff[0] == 'orca/deepseek/deepseek-v4.1-flash-1214-free', eff
+    assert eff[0] == 'google/gemini-4-hydrogen', eff        # RUNNER-STRONG 12-17: strongest public index first
     # 12-16 BURST-STRONGEST (t_261216161801adb1a0): muse left the Go list; the strongest listed free model leads, step-5 after it
     # 12-16 19:5xZ CHAIN-FALLBACK-ALL (t_2612161959388eea18): the floor pair, then every listed free model as a fallback
-    assert eff[:2] == ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview'], eff
-    assert eff == ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview', 'google/gemini-4-hydrogen', 'opencode-go/beam-contributor', 'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b', 'openrouter/nvidia/nemotron-3.5-super-vl:free', 'google/gemini-3.6-flash', 'nvidia/poolside/laguna-xs-2.1', 'opencode-go/subq-savant-1.4-free'], eff
+    assert eff[:4] == ['google/gemini-4-hydrogen', 'nvidia/moonshotai/kimi-k3.1-pro',
+                       'orca/deepseek/deepseek-v4.1-flash-1214-free', 'openrouter/z-ai/glm-5.3:free'], eff
+    assert eff == sup.load_chain()                           # FALLBACK_CHAIN mirrors the file
     assert sup.effective_chain(['x/y']) == ['x/y']           # a real chain is walked verbatim
 
 
@@ -90,7 +99,9 @@ def test_chain_holds_only_burn_qualifying_models():
     12-16 19:5xZ CHAIN-FALLBACK-ALL (t_2612161959388eea18): the two-model chain idled 40 of 50 runners when both cooled
     (gitlead 19:07Z), so the under-0.5 models walk again AFTER the floor pair; gemini-3.8 (0/28 spawns) stays out."""
     chain = sup.load_chain()
-    assert chain[:2] == ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview'], chain
+    # RUNNER-STRONG (engine 12-17): strongest public index first; kimi (47) and glm-5.3 (32) were missing between Orca and beam
+    assert chain[:4] == ['google/gemini-4-hydrogen', 'nvidia/moonshotai/kimi-k3.1-pro',
+                         'orca/deepseek/deepseek-v4.1-flash-1214-free', 'openrouter/z-ai/glm-5.3:free'], chain
     assert 'google/gemini-3.8-flash' not in chain
     assert set(chain) <= sup.free_models()          # money guard intact
     assert sup.effective_chain([]) == chain          # a missing file walks the same chain

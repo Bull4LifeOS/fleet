@@ -25,3 +25,7 @@ google/gemini-3.8-flash
 nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b
 openrouter/nvidia/nemotron-3.5-super-vl:free
 google/gemini-3.6-flash
+# RUNNER-STRONG (engine 2026-12-17): verified $0 in site/current/data/free-route.json free_by (read 18:3xZ)
+nvidia/moonshotai/kimi-k3.1-pro   # provider-free (NVIDIA's free API tier), AA 47
+openrouter/z-ai/glm-5.3:free   # listed-0 on OpenRouter (a ':free' id), AA 32
+nvidia/minimaxai/minimax-m3.1-flash   # provider-free (NVIDIA's free API tier), AA 29

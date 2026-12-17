@@ -5,7 +5,10 @@ import json
 import pathlib
 
 BURST = pathlib.Path(__file__).resolve().parents[1] / 'burst'
-FLOOR = ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview']
+# RUNNER-STRONG (engine 12-17, t_261217183752ecfdbe): strongest public index first; the old floor pair (Orca 41, step-5 29) left
+# nothing between 29 and beam (18) once Orca answered '429' to ten agents starting together.
+FLOOR = ['google/gemini-4-hydrogen', 'nvidia/moonshotai/kimi-k3.1-pro', 'orca/deepseek/deepseek-v4.1-flash-1214-free',
+         'openrouter/z-ai/glm-5.3:free']
 NO_TOOL_CALL = ('google/gemini-3.8-flash', 'google/gemma-4-31b-it', 'openrouter/google/gemma-4-31b-it:free')
 
 
@@ -22,7 +25,7 @@ def chain():
 
 def test_the_floor_pair_leads_and_fallbacks_follow():
     c = chain()
-    assert c[:2] == FLOOR
+    assert c[:4] == FLOOR
     assert len(c) >= 5, c
 
 

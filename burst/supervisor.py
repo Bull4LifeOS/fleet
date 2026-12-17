@@ -14,8 +14,10 @@ worktree). PUBLIC LOGS: counts, row ids, durations and model names only, never a
     python3 burst/supervisor.py --selftest
 """
 import argparse
+import calendar
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -277,6 +279,16 @@ KEY_PREFIX = {'openrouter': 'OPENROUTER_', 'google': 'GEMINI_', 'vercel': 'VERCE
               'orca': 'ORCA_', 'ifm': 'IFM_', 'opencode-go': 'OC_KEY_A'}
 SECRET_PREFIXES = tuple(KEY_PREFIX.values()) + ('HUB_GIT_',)
 DOOR_S, COOL_S, ATTEMPTS = 150, 900, 6
+# RUNNER-STRONG (engine 12-17, t_261217183752ecfdbe): a door that answers "busy" (429 rate limit, 503) in seconds is not gone.
+# Run 50046054123 runner 3: Orca's DeepSeek (AA 41) refused '429,rate_limit' in 2 s on all 3 keys at every row start because 10
+# agents started 5 s apart; each refusal cooled that key 900 s, so the agents sat a full hour on step-5 (29) or lower, while
+# Orca answered 2,502 calls that day with 77 refusals (a burst limit, not a day cap). Now a quick busy refusal retries the
+# SAME door after a 15-45 s jittered wait (twice), cools only RL_COOL_S, and the agents start STAGGER_S apart. A quota,
+# payment or auth refusal keeps the long cool: that door is out for hours.
+TRANSIENT = ('429', 'rate limit', 'rate_limit', '503', 'overloaded', 'too many requests')
+HARD = ('insufficient', 'payment required', '402', 'unauthorized', '401', '403', '404', 'not found')   # NO-ONE-HIT: a plain 'quota' may be per-minute: busy
+RETRY_TRIES, RETRY_S, STAGGER_S, QUICK_S = 2, (15, 45), 20, 60
+FAIL_STREAK, STREAK_COOL_S, QUOTA_RECHECK_S = 3, 300, 1800   # NO-ONE-HIT: 3 failures in a row skip one key 5 min; nothing else cools
 REFUSED = ('429', 'rate limit', 'rate_limit', 'quota', 'unauthorized', '401', '403', '404', 'not found', '502', '503',
            'overloaded', 'insufficient', 'payment required', '402')
 COOL = {}
@@ -300,9 +312,17 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
 # STRONGEST-LISTED (t_261216161801adb1a0): the muse free id left the Go list (12-16); the listed free Orca DeepSeek leads
 # CHAIN-FALLBACK-ALL (engine 12-16 19:5xZ, t_2612161959388eea18): the floor-passing pair first, then every listed free model as a
 # fallback, so two cooling doors never idle 40 of 50 runners (gitlead 19:07Z: 0/40/10); model_chain.json's why has the order.
-FALLBACK_CHAIN = ['orca/deepseek/deepseek-v4.1-flash-1214-free', 'nvidia/stepfun-ai/step-5-preview', 'google/gemini-4-hydrogen',
-                  'opencode-go/beam-contributor', 'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b',
-                  'openrouter/nvidia/nemotron-3.5-super-vl:free', 'google/gemini-3.6-flash', 'nvidia/poolside/laguna-xs-2.1',
+FALLBACK_CHAIN = ['google/gemini-4-hydrogen',
+                  'nvidia/moonshotai/kimi-k3.1-pro',
+                  'orca/deepseek/deepseek-v4.1-flash-1214-free',
+                  'openrouter/z-ai/glm-5.3:free',
+                  'nvidia/stepfun-ai/step-5-preview',
+                  'nvidia/minimaxai/minimax-m3.1-flash',
+                  'opencode-go/beam-contributor',
+                  'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b',
+                  'openrouter/nvidia/nemotron-3.5-super-vl:free',
+                  'google/gemini-3.6-flash',
+                  'nvidia/poolside/laguna-xs-2.1',
                   'opencode-go/subq-savant-1.4-free']
 
 
@@ -594,6 +614,21 @@ def door_failed(rc, out, took):
     return rc != 0 and (took < DOOR_S or any(w in low for w in REFUSED))
 
 
+def transient(rc, out, took):
+    """RUNNER-STRONG: True for a quick busy refusal (429 / 503 in under QUICK_S, no quota, payment or auth word): the same
+    strong door is worth another try after a short wait, never a fall down the chain"""
+    if rc in (0, 124, 125) or took >= QUICK_S:
+        return False
+    low = (out or '').lower()
+    return any(w in low for w in TRANSIENT) and not any(w in low for w in HARD) and not day_spent(out)
+
+
+def busy_wait(attempt):
+    """the jittered wait before the same door is asked again (RETRY_S, a little longer on the second try)"""
+    lo, hi = RETRY_S
+    return random.randint(lo, hi) + attempt * 10
+
+
 def count_slow(slow, models, full, took):
     """ONE slow try against ATTEMPTS per MODEL (D5): keys of one provider share a door, so 3 hung keys of the top model
     burn 1, not 3 - per-try counting spent all 6 on the first two multi-key models and the walk never reached the
@@ -604,16 +639,49 @@ def count_slow(slow, models, full, took):
     return slow[0]
 
 
-def cool(full, i, rc, nkeys=1):
-    """cool door (full, key i) on this runner: for COOL_S, or HANG_COOL_S on a hang - and a hang cools EVERY key of the
-    model (D5): a budget/stall cut is the door's fault (door_failed), and 2026-12-12 the Go door hung on all 3 keys
-    together (57 of 57 sessions), so per-key cooling re-hung every seat 7 min per key. Caller holds LOCK."""
-    until = time.time() + (HANG_COOL_S if rc in (124, 125) else COOL_S)
-    COOL[(full, i)] = until
-    if rc in (124, 125):
-        for j in range(nkeys):
-            COOL[(full, j)] = until
+FAILS = {}   # NO-ONE-HIT: (model, key index) -> failures in a row on this runner
 
+
+def day_spent(out):
+    """NO-ONE-HIT: True only when the provider's own refusal says a PER-DAY allowance is spent (Google's quotaId
+    '...PerDay...', OpenRouter's 'free-models-per-day'); a per-minute or unnamed 'quota' is a busy door, never a day's rest"""
+    low = (out or '').lower().replace(' ', '').replace('_', '').replace('-', '')
+    return any(w in low for w in ('perday', 'daily', 'requestsperday'))
+
+
+def quota_reset(full, now=None):
+    """when a key whose provider said its per-day allowance is spent is asked again: Google's free day resets at midnight
+    Pacific (08:00Z, its documented reset); any other provider is asked again in QUOTA_RECHECK_S (one try, never a guess)"""
+    now = time.time() if now is None else now
+    if full.startswith('google/'):
+        t = time.gmtime(now)
+        reset = calendar.timegm((t.tm_year, t.tm_mon, t.tm_mday, 8, 0, 0))
+        return reset if reset > now else reset + 86400
+    return now + QUOTA_RECHECK_S
+
+
+def cool(full, i, rc, nkeys=1, busy=False, out='', now=None):
+    """NO-ONE-HIT (the admin 12-17 ~1:4x PM local: "for one refuse or few refuse you blocking entire providers ... your best
+    warrior got 1 hit and you withdraw the entire army"; "some models are unlimited"): one failure cools NOTHING - the next
+    row asks the strongest door again. Only THIS key of THIS model is ever skipped, and only (a) when its provider's own
+    words say the key's per-day allowance is spent, until that provider's reset, or (b) after FAIL_STREAK failures in a row
+    on that key, for STREAK_COOL_S. Never another key, never the model, never the provider. REVERSES: the 900 s cool on
+    every refusal and HANG-COOL's 3 h block of every key of a model after one hang (d65e0e0, 3b43d78) - why: one hit
+    withdrew the strongest models for hours and the fleet ran on AA 14-29. Caller holds LOCK."""
+    now = time.time() if now is None else now
+    if day_spent(out) and not busy:
+        COOL[(full, i)] = quota_reset(full, now)
+        FAILS.pop((full, i), None)
+        return
+    n = FAILS.get((full, i), 0) + 1
+    FAILS[(full, i)] = n
+    if n >= FAIL_STREAK:
+        COOL[(full, i)] = now + STREAK_COOL_S
+        FAILS[(full, i)] = 0
+
+def answered(full, i):
+    """NO-ONE-HIT: a door that answered starts its failure count again"""
+    FAILS.pop((full, i), None)
 
 def attempts(entries, offset, now=None, limit=ATTEMPTS):
     """the (full, prov, model, key index, key) order for one row: each entry's keys from this agent's offset, cooled pairs
@@ -723,21 +791,30 @@ def run_row(name, hub, row, entries, offset, until):
         cfg, model = oc_config(prov, mname)
         with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
             json.dump(cfg, f)
-        budget = max(60, min(AGENT_S, until - time.time() - 300))
-        t0 = time.time()
-        rc, out = run_agent(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
-                            cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
-        took = int(time.time() - t0)
+        for attempt in range(RETRY_TRIES + 1):           # RUNNER-STRONG: a busy strong door is asked again, not left
+            budget = max(60, min(AGENT_S, until - time.time() - 300))
+            t0 = time.time()
+            rc, out = run_agent(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
+                                cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
+            took = int(time.time() - t0)
+            if attempt >= RETRY_TRIES or not transient(rc, out, took):
+                break
+            wait = busy_wait(attempt)
+            log(name, rid, 'door busy:', full, 'key', i + 1, '(%s in %d s): the same door again in %d s' %
+                (refusal_words(out), took, wait))
+            time.sleep(wait)
         count_slow(slow, slow_models, full, took)
         tried.append('%s#%d rc %s %ds' % (full, i + 1, rc, took))
         _, n_ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
         _, dirty = sh(['git', 'status', '--porcelain', '--', '.', ':!opencode.json'], cwd=wt)
         if (n_ahead.strip() not in ('', '0')) or dirty.strip() or not door_failed(rc, out, took):
+            with LOCK:
+                answered(full, i)
             break
         refused_session(out, wt)
         nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
         with LOCK:
-            cool(full, i, rc, nkeys)                  # this door refused: the next one, and no agent here for COOL_S (a hang cools the whole model)
+            cool(full, i, rc, nkeys, busy=transient(rc, out, took), out=out)   # NO-ONE-HIT: counts; only a quota or a streak skips this key: the next one, and no agent here for COOL_S (a hang cools the whole model)
         log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', rc, 'in', took, 's: the next door (%d bytes out, why: %s)' %
             (len(out or ''), refusal_words(out)))
     else:
@@ -956,7 +1033,7 @@ def main(argv=None):
                              daemon=True)
         t.start()
         threads.append(t)
-        time.sleep(5)
+        time.sleep(STAGGER_S)                       # RUNNER-STRONG: 10 agents 5 s apart met Orca's burst limit at once
     log('runner %d: %d agent(s) on the chain from %s until %s' % (a.runner, len(threads), entries[0][0],
                                                   time.strftime('%H:%MZ', time.gmtime(until))))
     for t in threads:
@@ -1103,6 +1180,51 @@ def _selftest_board():
         globals().update(keep)
         _ON['t'] = 0.0
 
+
+def _selftest_runner_strong():
+    """RUNNER-STRONG + NO-ONE-HIT: one failure blocks no key, no model, no provider; a busy strong door is asked again; only
+    the provider's own per-day words or 3 failures in a row skip ONE key; starts are staggered; the chain is strongest first"""
+    import inspect
+    assert transient(1, 'Error: 429 rate_limit from provider', 2) and transient(1, '503 overloaded', 5)
+    assert transient(1, '429 You exceeded your current quota (GenerateRequestsPerMinutePerProject)', 3)   # per-minute: busy
+    assert not transient(1, '429 quota exceeded: GenerateRequestsPerDayPerProjectPerModel-FreeTier', 3)
+    assert not transient(1, '402 payment required', 2) and not transient(1, '401 unauthorized', 2)
+    assert not transient(124, '429', 3600) and not transient(1, '503', QUICK_S) and not transient(0, '429', 2)
+    COOL.clear()
+    FAILS.clear()
+    t0 = 1_800_000_000
+    for rc in (1, 124):                                   # one refusal and one hang: nothing is cooled at all
+        cool('x/strong', 0, rc, 3, out='429 rate limit', now=t0)
+        assert not COOL, 'NO-ONE-HIT: one hit cooled %s' % COOL
+    answered('x/strong', 0)
+    for _ in range(FAIL_STREAK - 1):
+        cool('x/strong', 0, 1, 3, now=t0)
+    assert not COOL
+    cool('x/strong', 0, 1, 3, now=t0)                     # the 3rd in a row on ONE key: that key only, 5 min
+    assert COOL == {('x/strong', 0): t0 + STREAK_COOL_S}, COOL
+    COOL.clear()
+    cool('google/gemini-4-hydrogen', 1, 1, 3, out='quotaId GenerateRequestsPerDayPerProjectPerModel-FreeTier', now=t0)
+    assert list(COOL) == [('google/gemini-4-hydrogen', 1)] and time.gmtime(COOL[('google/gemini-4-hydrogen', 1)]).tm_hour == 8
+    COOL.clear()
+    cool('openrouter/z-ai/glm-5.3:free', 0, 1, 1, out='Rate limit exceeded: free-models-per-day', now=t0)
+    assert COOL == {('openrouter/z-ai/glm-5.3:free', 0): t0 + QUOTA_RECHECK_S}, COOL
+    COOL.clear()
+    FAILS.clear()
+    assert STAGGER_S >= 15 and RETRY_TRIES >= 1 and STREAK_COOL_S <= 600
+    aa = {'google/gemini-4-hydrogen': 54, 'nvidia/moonshotai/kimi-k3.1-pro': 47, 'orca/deepseek/deepseek-v4.1-flash-1214-free': 41,
+          'openrouter/z-ai/glm-5.3:free': 32, 'nvidia/stepfun-ai/step-5-preview': 29, 'nvidia/minimaxai/minimax-m3.1-flash': 29,
+          'opencode-go/beam-contributor': 18, 'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b': 14}
+    chain = load_chain()
+    rated = [aa[c] for c in chain if c in aa]
+    assert rated == sorted(rated, reverse=True) and len(rated) == len(aa), 'RUNNER-STRONG: the chain is strongest first: %s' % chain
+    allowed = free_models()
+    assert all(c in allowed for c in chain), [c for c in chain if c not in allowed]
+    assert effective_chain([])[:len(rated)] == [c for c in chain if c in aa], 'FALLBACK_CHAIN follows the file'
+    src = inspect.getsource(run_row)
+    assert 0 <= src.find('the same door again') < src.find('busy=transient('), 'a busy door is asked again before it counts'
+    assert 'answered(full, i)' in src, 'a door that answered starts its failure count again'
+    print('supervisor NO-ONE-HIT: one failure blocks nothing; a busy door is asked again; only a per-day word or %d failures in '
+          'a row skip ONE key (%d s); starts %d s apart; the chain runs strongest first' % (FAIL_STREAK, STREAK_COOL_S, STAGGER_S))
 
 def _selftest_turn_notes():
     """TURN-NOTES: run_row says on the row that it works before the first agent turn and when that turn ends; a note the hub
@@ -1255,6 +1377,7 @@ def selftest():
     assert skills_loaded(ev + '\n' + ev + '\n{"tool":"skill" cut\ntext') == ['ponytail'] and skills_loaded('') == []
     _selftest_board()
     _selftest_turn_notes()
+    _selftest_runner_strong()
     with tempfile.TemporaryDirectory() as d:              # HANG-COOL with sub-agents: the store's writes are a sign of life
         db, wt = os.path.join(d, 'oc.db'), '/w/burst_work/t_1'
         assert store_activity(wt, db) == 0.0
@@ -1348,13 +1471,15 @@ def selftest():
         COOL[(_e[0], _e[3])] = time.time() + COOL_S
     assert set(_got) == {'p/m0', 'p/m1', 'p/m2', 'p/m3'} and len(_got) == 12 and _slow[0] == 4, (_got, _slow)
     COOL.clear()
-    cool('p/m0', 0, 125, 3)
-    assert all(COOL.get(('p/m0', j), 0) > time.time() for j in range(3)) and attempts(_ents, 0)[0][0] == 'p/m1'
+    FAILS.clear()
+    cool('p/m0', 0, 125, 3)                       # NO-ONE-HIT: one hang no longer cools every key of the model (d65e0e0, 3b43d78)
+    assert not COOL and attempts(_ents, 0)[0][0] == 'p/m0'
+    for _ in range(FAIL_STREAK):
+        cool('p/m0', 0, 1, 3)
+    assert COOL.get(('p/m0', 0), 0) > time.time() and COOL.get(('p/m0', 1), 0) == 0   # a streak skips that one key only
     COOL.clear()
-    cool('p/m0', 0, 1, 3)
-    assert COOL.get(('p/m0', 0), 0) > time.time() and COOL.get(('p/m0', 1), 0) == 0
-    COOL.clear()
-    assert effective_chain([])[0] == 'orca/deepseek/deepseek-v4.1-flash-1214-free' and effective_chain(['x/y']) == ['x/y']
+    FAILS.clear()
+    assert effective_chain([])[0] == 'google/gemini-4-hydrogen' and effective_chain(['x/y']) == ['x/y']   # RUNNER-STRONG order
     assert keyless(['google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'],
                    chain_for(['google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'], {'GEMINI_1': 'k'},
                              {'google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'}),

@@ -249,15 +249,17 @@ def test_chain_and_free_counts_recounted():
     with open("burst/model_chain.json", encoding="utf-8") as fh:
         chain = json.load(fh)["chain"]
     # 12-16 19:5xZ CHAIN-FALLBACK-ALL (t_2612161959388eea18): the floor pair first, then every listed free model as a fallback
-    assert chain[:2] == ["orca/deepseek/deepseek-v4.1-flash-1214-free", "nvidia/stepfun-ai/step-5-preview"]
-    assert len(chain) == 9
+    # 12-17 RUNNER-STRONG (t_261217183752ecfdbe): strongest public index first; kimi, glm-5.3 and minimax joined (12 models)
+    assert chain[:4] == ["google/gemini-4-hydrogen", "nvidia/moonshotai/kimi-k3.1-pro",
+                         "orca/deepseek/deepseek-v4.1-flash-1214-free", "openrouter/z-ai/glm-5.3:free"]
+    assert len(chain) == 12
     free = []
     with open("burst/free_models.txt", encoding="utf-8") as fh:
         for line in fh:
             line = line.strip()
             if line and not line.startswith("#"):
                 free.append(line.split()[0])
-    assert len(free) == 23
+    assert len(free) == 26                     # 12-17 RUNNER-STRONG: + kimi-k3.1-pro, glm-5.3:free, minimax-m3.1-flash (all verified $0)
     assert set(chain) <= set(free)
     missing = [m for m in free if m not in chain]
     assert {"nous/stealth/tinsel-alpha", "openrouter/stealth/tinsel-alpha", "vercel/stealth/tinsel-alpha"} <= set(missing)

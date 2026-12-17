@@ -4,7 +4,7 @@ import json
 import pathlib
 
 BURST = pathlib.Path(__file__).resolve().parents[1] / 'burst'
-NEW = 'orca/deepseek/deepseek-v4.1-flash-1214-free'
+NEW = 'google/gemini-4-hydrogen'   # RUNNER-STRONG (engine 12-17, t_261217183752ecfdbe): strongest public index first (AA 54)
 GONE = ('opencode-go/muse-ember-1.1-free', 'orca/deepseek/deepseek-v4.1-flash-free')
 
 
@@ -26,4 +26,6 @@ def test_every_chain_model_is_on_the_money_guard_and_gets_an_orca_key():
     allowed = s.free_models()
     assert not [m for m in s.FALLBACK_CHAIN if m not in allowed]
     first = s.chain_for(s.FALLBACK_CHAIN, {'ORCA_1': 'k', 'NVIDIA_1': 'k'}, allowed)[0]
-    assert 'deepseek-v4.1-flash-1214-free' in str(first), first
+    assert 'kimi-k3.1-pro' in str(first), first                     # no Gemini key here: NVIDIA's kimi (AA 47) leads
+    orca_only = s.chain_for(s.FALLBACK_CHAIN, {'ORCA_1': 'k'}, allowed)[0]
+    assert 'deepseek-v4.1-flash-1214-free' in str(orca_only), orca_only
