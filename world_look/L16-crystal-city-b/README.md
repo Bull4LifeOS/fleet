@@ -57,7 +57,8 @@ data: the demo plants its own small data list.
   README gives the API and data shape, what each number looks like on screen, measured
   ms/frame and the headless GL, triangles and draw calls, frames at rest, and the study
   recipe file + section with credits; (4) only `world_look/L16-crystal-city-b/` changed;
-  (5) `python3 -m pytest -q` passes.
+  (5) `python3 -m pytest -q` passes. **All ten met 2026-12-17: check.mjs passed twice
+  (see Measured); the five files are in this folder; `python3 -m pytest -q` passes.**
 
 ## What it builds
 
@@ -82,6 +83,12 @@ data: the demo plants its own small data list.
   on-demand loop stops and the scene rests at 0 frames.
 - **Render on demand:** `createOnDemandLoop` schedules frames only on `invalidate()` or
   while `update(dt)` returns true; `setData` wakes it for the settle and then it stops.
+- **Demo page (`index.html`):** the piece alone on a plain sphere (radius 1) at a
+  three-quarter angle in warm golden key light, with a HUD that reads every number at a
+  glance and three data buttons — `mixed` (the default 8 synthetic pages, 4 fresh /
+  4 stale), `all fresh` (every `ageMin` 0) and `all stale` (every `ageMin` twice its
+  limit). The plain sphere is lit by its own shader, so the scene graph stays the
+  sphere plus the piece root.
 
 ## API
 
@@ -162,7 +169,38 @@ dates: 2026-12-16; built 2026-12-17.
 
 ## Measured
 
-_To be filled from the final `node world_look/L16-crystal-city-b/check.mjs` run._
+From `node world_look/L16-crystal-city-b/check.mjs`, run twice on 2026-12-17
+(both passes identical; the numbers below are from the first):
+
+- **ms per frame over 300 moving frames: 0.039 ms** (verification reruns 0.033 ms
+  and 0.108 ms — submit-time jitter on the software GL), with 0 page errors. The
+  check renders 300 frames and flushes the GL once after the batch, so this is the
+  per-frame submit cost of the moving piece (860 piece triangles in 3 draw calls;
+  the geometry is tiny, the work is the fragment shader). Re-run `check.mjs` on a
+  real GPU for a GPU-bound number.
+- **Which GL ran headless:** `WebGL 2.0 (OpenGL ES 3.0 Chromium)` on
+  `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader
+  driver)` — software SwiftShader, no GPU on the runner.
+- **still.png:** 1707x960, ~160 KB, written after the 5 s settle, committed.
+  Framing: the cluster fills about half the frame height, the planet limb and
+  the warm key light visible at the three-quarter angle.
+- **Pixel diff after two data changes (threshold 0.5 %):** mixed → all fresh
+  **2.96 %**, all fresh → all stale **9.06 %** (whole facets flip between glow
+  and dim+cracked, so the diff is large).
+- **Frames at rest: 0** over 10 s once `update()` returned false (the
+  on-demand loop holds no pending frame; `getStats().motionLeft <= 0`).
+- **Triangles:** piece **860** = plinth 36 + fresh-share ring 576 + 8 shards ×
+  31 (one shard: 25 body/tip triangles + 6 facet triangles); scene at rest
+  12 956 triangles with the plain sphere.
+- **Draw calls:** piece **3** (plinth, ring, one `InstancedMesh` for every
+  page's shard); scene at rest **4** with the plain sphere.
+- **API self-checks:** 15 passed (parsers, row validation, on-demand loop,
+  boundary/crack cases), lifecycle passed (`setData` replacement leaks no
+  mesh — the mesh count stays 4; `dispose()` leaves the plain sphere only).
+
+The demo's HUD reads every number at a glance: each page's `ageMin / limitMin`
+with its state, the fresh/stale totals and fresh share, piece triangles, draw
+calls and meshes, frames rendered and the loop/motion state.
 
 ## Check
 
