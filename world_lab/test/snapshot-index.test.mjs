@@ -29,6 +29,17 @@ const timed = (n, startSeq = 1, startMs = BASE_MS + 1000) =>
 
 const DIGEST = /^seq \d+ @ \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z \| (upsert|remove|mixed|empty) \| units \d+, quests \d+, fires \d+$/;
 
+// Guard over invalid-entry reasons: each reason names a category and never echoes a schema
+// value. It requires a real non-empty schema string so a guard can never go dead checking a
+// missing field (`undefined`), and throws as soon as a reason contains that schema value.
+function assertReasonsNeverEchoSchema(entries, schema) {
+  assert.equal(typeof schema, 'string', 'schema guard needs a real schema string');
+  assert.ok(schema.length > 0, 'schema guard needs a non-empty schema string');
+  for (const e of entries) {
+    for (const r of e.reasons) assert.ok(!r.includes(schema), `reason echoes schema: ${r}`);
+  }
+}
+
 test('buildIndex indexes a planted export exactly: one entry per retained read, seq order', () => {
   const deltas = timed(5);
   const index = buildIndex(deltas);
@@ -128,9 +139,10 @@ test('invalid lines are counted with seq named and absent from the index', () =>
     for (const r of e.reasons) {
       assert.ok(!r.includes('{not json'), r);
       assert.ok(!r.includes('just a string'), r);
-      if (typeof badShape.schema === 'string') assert.ok(!r.includes(badShape.schema), r);
     }
   }
+  // checked against the real schema value carried by a planted line, never a missing field
+  assertReasonsNeverEchoSchema(index.invalidEntries, badSeq.schema);
   // absent from the index
   assert.equal(queryReads(index, { fromTime: BASE_MS + 3000 }).total, 0);
   assert.equal(queryReads(index, { fromTime: BASE_MS + 4000 }).total, 0);
@@ -332,4 +344,13 @@ test('queryReads with invalid time bounds throws TypeError', () => {
   const index = buildIndex(timed(2));
   assert.throws(() => queryReads(index, { fromTime: 'whenever' }), TypeError);
   assert.throws(() => queryReads(index, { toTime: 'never' }), TypeError);
+});
+
+test('invalid-entry reason guard rejects a reason that echoes the real schema value', () => {
+  const echoing = [{ seq: 3, index: 3, reasons: [`bad schema: ${SCHEMA}`] }];
+  assert.throws(() => assertReasonsNeverEchoSchema(echoing, SCHEMA), /reason echoes schema/);
+  const clean = [{ seq: 4, index: 4, reasons: ['bad schema'] }];
+  assert.doesNotThrow(() => assertReasonsNeverEchoSchema(clean, SCHEMA));
+  // a missing schema field can never silently disarm the guard
+  assert.throws(() => assertReasonsNeverEchoSchema(clean, undefined), /schema guard/);
 });
