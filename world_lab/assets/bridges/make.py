@@ -149,23 +149,6 @@ def box(family, name, dims, loc, material, bevel=None, rot=None):
     return _finish(obj, family, material, w, name)
 
 
-def cylinder(family, name, radius, depth, loc, material, vertices=8, bevel=None, rot=None):
-    """A low-poly cylinder part (stanchions, collars), Bevel 2 segments applied when bevel is True."""
-    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth,
-                                        end_fill_type="NGON")
-    obj = bpy.context.active_object
-    if rot is not None:
-        obj.rotation_euler = rot
-        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
-    obj.location = loc
-    w = 0.0
-    if bevel is True:
-        w = min(0.04, max(0.006, radius * 0.30))
-    elif isinstance(bevel, (int, float)):
-        w = float(bevel)
-    return _finish(obj, family, material, w, name)
-
-
 def voussoir_arch(family, tag, cx, y_mid, z_spring, radius, width, segments,
                   material, cap_material):
     """A masonry arch as `segments` rotated boxes along a semicircle in the XZ plane.
