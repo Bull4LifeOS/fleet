@@ -355,8 +355,20 @@ DELEGATE = ('FULL BURN (your model is free; the best result is the only measure)
 OC_DB = os.path.join(os.path.expanduser('~'), '.local', 'share', 'opencode', 'opencode.db')
 
 
+REFUSED_SIDS: set = set()     # sessions of the turns a door refused (run_row): no work, so not a session to judge
+
+
+def refused_session(out, wt, db=OC_DB):
+    """note the session of a refused turn: the one its stream named, else the newest run in folder `wt`"""
+    sid = session_of(out) or root_session(wt, db)
+    if sid:
+        REFUSED_SIDS.add(sid)
+
+
 def session_counts(db=OC_DB):
-    """{'provider/model': [sessions, child sessions]} of this runner's OpenCode store, read-only; {} when there is none"""
+    """{'provider/model': [sessions, child sessions]} of this runner's OpenCode store, read-only; {} when there is none.
+    A refused turn's session is left out unless it started a sub-agent: a 2 s refusal counted as a session with no
+    sub-agent read 23 of 23 DeepSeek "sessions" as not at full burn (run 49900806789)"""
     import sqlite3
     out = {}
     if not os.path.exists(db):
@@ -364,7 +376,11 @@ def session_counts(db=OC_DB):
     try:
         con = sqlite3.connect('file:' + db.replace('\\', '/') + '?mode=ro', uri=True, timeout=5)
         try:
-            for model, parent in con.execute('select model, parent_id from session_v2'):
+            rows = con.execute('select id, model, parent_id from session_v2').fetchall()
+            parents = {parent for _, _, parent in rows if parent}
+            for sid, model, parent in rows:
+                if sid in REFUSED_SIDS and sid not in parents:
+                    continue
                 try:
                     m = json.loads(model)
                     key = '%s/%s' % (m['providerID'], m['id'])
@@ -677,6 +693,7 @@ def run_row(name, hub, row, entries, offset, until):
         _, dirty = sh(['git', 'status', '--porcelain', '--', '.', ':!opencode.json'], cwd=wt)
         if (n_ahead.strip() not in ('', '0')) or dirty.strip() or not door_failed(rc, out, took):
             break
+        refused_session(out, wt)
         nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
         with LOCK:
             cool(full, i, rc, nkeys)                  # this door refused: the next one, and no agent here for COOL_S (a hang cools the whole model)
@@ -1082,6 +1099,16 @@ def selftest():
         con.commit()
         con.close()
         assert session_counts(db) == {'opencode-go/muse': [2, 1], '?': [1, 0]}, session_counts(db)
+        con = sqlite3.connect(db)    # a door's refusal leaves a session too: it is not one, unless it started a sub-agent
+        con.executemany('insert into session_v2 values (?,?,?)', [('r', None, m), ('h', None, m), ('k', 'h', m)])
+        con.commit()
+        con.close()
+        refused_session('{"type":"error","sessionID":"r"}', '/w/none', db)
+        refused_session('{"type":"error","sessionID":"h"}', '/w/none', db)
+        assert session_counts(db) == {'opencode-go/muse': [4, 2], '?': [1, 0]}, session_counts(db)
+        refused_session('', '/w/none', db)               # a refusal that left no session names none
+        assert None not in REFUSED_SIDS
+        REFUSED_SIDS.clear()
     assert door_failed(1, 'Error: 429 Too Many Requests', 400) and door_failed(1, '', 20) and not door_failed(0, '', 20)
     assert not door_failed(1, 'the tests failed', 900)
     assert door_failed(124, '', 3600) and door_failed(125, '', 420)            # HANG-COOL: a cut turn is the door's fault
