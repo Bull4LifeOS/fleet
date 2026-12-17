@@ -347,7 +347,7 @@ const SMOKE_VERTEX = `
   void main() {
     vUv = uv;
     vec4 baseLocal = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-    float active = step(aColumn + 0.5, uActiveColumns);
+    float columnOn = step(aColumn + 0.5, uActiveColumns);
     float phase = fract(aPhase + uTime * 0.16 * (0.85 + aSeed * 0.3));
     float rise = phase * 0.060;
     float sway = sin(phase * 7.0 + aSeed * 6.2831 + aColumn * 1.7) * 0.009 * phase;
@@ -361,7 +361,7 @@ const SMOKE_VERTEX = `
     mvCenter.xy += corner * sizeWorld;
     gl_Position = projectionMatrix * mvCenter;
     float fade = smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.55, 1.0, phase));
-    vAlpha = fade * active * (0.42 + 0.26 * uHeat);
+    vAlpha = fade * columnOn * (0.42 + 0.26 * uHeat);
     vShade = 0.65 + 0.35 * aSeed;
   }
 `;
@@ -867,7 +867,12 @@ export function addPiece(scene, camera, opts = {}) {
     if (state.destroyed) return false;
     state.motion = Boolean(on);
     state.motionLeft = 0;
-    if (onInvalidate) onInvalidate();
+    // Turning motion ON needs a frame to start drawing again; turning it OFF
+    // needs none, because the last rendered frame is already the resting
+    // picture and update() skips its uniform work when inactive. Queuing a
+    // frame here left the on-demand loop stuck pending when the queued
+    // requestAnimationFrame never drained after a long synchronous run.
+    if (on && onInvalidate) onInvalidate();
     return state.motion;
   }
 
