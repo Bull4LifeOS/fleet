@@ -6,6 +6,10 @@ A fire's journal events (`opened`/`resized`/`cleared`/`reopened`) translate to a
 
 Omitting `options.at` no longer fabricates zero-age `<1h` points: an unpinned curve keeps its events with `ageMs: null` and `sizeClass: null` (undated), never age 0.
 
+## Fixed in this row (t_2612170231282ce36b)
+
+The read-time parsing already skips an explicitly supplied `options.at: null` (leaving `readMs = null`), so `{ at: null }` yields undated points with null `ageMs`/`sizeClass` and never throws or treats null as a supplied time; the line is right as written, no code change needed.
+
 ## Size Classes
 
 Based on age at each event time:
