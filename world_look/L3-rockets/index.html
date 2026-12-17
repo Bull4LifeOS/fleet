@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>L3 · rockets on arcs and trails — world look</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #04060d; }
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #f4dcb0; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .title { position: fixed; left: 22px; top: 18px; pointer-events: none; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,224,170,.86); text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+    .subtitle { position: fixed; left: 22px; top: 38px; pointer-events: none; font-size: 11px; letter-spacing: .08em; color: rgba(244,220,176,.52); }
+    .hud { position: fixed; left: 18px; bottom: 16px; pointer-events: none; font-size: 11px; line-height: 1.55; letter-spacing: .04em; color: rgba(255,231,190,.9); background: rgba(5,8,14,.62); border: 1px solid rgba(255,210,140,.16); border-radius: 6px; padding: 8px 11px; white-space: pre; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <div class="title">L3 · rockets on arcs and trails</div>
+  <div class="subtitle">60 at once · great-circle glowing arcs · fading trails · docked state</div>
+  <div class="hud" id="hud">loading three.js r186…</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { addPiece, MAX_ROCKETS } from './rockets.js';
+
+    const hud = document.getElementById('hud');
+
+    function lcg(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    // Ten fixed demo region seeds on the sphere (generic biome points, no hub data).
+    const REGIONS = [
+      { lat: 18, lon: 58 },
+      { lat: 42, lon: 22 },
+      { lat: -8, lon: 84 },
+      { lat: 30, lon: 108 },
+      { lat: -24, lon: 50 },
+      { lat: 55, lon: 74 },
+      { lat: 8, lon: 18 },
+      { lat: -32, lon: 96 },
+      { lat: 20, lon: 140 },
+      { lat: -12, lon: 120 },
+    ];
+    const PALETTE = ['#ffc45c', '#ff9a3c', '#fff2cc', '#6ee7ff', '#7dffcf', '#ff7a9c', '#ffb347'];
+
+    function buildDemoData() {
+      const rand = lcg(20261217);
+      const data = [];
+      const flights = MAX_ROCKETS - 4;
+      for (let i = 0; i < flights; i += 1) {
+        const a = Math.floor(rand() * REGIONS.length);
+        let b = Math.floor(rand() * REGIONS.length);
+        if (b === a) b = (b + 1 + Math.floor(rand() * (REGIONS.length - 1))) % REGIONS.length;
+        data.push({
+          id: `flight-${i}`,
+          from: REGIONS[a],
+          to: REGIONS[b],
+          color: PALETTE[Math.floor(rand() * PALETTE.length)],
+          duration: 18 + rand() * 16,
+          delay: rand() * 1.2,
+        });
+      }
+      for (let i = 0; i < 4; i += 1) {
+        data.push({
+          id: `dock-${i}`,
+          docked: true,
+          at: REGIONS[i],
+          color: PALETTE[i % PALETTE.length],
+        });
+      }
+      return data;
+    }
+
+    function buildSettleData(data) {
+      return data.map((item) => {
+        if (item.docked) return item;
+        return { id: item.id, docked: true, at: item.to, color: item.color };
+      });
+    }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x04060d, 1);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+    document.body.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(24, 15, 30);
+    camera.lookAt(0, 0, 0);
+
+    // Warm golden key light plus a faint cool fill on the plain demo sphere.
+    const hemi = new THREE.HemisphereLight(0xffe2b8, 0x0a0c16, 0.62);
+    scene.add(hemi);
+    const key = new THREE.DirectionalLight(0xffd28a, 2.5);
+    key.position.set(-14, 20, 24);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x6f9cff, 0.55);
+    rim.position.set(20, -10, -18);
+    scene.add(rim);
+
+    const sphereGeo = new THREE.SphereGeometry(10, 96, 48);
+    const sphereMat = new THREE.MeshStandardMaterial({
+      color: 0x4a3520,
+      roughness: 0.92,
+      metalness: 0.04,
+      emissive: 0x0b0603,
+      emissiveIntensity: 0.5,
+    });
+    const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+    sphere.name = 'plain-sphere';
+    scene.add(sphere);
+
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const glVersion = gl.getParameter(gl.VERSION);
+    const glRenderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+
+    const demoData = buildDemoData();
+    const settleData = buildSettleData(demoData);
+    const piece = addPiece(scene, camera, {
+      planetRadius: 10,
+      baseAltitude: 0.035,
+      archAltitude: 0.15,
+    });
+
+    let timerId = null;
+    let settled = false;
+    let state = 'moving';
+    let lastTs = null;
+    let frames = 0;
+    let movingFrames = 0;
+    let sampleFrames = 0;
+    const MAX_SAMPLES = 900;
+    const frameSamples = [];
+    const intervalSamples = [];
+
+    function summarize(values) {
+      if (!values.length) return { mean: 0, p50: 0, p95: 0, n: 0 };
+      const sorted = values.slice().sort((a, b) => a - b);
+      let sum = 0;
+      for (const v of values) sum += v;
+      const at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * (sorted.length - 1)))];
+      return { mean: sum / values.length, p50: at(0.5), p95: at(0.95), n: values.length };
+    }
+
+    function updateHud() {
+      const s = piece.stats();
+      const ms = summarize(frameSamples);
+      hud.textContent =
+        `rockets ${s.total} · flying ${s.flying} · docked ${s.docked} · draw calls ${s.drawCalls} · triangles ${s.triangles}\n` +
+        `frames ${frames} · ${state}` + (ms.n ? ` · ${ms.mean.toFixed(2)} ms/frame (${ms.n} samples)` : '');
+    }
+
+    // Frame scheduling uses a single short timer (not rAF, which headless Chrome can
+    // throttle to ~1 fps under software GL); it exists only while the piece is moving,
+    // so rest stays at 0 frames.
+    function schedule() {
+      if (timerId !== null || settled) return;
+      timerId = setTimeout(() => tick(performance.now()), 16);
+    }
+
+    function tick(now) {
+      timerId = null;
+      if (settled) return;
+      const interval = lastTs == null ? 16.7 : Math.max(0, now - lastTs);
+      const dt = lastTs == null ? 0.016 : Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      const t0 = performance.now();
+      const movingNow = piece.update(dt);
+      renderer.render(scene, camera);
+      gl.finish();
+      const frameMs = performance.now() - t0;
+      frames += 1;
+      if (movingNow) {
+        state = 'moving';
+        movingFrames += 1;
+        if (sampleFrames < MAX_SAMPLES) {
+          frameSamples.push(frameMs);
+          intervalSamples.push(interval);
+          sampleFrames += 1;
+        }
+        schedule();
+      } else {
+        state = 'rest';
+      }
+      updateHud();
+    }
+
+    // First frame synchronously, pre-rolled 3 s so the still shows arcs and trails in
+    // flight; then animate on demand while any flight is moving.
+    piece.setData(demoData);
+    piece.update(3.0);
+    renderer.render(scene, camera);
+    gl.finish();
+    frames += 1;
+    state = piece.isAnimating() ? 'moving' : 'rest';
+    updateHud();
+
+    // Synchronous 300-frame moving benchmark (headless Chrome throttles timers/rAF on
+    // an occluded page, so the check drives frames directly through the same update+render path).
+    function benchmarkMoving(count = 300) {
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      const n = Number.isInteger(count) && count > 0 ? count : 300;
+      const dt = 1 / 60;
+      let totalMs = 0;
+      let prevStart = null;
+      for (let i = 0; i < n; i += 1) {
+        const start = performance.now();
+        const interval = prevStart == null ? 16.7 : Math.max(0, start - prevStart);
+        prevStart = start;
+        const movingNow = piece.update(dt);
+        renderer.render(scene, camera);
+        gl.finish();
+        const ms = performance.now() - start;
+        totalMs += ms;
+        frames += 1;
+        if (movingNow) {
+          state = 'moving';
+          movingFrames += 1;
+          if (sampleFrames < MAX_SAMPLES) {
+            frameSamples.push(ms);
+            intervalSamples.push(interval);
+            sampleFrames += 1;
+          }
+        } else {
+          state = 'rest';
+        }
+      }
+      state = piece.isAnimating() ? 'moving' : 'rest';
+      lastTs = null;
+      updateHud();
+      return {
+        frames: n,
+        totalMs,
+        msPerFrame: totalMs / n,
+        stats: stats(),
+      };
+    }
+
+    function settle() {
+      if (settled) return;
+      settled = true;
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      piece.setData(settleData);
+      piece.update(0);
+      renderer.render(scene, camera);
+      gl.finish();
+      frames += 1;
+      state = 'rest';
+      updateHud();
+    }
+
+    function stats() {
+      const info = renderer.info.render;
+      return {
+        state,
+        frames,
+        movingFrames,
+        sampleFrames,
+        frameMs: summarize(frameSamples),
+        intervalMs: summarize(intervalSamples),
+        piece: piece.stats(),
+        renderer: {
+          renderer: glRenderer,
+          version: glVersion,
+          webgl2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
+        },
+        sceneInfo: {
+          calls: info.calls,
+          triangles: info.triangles,
+          lines: info.lines,
+          points: info.points,
+          frame: info.frame,
+        },
+      };
+    }
+
+    window.__worldLookDemo = {
+      ready: true,
+      stats,
+      settle,
+      benchmarkMoving,
+      frameCount: () => frames,
+      isAnimating: () => piece.isAnimating(),
+    };
+
+    schedule();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (!settled) {
+        renderer.render(scene, camera);
+        frames += 1;
+        updateHud();
+      }
+    });
+  </script>
+</body>
+</html>
