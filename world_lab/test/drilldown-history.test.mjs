@@ -236,3 +236,58 @@ test('restore applies the serialised maxDepth to the receiving instance (source 
   assert.equal(after.current.regionId, 'R9');
   assert.equal(after.dropped, 3); // 2 recorded + 1 new
 });
+
+// PHONE-REVIEW (row t_26121704014828b0f9): the review named restore() as rejecting a
+// valid serialised history whose source cap is larger than the receiver's old cap and
+// whose entries outnumber that old cap, because the recorded cap is assigned after
+// entries validation. Both claims are tested here: the first is refuted, the second is
+// why the quoted line is right.
+
+test('restore accepts a serialised history longer than the receiver old cap (PHONE-REVIEW case, not a rejection)', () => {
+  // The phone scenario verbatim: the source's recorded maxDepth (12) is larger than the
+  // receiver's old cap (5) and the history carries more entries (12) than that old cap.
+  // restore() must accept it: entry validation reads each entry's shape and the position
+  // against entries.length -- never against maxDepth -- so the late cap assignment
+  // cannot reject a valid over-cap restore.
+  const src = createVisitHistory({ maxDepth: 12 });
+  for (let i = 1; i <= 12; i += 1) src.push(`R${i}`, { i });
+  const serial = JSON.parse(JSON.stringify(src.serialise()));
+  assert.equal(serial.maxDepth, 12);
+  assert.equal(serial.entries.length, 12);
+
+  const dst = createVisitHistory({ maxDepth: 5 }); // the receiver's OLD cap
+  assert.doesNotThrow(() => dst.restore(serial));
+  const restored = dst.state();
+  assert.equal(restored.entries.length, 12);   // every entry survived
+  assert.equal(restored.position, 11);
+  assert.equal(restored.current.regionId, 'R12');
+  assert.equal(restored.maxDepth, 12);         // the SOURCE cap, not the receiver's 5
+  assert.equal(dst.maxDepth, 12);
+
+  // the source cap is enforced from the restored tip onwards
+  const after = dst.push('R99', {});
+  assert.equal(after.entries.length, 12);
+  assert.equal(after.current.regionId, 'R99');
+  assert.equal(after.dropped, 1);              // 0 recorded + 1 new oldest dropped
+});
+
+test('a refused restore leaves the receiver cap and stack untouched, which is why the cap is applied last (PHONE-REVIEW)', () => {
+  // The quoted line assigns the recorded cap only after every other field has
+  // validated. This test pins why that order is load-bearing: hoisting the
+  // assignment above entry validation is the real bug -- a refused restore would
+  // then overwrite the receiver's cap. Here the refused copy carries a LARGER
+  // recorded cap (9) and the receiver keeps its own (5) and its whole stack.
+  const dst = createVisitHistory({ maxDepth: 5 });
+  dst.push('R1', { zoom: 1 }); dst.push('R2', { zoom: 2 });
+  const before = dst.state();
+
+  const src = createVisitHistory({ maxDepth: 9 });
+  for (let i = 1; i <= 9; i += 1) src.push(`R${i}`, { i });
+  const bad = JSON.parse(JSON.stringify(src.serialise()));
+  bad.entries[3] = { regionId: 42 };
+  assert.throws(() => dst.restore(bad), /history entry at index 3 is corrupted/);
+
+  assert.equal(dst.maxDepth, 5);               // the refused restore changed nothing
+  assert.equal(dst.position, 1);
+  assert.deepEqual(dst.state(), before);
+});

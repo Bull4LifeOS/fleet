@@ -131,3 +131,4 @@ landing row t_261216100221768c1d: initial build.
 ## Fixes
 
 - 2026-12-17: restore() now applies the serialised maxDepth to the receiving instance (source cap, not receiver cap), so a restored stack reports and enforces the source history's recorded cap instead of silently over-shooting it on the next push.
+- 2026-12-17: phone review (row t_26121704014828b0f9) claimed restore() rejects a valid serialised history whose entries outnumber the receiver's old cap because the recorded cap is applied after entries validation; reproduced live and the claim is not real — restore() validates each entry's shape and the position against entries.length, never against maxDepth, so the late assignment cannot reject a valid over-cap restore, and moving that assignment above the entries loop instead lets a refused restore overwrite the receiver's cap (both directions are tested in world_lab/test/drilldown-history.test.mjs).
