@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>L15 · the vault hologram — world look</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #05070d; }
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #f4dcb0; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .title { position: fixed; left: 22px; top: 18px; pointer-events: none; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,224,170,.86); text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+    .subtitle { position: fixed; left: 22px; top: 38px; pointer-events: none; font-size: 11px; letter-spacing: .08em; color: rgba(244,220,176,.52); }
+    .hud { position: fixed; left: 18px; bottom: 16px; pointer-events: none; font-size: 11px; line-height: 1.55; letter-spacing: .04em; color: rgba(255,231,190,.9); background: rgba(5,8,14,.62); border: 1px solid rgba(255,210,140,.16); border-radius: 6px; padding: 8px 11px; white-space: pre; }
+    .controls { position: fixed; right: 18px; bottom: 16px; display: flex; gap: 8px; align-items: center; }
+    .controls button { font: inherit; font-size: 11px; letter-spacing: .04em; color: #ffe7be; background: rgba(10,14,22,.78); border: 1px solid rgba(255,210,140,.32); border-radius: 6px; padding: 8px 11px; cursor: pointer; }
+    .controls button:hover { border-color: rgba(255,224,170,.8); background: rgba(24,20,12,.88); }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <div class="title">L15 · the vault hologram</div>
+  <div class="subtitle">synthetic candles · gain line · SYNTH data, never real prices</div>
+  <div class="hud" id="hud">loading three.js r186…</div>
+  <div class="controls">
+    <button id="btn-rally" type="button">rally · +12.4%</button>
+    <button id="btn-slide" type="button">slide · -8.7%</button>
+    <button id="btn-chop" type="button">chop · +1.6%</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { addPiece, createOnDemandLoop, latLonToUnit } from './vault-hologram.js';
+
+    const hud = document.getElementById('hud');
+    const DEMO_LAT = 16;
+    const DEMO_LON = 44;
+
+    // --- demo data: SYNTHETIC seeded candle walks only (no real prices, no fund figures) ---
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // A seeded random walk whose close path is rescaled so first->last close is exactly
+    // the planted gain percent; the path keeps its shape and the planted number is exact.
+    function syntheticCandles(seed, count, gainPct) {
+      const rand = mulberry32(seed);
+      const level = 100;
+      let closes = [level];
+      for (let i = 1; i < count; i++) {
+        const drift = gainPct / 100 / Math.max(1, count - 1);
+        const noise = (rand() - 0.5) * 1.6;
+        closes.push(Math.max(1, closes[i - 1] * (1 + drift + noise * 0.012)));
+      }
+      const first = closes[0];
+      const last = closes[count - 1];
+      const want = first * (1 + gainPct / 100);
+      const k = Math.abs(last - first) > 1e-9 ? (want - first) / (last - first) : 1;
+      const candles = [];
+      for (let i = 0; i < count; i++) {
+        const c = first + (closes[i] - first) * k;
+        const o = i === 0 ? first : candles[i - 1].c;
+        const hi = Math.max(o, c) + rand() * 0.35;
+        const lo = Math.min(o, c) - rand() * 0.35;
+        candles.push({ o, h: hi, l: lo, c });
+      }
+      return candles;
+    }
+
+    const PRESETS = [
+      { label: 'rally', count: 48, gainPct: 12.4, candles: syntheticCandles(1207, 48, 12.4) },
+      { label: 'slide', count: 64, gainPct: -8.7, candles: syntheticCandles(4821, 64, -8.7) },
+      { label: 'chop', count: 32, gainPct: 1.6, candles: syntheticCandles(915, 32, 1.6) },
+    ];
+    let dataIndex = 0;
+
+    function dataCopy(index) {
+      const p = PRESETS[((index % 3) + 3) % 3];
+      return {
+        candles: p.candles.map((c) => ({ o: c.o, h: c.h, l: c.l, c: c.c })),
+        gainPct: p.gainPct,
+      };
+    }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x05070d, 1);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    document.body.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    // Three-quarter view of the vault on its patch of the plain unit sphere.
+    const focus = latLonToUnit(DEMO_LAT, DEMO_LON);
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const east = new THREE.Vector3().crossVectors(worldUp, focus).normalize();
+    const north = new THREE.Vector3().crossVectors(focus, east).normalize();
+
+    const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.01, 100);
+    camera.up.copy(focus);
+    camera.position.copy(focus).multiplyScalar(1.10).addScaledVector(east, 0.24).addScaledVector(north, 0.10);
+    camera.lookAt(focus.clone().multiplyScalar(1.06));
+
+    // Warm golden key light on the vault; a hemisphere fill keeps the shadow side warm.
+    const key = new THREE.DirectionalLight(0xffe2b0, 2.6);
+    key.position.copy(focus).multiplyScalar(1.9).addScaledVector(east, 1.8).addScaledVector(north, 2.2);
+    scene.add(key);
+    const fill = new THREE.HemisphereLight(0xffe0b0, 0x120b06, 1.15);
+    scene.add(fill);
+
+    // The piece alone on a plain sphere.
+    const sphereGeo = new THREE.SphereGeometry(1, 64, 48);
+    const sphereMat = new THREE.MeshStandardMaterial({ color: 0x7d5a34, roughness: 0.88, metalness: 0.04 });
+    const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+    sphere.name = 'plain-sphere';
+    scene.add(sphere);
+
+    let piece = null;
+    let benchmarking = false;
+
+    function renderFrame({ dt }) {
+      const moving = piece ? piece.update(dt) : false;
+      renderer.render(scene, camera);
+      if (!benchmarking) updateHud();
+      return moving;
+    }
+    const loop = createOnDemandLoop({ render: renderFrame });
+
+    function meshCount() {
+      let n = 0;
+      scene.traverse((obj) => { if (obj.isMesh || obj.isLine) n += 1; });
+      return n;
+    }
+
+    function collectStats() {
+      const ps = piece ? piece.getStats() : {
+        candleCount: 0, gainPct: 0, accepted: 0, dropped: 0, ignored: 0, truncated: 0,
+        raw: 0, triangles: 0, drawCalls: 0, motion: false, motionLeft: 0, reveal: 1,
+        time: 0, version: 0, destroyed: true, lat: DEMO_LAT, lon: DEMO_LON, scale: 0.1,
+      };
+      const info = renderer.info.render;
+      const gl = renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      return {
+        ...ps,
+        preset: PRESETS[dataIndex].label,
+        frames: loop.framesRendered,
+        meshCount: meshCount(),
+        renderInfo: { triangles: info.triangles, calls: info.calls, lines: info.lines, points: info.points, frame: info.frame },
+        glVersion: gl.getParameter(gl.VERSION),
+        glRenderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        pixelRatio: renderer.getPixelRatio(),
+      };
+    }
+
+    function updateHud() {
+      if (!piece) { hud.textContent = 'piece disposed'; return; }
+      const s = collectStats();
+      const gain = `${s.gainPct >= 0 ? '+' : ''}${s.gainPct.toFixed(1)}%`;
+      hud.textContent =
+        `vault hologram · SYNTHETIC candles\n` +
+        `${s.preset} · ${s.candleCount} candles · gain ${gain}\n` +
+        `triangles ${s.triangles} · draw calls ${s.drawCalls}\n` +
+        `frames ${s.frames} · loop on-demand · motion ${s.motion}`;
+    }
+
+    function benchmarkMoving(frameCount = 300) {
+      benchmarking = true;
+      loop.cancelPending();
+      if (piece) piece.setMotion(true);
+      loop.cancelPending();
+      const gl = renderer.getContext();
+      const t0 = performance.now();
+      for (let i = 0; i < frameCount; i++) loop.renderOnce(1 / 60);
+      gl.finish();
+      const totalMs = performance.now() - t0;
+      if (piece) piece.setMotion(false);
+      loop.cancelPending();
+      benchmarking = false;
+      updateHud();
+      return { frames: frameCount, totalMs, msPerFrame: totalMs / frameCount, stats: collectStats() };
+    }
+
+    function disposePiece() {
+      const before = meshCount();
+      const old = piece;
+      if (piece) piece.dispose();
+      piece = null;
+      loop.cancelPending();
+      const updateAfterDisposeFalse = old ? old.update(1 / 60) === false : true;
+      renderer.render(scene, camera);
+      updateHud();
+      return {
+        before,
+        after: meshCount(),
+        updateAfterDisposeFalse,
+        renderInfo: { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls },
+      };
+    }
+
+    function applyData(index) {
+      if (!piece) return;
+      dataIndex = ((index % 3) + 3) % 3;
+      piece.setData(dataCopy(dataIndex));
+      updateHud();
+    }
+
+    document.getElementById('btn-rally').addEventListener('click', () => applyData(0));
+    document.getElementById('btn-slide').addEventListener('click', () => applyData(1));
+    document.getElementById('btn-chop').addEventListener('click', () => applyData(2));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      loop.invalidate();
+    });
+
+    piece = addPiece(scene, camera, {
+      lat: DEMO_LAT,
+      lon: DEMO_LON,
+      scale: 0.1,
+      onInvalidate: () => loop.invalidate(),
+    });
+    applyData(0);
+    loop.renderOnce(0);
+    loop.invalidate();
+    updateHud();
+
+    window.__worldLook = {
+      ready: false,
+      getStats: collectStats,
+      getFrames: () => loop.framesRendered,
+      onDemandStats: () => loop.stats(),
+      demoData: () => dataCopy(dataIndex),
+      updateAtRest: () => (piece ? piece.update(1 / 60) === true : false),
+      setMotion(on) {
+        if (!piece) return false;
+        const state = piece.setMotion(Boolean(on));
+        if (state) loop.invalidate();
+        return state;
+      },
+      setData(data) { if (piece) piece.setData(data); },
+      meshCount,
+      benchmarkMoving,
+      disposePiece,
+    };
+    window.__worldLook.ready = true;
+  </script>
+</body>
+</html>

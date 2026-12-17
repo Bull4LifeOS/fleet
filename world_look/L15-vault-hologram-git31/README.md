@@ -75,4 +75,103 @@ series and the gain percent so the number is visible on screen instead of being 
 
 ## What it builds
 
-(to fill after build)
+- **The vault** (all code-built, lit by the host's warm key light): round plinth and gold base
+  ring, body, cornice and trim, two roof steps, a portal frame, a brass vault door (disc, outer
+  and inner rings, hub, six instanced spokes, glowing seam), four pilasters with instanced gold
+  caps, front steps, instanced octahedron finials, and a roof projector (pedestal, gold ring,
+  glowing lens). Nothing is a flat disc or a bare box: the door, rings, steps and pilasters give
+  the silhouette real depth from a three-quarter view.
+- **The hologram** (additive, unlit, `depthWrite: false`): a striped projection-beam cone from
+  the lens up to the panel; a panel shader with grid, moving scanline, sweep band and a bright
+  edge; the candle chart in two `InstancedMesh` batches (bodies, wicks — two draw calls for up
+  to 96 candles, green up / red down); a gain-ribbon shader whose end height and colour show
+  `gainPct`, with an endpoint marker; a zero baseline; and a canvas readout plane reading
+  `SYNTH GAIN ±x.x% · N CANDLES` (whole words, never cut).
+- **Render on demand** (the demo's `createOnDemandLoop`): `update(dt)` runs only the 0.85 s
+  power-on reveal and any opted-in `setMotion(true)`; once nothing moves it returns false and
+  the demo stops drawing — 0 frames at rest.
+
+## Files
+
+`index.html` (the demo: the piece alone on a plain sphere, three data buttons, HUD,
+`window.__worldLook` hooks), `vault-hologram.js` (the module), `check.mjs` (the headless
+check), `still.png` (1707x960), `README.md` (this file).
+
+## API
+
+```js
+import { addPiece, createOnDemandLoop, parseLatLon, latLonToUnit,
+         validateVaultData, computeChartLayout, MAX_CANDLES } from './vault-hologram.js';
+
+const piece = addPiece(scene, camera, { lat, lon, scale, onInvalidate });
+// -> { setData, update, dispose, setMotion, getStats, getLatLon, getScale }
+piece.setData({ candles: [{ o, h, l, c }], gainPct });  // restarts the reveal; returns nothing
+piece.update(dt);   // true only while the reveal or opted-in motion runs, else false
+piece.dispose();    // idempotent; frees every geometry/material the piece owns
+```
+
+`opts`: `{ lat, lon }` (degrees; the piece sits on the unit sphere's normal there),
+`scale` (clamped to 0.05–0.12, default 0.085; the demo uses 0.1) and `onInvalidate`
+(the render-on-demand wake). The demo builds its loop with the module's own
+`createOnDemandLoop({ render })` and reschedules only while `update()` returns true.
+
+## Data shape
+
+`{ candles: [{o, h, l, c}], gainPct }` — up to 96 candles. `validateVaultData` keeps the
+newest 96 valid rows (overflow counted in `truncated`), ignores non-object rows, drops rows
+with a non-finite o/h/l/c, widens h/l to include o/c, and falls back to `gainPct: 0` when
+absent. The demo plants SYNTHETIC candles only — three seeded random walks (rally 48 candles
++12.4 %, slide 64 candles -8.7 %, chop 32 candles +1.6 %), each path rescaled so its first-to-last
+close is exactly the planted gain. No real prices, no fund figures, no hub data, ever.
+
+## What each number looks like on screen
+
+- each candle's `o` and `c` → the body rectangle (green when `c >= o`, red when `c < o`);
+- each candle's `l` and `h` → the thin wick above and below that body;
+- `gainPct` → the gain line's end height (up for a positive gain, down for a negative one),
+  its colour (green up, red down, ice when flat) and the exact number in the readout
+  `SYNTH GAIN ±x.x%`;
+- the candle count → `N CANDLES` in the readout (and the demo HUD);
+- `triangles`, `draw calls`, `frames` → the demo HUD, so the machine cost is on screen too.
+
+## Study recipe followed
+
+- `studies/world-a-a8-landmarks-code-r2.md` §3 rank 1 and §4 Recipe #1 — a code-built
+  landmark from primitives plus `InstancedMesh` repeated parts, one draw call per batch
+  (credited there to three.js r186, MIT);
+- `studies/world-a-a8-landmarks-code-r1.md` §4 Recipe #2 — placing a landmark along the
+  sphere normal and orienting it toward the camera (three.js, MIT);
+- `studies/world-a-a9-showcase-refs-r2.md` §4 Recipe 1 — additive emissive shells with
+  `depthWrite: false` and the warm golden `0xf5c870` key-art palette (mit-credited showcase
+  demos named there);
+- `studies/world-a-a5-ring-moons-beacons-r2.md` §4 — additive beam/glow material flags
+  (three.js, MIT);
+- `studies/world-a-a7-perf-lite-r1.md` §2 Recipe 1 — the render-on-demand controller that
+  rests at 0 frames (three.js, MIT).
+- three.js r186 = 0.186.1 from the CDN importmap (MIT), WebGL2.
+
+## Measured (headless Chromium 1707x960, `check.mjs`)
+
+- GL: `WebGL 2.0 (OpenGL ES 3.0 Chromium)` on
+  `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)`;
+- ms per frame: **0.163 ms** over 300 moving frames (48.9 ms total, `gl.finish()` before
+  reading the clock);
+- piece: **4444 triangles, 33 draw calls** with 32 candles active (CHOP preset;
+  two of those calls are the candle batches);
+- frames at rest: **0 over 10 s** once `update()` returns false;
+- pixel diff on the two data changes: 0.84 % and 0.90 % (threshold 0.5 %);
+- still.png: 1707x960, 180729 bytes.
+
+## Check
+
+```sh
+node world_look/L15-vault-hologram-git31/check.mjs
+```
+
+Serves this folder on localhost, opens `index.html` in headless Chromium at 1707x960 and
+asserts: no page or console error; `still.png` written after 5 s at exactly 1707x960; the data
+changed twice through the RALLY/SLIDE/CHOP buttons with a pixel diff over 0.5 % each time;
+0 rendered frames over 10 s at rest once `update()` returns false; ms per frame over 300
+moving frames with triangles > 0 and draw calls > 0; plus 25 API self-checks
+(`parseLatLon`, `latLonToUnit`, `validateVaultData`, `computeChartLayout`, the on-demand
+loop) and the lifecycle checks (no leaked meshes on `setData`, `dispose` removes the piece).
