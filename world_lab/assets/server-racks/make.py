@@ -29,9 +29,10 @@ import os
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 SEED = 261217131743  # row id: seeded build, identical output every run
+RENDER_SEED = 20261217  # Cycles seed: must fit a 32-bit int, fixed for reproducibility
 MAX_TRIANGLES = 1500
 GLB_MAX_BYTES = 400 * 1024
 
@@ -201,18 +202,23 @@ def build(spec, rng):
     add(f'{name}-tray-bottom', w - 0.10, d - 0.10, 0.03, 0, 0, 0.08, body)
     # panel seam strips: horizontal banding that reads at a high camera
     for i, fz in enumerate((0.30, 0.78)):
-        add(f'{name}-seam-{i}', w - 0.13, 0.008, 0.008, 0, hd + 0.017, h * fz, body)
-    # fan grilles: bevelled brass frame with teal bars, flush on the door face
+        add(f'{name}-seam-{i}', w - 0.13, 0.012, 0.012, 0, hd + 0.019, h * fz, body)
+    # fan grilles: a thin brass outline on the door face with proud teal bars
+    # across the opening (a solid plate would hide the bars and z-fight)
     grille_z = h * 0.62
     for side, sy in (('front', hd + 0.002), ('rear', -hd - 0.002)):
         if side not in spec.get('grilles', ('front', 'rear')):
             continue
-        add(f'{name}-grille-{side}-frame', w - 0.12, 0.022, 0.15, 0, sy, grille_z,
-            'pal_brass', bevel=True, bwidth=0.006)
+        outline_w, outline_h = w - 0.12, 0.15
+        strip_t = 0.008
+        add(f'{name}-grille-{side}-frame-top', outline_w, 0.022, strip_t, 0, sy, grille_z + outline_h / 2, 'pal_brass')
+        add(f'{name}-grille-{side}-frame-bottom', outline_w, 0.022, strip_t, 0, sy, grille_z - outline_h / 2, 'pal_brass')
+        add(f'{name}-grille-{side}-frame-left', strip_t, 0.022, outline_h, -(outline_w / 2 - strip_t / 2), sy, grille_z, 'pal_brass')
+        add(f'{name}-grille-{side}-frame-right', strip_t, 0.022, outline_h, outline_w / 2 - strip_t / 2, sy, grille_z, 'pal_brass')
         n_bars = spec.get('n_bars', 5)
         for i in range(n_bars):
-            bx = -hw + 0.07 + (w - 0.14) * (i + 0.5) / n_bars + rng.uniform(-0.004, 0.004)
-            add(f'{name}-grille-{side}-bar-{i}', 0.011, 0.022, 0.13, bx, sy, grille_z, 'pal_teal')
+            bx = -(outline_w / 2 - strip_t) + (outline_w - 2 * strip_t) * (i + 0.5) / n_bars + rng.uniform(-0.004, 0.004)
+            add(f'{name}-grille-{side}-bar-{i}', 0.011, 0.024, outline_h - 2 * strip_t, bx, sy + 0.002, grille_z, 'pal_teal')
     # brass handle on the door, proud of the face
     add(f'{name}-handle', 0.028, 0.012, 0.09, hw - 0.05, hd + 0.019, h * 0.38, 'pal_brass')
     # live_load emissive strip: a full-height status column on the door
@@ -267,7 +273,7 @@ def preview_setup(scene, center, diag):
     scene.cycles.device = 'CPU'
     scene.cycles.samples = 16
     scene.cycles.use_denoising = False
-    scene.cycles.seed = SEED
+    scene.cycles.seed = RENDER_SEED
     scene.render.resolution_x = 512
     scene.render.resolution_y = 512
     scene.render.resolution_percentage = 100
@@ -301,7 +307,7 @@ def preview_setup(scene, center, diag):
     nodes.clear()
     bg = nodes.new('ShaderNodeBackground')
     bg.inputs['Color'].default_value = (0.32, 0.48, 0.80, 1.0)  # cool sky fill
-    bg.inputs['Strength'].default_value = 0.85
+    bg.inputs['Strength'].default_value = 1.15
     out = nodes.new('ShaderNodeOutputWorld')
     world.node_tree.links.new(bg.outputs['Background'], out.inputs['Surface'])
 
@@ -332,6 +338,19 @@ def main():
         if tris > MAX_TRIANGLES:
             raise SystemExit(f'{name}: {tris} triangles over budget {MAX_TRIANGLES}')
         center = Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2))
+        # true base-centre pivot: shift the assembly so the depth bounds are centred too
+        if abs(center.y) > 1e-6:
+            bpy.ops.object.select_all(action='DESELECT')
+            for o in objs:
+                o.select_set(True)
+            for o in objs:
+                o.location.y -= center.y
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            bpy.ops.object.select_all(action='DESELECT')
+            tris, lo, hi = stats(objs)
+            if tris > MAX_TRIANGLES:
+                raise SystemExit(f'{name}: {tris} triangles over budget {MAX_TRIANGLES}')
+            center = Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2))
         diag = math.dist(lo, hi)
 
         cam, sun, floor = preview_setup(scene, center, diag)
