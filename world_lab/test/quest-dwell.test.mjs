@@ -135,6 +135,38 @@ test('object input honors bucket edge and label aliases like opts', () => {
   assert.deepEqual([...both.bucket_labels], labels);
 });
 
+test('opts bucket edge and label aliases override input when spellings differ', () => {
+  const baseMs = Date.parse('2026-12-16T00:00:00Z');
+  const iso = (ms) => new Date(ms).toISOString();
+  const d = [delta(1, iso(baseMs + 2 * HOUR_MS), [up('q1', { status: 'claimed' })])];
+  const base = { schema: 'b4l-world/1', at: iso(baseMs), sources: { quests: { name: 'x', at: iso(baseMs) } }, regions: [], units: [], jobs: [], meters: [], machines: [], quests: [{ id: 'q1', region: 'R8', title: 't', status: 'todo', lane: 'free', assignee: '', difficulty: 3, age_h: 0 }] };
+  const optsEdges = [1, 2, 4];
+  const inputEdges = [3, 9];
+  const optsLabels = ['<1h', '1-2h', '2-4h', '>=4h'];
+  const inputLabels = ['i0', 'i1', 'i2', 'i3'];
+  const edgeAliases = ['edges', 'buckets', 'bucketEdges', 'bucket_edges', 'bucketEdgesHours'];
+  for (const optsKey of edgeAliases) {
+    for (const inputKey of edgeAliases) {
+      const input = { deltas: d, baseSnapshot: base, at: iso(baseMs + 5 * HOUR_MS), [inputKey]: inputEdges };
+      const opts = { [optsKey]: optsEdges };
+      const h = questDwellHistogram(input, opts);
+      assert.deepEqual([...h.bucket_edges], optsEdges, `opts.${optsKey} beats input.${inputKey}`);
+      assert.equal(h.stages.todo.buckets.length, optsEdges.length + 1);
+      // 2h dwell: input edges [3,9] would put it in bucket 0, opts edges [1,2,4] in bucket 2
+      assert.equal(h.stages.todo.buckets[0], 0);
+      assert.equal(h.stages.todo.buckets[2], 1);
+    }
+  }
+  for (const optsKey of ['labels', 'bucketLabels']) {
+    for (const inputKey of ['labels', 'bucketLabels']) {
+      const input = { deltas: d, baseSnapshot: base, at: iso(baseMs + 5 * HOUR_MS), bucketEdges: optsEdges, [inputKey]: inputLabels };
+      const opts = { bucketEdges: optsEdges, [optsKey]: optsLabels };
+      const h = questDwellHistogram(input, opts);
+      assert.deepEqual([...h.bucket_labels], optsLabels, `opts.${optsKey} beats input.${inputKey}`);
+    }
+  }
+});
+
 test('bench prints one JSON line with required fields', () => {
   const out = execFileSync('node', ['pieces/quest-dwell/bench.mjs'], { cwd: process.cwd(), encoding: 'utf8' });
   const lines = out.trim().split(/\n/).filter(Boolean);

@@ -29,6 +29,20 @@ state; frozen output; inputs never mutated.
   for median/p90.
 - `bucketForDwell(hours, edges?)` -> `{ index, label, edges, labels }`.
 
+## Fixed in this row (t_261217025129291085)
+
+Fixed (row t_261217025129291085, 2026-12-17): `normalize()` now treats all bucket-edge and label alias spellings as one opts group over one input group, so any `opts` alias wins over any conflicting `input` alias instead of an input key of higher lookup order overriding a differently spelled opts key.
+
+## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
+
+`tools/test_study_door.py` is absent in this checkout, as the previous note records; the operative checks are the row CHECK (`node --test` suite in `world_lab/`) and the regression test below.
+
+- **ASKS:** Fix only the phone-review defect in `world_lab/pieces/quest-dwell/` + `world_lab/test/quest-dwell.test.mjs`: `opts` no longer reliably overrides object `input` for bucket edges/labels when the two use different accepted alias spellings, because `normalize()` merges input aliases per key into `o` and `edgesFrom()`/the labels line pick by fixed alias order. Reproduce with a RED node test, fix minimally, keep every other file/test unchanged, and state the fix in one line here.
+- **BEST:** Resolve the whole opts edge-alias group and the whole input edge-alias group separately, coalescing opts first, and do the same for labels (the pattern used by `journal-export`). In `normalize()`, skip copying any input edge/label aliases when `opts` supplies at least one alias in that group.
+- **DATA:** `edgesFrom` (`quest-dwell.mjs:40`) reads `edges ?? buckets ?? bucketEdges ?? bucket_edges ?? bucketEdgesHours`; labels (`:130-132`) read `labels` then `bucketLabels`. `normalize()` copies input aliases one key at a time at `:111-117`, so `input.bucketEdges` lands in `o.bucketEdges` while `opts.bucket_edges` stays in `o.bucket_edges`, and canonical-first lookup picks the input value. The existing test at `test/quest-dwell.test.mjs:129-135` covers only the same alias spelling.
+- **PLAN:** (1) Add a regression test in `world_lab/test/quest-dwell.test.mjs` looping every pair of accepted edge alias spellings (and both label alias spellings) on `input` vs `opts`, asserting the opts value wins, including the quoted `input.bucketEdges` + `opts.bucket_edges` case. Run it RED. (2) Guard the input alias copy in `normalize()` by opts-group presence for edges and labels. (3) Run the piece test and full `node --test "test/*.test.mjs"` suite green.
+- **DONE-10/10:** (1) regression test fails on the old line and passes on the fix; (2) all other tests in the full suite stay green; (3) only `world_lab/pieces/quest-dwell/` and `world_lab/test/quest-dwell.test.mjs` changed; (4) this README states the fix in one line.
+
 ## Fixed in this row (t_2612170011348d5fcb)
 
 Fixed (row t_2612170011348d5fcb, 2026-12-17): the object-input path of `normalize()` now copies `bucketEdges`, `bucket_edges`, `bucketEdgesHours` and `bucketLabels` from the input object into the options it builds, so those aliases are honored the same way when passed inside `input` as when passed via `opts`.

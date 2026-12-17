@@ -84,6 +84,11 @@ function linearP90(sorted) {
 
 function normalize(input, opts) {
   const o = (opts && typeof opts === 'object') ? { ...opts } : {};
+  // Treat all accepted edge/label aliases as one opts group over one input group, so any opts
+  // spelling beats any input spelling (an input key with higher lookup order must not win).
+  const hasOptEdges = o.edges != null || o.buckets != null || o.bucketEdges != null
+    || o.bucket_edges != null || o.bucketEdgesHours != null;
+  const hasOptLabels = o.labels != null || o.bucketLabels != null;
   let deltas = null;
   let baseSnapshot = o.baseSnapshot ?? o.base_snapshot ?? o.snapshot ?? null;
   let readAt = o.at ?? o.readAt ?? o.read_at ?? o.readTime ?? o.read_time ?? null;
@@ -108,13 +113,17 @@ function normalize(input, opts) {
     if (input.base_at !== undefined) baseAt = baseAt ?? input.base_at;
     if (input.fromStatus !== undefined) fromStatus = fromStatus ?? input.fromStatus;
     if (input.from_status !== undefined) fromStatus = fromStatus ?? input.from_status;
-    if (input.edges !== undefined) o.edges = o.edges ?? input.edges;
-    if (input.buckets !== undefined) o.buckets = o.buckets ?? input.buckets;
-    if (input.labels !== undefined) o.labels = o.labels ?? input.labels;
-    if (input.bucketEdges !== undefined) o.bucketEdges = o.bucketEdges ?? input.bucketEdges;
-    if (input.bucket_edges !== undefined) o.bucket_edges = o.bucket_edges ?? input.bucket_edges;
-    if (input.bucketEdgesHours !== undefined) o.bucketEdgesHours = o.bucketEdgesHours ?? input.bucketEdgesHours;
-    if (input.bucketLabels !== undefined) o.bucketLabels = o.bucketLabels ?? input.bucketLabels;
+    if (!hasOptEdges) {
+      if (input.edges !== undefined) o.edges = o.edges ?? input.edges;
+      if (input.buckets !== undefined) o.buckets = o.buckets ?? input.buckets;
+      if (input.bucketEdges !== undefined) o.bucketEdges = o.bucketEdges ?? input.bucketEdges;
+      if (input.bucket_edges !== undefined) o.bucket_edges = o.bucket_edges ?? input.bucket_edges;
+      if (input.bucketEdgesHours !== undefined) o.bucketEdgesHours = o.bucketEdgesHours ?? input.bucketEdgesHours;
+    }
+    if (!hasOptLabels) {
+      if (input.labels !== undefined) o.labels = o.labels ?? input.labels;
+      if (input.bucketLabels !== undefined) o.bucketLabels = o.bucketLabels ?? input.bucketLabels;
+    }
   }
   if (deltas === null && Array.isArray(o.deltas)) deltas = o.deltas;
   if (deltas === null && Array.isArray(o.journal)) deltas = o.journal;
