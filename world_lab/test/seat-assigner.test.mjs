@@ -298,6 +298,45 @@ test('malformed inputs are refused with the piece prefix', () => {
   assert.throws(() => suggestAssignments('nope', okWorkloads), /seat-assigner: quests must be an array/);
 });
 
+test('a count that JSON.stringify cannot serialize keeps the prefixed refusal naming seat and key', () => {
+  // The phone-review defect: readCount built its fail() message by interpolating
+  // JSON.stringify(value), so a count JSON cannot serialize (a BigInt, a circular object) threw
+  // the engine's unprefixed "Do not know how to serialize a BigInt" TypeError before fail() ran,
+  // dropping the seat-assigner: prefix and the seat/key. RED on the unfixed piece (the caught
+  // message is the unprefixed serialize error); GREEN once the value renders through a
+  // never-throwing show() so the promised prefixed TypeError names the seat and count field.
+  const caught = (fn) => { try { fn(); return null; } catch (e) { return e; } };
+  for (const [which, open] of [['claimed', { claimed: 2n, READY: 0 }], ['READY', { claimed: 0, READY: 2n }]]) {
+    const err = caught(() => suggestSeat(quest(), [{ seat: 'atlas_seat', alive: 'working', open }]));
+    assert.ok(err instanceof TypeError, `${which}: refused with a TypeError`);
+    assert.ok(err.message.startsWith('seat-assigner: '), `${which}: message carries the piece prefix`);
+    assert.match(err.message, new RegExp(`workload atlas_seat: ${which} count`));
+  }
+});
+
+test('every fail() diagnostic survives a value JSON.stringify cannot serialize', () => {
+  // One cause at all seven diagnostic sites (count :41, workload seat id :61, alive :69, quest
+  // stage :172, region :176, age :181, id :185): a non-serializable value must keep the prefixed
+  // TypeError that names the field, never the engine's unprefixed serialize error.
+  const caught = (fn) => { try { fn(); return null; } catch (e) { return e; } };
+  const okWorkloads = [workload('a', 0, 0)];
+  const cases = [
+    ['seat id', () => suggestSeat(quest(), [{ seat: 2n, alive: 'working', open: { claimed: 0, READY: 0 } }])],
+    ['count', () => suggestSeat(quest(), [{ seat: 'a', alive: 'working', open: { claimed: 2n, READY: 0 } }])],
+    ['alive', () => suggestSeat(quest(), [{ seat: 'a', alive: 2n, open: { claimed: 0, READY: 0 } }])],
+    ['stage', () => suggestSeat({ stage: 2n, region: 'R4' }, okWorkloads)],
+    ['region', () => suggestSeat({ stage: 'todo', region: 2n }, okWorkloads)],
+    ['age', () => suggestSeat({ stage: 'todo', age_h: 2n }, okWorkloads)],
+    ['quest id', () => suggestSeat({ id: 2n, stage: 'todo' }, okWorkloads)],
+  ];
+  for (const [field, call] of cases) {
+    const err = caught(call);
+    assert.ok(err instanceof TypeError, `${field}: refused with a TypeError`);
+    assert.ok(err.message.startsWith('seat-assigner: '), `${field}: message carries the piece prefix`);
+    assert.doesNotMatch(err.message, /serialize a BigInt|Do not know how/, `${field}: not the engine serialize error`);
+  }
+});
+
 test('real snapshot oracle: 24 seats, one no-reader probe, id tie-break picks atlas', () => {
   const SEAT_KINDS = ['paid_seat', 'free_seat', 'phone_seat'];
   const seatUnits = snap.units.filter((u) => SEAT_KINDS.includes(u.kind));

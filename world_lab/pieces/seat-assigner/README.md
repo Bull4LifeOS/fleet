@@ -8,6 +8,8 @@ explicit `null` seat with a reason, never a guessed seat. Every suggestion is a 
 of the two inputs and carries its reasons as data — the winner's counts and load beside the
 runner-up's, the tie set, and the excluded/no-reader seats.
 
+**Fixed (row t_2612162351118658a0):** the module's `fail()` diagnostics built their message by interpolating `JSON.stringify(value)`, so a count (or seat id, alive, stage, region, age, id) that JSON cannot serialize threw the engine's unprefixed "Do not know how to serialize a BigInt" `TypeError` before `fail()` ran, losing the `seat-assigner:` prefix and the seat/key names; every diagnostic now renders its value through a never-throwing `show()` so the promised prefixed `TypeError` always names its field.
+
 ## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
 
 The kit preamble names `tools/test_study_door.py` as this note's check; measured in this

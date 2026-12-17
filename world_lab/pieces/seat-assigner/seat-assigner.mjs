@@ -29,6 +29,32 @@ function fail(message) {
   throw new TypeError(`seat-assigner: ${message}`);
 }
 
+/**
+ * Render a value for a fail() message without ever throwing. JSON.stringify raises a
+ * TypeError on a value it cannot serialize (a BigInt, a circular reference, a throwing
+ * toJSON); interpolated into a fail() message that TypeError escapes BEFORE fail() runs,
+ * so the caller gets the engine's unprefixed error and never learns the seat/key the
+ * refusal is about. So serialize what JSON can, and fall back to the value's type and a
+ * safe text form — which keeps the promised prefixed TypeError and its field names.
+ * Output is byte-identical to JSON.stringify for every currently-serializable value, so
+ * no existing message, test or bench line changes.
+ * @param {unknown} value
+ * @returns {string} a short human-readable rendering that never throws
+ */
+function show(value) {
+  try {
+    const json = JSON.stringify(value);
+    return json === undefined ? 'undefined' : json;
+  } catch {
+    const type = typeof value;
+    try {
+      return `${type} ${String(value)}`;
+    } catch {
+      return type;
+    }
+  }
+}
+
 /** Code-unit string order, the stated deterministic seat-id tie-break. */
 function bySeatId(a, b) {
   if (a === b) return 0;
@@ -38,7 +64,7 @@ function bySeatId(a, b) {
 /** Read one non-negative finite open count, refusing bad values by name. */
 function readCount(value, seat, key) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-    fail(`workload ${seat}: ${key} count must be a non-negative finite number (${JSON.stringify(value)})`);
+    fail(`workload ${seat}: ${key} count must be a non-negative finite number (${show(value)})`);
   }
   return value;
 }
@@ -58,7 +84,7 @@ function parseWorkload(rec, index) {
   }
   const seatRaw = rec.seat !== undefined ? rec.seat : rec.id;
   if (typeof seatRaw !== 'string' || seatRaw.length === 0) {
-    fail(`workload seat id must be a non-empty string (${JSON.stringify(seatRaw)})`);
+    fail(`workload seat id must be a non-empty string (${show(seatRaw)})`);
   }
   const seat = seatRaw;
 
@@ -66,7 +92,7 @@ function parseWorkload(rec, index) {
   let alive = null;
   if (aliveRaw !== undefined && aliveRaw !== null) {
     if (typeof aliveRaw !== 'string' || !ALIVE_SET.has(aliveRaw)) {
-      fail(`workload ${seat}: bad alive state ${JSON.stringify(aliveRaw)}`);
+      fail(`workload ${seat}: bad alive state ${show(aliveRaw)}`);
     }
     alive = aliveRaw;
   }
@@ -169,20 +195,20 @@ function parseQuest(quest) {
   const rawStage = quest.stage !== undefined ? quest.stage : quest.status;
   if (rawStage !== undefined && rawStage !== null
     && (typeof rawStage !== 'string' || rawStage.length === 0)) {
-    fail(`quest stage must be a non-empty string (${JSON.stringify(rawStage)})`);
+    fail(`quest stage must be a non-empty string (${show(rawStage)})`);
   }
   const rawRegion = quest.region;
   if (rawRegion !== undefined && rawRegion !== null && typeof rawRegion !== 'string') {
-    fail(`quest region must be a string (${JSON.stringify(rawRegion)})`);
+    fail(`quest region must be a string (${show(rawRegion)})`);
   }
   const rawAge = quest.age_h !== undefined ? quest.age_h : quest.age;
   if (rawAge !== undefined && rawAge !== null
     && (typeof rawAge !== 'number' || !Number.isFinite(rawAge) || rawAge < 0)) {
-    fail(`quest age must be a non-negative finite number (${JSON.stringify(rawAge)})`);
+    fail(`quest age must be a non-negative finite number (${show(rawAge)})`);
   }
   const rawId = quest.id;
   if (rawId !== undefined && rawId !== null && typeof rawId !== 'string') {
-    fail(`quest id must be a string (${JSON.stringify(rawId)})`);
+    fail(`quest id must be a string (${show(rawId)})`);
   }
   const normalized = {
     id: rawId === undefined || rawId === null ? null : rawId,
