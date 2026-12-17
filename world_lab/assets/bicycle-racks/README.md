@@ -44,11 +44,14 @@ blender -b --factory-startup --python world_lab/assets/bicycle-racks/make.py -- 
 ```
 
 Builds every model of the family, seeded, and prints one line per model with
-its triangles and bounds. Then the Draco copy of each model:
+its triangles and bounds. Then the Draco copy of each model (the gltf-transform
+CLI, pinned to 4.5.1):
 
 ```
-npx --yes @gltf-transform/cli@4.5.1 draco models/bicycle-racks-<name>.glb \
-  models/bicycle-racks-<name>_draco.glb --quantize-color 12
+V=4.5.1
+for f in models/bicycle-racks-*.glb; do case "$f" in *_draco.glb) continue;; esac
+  npx --yes @gltf-transform/cli@"$V" draco "$f" "${f%.glb}_draco.glb" --quantize-color 12
+done
 ```
 
 ### How a runner gets Blender (Linux)
