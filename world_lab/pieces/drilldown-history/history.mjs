@@ -57,7 +57,7 @@ export function createVisitHistory(opts = {}) {
   if (typeof opts !== 'object' || Array.isArray(opts)) {
     throw new TypeError('createVisitHistory options must be an object');
   }
-  const maxDepth = assertMaxDepth(opts.maxDepth === undefined ? DEFAULT_MAX_DEPTH : opts.maxDepth);
+  let maxDepth = assertMaxDepth(opts.maxDepth === undefined ? DEFAULT_MAX_DEPTH : opts.maxDepth);
 
   let entries = [];   // { regionId, camera }[]
   let position = -1;  // index of the current entry; -1 means the stack is empty
@@ -172,6 +172,9 @@ export function createVisitHistory(opts = {}) {
         }
         dropped = dr;
       }
+      // Apply the recorded cap only once every other field has validated, so a
+      // refused restore leaves the receiving instance (cap included) untouched.
+      maxDepth = depth;
       entries = ents.map((e) => ({ regionId: e.regionId, camera: e.camera }));
       position = posn;
       return snapshot();

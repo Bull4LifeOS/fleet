@@ -216,3 +216,23 @@ test('captureDrilldown reads a drilldown state', () => {
   assert.throws(() => captureDrilldown(null), TypeError);
   assert.throws(() => captureDrilldown({}), TypeError);
 });
+
+test('restore applies the serialised maxDepth to the receiving instance (source cap, not receiver cap)', () => {
+  const src = createVisitHistory({ maxDepth: 3 });
+  for (const id of ['R1', 'R2', 'R3', 'R4', 'R5']) src.push(id, {});
+  const serial = JSON.parse(JSON.stringify(src.serialise()));
+  assert.equal(serial.maxDepth, 3);
+
+  const dst = createVisitHistory({ maxDepth: 8 }); // receiving instance with a different cap
+  const restored = dst.restore(serial);
+  // reports the source history's recorded cap, not the receiver's
+  assert.equal(restored.maxDepth, 3);
+  assert.equal(dst.maxDepth, 3);
+  assert.equal(restored.entries.length, 3);
+
+  // enforces that cap on the next push: no silent over-shoot past the source cap
+  const after = dst.push('R9', {});
+  assert.equal(after.entries.length, 3);
+  assert.equal(after.current.regionId, 'R9');
+  assert.equal(after.dropped, 3); // 2 recorded + 1 new
+});

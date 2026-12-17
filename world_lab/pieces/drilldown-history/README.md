@@ -127,3 +127,7 @@ NONE. The piece reads drilldown state only through duck typing
 ## History
 
 landing row t_261216100221768c1d: initial build.
+
+## Fixes
+
+- 2026-12-17: restore() now applies the serialised maxDepth to the receiving instance (source cap, not receiver cap), so a restored stack reports and enforces the source history's recorded cap instead of silently over-shooting it on the next push.
