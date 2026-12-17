@@ -216,6 +216,29 @@ test('accepts object input form {deltas, baseSnapshot, at}', () => {
   assert.equal(h.stale_count, 1);
 });
 
+test('a single contract delta as the input object keeps its at as event time, not the read pin', () => {
+  // The documented ops carrier is a contract delta {schema, at, seq, ops}; its `at` is the
+  // delta's event timestamp, never the pinned read time. The pin comes from opts or the
+  // snapshot cut.
+  const b = baseSnapshot([quest('q1', 'todo')]);
+  const singleDelta = delta(1, iso(baseMs), [up('q1', { status: 'claimed' })]);
+
+  // opts.at pins the read time: dwell is 100h -> stale, read_at is the pin not the event time.
+  const readAt = iso(baseMs + 100 * HOUR_MS);
+  const h = staleClaims(singleDelta, { baseSnapshot: b, at: readAt });
+  assert.equal(h.read_at, readAt, 'read_at is the pinned read time, not the delta event time');
+  assert.equal(h.claimed_read, 1);
+  assert.equal(h.stale_count, 1, 'dwell 100h > 48h is stale');
+  assert.equal(h.stale[0].id, 'q1');
+  assert.equal(h.stale[0].dwell_h, 100);
+  assert.equal(h.stale[0].read_at, readAt);
+
+  // With no opts.at the pin defaults to the snapshot cut, not the delta's event time.
+  const lateDelta = delta(1, iso(baseMs + 7 * HOUR_MS), [up('q1', { status: 'claimed' })]);
+  const h2 = staleClaims(lateDelta, { baseSnapshot: b });
+  assert.equal(h2.read_at, iso(baseMs), 'read_at defaults to the snapshot cut, not the delta at');
+});
+
 test('never mutates input and returns frozen output', () => {
   const d = [delta(1, iso(baseMs), [up('q1', { status: 'claimed' })])];
   const b = baseSnapshot([quest('q1', 'todo')]);

@@ -37,6 +37,7 @@ function normalize(input, opts) {
   let baseSnapshot = null;
   let readAt = null;
   let threshold_h = STALE_THRESHOLD_H;
+  let opsCarrier = false;
 
   if (Array.isArray(input)) {
     deltas = input;
@@ -44,9 +45,13 @@ function normalize(input, opts) {
     if (Array.isArray(input.deltas)) deltas = input.deltas;
     else if (Array.isArray(input.journal)) deltas = input.journal;
     else if (Array.isArray(input.events)) deltas = input.events;
-    else if (Array.isArray(input.ops)) deltas = [input];
+    else if (Array.isArray(input.ops)) { deltas = [input]; opsCarrier = true; }
     baseSnapshot = input.baseSnapshot ?? input.base_snapshot ?? input.snapshot ?? null;
-    readAt = input.at ?? input.readAt ?? input.read_at ?? input.readTime ?? input.read_time ?? null;
+    // A single contract delta's `at` is its event timestamp, not the pinned read time, so
+    // the ops carrier never takes its read pin from `at` (explicit read-time keys still work).
+    readAt = opsCarrier
+      ? (input.readAt ?? input.read_at ?? input.readTime ?? input.read_time ?? null)
+      : (input.at ?? input.readAt ?? input.read_at ?? input.readTime ?? input.read_time ?? null);
     threshold_h = input.threshold_h ?? input.thresholdHours ?? input.threshold_hours ?? threshold_h;
   }
   if (deltas === null) deltas = [];

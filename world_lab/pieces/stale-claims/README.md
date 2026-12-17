@@ -129,3 +129,4 @@ threshold should be re-derived from claim-to-complete times; engine decides.
 - 2026-12-16: piece built (row t_261216100143072021). Boundary convention strict `>` per the
   in-tree stale/overdue precedent (superleader/fleet_aging.py, superleader/status.py,
   pieces/perf-hud, pieces/quests).
+- 2026-12-17: fixed a single contract delta as the input object having its `at` (the delta's event timestamp) misread as the pinned read time, which zeroed dwell and hid stale quests; the ops carrier now takes its read pin from `opts.at` or the snapshot cut.
