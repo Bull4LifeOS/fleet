@@ -4,7 +4,8 @@
 Each agent has its own board identity (gitN). It takes its own todo rows from the task board one at a time (claims each),
 works each to its end in its own git worktree of this repository with the OpenCode CLI (up to AGENT_S, with sub-agents),
 checks it with the repository's tests, pushes a branch burst/<row> and posts READY on the row. A lead reviews the branch
-and merges it to main. An agent with no row for IDLE_S ends; when every agent of a runner has ended the job ends.
+and merges it to main. An agent with no row waits while a sibling on its runner still works (SIBLING-WAIT) and ends once
+the whole runner has had no row for IDLE_S; when every agent of a runner has ended the job ends.
 
 The supervisor holds every token. The agent process gets only its model key (in its environment, never in a file of the
 worktree). PUBLIC LOGS: counts, row ids, durations and model names only, never a token, a key, a brief or an answer.
@@ -40,6 +41,11 @@ HANG_COOL_S = 3 * 60 * 60 # a hung door cools this long (OpenCode's Go plan retr
 TEST_S = 10 * 60
 PER_RUNNER = 10           # agent numbers: runner r holds git(10(r-1)+1) ..
 LOCK = threading.Lock()
+# SIBLING-WAIT (engine 12-17, row t_2612171605318f906b): the agents of this runner working a row now, and when the last one
+# stopped. Run 50084252350: every agent with no row at 15:08Z ended alone at ~15:28Z (IDLE_S), and the 20 world rows the
+# feeder filed onto them at 15:53Z sat todo while their runner jobs ran on for their busy siblings - a runner VM that is up
+# anyway costs nothing more for an agent that keeps asking the board every NAP_S.
+RUNNER = {'busy': set(), 'last_busy': 0.0}
 
 
 def log(*a):
@@ -820,7 +826,7 @@ def agent_loop(n, entries, token, until, stats, hub=None):
     row whose brief was unreadable is tried again once its brief_rel changes). Returns why it ended."""
     name = 'git%d' % n
     hub = hub or Hub(name, token)
-    tries, idle_since, may_claim = {}, time.time(), True
+    tries, idle_since, may_claim, waited = {}, time.time(), True, False
     while True:
         if until - time.time() < AGENT_S + ROW_MARGIN_S:
             log(name, 'less than %d min left in the job: ends' % ((AGENT_S + ROW_MARGIN_S) // 60))
@@ -845,13 +851,23 @@ def agent_loop(n, entries, token, until, stats, hub=None):
             log(name, 'board unreachable:', type(e).__name__)
             todo = None
         if not todo:                         # an empty queue or a board that did not answer: no work for this agent
-            if time.time() - idle_since >= IDLE_S:
-                log(name, 'no row to work for %d min: ends' % (IDLE_S // 60))
+            with LOCK:                       # SIBLING-WAIT: the runner is idle only when no agent of it works a row
+                busy = sorted(RUNNER['busy'])
+                quiet_since = max(idle_since, RUNNER['last_busy'])
+            if not busy and time.time() - quiet_since >= IDLE_S:
+                log(name, 'no row to work for %d min on this runner: ends' % (IDLE_S // 60))
                 return 'idle'
+            if busy and time.time() - idle_since >= IDLE_S and not waited:
+                log(name, 'no row for %d min: waits for its siblings (%s) and asks again every %d s' % (
+                    IDLE_S // 60, ', '.join(busy), NAP_S))
+                waited = True
             time.sleep(NAP_S)
             continue
+        waited = False
         row, full, k = todo[0]
         tries[k] = tries.get(k, 0) + 1
+        with LOCK:
+            RUNNER['busy'].add(name)         # SIBLING-WAIT: an agent of this runner with no row waits while this one works
         try:
             if may_claim and str(row.get('status') or full.get('status')) in CLAIM_STATUS:
                 try:
@@ -867,6 +883,10 @@ def agent_loop(n, entries, token, until, stats, hub=None):
         except Exception as e:  # noqa: BLE001 - one row's fault never ends the agent
             log(name, row['id'], 'error', http_why(e))
             verdict = 'error'
+        finally:
+            with LOCK:
+                RUNNER['busy'].discard(name)
+                RUNNER['last_busy'] = time.time()
         if verdict in ('nobrief', 'workflow'):
             tries[k] = 2                     # noted once; the row comes back when its brief_rel changes or a FIX comes
         else:
@@ -1027,6 +1047,39 @@ def _selftest_board():
         t.start()
         t.join(timeout=10)
         assert ('git3', 't_rel', 'the brief') in worked and ends == {'git3': 'idle'}, (worked, ends)
+        # SIBLING-WAIT (engine 12-17, t_2612171605318f906b): git3 has no row while git4 works one; git3 must stay, take the row
+        # filed for it mid-run, and both end 'idle' only after git4 is done (run 50084252350: agents ended alone at ~15:28Z)
+        gate, ends = threading.Event(), {}
+        board['t_long'] = {'id': 't_long', 'title': 'L', 'status': 'todo', 'assignee': 'git4',
+                           'brief_rel': 'engine/current/brief/l.md', 'events': []}
+
+        def _slow(name, hub, row, entries, offset, until):
+            if row['id'] == 't_long':
+                gate.wait(10)
+            worked.append((name, row['id'], hub.brief(row.get('brief_rel'))))
+            return 'ready'
+        globals().update(run_row=_slow, NAP_S=0.01)
+        t4 = threading.Thread(target=lambda: ends.update(git4=agent_loop(4, [], 'x', time.time() + 3 * 3600, {})), daemon=True)
+        t4.start()
+        for _ in range(200):
+            if 'git4' in RUNNER['busy']:
+                break
+            time.sleep(0.01)
+        t3 = threading.Thread(target=lambda: ends.update(git3=agent_loop(3, [], 'x', time.time() + 3 * 3600, {})), daemon=True)
+        t3.start()
+        time.sleep(0.3)
+        assert t3.is_alive() and 'git3' not in ends, 'an agent with no row waits while a sibling works: %s' % ends
+        board['t_mid'] = {'id': 't_mid', 'title': 'M', 'status': 'todo', 'assignee': 'git3',
+                          'brief_rel': 'engine/current/brief/m.md', 'events': []}
+        for _ in range(300):
+            if ('git3', 't_mid', 'the brief') in worked:
+                break
+            time.sleep(0.01)
+        assert ('git3', 't_mid', 'the brief') in worked, 'a row filed mid-run is taken by the waiting agent: %s' % worked
+        gate.set()
+        t4.join(timeout=10)
+        t3.join(timeout=10)
+        assert ends == {'git3': 'idle', 'git4': 'idle'} and not RUNNER['busy'], (ends, RUNNER)
         e404 = urllib.error.HTTPError(CC + '/api/artifacts/read?rel=a', 404, 'not found', {}, None)
         assert http_why(e404) == 'HTTP 404 on /api/artifacts/read' and http_why(OSError()) == 'OSError'
     finally:
