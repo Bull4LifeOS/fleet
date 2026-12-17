@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L17 · The Stations</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05070c; }
+  #scene { display: block; width: 100vw; height: 100vh; }
+  #hud {
+    position: fixed; top: 22px; left: 22px; z-index: 2;
+    font: 13px/1.4 system-ui, sans-serif; color: #e9eef5;
+    background: rgba(8, 13, 20, 0.78); border: 1px solid rgba(255, 193, 107, 0.35);
+    border-radius: 14px; padding: 14px 16px; width: 286px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(6px);
+  }
+  #hud h1 { margin: 0 0 2px; font-size: 16px; letter-spacing: 0.04em; color: #ffe8bd; }
+  #hud p { margin: 0 0 9px; color: #9fb0c2; font-size: 11.5px; }
+  .legend { display: flex; gap: 12px; margin: 0 0 11px; font-size: 11.5px; color: #c7d4e1; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; box-shadow: 0 0 8px currentColor; }
+  .dot.cpu { background: #ff9a3c; color: #ff9a3c; }
+  .dot.gpu { background: #3fc8ff; color: #3fc8ff; }
+  .dot.ram { background: #7df08a; color: #7df08a; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    font: 600 11.5px system-ui, sans-serif; color: #dbe6f2; cursor: pointer;
+    background: rgba(28, 38, 52, 0.9); border: 1px solid rgba(145, 170, 196, 0.35);
+    border-radius: 8px; padding: 6px 9px;
+  }
+  button:hover { border-color: rgba(255, 193, 107, 0.7); }
+  button.active { color: #10151d; background: #ffc36b; border-color: #ffc36b; }
+  #readout { margin-top: 9px; font-size: 11px; color: #8fa2b6; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  <h1>L17 · THE STATIONS</h1>
+  <p>One station per machine · glowing CPU / GPU / RAM gauges</p>
+  <div class="legend">
+    <span><i class="dot cpu"></i>CPU</span>
+    <span><i class="dot gpu"></i>GPU</span>
+    <span><i class="dot ram"></i>RAM</span>
+  </div>
+  <div class="buttons">
+    <button id="preset-0" class="active">Busy · 5 · 1 down</button>
+    <button id="preset-1">Quiet · 3 · 2 down</button>
+    <button id="preset-2">Balanced · 4</button>
+  </div>
+  <div id="readout">4 machines · 0 down</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { addPiece } from './stations.js';
+
+// Synthetic demo data only (never hub data).
+const PRESETS = [
+  [
+    { name: 'alpha', cpu: 0.92, gpu: 0.88, ram: 0.82, ok: true },
+    { name: 'beta', cpu: 0.0, gpu: 0.0, ram: 0.0, ok: false },
+    { name: 'gamma', cpu: 0.55, gpu: 0.95, ram: 0.35, ok: true },
+    { name: 'delta', cpu: 0.76, gpu: 0.60, ram: 0.92, ok: true },
+    { name: 'epsilon', cpu: 0.30, gpu: 0.40, ram: 0.22, ok: true },
+  ],
+  [
+    { name: 'alpha', cpu: 0.12, gpu: 0.08, ram: 0.30, ok: true },
+    { name: 'beta', cpu: 0.0, gpu: 0.0, ram: 0.0, ok: false },
+    { name: 'gamma', cpu: 0.85, gpu: 0.20, ram: 0.50, ok: false },
+  ],
+  [
+    { name: 'alpha', cpu: 0.42, gpu: 0.35, ram: 0.55, ok: true },
+    { name: 'beta', cpu: 0.68, gpu: 0.52, ram: 0.41, ok: true },
+    { name: 'gamma', cpu: 0.25, gpu: 0.74, ram: 0.63, ok: true },
+    { name: 'delta', cpu: 0.58, gpu: 0.18, ram: 0.77, ok: true },
+  ],
+];
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070c);
+
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.005, 20);
+
+// Demo plain planet: radius 1, warmed by golden key light + a cool fill and
+// warm back rim so the piece reads the same in the app's look A.
+const sphere = new THREE.Mesh(
+  new THREE.SphereGeometry(1, 96, 64),
+  new THREE.MeshStandardMaterial({ color: 0x2f5447, roughness: 0.80, metalness: 0.06 }),
+);
+scene.add(sphere);
+
+scene.add(new THREE.HemisphereLight(0x8fb4ff, 0x3a2312, 0.55));
+const keyLight = new THREE.DirectionalLight(0xffd9a0, 3.0);
+keyLight.position.set(2.6, 2.2, 2.2);
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0xff9f55, 1.8);
+rimLight.position.set(1.0, 0.8, -2.4);
+scene.add(rimLight);
+
+// Piece at lat 0, lon 0 -> normal (1, 0, 0), local +Z = world +Z.
+const PIECE_LAT = 0;
+const PIECE_LON = 0;
+const piece = addPiece(scene, camera, { lat: PIECE_LAT, lon: PIECE_LON, scale: 1 });
+
+// Camera three-quarter close-up on the piece. Its local up is the planet
+// normal (+X at lat 0, lon 0), so camera.up follows that normal to keep the
+// gauge columns upright on screen; offset tangentially for the 3/4 view.
+const target = new THREE.Vector3(1.02, 0.0, 0.0);
+camera.up.set(1, 0, 0);
+camera.position.set(1.105, -0.075, 0.165);
+camera.lookAt(target);
+
+const readout = document.getElementById('readout');
+const buttons = [0, 1, 2].map((i) => document.getElementById(`preset-${i}`));
+
+let rafId = 0;
+let lastTime = 0;
+let frames = 0;
+let ready = false;
+let resting = false;
+let benchActive = false;
+let currentData = [];
+
+function updateHud(data) {
+  const down = data.filter((d) => d.ok === false).length;
+  readout.textContent = `${data.length} machine${data.length === 1 ? '' : 's'} · ${down} down`;
+}
+
+function schedule() {
+  if (!rafId && !benchActive) rafId = requestAnimationFrame(tick);
+}
+
+function wake() {
+  if (benchActive) return;
+  resting = false;
+  lastTime = performance.now();
+  schedule();
+}
+
+function tick(now) {
+  rafId = 0;
+  if (benchActive) return;
+  const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0.016;
+  lastTime = now;
+  const moving = piece.update(dt);
+  renderer.render(scene, camera);
+  frames++;
+  ready = true;
+  if (moving) {
+    resting = false;
+    schedule();
+  } else {
+    resting = true;
+  }
+}
+
+function applyData(data) {
+  currentData = data;
+  piece.setData(data);
+  updateHud(data);
+  wake();
+}
+
+function applyPreset(index) {
+  const idx = ((index % PRESETS.length) + PRESETS.length) % PRESETS.length;
+  buttons.forEach((b, i) => b.classList.toggle('active', i === idx));
+  applyData(PRESETS[idx]);
+}
+
+buttons.forEach((btn, i) => {
+  btn.addEventListener('click', () => applyPreset(i));
+});
+
+// Synthetic data cycling for the 300-frame moving benchmark.
+function wave(x) {
+  return 0.45 + 0.4 * Math.sin(x);
+}
+function benchData(k) {
+  return [
+    { name: 'alpha', cpu: wave(k * 0.7), gpu: wave(k * 0.9 + 1), ram: wave(k * 0.5 + 2), ok: true },
+    { name: 'beta', cpu: wave(k * 0.6 + 3), gpu: wave(k * 0.8 + 4), ram: wave(k * 1.1 + 5), ok: k % 4 !== 3 },
+    { name: 'gamma', cpu: wave(k * 1.0 + 2), gpu: wave(k * 0.55 + 0.5), ram: wave(k * 0.75 + 1.5), ok: true },
+    { name: 'delta', cpu: wave(k * 0.85 + 1), gpu: wave(k * 1.05 + 2.5), ram: wave(k * 0.65 + 3.5), ok: true },
+    { name: 'epsilon', cpu: wave(k * 0.5 + 4), gpu: wave(k * 0.95 + 3), ram: wave(k * 0.7 + 4.5), ok: true },
+  ];
+}
+
+function bench(count = 300) {
+  if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  benchActive = true;
+  resting = false;
+  const gl = renderer.getContext();
+  const dt = 1 / 60;
+  let totalWork = 0;
+  let worst = 0;
+  const startAll = performance.now();
+  for (let i = 0; i < count; i++) {
+    if (i % 20 === 0) {
+      const data = benchData(i / 20);
+      currentData = data;
+      piece.setData(data);
+    }
+    const t0 = performance.now();
+    piece.update(dt);
+    renderer.render(scene, camera);
+    gl.finish();
+    const work = performance.now() - t0;
+    totalWork += work;
+    if (work > worst) worst = work;
+    frames++;
+  }
+  const elapsed = performance.now() - startAll;
+  benchActive = false;
+  return {
+    frames: count,
+    msPerFrame: elapsed / count,
+    workMsPerFrame: totalWork / count,
+    worstMs: worst,
+  };
+}
+
+function info() {
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const glRenderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  const glVersion = gl.getParameter(gl.VERSION);
+  const r = renderer.info.render;
+  return {
+    glRenderer,
+    glVersion,
+    calls: r.calls,
+    triangles: r.triangles,
+    geometries: renderer.info.memory.geometries,
+    textures: renderer.info.memory.textures,
+    frames,
+  };
+}
+
+window.__worldLook = {
+  get ready() { return ready; },
+  piece,
+  getFrames: () => frames,
+  isResting: () => resting && !rafId && !benchActive,
+  setData: (data) => applyData(data),
+  setPreset: (i) => applyPreset(i),
+  bench,
+  info,
+};
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  wake();
+});
+
+applyPreset(0);
+</script>
+</body>
+</html>
