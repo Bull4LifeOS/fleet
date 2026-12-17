@@ -111,6 +111,10 @@ function normalize(input, opts) {
     if (input.edges !== undefined) o.edges = o.edges ?? input.edges;
     if (input.buckets !== undefined) o.buckets = o.buckets ?? input.buckets;
     if (input.labels !== undefined) o.labels = o.labels ?? input.labels;
+    if (input.bucketEdges !== undefined) o.bucketEdges = o.bucketEdges ?? input.bucketEdges;
+    if (input.bucket_edges !== undefined) o.bucket_edges = o.bucket_edges ?? input.bucket_edges;
+    if (input.bucketEdgesHours !== undefined) o.bucketEdgesHours = o.bucketEdgesHours ?? input.bucketEdgesHours;
+    if (input.bucketLabels !== undefined) o.bucketLabels = o.bucketLabels ?? input.bucketLabels;
   }
   if (deltas === null && Array.isArray(o.deltas)) deltas = o.deltas;
   if (deltas === null && Array.isArray(o.journal)) deltas = o.journal;

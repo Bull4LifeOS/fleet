@@ -101,6 +101,40 @@ test('stage regressions start a new dwell record and are counted', () => {
   assert.equal(h.reopened_count, 1);
 });
 
+test('object input honors bucket edge and label aliases like opts', () => {
+  const baseMs = Date.parse('2026-12-16T00:00:00Z');
+  const iso = (ms) => new Date(ms).toISOString();
+  const d = [delta(1, iso(baseMs + 2 * HOUR_MS), [up('q1', { status: 'claimed' })])];
+  const base = { schema: 'b4l-world/1', at: iso(baseMs), sources: { quests: { name: 'x', at: iso(baseMs) } }, regions: [], units: [], jobs: [], meters: [], machines: [], quests: [{ id: 'q1', region: 'R8', title: 't', status: 'todo', lane: 'free', assignee: '', difficulty: 3, age_h: 0 }] };
+  const edges = [1, 2, 4];
+  const labels = ['<1h', '1-2h', '2-4h', '>=4h'];
+  for (const edgeKey of ['bucketEdges', 'bucket_edges', 'bucketEdgesHours']) {
+    const input = { deltas: d, baseSnapshot: base, at: iso(baseMs + 5 * HOUR_MS), bucketLabels: labels };
+    input[edgeKey] = edges;
+    const h = questDwellHistogram(input);
+    assert.deepEqual([...h.bucket_edges], edges, `${edgeKey} sets edges from input`);
+    assert.deepEqual([...h.bucket_labels], labels, `${edgeKey} keeps bucketLabels from input`);
+    assert.equal(h.completed_dwells, 1);
+    // todo dwell is 2h: with edges [1,2,4] it lands in index 2 (2-4h), not the default 1-6h
+    assert.equal(h.stages.todo.buckets.length, edges.length + 1);
+    assert.equal(h.stages.todo.buckets[2], 1);
+  }
+  // opts still honors the same aliases
+  const viaOpts = questDwellHistogram(
+    { deltas: d, baseSnapshot: base, at: iso(baseMs + 5 * HOUR_MS) },
+    { bucketEdges: edges, bucketLabels: labels },
+  );
+  assert.deepEqual([...viaOpts.bucket_edges], edges);
+  assert.deepEqual([...viaOpts.bucket_labels], labels);
+  // opts wins over input for the same alias key
+  const both = questDwellHistogram(
+    { deltas: d, baseSnapshot: base, at: iso(baseMs + 5 * HOUR_MS), bucketEdges: [3, 9], bucketLabels: ['<3h', '3-9h', '>=9h'] },
+    { bucketEdges: edges, bucketLabels: labels },
+  );
+  assert.deepEqual([...both.bucket_edges], edges);
+  assert.deepEqual([...both.bucket_labels], labels);
+});
+
 test('bench prints one JSON line with required fields', () => {
   const out = execFileSync('node', ['pieces/quest-dwell/bench.mjs'], { cwd: process.cwd(), encoding: 'utf8' });
   const lines = out.trim().split(/\n/).filter(Boolean);

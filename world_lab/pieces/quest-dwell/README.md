@@ -29,6 +29,22 @@ state; frozen output; inputs never mutated.
   for median/p90.
 - `bucketForDwell(hours, edges?)` -> `{ index, label, edges, labels }`.
 
+## Fixed in this row (t_2612170011348d5fcb)
+
+Fixed (row t_2612170011348d5fcb, 2026-12-17): the object-input path of `normalize()` now copies `bucketEdges`, `bucket_edges`, `bucketEdgesHours` and `bucketLabels` from the input object into the options it builds, so those aliases are honored the same way when passed inside `input` as when passed via `opts`.
+
+## STUDY note (FIRST-GO, five parts, written before the first code line of this row)
+
+The kit preamble names `tools/test_study_door.py` as this note's check; measured in this checkout
+2026-12-17 that file is absent, the same absence sibling rows record. The operative checks are the
+row CHECK, the full `node --test` suite, `python3 -m pytest -q` and the regression test below.
+
+- **ASKS:** Fix only the phone-review defect in `world_lab/pieces/quest-dwell/` + `world_lab/test/quest-dwell.test.mjs`: edge/label alias keys passed inside the `input` object (`bucketEdges`, `bucket_edges`, `bucketEdgesHours`, `bucketLabels`) are silently ignored while the same keys in `opts` are honored. Reproduce with a RED node test, fix minimally, keep every other file/test unchanged, and state the fix in one line here.
+- **BEST:** Extend the existing `normalize()` input-object copy block (lines 111-113) to copy the missing aliases with the same `o.key = o.key ?? input.key` precedence pattern already used for `edges`, `buckets` and `labels`; no new module, no rewrite of `edgesFrom` or the labels line.
+- **DATA:** `edgesFrom` (line 40) reads `edges`, `buckets`, `bucketEdges`, `bucket_edges`, `bucketEdgesHours`; the labels line (126-128) reads `labels` and `bucketLabels`. `normalize` copies only `edges`, `buckets`, `labels` from the input object, so the four named aliases are lost from `input` but survive the `{ ...opts }` clone.
+- **PLAN:** (1) Add a regression test in `world_lab/test/quest-dwell.test.mjs` passing each edge alias plus `bucketLabels` inside the input object, asserting custom edges/labels and bucket counts, and asserting the existing `opts` path still works. Run it RED on the current piece. (2) Add the four input-alias copy lines in `normalize()`. (3) Run the piece test and the full `node --test "test/*.test.mjs"` suite green.
+- **DONE-10/10:** (1) regression test fails before the fix on the old line and passes after; (2) all other tests in the full suite stay green; (3) only `world_lab/pieces/quest-dwell/` and `world_lab/test/quest-dwell.test.mjs` changed; (4) this README states the fix in one line.
+
 ## Bench (measured 2026-12-16)
 
 Run: `node pieces/quest-dwell/bench.mjs` (from world_lab/) prints one JSON line:
