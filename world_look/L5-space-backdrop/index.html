@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>L5 · space backdrop and golden grade — world look</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #05070d; }
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #f4dcb0; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .title { position: fixed; left: 22px; top: 18px; pointer-events: none; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,224,170,.86); text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+    .subtitle { position: fixed; left: 22px; top: 38px; pointer-events: none; font-size: 11px; letter-spacing: .08em; color: rgba(244,220,176,.52); }
+    .hud { position: fixed; left: 18px; bottom: 16px; pointer-events: none; font-size: 11px; line-height: 1.55; letter-spacing: .04em; color: rgba(255,231,190,.9); background: rgba(5,8,14,.62); border: 1px solid rgba(255,210,140,.16); border-radius: 6px; padding: 8px 11px; white-space: pre; }
+    .controls { position: fixed; right: 18px; bottom: 16px; display: flex; gap: 8px; align-items: center; }
+    .controls button { font: inherit; font-size: 11px; letter-spacing: .04em; color: #ffe7be; background: rgba(10,14,22,.78); border: 1px solid rgba(255,210,140,.32); border-radius: 6px; padding: 8px 11px; cursor: pointer; }
+    .controls button:hover { border-color: rgba(255,224,170,.8); background: rgba(24,20,12,.88); }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div class="title">L5 · space backdrop and golden grade</div>
+  <div class="subtitle">starfield · nebula · bloom · tone map · vignette</div>
+  <div class="hud" id="hud">loading three.js r186…</div>
+  <div class="controls">
+    <button id="btn-data-0" type="button">warm dense</button>
+    <button id="btn-data-1" type="button">cool sparse</button>
+    <button id="btn-data-2" type="button">amber bloom</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { addPiece, createOnDemandLoop } from './space-backdrop.js';
+
+    const hud = document.getElementById('hud');
+
+    function buildDemoData() {
+      const warmDense = { starCount: 6000, nebulaDensity: 0.60, nebulaColor: [1.0, 0.85, 0.60], exposure: 1.3, tint: [1.0, 0.90, 0.70], vignette: 0.50, bloom: 1.2 };
+      const coolSparse = { starCount: 150, nebulaDensity: 0.04, nebulaColor: [0.40, 0.50, 0.95], exposure: 0.75, tint: [0.70, 0.80, 1.0], vignette: 0.20, bloom: 0.3 };
+      const amberBloom = { starCount: 3000, nebulaDensity: 0.25, nebulaColor: [1.0, 0.60, 0.30], exposure: 1.45, tint: [1.0, 0.75, 0.45], vignette: 0.60, bloom: 1.8, bloomThreshold: 0.6 };
+      return [warmDense, coolSparse, amberBloom];
+    }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x05070d, 1);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.01, 100);
+    camera.position.set(0.4, 0.6, 2.5);
+    camera.lookAt(0, 0, 0);
+
+    // Plain sphere: backdrop reads against a planet.
+    const sphereGeo = new THREE.SphereGeometry(1, 64, 48);
+    const sphereMat = new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.86, metalness: 0.04 });
+    const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+    sphere.name = 'plain-sphere';
+    scene.add(sphere);
+
+    const sunDir = new THREE.Vector3(-0.6, 0.35, -0.7).normalize();
+    const key = new THREE.DirectionalLight(0xffe2b0, 2.4);
+    key.position.copy(sunDir).multiplyScalar(6);
+    scene.add(key);
+    const fill = new THREE.HemisphereLight(0xffe0b0, 0x120b06, 0.6);
+    scene.add(fill);
+
+    let piece = null;
+    let benchmarking = false;
+    let dataIndex = 0;
+
+    function renderFrame({ dt }) {
+      const moving = piece ? piece.update(dt) : false;
+      if (piece && typeof piece.render === 'function') piece.render();
+      else renderer.render(scene, camera);
+      if (!benchmarking) updateHud();
+      return moving;
+    }
+    const loop = createOnDemandLoop({ render: renderFrame });
+
+    function meshCount() {
+      let n = 0;
+      scene.traverse((obj) => { if (obj.name === 'l5-space-backdrop') n += 1; });
+      return n;
+    }
+
+    function collectStats() {
+      const ps = piece ? piece.getStats() : {
+        stars: 0, motion: false, motionLeft: 0, time: 0, triangles: 0, drawCalls: 0,
+        accepted: 0, dropped: 0, ignored: 0, lite: false, destroyed: true,
+      };
+      const info = renderer.info.render;
+      const gl = renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      return {
+        ...ps,
+        frames: loop.framesRendered,
+        meshCount: meshCount(),
+        renderInfo: { triangles: info.triangles, calls: info.calls, lines: info.lines, points: info.points, frame: info.frame },
+        glVersion: gl.getParameter(gl.VERSION),
+        glRenderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        pixelRatio: renderer.getPixelRatio(),
+      };
+    }
+
+    function updateHud() {
+      if (!piece) { hud.textContent = 'piece disposed'; return; }
+      const s = collectStats();
+      hud.textContent =
+        `stars ${s.stars} · triangles ${s.triangles} · draw calls ${s.drawCalls}\n` +
+        `motion ${s.motion} · left ${s.motionLeft.toFixed(2)}\n` +
+        `frames ${s.frames} · loop on-demand`;
+    }
+
+    function benchmarkMoving(frameCount = 300) {
+      benchmarking = true;
+      loop.cancelPending();
+      if (piece) piece.setMotion(true);
+      loop.cancelPending();
+      const gl = renderer.getContext();
+      let animatedFrames = 0;
+      const t0 = performance.now();
+      for (let i = 0; i < frameCount; i++) {
+        const r = loop.renderOnce(1 / 60);
+        if (r && r.result === true) animatedFrames += 1;
+      }
+      gl.finish();
+      const totalMs = performance.now() - t0;
+      if (piece) piece.setMotion(false);
+      loop.cancelPending();
+      benchmarking = false;
+      updateHud();
+      return { frames: frameCount, totalMs, msPerFrame: totalMs / Math.max(1, frameCount), animatedFrames, stats: collectStats() };
+    }
+
+    function disposePiece() {
+      const before = meshCount();
+      const old = piece;
+      if (piece) piece.dispose();
+      piece = null;
+      loop.cancelPending();
+      const updateAfterDisposeFalse = old ? old.update(1 / 60) === false : true;
+      renderer.render(scene, camera);
+      updateHud();
+      return {
+        before,
+        after: meshCount(),
+        updateAfterDisposeFalse,
+        renderInfo: { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls },
+      };
+    }
+
+    function updateProbe() {
+      if (!piece) return { updateReturnedTrue: false, stats: collectStats() };
+      const updateReturnedTrue = Boolean(piece.update(1 / 60));
+      return { updateReturnedTrue, stats: collectStats() };
+    }
+
+    function applyData(index) {
+      if (!piece) return;
+      dataIndex = ((index % 3) + 3) % 3;
+      piece.setData(buildDemoData()[dataIndex]);
+      updateHud();
+    }
+
+    document.getElementById('btn-data-0').addEventListener('click', () => applyData(0));
+    document.getElementById('btn-data-1').addEventListener('click', () => applyData(1));
+    document.getElementById('btn-data-2').addEventListener('click', () => applyData(2));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (piece) piece.invalidate();
+    });
+
+    piece = addPiece(scene, camera, {
+      renderer,
+      data: buildDemoData()[0],
+      scale: 1,
+      lite: false,
+      onInvalidate: () => loop.invalidate(),
+    });
+    applyData(0);
+    loop.renderOnce(0);
+    updateHud();
+
+    window.__worldLook = {
+      ready: false,
+      getStats: collectStats,
+      getFrames: () => loop.framesRendered,
+      onDemandStats: () => loop.stats(),
+      demoData: buildDemoData,
+      setMotion(on) {
+        if (!piece) return false;
+        const state = piece.setMotion(Boolean(on));
+        if (state) loop.invalidate();
+        return state;
+      },
+      setLite(flag) {
+        if (!piece) return false;
+        return piece.setLite(Boolean(flag));
+      },
+      setData(data) { if (piece) piece.setData(data); },
+      meshCount,
+      benchmarkMoving,
+      updateProbe,
+      disposePiece,
+    };
+    window.__worldLook.ready = true;
+  </script>
+</body>
+</html>
