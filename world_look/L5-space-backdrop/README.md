@@ -40,10 +40,10 @@ wrapper, or an array whose first element is used):
 - `lite` (boolean), `motion` (boolean).
 
 ## Measured (headless Chromium, SwiftShader/WebGL2, 1707x960)
-- ms per frame over 300 moving frames: 0.297 ms/frame (89.2 ms / 300).
+- ms per frame over 300 moving frames: 0.255 ms/frame (76.4 ms / 300).
 - triangles: 3976; draw calls: 2.
 - frames at rest over 10 s: 0.
-- still.png: 1707x960, 109155 bytes.
+- still.png: 1707x960, 109161 bytes.
 
 ## Study recipe
 Follows `studies/world-a-a6-space-post-r2.md` §5 (the ONE recommended
