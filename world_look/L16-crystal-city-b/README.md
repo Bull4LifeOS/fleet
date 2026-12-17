@@ -35,8 +35,9 @@ data: the demo plants its own small data list.
 - **DATA:** Read first (2026-12-17): `studies/world-a-a5-ring-moons-beacons-r2.md` §3
   rank 3, §4 Recipes #2/#3, §5, §6, §8; `studies/world-a-a8-landmarks-code-r1.md` §3
   #1/#2/#4, §4 Recipes #1/#2, §5, §6; `studies/world-a-a8-landmarks-code-r2.md` §3
-  #1/#4/#10, §4 Recipe #1, §5, §6; `studies/world-a-a1-planet-surface-r2.md` §4 GLSL3
-  contract, §6 TRAPS (float32 precision, seams, cracks at the limb, `needsUpdate`);
+  #1/#4/#10, §4 Recipe #1, §5, §6; `studies/world-a-a1-planet-surface-r2.md` §3 #4
+  (seams), §4 GLSL3 contract, §6 TRAPS (float32 precision, cracks at the limb,
+  `needsUpdate`);
   `studies/world-a-a7-perf-lite-r1.md` §2 Recipe 1 (render-on-demand controller from the
   held `world_lab/pieces/rest/rest.js`); `studies/hunt-world-a1-runner.md` (three.js r186
   on WebGL2); `world_lab/package.json` (pinned `three 0.186.1`); the landed L1/L7
@@ -75,7 +76,7 @@ data: the demo plants its own small data list.
   when every page is fresh, dark violet when every page is stale.
 - **Placement:** the cluster sits at the surface point given by `opts.lat` / `opts.lon`
   on a unit planet, oriented along the surface normal and rolled so its facets face the
-  camera; `opts.scale` multiplies the cluster size (about 0.09 across at scale 1).
+  camera; `opts.scale` multiplies the cluster size (about 0.10 across at scale 1).
 - **Motion:** `setData` starts a short settle rise (uniform `uRise` eases facet glow and
   cracks in over ~0.85 s); `setMotion(true)` adds shimmer and a slow spin around the
   surface normal. `update(dt)` returns true only while settling or moving, so the
@@ -151,8 +152,8 @@ the helpers above.
   fetched 2026-12-16): used for one draw call across all pages and per-instance
   fresh/crack/seed attributes.
 - **`studies/world-a-a7-perf-lite-r1.md` §2 Recipe 1 — Render-on-Demand Loop
-  Controller** (dirty flag, animating flag, schedule/cancel, `maxDeltaMs`; credit: the
-  held `world_lab/pieces/rest/rest.js` repo MIT and three.js r186 docs MIT).
+  Controller** (dirty flag, animating flag, `schedule`/`cancelFrame`, `maxDeltaMs`;
+  credit: the held `world_lab/pieces/rest/rest.js` repo MIT and three.js r186 docs MIT).
 - **`studies/world-a-a1-planet-surface-r2.md` §4/§6 — WebGL2 shader contract and
   TRAPS** (facet precision, seams, aliasing, `needsUpdate`; credit: three.js r186 MIT,
   fetched 2026-12-16).
@@ -162,7 +163,24 @@ dates: 2026-12-16; built 2026-12-17.
 
 ## Measured
 
-_To be filled from the final `node world_look/L16-crystal-city-b/check.mjs` run._
+From `node world_look/L16-crystal-city-b/check.mjs` on 2026-12-17 (1707x960 headless
+Chromium, Playwright):
+
+- **Headless GL:** `WebGL 2.0 (OpenGL ES 3.0 Chromium) | ANGLE (Google, Vulkan 1.3.0
+  (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)` — software
+  SwiftShader, not a hardware GPU.
+- **Page errors / failed requests:** 0 / 0.
+- **`still.png`:** 1707x960, 199546 bytes, captured after 5 s at rest.
+- **Data changes (pixel diff, threshold 0.50 %):** mixed -> all fresh **1.05 %**;
+  all fresh -> all stale **2.06 %**.
+- **Moving:** 300 frames at 1/60 s = **0.177 ms/frame** (53.0 ms total) with
+  `gl.finish()`; the piece advances 5.0 s of animation time.
+- **Triangles / draw calls:** piece = **860 triangles, 3 draw calls** at 8 pages
+  (31-triangle shard x 8 = 248, plinth 36, ring 576); with the plain sphere the rest
+  scene draws **6876 triangles in 4 draw calls**.
+- **Frames at rest:** **0** frames over 10 s after `update()` returns false.
+- **API self-checks:** 15 passed (parsers, row validation/cracks, on-demand loop
+  coalescing/hidden/destroy, facet counts, setData replacement, dispose).
 
 ## Check
 
