@@ -315,11 +315,11 @@ async function main() {
     }
     await page.waitForFunction(() => window.__worldLookDemo && window.__worldLookDemo.ready === true, null, { timeout: 60000 });
 
-    const selftest = await page.evaluate(moduleSelfTests);
+    console.error('DBG selftest start'); const selftest = await page.evaluate(moduleSelfTests); console.error('DBG selftest done', selftest && selftest.count);
 
     // Requirement: still.png written after 5 s, 1707x960.
     await sleep(5000);
-    await page.screenshot({ path: STILL, fullPage: false });
+    console.error('DBG shot start'); await page.screenshot({ path: STILL, fullPage: false }); console.error('DBG shot done');
     const stillBytes = await readFile(STILL);
     const size = pngSize(stillBytes);
     if (!size || size.width !== 1707 || size.height !== 960) {
@@ -327,11 +327,8 @@ async function main() {
     }
 
     // Requirement: ms per frame over 300 frames while the piece moves.
-    await page.waitForFunction(() => {
-      const s = window.__worldLookDemo.stats();
-      return s.movingFrames >= 300 || s.state === 'rest';
-    }, null, { timeout: 180000 });
-    const moving = await page.evaluate(() => window.__worldLookDemo.stats());
+    console.error('DBG bench start'); const bench = await page.evaluate(() => window.__worldLookDemo.benchmarkMoving(300)); console.error('DBG bench done');
+    const moving = bench.stats;
     if (moving.state !== 'moving' || moving.movingFrames < 300) {
       fail(`piece stopped moving before 300 frames (movingFrames=${moving.movingFrames}, state=${moving.state})`);
     }
@@ -360,7 +357,7 @@ async function main() {
     }
 
     // Requirement: 0 frames over 10 s at rest after setData stops.
-    await page.evaluate(() => window.__worldLookDemo.settle());
+    console.error('DBG settle start'); await page.evaluate(() => window.__worldLookDemo.settle()); console.error('DBG settle done');
     await page.waitForFunction(() => window.__worldLookDemo.stats().state === 'rest', null, { timeout: 10000 });
     await sleep(100);
     const restBefore = await page.evaluate(() => window.__worldLookDemo.frameCount());
@@ -384,7 +381,7 @@ async function main() {
       `still.png: ${size.width}x${size.height}, ${stillBytes.length} bytes`,
       `moving frames: ${moving.movingFrames} (measured ${moving.sampleFrames})`,
       `ms/frame (update+render+finish): mean=${fmt(moving.frameMs.mean)} p50=${fmt(moving.frameMs.p50)} p95=${fmt(moving.frameMs.p95)}`,
-      `rAF cadence ms: mean=${fmt(moving.intervalMs.mean)} p50=${fmt(moving.intervalMs.p50)} p95=${fmt(moving.intervalMs.p95)}`,
+      `frame interval ms (300-frame moving bench): mean=${fmt(moving.intervalMs.mean)} p50=${fmt(moving.intervalMs.p50)} p95=${fmt(moving.intervalMs.p95)}`,
       `piece: total=${moving.piece.total} flying=${moving.piece.flying} docked=${moving.piece.docked} drawCalls=${moving.piece.drawCalls} triangles=${moving.piece.triangles}`,
       `scene renderer.info: calls=${moving.sceneInfo.calls} triangles=${moving.sceneInfo.triangles}`,
       `frames at rest over 10 s: ${restFrames}`,
