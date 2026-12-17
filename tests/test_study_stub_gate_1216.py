@@ -64,7 +64,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(sv, 'walk_doors', lambda entries, offset, slow: iter([('p/m', 'p', 'm', 0, 'k')]))
     monkeypatch.setattr(sv, 'oc_config', lambda prov, name: ({}, 'p/m'))
     monkeypatch.setattr(sv, 'prompt_for', lambda name, row, brief: 'PROMPT')
-    monkeypatch.setattr(sv, 'children_of', lambda sid: 2)          # sub-agents ran: the CHECK-PASS turn is not asked
+    monkeypatch.setattr(sv, 'check_ask', lambda sid: None)         # a checker ran: the CHECK-PASS turn is not asked (readers alone no longer skip it)
     monkeypatch.setattr(sv, 'root_session', lambda wt: None)
     monkeypatch.setattr(sv, 'push_branch', lambda *a: None)
     return tmp_path

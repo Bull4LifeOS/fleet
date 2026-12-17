@@ -439,6 +439,10 @@ CHECK_PROMPT = ('CHECK PASS (the supervisor, before your branch is pushed): your
                 'check the brief names, and reports each pass or fail with its numbers; (2) the reader sub-agent re-reads '
                 '`git diff origin/main` against the brief (its DONE WHEN and FILES) and lists every gap. Then fix every fault they '
                 'found yourself, commit, and end with one line: what the check found and what you fixed.')
+# CHECK-PASS-READERS (12-17): 12 of 17 world-look READYs held 1-4 of the 5 files the brief names, and 1 session in 296 got the
+# check pass: a seat that sent readers (the DELEGATE line asks for them) and then stopped skipped it. Only a CHECKER skips it.
+CHECK_PROMPT_READERS = CHECK_PROMPT.replace('started no sub-agent.', 'sent readers but no checker ran.', 1)
+CHECK_TITLE = '%(@checker subagent)%'      # opencode titles a child session "<description> (@<agent> subagent)"
 _SID = re.compile(r'"session_?[iI][dD]"\s*:\s*"([^"]+)"')
 
 
@@ -482,6 +486,21 @@ def children_of(sid, db=OC_DB):
         return 0
     got = _store_rows('select count(*) from %s where parent_id = ?', (sid,), db)
     return int(got[0][0]) if got else 0
+
+
+def checkers_of(sid, db=OC_DB):
+    """how many of session `sid`'s sub-agents were the CHECKER (its title ends '(@checker subagent)'); 0 when none or unreadable"""
+    if not sid:
+        return 0
+    got = _store_rows('select count(*) from %s where parent_id = ? and title like ?', (sid, CHECK_TITLE), db)
+    return int(got[0][0]) if got else 0
+
+
+def check_ask(sid, db=OC_DB):
+    """the CHECK-PASS turn's prompt for session `sid`, or None when a checker already ran: readers alone never skip the pass"""
+    if checkers_of(sid, db):
+        return None
+    return CHECK_PROMPT_READERS if children_of(sid, db) else CHECK_PROMPT
 
 
 # STUDY-STUB-GATE (12-16): a study landed as its STUDY note alone (3,307 bytes, none of the nine sections its PLAN names)
@@ -720,9 +739,10 @@ def run_row(name, hub, row, entries, offset, until):
                  % (name, took, rc, tried_text(tried)))
         return 'nothing'
     sid = session_of(out) or root_session(wt)
-    if CHECK_S and model and not children_of(sid) and until - time.time() > 360:   # CHECK-PASS: no sub-agent ran on a changed branch
+    ask = check_ask(sid)
+    if CHECK_S and model and ask and until - time.time() > 360:   # CHECK-PASS: no checker ran on a changed branch
         t1 = time.time()
-        crc, cout = run_agent(check_cmd(model, sid, prompt), cwd=wt, env=dict(env, OC_KEY=key),
+        crc, cout = run_agent(check_cmd(model, sid, prompt, ask), cwd=wt, env=dict(env, OC_KEY=key),
                               budget=max(60, min(CHECK_S, until - time.time() - 300)), alive=lambda: store_activity(wt))
         kids = children_of(sid or session_of(cout))
         log(name, rid, 'check pass rc', crc, 'in', int(time.time() - t1), 's,', kids, 'sub-agent(s), session', sid or 'new')
@@ -1070,13 +1090,22 @@ def selftest():
     import tempfile
     tdb = os.path.join(tempfile.mkdtemp(), 'oc.db')
     con = sqlite3.connect(tdb)
-    con.execute('create table session_v2 (id text, parent_id text, directory text, model text)')
-    con.executemany('insert into session_v2 values (?, ?, ?, ?)', [('ses_p', None, '/w/t_1', '{}'), ('ses_c1', 'ses_p', '/w/t_1', '{}'),
-                                                                  ('ses_q', None, '/w/t_2', '{}')])
+    con.execute('create table session_v2 (id text, parent_id text, directory text, model text, title text)')
+    rd, ck = 'Read the files (@reader subagent)', 'Run the checks (@checker subagent)'
+    con.executemany('insert into session_v2 values (?, ?, ?, ?, ?)', [
+        ('ses_p', None, '/w/t_1', '{}', 'row'), ('ses_c1', 'ses_p', '/w/t_1', '{}', rd), ('ses_q', None, '/w/t_2', '{}', 'row'),
+        ('ses_r', None, '/w/t_3', '{}', 'row'), ('ses_r1', 'ses_r', '/w/t_3', '{}', rd), ('ses_r2', 'ses_r', '/w/t_3', '{}', rd),
+        ('ses_r3', 'ses_r', '/w/t_3', '{}', rd), ('ses_k', None, '/w/t_4', '{}', 'row'), ('ses_k1', 'ses_k', '/w/t_4', '{}', rd),
+        ('ses_k2', 'ses_k', '/w/t_4', '{}', ck)])
     con.commit()
     con.close()
     assert children_of('ses_p', tdb) == 1 and children_of('ses_q', tdb) == 0 and children_of(None, tdb) == 0
     assert children_of('ses_p', tdb + '.missing') == 0
+    # CHECK-PASS-READERS (12-17): readers alone never skip the check pass; only a CHECKER child does
+    assert children_of('ses_r', tdb) == 3 and checkers_of('ses_r', tdb) == 0 and check_ask('ses_r', tdb) == CHECK_PROMPT_READERS
+    assert children_of('ses_k', tdb) == 2 and checkers_of('ses_k', tdb) == 1 and check_ask('ses_k', tdb) is None
+    assert check_ask('ses_q', tdb) == CHECK_PROMPT and check_ask(None, tdb) == CHECK_PROMPT and check_ask('ses_p', tdb + '.missing') == CHECK_PROMPT
+    assert 'no checker ran' in CHECK_PROMPT_READERS and 'task tool twice' in CHECK_PROMPT_READERS and 'no sub-agent' in CHECK_PROMPT
     assert root_session('/w/t_2', tdb) == 'ses_q' and root_session('/w/t_9', tdb) is None
     c = check_cmd('m/x', 'ses_q', 'P')
     assert c[-3:] == ['--session', 'ses_q', CHECK_PROMPT] and 'task tool twice' in CHECK_PROMPT
