@@ -350,7 +350,10 @@ SUB_CONFIG = {'permission': {'task': 'allow', 'subagent': 'allow', 'websearch': 
 DELEGATE = ('FULL BURN (your model is free; the best result is the only measure): on this row, (1) study wide first - send 3-5 reader '
             'sub-agents in ONE message (the task tool), each on its own question (the files and callers, the tests, the data, how the '
             'best projects do it); (2) give independent checks to parallel checker sub-agents; (3) before you finish, send a checker to '
-            "run the row's own checks and a reader to re-read your diff against the brief, in one message. You keep every edit and "
+            "run the row's own checks and a reader to re-read your diff against the brief, in one message. Give each sub-agent ONE narrow "
+            'question it can answer from files you name (what to read, what to report as file:line), written with no thoroughness level: '
+            'a short answer in a few minutes beats a sweep, and a row ends at its 60-minute limit (a reader asked at "medium" or "very thorough" '
+            'took 12-14 min, and rows that ended at the limit had spent half the hour inside readers). You keep every edit and '
             'every decision; sub-agents read and check.')
 OC_DB = os.path.join(os.path.expanduser('~'), '.local', 'share', 'opencode', 'opencode.db')
 
@@ -1087,6 +1090,8 @@ def selftest():
         assert c['permission'].get('question') == 'deny', c['permission']
         assert all(a['mode'] == 'subagent' and a['tools']['edit'] is False for a in c['agent'].values())
     assert DELEGATE in prompt_for('git1', {'id': 'r1', 'title': 't', 'notes': []}, 'b')
+    # RUNNER-YIELD (run 49746979314): sweeps asked at 'medium' or 'very thorough' took 12-14 min each; 21 of 39 rows hit the 60-min limit
+    assert 'ONE narrow question' in DELEGATE and 'no thoroughness level' in DELEGATE and 'FULL BURN' in DELEGATE and 'in ONE message' in DELEGATE
     import sqlite3
     import tempfile
     with tempfile.TemporaryDirectory() as d:
