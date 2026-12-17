@@ -178,3 +178,52 @@ test('the ladder is deterministic across reads', () => {
   assert.deepEqual(a, b);
   assert.equal(a.pinned_at, readAt);
 });
+
+// A pinned read time a Date cannot hold: `Number.isFinite` alone lets a finite epoch-ms number
+// outside the Date range (±8,640,000,000,000,000 ms) through, and `new Date(readMs).toISOString()`
+// throws RangeError "Invalid time value". The piece's contract is the opposite: an unreadable time
+// pins nothing, so every fire stays undated and pinned_at is null (never a guessed age).
+test('a pinned read time outside the Date range reads as no pinned time, never a RangeError', () => {
+  const state = ladderState();
+  state.update(small([meter('alpha', 'R1', 'RED'), meter('beta', 'R2', 'AMBER')]), iso(T0));
+  for (const at of [1e300, 9e15, -1e300, -9e15]) {
+    const report = state.ladder({ at }); // must not throw
+    assert.equal(report.pinned_at, null, `pinned_at for ${at}`);
+    assert.equal(report.open, 2);
+    assert.equal(report.dated, 0);
+    assert.equal(report.undated.length, 2);
+    for (const k of SIZE_CLASSES) {
+      assert.equal(report.counts[k], 0);
+      assert.deepEqual(report.buckets[k], []);
+    }
+    for (const f of report.undated) {
+      assert.equal(f.age_ms, null);
+      assert.equal(f.age_s, null);
+    }
+  }
+});
+
+test('an out-of-range read time reads the same through the readAt and now aliases', () => {
+  const state = ladderState();
+  state.update(small([meter('alpha', 'R1', 'RED')]), iso(T0));
+  for (const key of ['readAt', 'now']) {
+    const report = state.ladder({ [key]: 1e300 }); // must not throw
+    assert.equal(report.pinned_at, null, key);
+    assert.equal(report.open, 1);
+    assert.equal(report.dated, 0);
+    assert.equal(report.undated.length, 1);
+    assert.equal(report.undated[0].age_ms, null);
+  }
+});
+
+test('a read time at the edge of the Date range still pins and buckets', () => {
+  const state = ladderState();
+  state.update(small([meter('alpha', 'R1', 'RED')]), iso(T0));
+  const newest = state.ladder({ at: 8_640_000_000_000_000 });
+  assert.equal(newest.pinned_at, '+275760-09-13T00:00:00.000Z');
+  assert.equal(newest.dated, 1);
+  assert.equal(newest.buckets.older.length, 1);
+  const oldest = state.ladder({ at: -8_640_000_000_000_000 });
+  assert.equal(oldest.pinned_at, '-271821-04-20T00:00:00.000Z');
+  assert.equal(oldest.dated, 1);
+});

@@ -118,3 +118,7 @@ landed fire-card size classes; it edits neither `src/feed/` nor `data/`. No cont
 needed. If the feed ever carries a structured per-fire birth time, the ladder can age from it
 instead of first-seen; until then first-seen is the source and a fire without a pinned read time
 is undated, never guessed.
+
+## History
+
+- 2026-12-17 (review fix t_261217002154002cd5): a pinned read time outside the Date range (±8.64e15 ms, e.g. 1e300 or 9e15, via `at`/`readAt`/`now`) now reads as no pinned time (`pinned_at: null`, every open fire undated) instead of throwing RangeError "Invalid time value"; `timeMs` bounds the pin to the Date range. Tests 13 -> 16, all green.

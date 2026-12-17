@@ -16,13 +16,23 @@ import { sizeClassForAge } from '../fire-card/fire-card.mjs';
 /** The four size classes, young to old (the fire-card piece's classes). */
 export const SIZE_CLASSES = Object.freeze(['<1h', '<6h', '<24h', 'older']);
 
-/** A time in any caller form (epoch ms, a Date, an ISO string) as epoch ms, or null. */
+// The largest |epoch ms| a Date can hold (the JS Date range, ±8.64e15). A finite number beyond it
+// passes Number.isFinite but `new Date(ms).toISOString()` throws RangeError "Invalid time value",
+// so such a time is unreadable and pins nothing - the same rule the sibling pieces pin for a
+// read time (quest-card.mjs:46-57, stale-claims.mjs:26-32, seat-health.mjs:54-69).
+const MAX_DATE_MS = 8.64e15;
+
+/**
+ * A time in any caller form (epoch ms, a Date, an ISO string) as epoch ms, or null.
+ * Null when the value names no readable time: unparseable, non-finite, or outside the Date range
+ * a Date can hold - never a crash and never a guessed time.
+ */
 function timeMs(value) {
   const ms = typeof value === 'number' ? value
     : value instanceof Date ? value.getTime()
     : typeof value === 'string' && value ? Date.parse(value)
     : Number.NaN;
-  return Number.isFinite(ms) ? ms : null;
+  return Number.isFinite(ms) && Math.abs(ms) <= MAX_DATE_MS ? ms : null;
 }
 
 /** An age in ms, never negative (a clock-skewed future birth reads as age zero). */
