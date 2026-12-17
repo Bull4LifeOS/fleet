@@ -677,6 +677,17 @@ def skills_loaded(out):
     return names
 
 
+def pulse(hub, rid, text):
+    """TURN-NOTES (engine 12-17): a progress note that never stops the row when the hub refuses it. A runner agent works one
+    row up to AGENT_S + CHECK_S (75 min) and said nothing on the board until the end; 12-17 17:40Z the board's pulse re-offered
+    18 such rows as silent, and engine cancelled the run that was working them (16 agent-hours lost). A note when the turn
+    starts and one when it ends keep a working row visibly alive."""
+    try:
+        hub.note(rid, text)
+    except Exception as e:                           # noqa: BLE001 (a progress note never stops the work)
+        log(rid, 'progress note not written:', str(e)[:80])
+
+
 def run_row(name, hub, row, entries, offset, until):
     rid = row['id']
     branch = 'burst/' + rid
@@ -702,6 +713,8 @@ def run_row(name, hub, row, entries, offset, until):
     with open(os.path.join(gitdir, 'info', 'exclude'), 'a', encoding='utf-8') as f:
         f.write('\nopencode.json\n.opencode/\n')
     prompt = prompt_for(name, row, brief)
+    pulse(hub, rid, 'BURST %s: working on this row now: one agent turn of up to %d min, then a check pass and the tests; '
+                    'READY or a note follows' % (name, AGENT_S // 60))
     genv = {'GIT_AUTHOR_NAME': name, 'GIT_AUTHOR_EMAIL': name + '@b4l.invalid', 'GIT_COMMITTER_NAME': name,
             'GIT_COMMITTER_EMAIL': name + '@b4l.invalid'}
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
@@ -739,6 +752,9 @@ def run_row(name, hub, row, entries, offset, until):
     _, ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
     ahead = int(ahead.strip() or 0) if ahead.strip().isdigit() else 0
     log(name, rid, 'agent rc', rc, 'in', took, 's,', ahead, 'commit(s)')
+    if ahead:
+        pulse(hub, rid, 'BURST %s: the agent turn ended (rc %s in %d s, %d commit(s)); the check pass and the tests run next, '
+                        'then the push' % (name, rc, took, ahead))
     log(name, rid, 'skills loaded:', ', '.join(skills_loaded(out)) or 'none')
     if not ahead:
         hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s); the row stays open for the lead'
@@ -1088,6 +1104,30 @@ def _selftest_board():
         _ON['t'] = 0.0
 
 
+def _selftest_turn_notes():
+    """TURN-NOTES: run_row says on the row that it works before the first agent turn and when that turn ends; a note the hub
+    refuses never stops the row"""
+    import inspect
+
+    class Refuses:
+        def note(self, rid, text):
+            raise RuntimeError('HTTP 503')
+    pulse(Refuses(), 't_x', 'BURST git1: working')                      # never raises
+    got = []
+
+    class Keeps:
+        def note(self, rid, text):
+            got.append((rid, text))
+    pulse(Keeps(), 't_y', 'BURST git1: working')
+    assert got == [('t_y', 'BURST git1: working')], got
+    src = inspect.getsource(run_row)
+    start, first_turn = src.find("pulse(hub, rid, 'BURST %s: working on this row now"), src.find('run_agent(')
+    assert 0 <= start < first_turn, 'TURN-NOTES: run_row must note the row before its first agent turn'
+    ended, agent_rc = src.find("'BURST %s: the agent turn ended"), src.find("'agent rc'")
+    assert 0 <= agent_rc < ended < src.find('check_ask('), 'TURN-NOTES: run_row must note the end of the agent turn'
+    print('supervisor TURN-NOTES: a runner row says it works when its turn starts and when it ends; a refused note never stops it')
+
+
 def selftest():
     assert agent_numbers(1, 2) == [1, 2] and agent_numbers(5, 10)[-1] == 50 and agent_numbers(2, 99) == list(range(11, 21))
     assert waiting({'notes': []}, 'git1')
@@ -1214,6 +1254,7 @@ def selftest():
     assert all(oc_config(p, 'm')[0]['mcp']['context7'] == CONTEXT7 for p in ('opencode-go', next(iter(DOORS))))   # library docs, both door kinds
     assert skills_loaded(ev + '\n' + ev + '\n{"tool":"skill" cut\ntext') == ['ponytail'] and skills_loaded('') == []
     _selftest_board()
+    _selftest_turn_notes()
     with tempfile.TemporaryDirectory() as d:              # HANG-COOL with sub-agents: the store's writes are a sign of life
         db, wt = os.path.join(d, 'oc.db'), '/w/burst_work/t_1'
         assert store_activity(wt, db) == 0.0
