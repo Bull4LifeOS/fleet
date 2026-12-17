@@ -26,8 +26,9 @@ const piece = addPiece(scene, camera, {
 ```
 
 ## Data shape
-`setData(data)` accepts a settings object (or `{ data|settings|backdrop|grade }`
+`setData(data)` accepts a settings object (or `{ data|settings|backdrop|grade|config }`
 wrapper, or an array whose first element is used):
+- `stars` (number): alias for `starCount`.
 - `starCount` (number): number of stars (default 4000).
 - `nebulaDensity` (number): nebula opacity (default 0.35).
 - `nebulaColor`: RGB array or `{r,g,b}` (warm gold default).
