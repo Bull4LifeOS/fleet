@@ -393,7 +393,7 @@ async function main() {
       check('loop destroy makes invalidate a no-op', loop.invalidate() === false && queued.length === 0);
 
       const api = window.__worldLook.api();
-      check('addPiece returns setData/update/dispose', api.setData === 'function' && api.update === 'function' && api.dispose === 'function');
+      check('addPiece returns setData/update/dispose', typeof api.setData === 'function' && typeof api.update === 'function' && typeof api.dispose === 'function');
       return out;
     });
     for (const item of selftest) if (!item.ok) fail(`API self-check failed: ${item.name}`);
@@ -412,6 +412,7 @@ async function main() {
 
     // 5. Rest: 0 frames over 10 s once update() returns false.
     await page.evaluate(() => window.__worldLook.setMotion(false));
+    await page.evaluate(() => window.__worldLook.getStats());
     await page.waitForFunction(() => {
       const w = window.__worldLook;
       const s = w.getStats();
