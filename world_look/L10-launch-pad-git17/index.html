@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>L10 · the launch pad — world look</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #05070d; }
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #f4dcb0; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .title { position: fixed; left: 22px; top: 18px; pointer-events: none; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,224,170,.86); text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+    .subtitle { position: fixed; left: 22px; top: 38px; pointer-events: none; font-size: 11px; letter-spacing: .08em; color: rgba(244,220,176,.52); }
+    .hud { position: fixed; left: 18px; bottom: 16px; pointer-events: none; font-size: 11px; line-height: 1.55; letter-spacing: .04em; color: rgba(255,231,190,.9); background: rgba(5,8,14,.62); border: 1px solid rgba(255,210,140,.16); border-radius: 6px; padding: 8px 11px; white-space: pre; }
+    .controls { position: fixed; right: 18px; bottom: 16px; display: flex; gap: 8px; align-items: center; }
+    .controls button { font: inherit; font-size: 11px; letter-spacing: .04em; color: #ffe7be; background: rgba(10,14,22,.78); border: 1px solid rgba(255,210,140,.32); border-radius: 6px; padding: 8px 11px; cursor: pointer; }
+    .controls button:hover { border-color: rgba(255,224,170,.8); background: rgba(24,20,12,.88); }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <div class="title">L10 · the launch pad</div>
+  <div class="subtitle">docking slots = filled gold · red alerts blink only while awake</div>
+  <div class="hud" id="hud">loading three.js r186…</div>
+  <div class="controls">
+    <button id="btn-data-0" type="button">pad 2/8 · 1 red</button>
+    <button id="btn-data-1" type="button">pad 8/10 · 2 red</button>
+    <button id="btn-data-2" type="button">pad 5/6 · 3 red</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import {
+      addPiece, createOnDemandLoop, parsePadData, slotState, latLonToUnit, SETTLE_TIME,
+    } from './launch-pad.js';
+
+    const hud = document.getElementById('hud');
+    const DEMO_LAT = 18;
+    const DEMO_LON = 52;
+
+    function buildDemoData() {
+      return [
+        { slots: 8, filled: 2, red: 1 },
+        { slots: 10, filled: 8, red: 2 },
+        { slots: 6, filled: 5, red: 3 },
+      ];
+    }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x05070d, 1);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    document.body.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    // Three-quarter view of the launch pad on its patch of the plain unit sphere.
+    const focus = latLonToUnit(DEMO_LAT, DEMO_LON);
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const east = new THREE.Vector3().crossVectors(worldUp, focus).normalize();
+    const north = new THREE.Vector3().crossVectors(focus, east).normalize();
+
+    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.01, 100);
+    camera.up.copy(focus);
+    camera.position.copy(focus).multiplyScalar(1.19).addScaledVector(east, 0.26).addScaledVector(north, 0.11);
+    camera.lookAt(focus.clone().multiplyScalar(1.035));
+
+    // Plain sphere in warm golden key light: the piece alone on a unit planet.
+    const key = new THREE.DirectionalLight(0xffe2b0, 2.6);
+    key.position.set(-3.5, 4.5, 5.5);
+    scene.add(key);
+    const fill = new THREE.HemisphereLight(0xffe0b0, 0x120b06, 1.15);
+    scene.add(fill);
+
+    const sphereGeo = new THREE.SphereGeometry(1, 64, 48);
+    const sphereMat = new THREE.MeshStandardMaterial({ color: 0x7d5a34, roughness: 0.88, metalness: 0.04 });
+    const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+    sphere.name = 'plain-sphere';
+    scene.add(sphere);
+
+    let piece = null;
+    let benchmarking = false;
+    let dataIndex = 0;
+
+    function renderFrame({ dt }) {
+      const moving = piece ? piece.update(dt) : false;
+      renderer.render(scene, camera);
+      if (!benchmarking) updateHud();
+      return moving;
+    }
+    const loop = createOnDemandLoop({ render: renderFrame });
+
+    function meshCount() {
+      let n = 0;
+      scene.traverse((obj) => { if (obj.name === 'l10-launch-pad') n += 1; });
+      return n;
+    }
+
+    function collectStats() {
+      const ps = piece ? piece.getStats() : {
+        slots: 0, filled: 0, red: 0, empty: 0, awake: false, motion: false,
+        motionLeft: 0, awakeLeft: 0, forcedMotion: false, time: 0, redBlink: 0,
+        triangles: 0, drawCalls: 0, destroyed: true, lat: DEMO_LAT, lon: DEMO_LON, scale: 1,
+      };
+      const info = renderer.info.render;
+      const gl = renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      return {
+        ...ps,
+        frames: loop.framesRendered,
+        meshCount: meshCount(),
+        renderInfo: { triangles: info.triangles, calls: info.calls, lines: info.lines, points: info.points, frame: info.frame },
+        glVersion: gl.getParameter(gl.VERSION),
+        glRenderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        pixelRatio: renderer.getPixelRatio(),
+      };
+    }
+
+    function updateHud() {
+      if (!piece) { hud.textContent = 'piece disposed'; return; }
+      const s = collectStats();
+      const awake = s.awake
+        ? `awake · settle ${s.motionLeft.toFixed(2)} s · red blink ${s.redBlink.toFixed(2)}`
+        : `asleep · red blink paused (${s.redBlink.toFixed(2)})`;
+      hud.textContent =
+        `launch pad · slots ${s.slots} · filled ${s.filled} · red ${s.red}\n` +
+        `${awake}\n` +
+        `piece triangles ${s.triangles} · draw calls ${s.drawCalls}\n` +
+        `frames ${s.frames} · loop on-demand`;
+    }
+
+    function benchmarkMoving(frameCount = 300) {
+      benchmarking = true;
+      loop.cancelPending();
+      if (piece) piece.setMotion(true);
+      loop.cancelPending();
+      const gl = renderer.getContext();
+      let animatedFrames = 0;
+      const t0 = performance.now();
+      for (let i = 0; i < frameCount; i++) {
+        const r = loop.renderOnce(1 / 60);
+        if (r && r.result === true) animatedFrames += 1;
+      }
+      gl.finish();
+      const totalMs = performance.now() - t0;
+      if (piece) piece.setMotion(false);
+      loop.cancelPending();
+      benchmarking = false;
+      updateHud();
+      return { frames: frameCount, totalMs, msPerFrame: totalMs / Math.max(1, frameCount), animatedFrames, stats: collectStats() };
+    }
+
+    function disposePiece() {
+      const before = meshCount();
+      const old = piece;
+      if (piece) piece.dispose();
+      piece = null;
+      loop.cancelPending();
+      const updateAfterDisposeFalse = old ? old.update(1 / 60) === false : true;
+      renderer.render(scene, camera);
+      updateHud();
+      return {
+        before,
+        after: meshCount(),
+        updateAfterDisposeFalse,
+        renderInfo: { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls },
+      };
+    }
+
+    function updateProbe() {
+      if (!piece) return { updateReturnedTrue: false, stats: collectStats() };
+      const updateReturnedTrue = Boolean(piece.update(1 / 60));
+      return { updateReturnedTrue, stats: collectStats() };
+    }
+
+    function applyData(index) {
+      if (!piece) return;
+      dataIndex = ((index % 3) + 3) % 3;
+      piece.setData(buildDemoData()[dataIndex]);
+      updateHud();
+    }
+
+    document.getElementById('btn-data-0').addEventListener('click', () => applyData(0));
+    document.getElementById('btn-data-1').addEventListener('click', () => applyData(1));
+    document.getElementById('btn-data-2').addEventListener('click', () => applyData(2));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      loop.invalidate();
+    });
+
+    piece = addPiece(scene, camera, {
+      lat: DEMO_LAT,
+      lon: DEMO_LON,
+      scale: 1,
+      onInvalidate: () => loop.invalidate(),
+    });
+    applyData(0);
+    loop.renderOnce(0);
+    updateHud();
+
+    window.__worldLook = {
+      ready: false,
+      api: { parsePadData, slotState, latLonToUnit, createOnDemandLoop, SETTLE_TIME },
+      getStats: collectStats,
+      getFrames: () => loop.framesRendered,
+      onDemandStats: () => loop.stats(),
+      demoData: buildDemoData,
+      setMotion(on) {
+        if (!piece) return false;
+        const state = piece.setMotion(Boolean(on));
+        if (state) loop.invalidate();
+        return state;
+      },
+      setData(data) { if (piece) piece.setData(data); },
+      meshCount,
+      benchmarkMoving,
+      updateProbe,
+      disposePiece,
+    };
+    window.__worldLook.ready = true;
+  </script>
+</body>
+</html>
