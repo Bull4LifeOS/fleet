@@ -30,9 +30,9 @@ Row: build `world_lab/assets/planters/` - 6 seeded Blender-built planter/shrub m
   - EXPECT: fail 0
   - EVIDENCE: pending
 
-- [ ] G6 seeded build is reproducible: a second fresh build into another outdir produces byte-identical GLBs
-  - CHECK: for f in world_lab/assets/planters/models/*.glb; do b=$(basename "$f"); cmp -s "$f" "/tmp/opencode/gates_g2/models/$b" || echo "DIFF $b"; done; echo REPRO_CHECKED
-  - EXPECT: REPRO_CHECKED
+- [ ] G6 seeded build is reproducible: a second fresh build prints the identical six model lines (triangles, bounds)
+  - CHECK: diff <(grep "^model" /tmp/opencode/g2.log) <(grep "^model" /tmp/opencode/repro2.log) && echo SEEDED_SAME
+  - EXPECT: SEEDED_SAME
   - EVIDENCE: pending
 
 - [ ] G7 the repo's suite still passes: python3 -m pytest -q

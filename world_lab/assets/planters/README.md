@@ -107,3 +107,73 @@ Measured live on this machine, 2026-12-17:
 8. Raw GLB under 400 KB per model; each under 400 KB after Draco too.
 9. `node --test world_lab/assets/planters/check.test.mjs` exits 0.
 10. `python3 -m pytest -q` still passes at the 6163 baseline.
+
+---
+
+# planters - a Blender-built planter & shrubbery family for World A
+
+Family of 6 planters and shrubs for World A's props: a trough, an urn, a glass
+pot, a wall box, a shrubbery clump and a topiary. Each model is built by the
+seeded bpy script `make.py`, exported as GLB (`export_apply=True`, +Y up) with
+a Draco copy, and rendered as two 512 px Cycles CPU previews from two fixed
+angles (warm sun, cool sky fill). Triangle budget: at most 500 per model. Pivot
+at the base centre, ground at 0, metres. Materials only: `pal_slate`,
+`pal_brass`, `pal_teal`, `pal_glass` - four shared palette entries, one material
+name per object. Teal is the foliage colour of the whole family, so shrubbery
+reads as one plant language while each planter body differentiates.
+
+## Build
+
+```
+blender -b --factory-startup --python world_lab/assets/planters/make.py -- world_lab/assets/planters
+```
+
+Draco copies (the gltf-transform CLI, pinned to 4.5.1):
+
+```
+V=4.5.1
+npx --yes @gltf-transform/cli@"$V" draco in out --quantize-color 12
+```
+
+## Models
+
+| model | triangles | bytes (GLB) | bytes (Draco) |
+|---|---:|---:|---:|
+| trough | 408 | 30132 | 10512 |
+| urn | 440 | 32152 | 9416 |
+| pot | 428 | 29312 | 8684 |
+| wall-box | 384 | 27268 | 8740 |
+| shrub-clump | 232 | 14360 | 7072 |
+| topiary | 304 | 22100 | 6816 |
+
+## Previews
+
+### trough
+![trough az45](previews/planters-trough-az45el34.png)
+![trough az215](previews/planters-trough-az215el34.png)
+
+### urn
+![urn az45](previews/planters-urn-az45el34.png)
+![urn az215](previews/planters-urn-az215el34.png)
+
+### pot
+![pot az45](previews/planters-pot-az45el34.png)
+![pot az215](previews/planters-pot-az215el34.png)
+
+### wall-box
+![wall-box az45](previews/planters-wall-box-az45el34.png)
+![wall-box az215](previews/planters-wall-box-az215el34.png)
+
+### shrub-clump
+![shrub-clump az45](previews/planters-shrub-clump-az45el34.png)
+![shrub-clump az215](previews/planters-shrub-clump-az215el34.png)
+
+### topiary
+![topiary az45](previews/planters-topiary-az45el34.png)
+![topiary az215](previews/planters-topiary-az215el34.png)
+
+## Check
+
+```
+node --test world_lab/assets/planters/check.test.mjs
+```
