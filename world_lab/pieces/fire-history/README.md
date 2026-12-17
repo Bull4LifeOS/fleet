@@ -2,6 +2,10 @@
 
 A fire's journal events (`opened`/`resized`/`cleared`/`reopened`) translate to a curve of size-class changes over time. Each event maps to a point on the curve with its age at that moment and the corresponding size class (`<1h`, `<6h`, `<24h`, `older`).
 
+## Fixed in this row (t_261217003119950917)
+
+Omitting `options.at` no longer fabricates zero-age `<1h` points: an unpinned curve keeps its events with `ageMs: null` and `sizeClass: null` (undated), never age 0.
+
 ## Size Classes
 
 Based on age at each event time:
@@ -46,14 +50,14 @@ Builds a curve for one fire:
 - `journal`: array of journal entries in delta or direct format
 - `fireId`: the fire's contract id (e.g., `'meter:strength_gap'`)
 - `options`:
-  - `at`: pinned read time (ISO string, epoch ms, or Date; default: event age 0)
+  - `at`: pinned read time (ISO string, epoch ms, or Date); omitted or null means undated (`ageMs` and `sizeClass` are null, never age 0)
   - `maxPoints`: max points to retain (default 100)
 
 Returns a frozen curve object:
 ```json
 {
   "fireId": "string",
-  "points": [{"seq": number, "at": string, "ageMs": number, "sizeClass": string}],
+  "points": [{"seq": number, "at": string, "ageMs": "number|null", "sizeClass": "string|null"}],
   "count": number,
   "noReader": boolean,
   "dropped": number
@@ -103,3 +107,4 @@ All rules verified in `world_lab/test/fire-history.test.mjs`:
 - Immutable/frozen output
 - Replay delta fires ops skipping non-fires ops
 - Reopened as opened event
+- Omitted read time leaves points undated (`ageMs`/`sizeClass` null), never age 0

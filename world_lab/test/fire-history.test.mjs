@@ -194,6 +194,49 @@ test('curveForFire rejects bad read time', () => {
   assert.throws(() => curveForFire([], 'meter:x', { at: 'not-a-time' }), TypeError);
 });
 
+test('curveForFire without a pinned read time leaves event ages and size classes unknown', () => {
+  const journal = fireJournal('meter:alpha_beta', [
+    { seq: 1, atOffset: 0, type: 'opened' },
+    { seq: 2, atOffset: 60, type: 'resized' },
+  ]);
+
+  for (const options of [undefined, {}, { at: null }]) {
+    const curve = curveForFire(journal, 'meter:alpha_beta', options);
+    assert.equal(curve.noReader, false);
+    assert.equal(curve.count, 2);
+    assert.equal(curve.points.length, 2);
+    for (const point of curve.points) {
+      assert.equal(point.ageMs, null, 'an unpinned read time never fabricates age 0');
+      assert.equal(point.sizeClass, null, 'an unknown age has no invented size class');
+    }
+  }
+});
+
+test('buildFireCurves without a pinned read time keeps events but leaves points undated', () => {
+  const s = small([
+    meter('alpha_beta', 'R1', 'RED'),
+    meter('other_one', 'R2', 'AMBER'),
+  ]);
+  const journal = fireJournal('meter:alpha_beta', [
+    { seq: 1, atOffset: 0, type: 'opened' },
+    { seq: 2, atOffset: 60, type: 'resized' },
+  ]);
+
+  const result = buildFireCurves(firesFrom(s), journal);
+  assert.equal(result.curves.size, 2);
+  assert.equal(result.eventsRead, 2);
+  assert.equal(result.noReaderCount, 1);
+
+  const alphaCurve = result.curves.get('meter:alpha_beta');
+  assert.equal(alphaCurve.noReader, false);
+  assert.equal(alphaCurve.count, 2);
+  for (const point of alphaCurve.points) {
+    assert.equal(point.ageMs, null);
+    assert.equal(point.sizeClass, null);
+  }
+  assert.equal(result.curves.get('meter:other_one').noReader, true);
+});
+
 test('buildFireCurves builds curves for all fires', () => {
   const s = small([
     meter('alpha_beta', 'R1', 'RED'),

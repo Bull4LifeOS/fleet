@@ -23,10 +23,11 @@ const SIZE_EDGES_MS = Object.freeze([HOUR_MS, 6 * HOUR_MS, 24 * HOUR_MS]);
 
 /**
  * The size-class label for an age in milliseconds.
- * @param {number} ageMs age in milliseconds (non-negative)
- * @returns {'<1h'|'<'|'<6h'|'<'|'<24h'|'older'}
+ * @param {number|null|undefined} ageMs age in milliseconds, or unknown
+ * @returns {'<1h'|'<6h'|'<24h'|'older'|null}
  */
 function sizeClassForAge(ageMs) {
+  if (typeof ageMs !== 'number' || !Number.isFinite(ageMs)) return null;
   if (ageMs < HOUR_MS) return '<1h';
   if (ageMs < 6 * HOUR_MS) return '<6h';
   if (ageMs < 24 * HOUR_MS) return '<24h';
@@ -34,8 +35,9 @@ function sizeClassForAge(ageMs) {
 }
 
 /**
- * One point on a fire history curve.
- * @typedef {{seq: number, at: string, ageMs: number, sizeClass: string}} CurvePoint
+ * One point on a fire history curve. An unpinned read time leaves `ageMs` and `sizeClass` null
+ * (undated, never a fabricated zero age).
+ * @typedef {{seq: number, at: string, ageMs: number|null, sizeClass: string|null}} CurvePoint
  */
 
 /**
@@ -57,7 +59,8 @@ export const DEFAULT_MAX_POINTS = 100;
  * @param {Array|undefined|null} journal journal entries in delta or direct format
  * @param {string} fireId the fire's contract id (e.g., 'meter:strength_gap')
  * @param {object} [options]
- * @param {string|number|Date} [options.at] the pinned read time (ISO/epoch/Date)
+ * @param {string|number|Date|null} [options.at] the pinned read time (ISO/epoch/Date); absent or
+ *   null means undated: points keep their events but ageMs and sizeClass are null, never 0
  * @param {number} [options.maxPoints=100] maximum points to retain (oldest dropped)
  * @returns {{fireId: string, points: readonly CurvePoint[], count: number, noReader: boolean}}
  *   the frozen curve: points in seq order, newest first (named), with size-class by age at each event
@@ -93,9 +96,10 @@ export function curveForFire(journal, fireId, options = {}) {
 
   // Build the curve points
   // Age at each event = readMs - event.atMs (clamped to >= 0 for future events)
-  // Size class = sizeClassForAge(age at event time)
+  // Without a pinned read time no age is known: null, never a fabricated 0 (undated-never-0).
+  // Size class = sizeClassForAge(age at event time), null when the age is unknown.
   const points = events.map(e => {
-    const ageMs = readMs !== null ? Math.max(0, readMs - e.atMs) : 0;
+    const ageMs = readMs !== null ? Math.max(0, readMs - e.atMs) : null;
     return {
       seq: e.seq,
       at: e.at,
@@ -138,7 +142,8 @@ export function curveForFire(journal, fireId, options = {}) {
  * @param {Array<{id: string}>} fires list of fires with id field
  * @param {Array|undefined|null} journal journal entries
  * @param {object} [options]
- * @param {string|number|Date} [options.at] the pinned read time
+ * @param {string|number|Date|null} [options.at] the pinned read time; absent or null leaves
+ *   every point undated (ageMs and sizeClass null), never a fabricated age 0
  * @param {number} [options.maxPoints=100] max points per curve
  * @returns {{curves: Map<string, ReturnType<curveForFire>>, eventsRead: number, noReaderCount: number}}
  */
