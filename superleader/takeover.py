@@ -3,21 +3,25 @@
 What this does: builds the compact state another seat or a resumed self needs,
 replays executable evidence through a caller-supplied runner, refuses false or
 unverified claims at admission, and requires a first action that is not a done
-action or failed attempt. An evidence claim with no command is moved explicitly
-to unknowns rather than carried across the handoff as an established fact.
+action or failed attempt. A supplied action trace is checked in full for writes,
+reads, decisions, commands and failed attempts that rediscover settled work. An
+evidence claim with no command is moved explicitly to unknowns rather than
+carried across the handoff as an established fact.
 
 Research file and sources copied: ``docs/research/sl-q15.md``'s ``Take first``
 section. HSC-Bench (arXiv:2610.36523) found that structured state preserved
 93.0% of evidence paths yet still allowed 2 of 114 continuations to repeat a
-completed update, so exact normalized first-action comparison closes that gap.
+completed update, so normalized first-action and full-trace comparisons expose
+that remaining rediscovery instead of certifying the packet alone.
 Scrouting (arXiv:2608.04804v2) found only 50 of 249 claimed verified
 reproductions genuine, so executable evidence must be replayed before delivery.
 
 Counters exposed as its measure: ``receipts_built``, ``evidence_replayed``
 (command executions, including ones returning false), ``false_evidence_refused``
 (false items rejected by admission), ``claims_moved_to_unknowns``, and
-``repeated_first_actions_refused``. ``reset_counters`` starts a new measurement
-window. Pure Python standard library; this module performs no I/O or network
+``repeated_first_actions_refused``, and ``rediscovery_refused`` (non-continued
+trace verdicts). ``reset_counters`` starts a new measurement window. Pure Python
+standard library; this module performs no I/O or network
 calls, and ``run(cmd)`` remains the sole owner of command execution.
 """
 
@@ -30,11 +34,20 @@ _COUNTER_NAMES = (
     "false_evidence_refused",
     "claims_moved_to_unknowns",
     "repeated_first_actions_refused",
+    "rediscovery_refused",
 )
 
 counters = {name: 0 for name in _COUNTER_NAMES}
 
-__all__ = ["admit", "counters", "receipt", "replay", "reset_counters", "resume"]
+__all__ = [
+    "admit",
+    "continuation",
+    "counters",
+    "receipt",
+    "replay",
+    "reset_counters",
+    "resume",
+]
 
 
 def reset_counters():
@@ -189,18 +202,87 @@ def admit(receipt_record):
     return True, "admitted"
 
 
-def resume(receipt_record, first_action):
+def continuation(receipt_record, actions):
+    """Classify every receiver action against settled state and earlier trace work.
+
+    The returned records stay in trace order and retain normalized action text.
+    Commands and decisions compare whole normalized strings, while read/write
+    targets are also found inside done or failed action descriptions because a
+    receipt records those descriptions as prose rather than as separate paths.
+    Every non-continued verdict increments one rediscovery measure.
+    """
+    if not isinstance(receipt_record, dict):
+        raise ValueError("receipt")
+    done = [_text(item).casefold() for item in receipt_record.get("done_actions", [])]
+    failed = [
+        _text(item).casefold() for item in receipt_record.get("failed_attempts", [])
+    ]
+    decisions = [_text(item).casefold() for item in receipt_record.get("decisions", [])]
+    repeated_verdicts = {
+        "read": "reread_path",
+        "write": "repeated_write",
+        "decide": "reopened_decision",
+        "command": "repeated_command",
+    }
+    seen = set()
+    results = []
+
+    for entry in actions:
+        kind = _text(entry.get("kind"))
+        action = _text(entry.get("target"))
+        kind_key = kind.casefold()
+        normalized = action.casefold()
+        key = (kind_key, normalized)
+        verdict = "continued"
+
+        if kind_key == "decide" and normalized in decisions:
+            verdict = "reopened_decision"
+        elif normalized and (
+            normalized in failed
+            or (kind_key in ("read", "write") and any(
+                normalized in item for item in failed
+            ))
+        ):
+            verdict = "redone_failed_attempt"
+        elif key in seen:
+            verdict = repeated_verdicts.get(kind_key, "continued")
+        elif normalized and kind_key in repeated_verdicts:
+            if kind_key in ("read", "write"):
+                matches_done = any(normalized in item for item in done)
+            else:
+                matches_done = normalized in done
+            if matches_done:
+                verdict = repeated_verdicts[kind_key]
+
+        if verdict != "continued":
+            counters["rediscovery_refused"] += 1
+        results.append({"action": action, "kind": kind, "verdict": verdict})
+        seen.add(key)
+    return results
+
+
+def resume(receipt_record, first_action, actions=None):
     """Record and permit a new first action, or refuse omitted/repeated work.
 
     Case and whitespace are ignored for word-for-word comparison with both done
     actions and failed attempts. A successful continuation stores the stated
     action on the receipt, making the receiver's commitment part of the record.
+    A nonempty trace is fully classified first and stored as ``rediscovery``;
+    its first non-continued verdict refuses the resume with that specific reason.
     """
     if not isinstance(receipt_record, dict):
         raise ValueError("receipt")
     action = _text(first_action)
     if not action:
         return False, "first_action_required"
+    if actions:
+        checked = continuation(receipt_record, actions)
+        receipt_record["rediscovery"] = checked
+        verdict = checked[0]["verdict"]
+        if verdict != "continued":
+            return False, verdict
+        receipt_record["first_action"] = action
+        return True, "resumed"
     normalized = action.casefold()
     previous = list(receipt_record.get("done_actions", []))
     previous += list(receipt_record.get("failed_attempts", []))

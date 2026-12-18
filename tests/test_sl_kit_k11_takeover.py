@@ -416,6 +416,7 @@ def test_counters_measure_every_requested_outcome_and_reset_cleanly():
         "false_evidence_refused": 0,
         "claims_moved_to_unknowns": 0,
         "repeated_first_actions_refused": 0,
+        "rediscovery_refused": 0,
     }
     assert module.counters == expected
 
@@ -433,6 +434,7 @@ def test_counters_measure_every_requested_outcome_and_reset_cleanly():
         "false_evidence_refused": 1,
         "claims_moved_to_unknowns": 1,
         "repeated_first_actions_refused": 1,
+        "rediscovery_refused": 0,
     }
     module.reset_counters()
     assert module.counters == expected
@@ -467,3 +469,77 @@ def test_module_docstring_names_research_sources_and_counters():
         "repeated_first_actions_refused",
     ):
         assert name in doc
+
+
+def test_continuation_names_each_rediscovery_kind():
+    """Ignoring receipt state or earlier trace entries would hide repeated work."""
+    module = _module()
+    module.reset_counters()
+    record = _receipt(module, failed=["run the flaky integration suite"])
+    actions = [
+        {"kind": "read", "target": "parser tests"},
+        {"kind": "write", "target": "superleader/takeover.py"},
+        {"kind": "write", "target": "superleader/takeover.py"},
+        {"kind": "decide", "target": "keep the existing parser API"},
+        {"kind": "command", "target": "run the flaky integration suite"},
+    ]
+
+    assert module.continuation(record, actions) == [
+        {"action": "parser tests", "kind": "read", "verdict": "reread_path"},
+        {
+            "action": "superleader/takeover.py",
+            "kind": "write",
+            "verdict": "continued",
+        },
+        {
+            "action": "superleader/takeover.py",
+            "kind": "write",
+            "verdict": "repeated_write",
+        },
+        {
+            "action": "keep the existing parser API",
+            "kind": "decide",
+            "verdict": "reopened_decision",
+        },
+        {
+            "action": "run the flaky integration suite",
+            "kind": "command",
+            "verdict": "redone_failed_attempt",
+        },
+    ]
+    assert module.counters["rediscovery_refused"] == 4
+
+
+def test_resume_refuses_a_rediscovering_first_action():
+    """Returning the legacy generic refusal would lose the trace verdict."""
+    module = _module()
+    module.reset_counters()
+    record = _receipt(module, failed=["run the flaky integration suite"])
+    actions = [
+        {"kind": "read", "target": "parser tests"},
+        {"kind": "write", "target": "superleader/takeover.py"},
+        {"kind": "write", "target": "superleader/takeover.py"},
+        {"kind": "decide", "target": "keep the existing parser API"},
+        {"kind": "command", "target": "run the flaky integration suite"},
+    ]
+
+    assert module.resume(record, "read the parser tests", actions) == (
+        False,
+        "reread_path",
+    )
+    assert record["rediscovery"][0]["verdict"] == "reread_path"
+    assert "first_action" not in record
+
+
+def test_resume_without_actions_keeps_its_current_verdicts():
+    """Routing two-argument calls through trace verdicts would break legacy callers."""
+    module = _module()
+    module.reset_counters()
+    record = _receipt(module)
+
+    assert module.resume(record, "read the parser tests") == (
+        False,
+        "repeated_first_action",
+    )
+    assert module.resume(record, "write a new parser adapter") == (True, "resumed")
+    assert record["first_action"] == "write a new parser adapter"
