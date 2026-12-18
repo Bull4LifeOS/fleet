@@ -1,0 +1,17 @@
+## INTENT
+Give the landed area shards a measured span of control, the piece the CONFIRMED NatureSwarm source of docs/research/sl-q14.md still owes: run one coordinator per shard at 8/16/32 concurrent rows, fit its span law on our own rows and return the crossing before any span cap is set; the source fitted spans of 9.4 and 19.9 drones for its two models against observed crossings at about 10 and 21 drones, measured duplicate orders rising from 12% of site orders with eight drones to 51% with 128, and put the coordinator prompt growth from 965 tokens to 13,796 behind the same curve.
+
+## OPEN ROWS
+none. Landed SL-KIT r1 K4 SHARDS supplies the shard coordinator and counters this row measures and landed SL-KIT r2 K7 SCALE-SIM supplies the simulation this row extends; neither is an open row.
+
+## DONE WHEN
+- Add `span_experiment(counts=(8, 16, 32), seed=0, mode="shards", plant_double_claim=False)` to superleader/scale_sim.py returning one measurement dict per count in count order, each with `n`, `idle_share`, `duplicate_claims`, `landed` and `duplicate_share` (duplicate_claims over the sum of duplicate_claims and landed, never dividing by zero), from `simulate(N, 3 * N, seed, mode, span=DEFAULT_SPAN, plant_double_claim=plant_double_claim)`. In `test_span_experiment_returns_one_measurement_per_count`, assert three dicts in count order carrying every key, and that at every count the planted run's `duplicate_share` is strictly greater than the same count's unplanted run's, so the instrument detects a wasted duplicate order at each team size. Red before: neither the function nor the share key exists.
+- Add `fit_span(measurements, threshold=0.75)` to superleader/scale_sim.py fitting effectiveness `s(n) = 1 - duplicate_share` against `log2(n/8)` by least squares and returning `{"s8", "beta", "n_star"}` with `n_star = 8 * 2 ** ((s8 - threshold) / beta)`, and `{"s8": None, "beta": None, "n_star": None}` when the fitted slope is not positive, so a flat run never invents a cap; at least two measurements and a positive `beta` are required, else the None triple. In `test_fit_span_recovers_the_law_shape`, plant the paper-shaped measurements `[{"n": 8, "duplicate_share": 0.12}, {"n": 16, "duplicate_share": 0.30}, {"n": 32, "duplicate_share": 0.51}]` and assert `s8` within 0.05 of 0.885, `beta` within 0.02 of 0.195, and `n_star` between 8 and 32, the order of the observed crossings at about 10 and 21 drones. In `test_fit_span_of_a_flat_run_returns_no_span_limit`, plant equal shares at 8/16/32 and assert `n_star is None` with `beta` within 1e-9 of zero. Both fail before the change because neither function exists.
+- In `test_the_fitted_span_round_trips_into_a_shard`, take the planted fit's `n_star`, construct `shards.Shard(0, span=int(n_star))` and plant one area with 20 rows and 20 idle builders; assert the shard's assignments never exceed `int(n_star)` builders, so the fitted crossing is directly usable as the coordinator cap the landed shard already enforces at shards.py:133. Red before: no fit exists to round-trip.
+
+## FILES
+- superleader/scale_sim.py (extended)
+- tests/test_sl_kit_k7_scale_sim.py (extended)
+
+## CHECK
+python -m pytest -q tests/test_sl_kit_k7_scale_sim.py
