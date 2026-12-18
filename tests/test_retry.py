@@ -41,6 +41,7 @@ def test_get_keeps_failing_raises_after_three_tries():
 
     b = make_board(transport)
     import superleader.board as board_mod
+    orig = board_mod.time.sleep      # board_mod.time IS the time module: a stub left here makes every later test's sleep a no-op
     board_mod.time.sleep = lambda d: None
     try:
         try:
@@ -50,7 +51,7 @@ def test_get_keeps_failing_raises_after_three_tries():
         else:
             raise AssertionError('expected BoardError')
     finally:
-        pass
+        board_mod.time.sleep = orig
     assert len(calls) == 3
 
 
@@ -83,11 +84,12 @@ def test_429_retry_after_sleeps_seven():
     sleeps = []
     b = make_board(transport)
     import superleader.board as board_mod
+    orig = board_mod.time.sleep
     board_mod.time.sleep = lambda d: sleeps.append(d)
     try:
         assert b.rows() == []
     finally:
-        pass
+        board_mod.time.sleep = orig
     assert sleeps == [7]
 
 

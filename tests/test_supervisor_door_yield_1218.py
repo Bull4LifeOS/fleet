@@ -7,6 +7,7 @@ time - so goodput per model, and the point where a door that writes nothing can 
 import importlib.util
 import os
 import subprocess
+import threading
 import time
 
 import pytest
@@ -17,6 +18,9 @@ sv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sv)
 
 BRIEF = '# W-x: a study\n\n## FILES\n\n- studies/x-r1.md\n\n## CHECK\n\npytest\n'
+# pause, never time.sleep: 12-18 07:21Z and 07:27Z (fleet CI) the full suite ran this file after tests/test_retry.py had left
+# time.sleep stubbed to a no-op, so the 'first change' test read the write before its pause had run
+pause = threading.Event().wait
 FULL = '# x\n' + ''.join('\n## %d section\n\n%s\n' % (n, 'a measured line with its source. ' * 80) for n in (1, 2, 3))
 
 
@@ -51,23 +55,24 @@ def test_first_write_reads_none_when_the_turn_changed_nothing(repo):
     fw = sv.FirstWrite(repo, every=0.05)
     with open(os.path.join(repo, 'opencode.json'), 'w') as f:     # the supervisor's own config is no write of the turn
         f.write('{}')
-    time.sleep(0.3)
+    pause(0.3)
     assert fw.stop() is None
 
 
 def test_first_write_reads_the_seconds_to_the_first_change(repo):
     fw = sv.FirstWrite(repo, every=0.05)
-    time.sleep(0.3)
+    pause(0.3)
+    wrote = time.time() - fw.t0
     with open(os.path.join(repo, 'b.txt'), 'w') as f:
         f.write('b\n')
-    time.sleep(0.4)
+    pause(0.4)
     got = fw.stop()
-    assert got is not None and 0.25 <= got <= 10, got          # never before the write; a loaded machine polls late
+    assert got is not None and wrote <= got <= wrote + 10, (wrote, got)     # never before the write; a loaded machine polls late
 
 
 def test_a_git_warning_on_stderr_is_no_write(repo, monkeypatch):
-    # 12-18 07:21Z the full fleet suite read a 'change' 0.075 s into a turn that had written nothing: sh() merges stderr into
-    # the output, so a warning git printed there read as a dirty worktree
+    # sh() merges stderr into its output: a warning git prints there must never read as a dirty worktree (FirstWrite reads
+    # stdout only)
     real = subprocess.run
 
     def noisy(cmd, *a, **k):
@@ -77,7 +82,7 @@ def test_a_git_warning_on_stderr_is_no_write(repo, monkeypatch):
         return p
     monkeypatch.setattr(sv.subprocess, 'run', noisy)
     fw = sv.FirstWrite(repo, every=0.05)
-    time.sleep(0.3)
+    pause(0.3)
     assert fw.stop() is None
 
 
