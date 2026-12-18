@@ -180,6 +180,8 @@ def test_counter_snapshot_is_complete_and_reset_starts_a_new_window():
         "expired": 0,
         "superseded": 0,
         "unverifiable": 0,
+        "rechecks": 0,
+        "late_writes_archived": 0,
     }
     assert state_admission.counters() == expected
 
@@ -192,6 +194,8 @@ def test_counter_snapshot_is_complete_and_reset_starts_a_new_window():
         "expired": 1,
         "superseded": 0,
         "unverifiable": 0,
+        "rechecks": 0,
+        "late_writes_archived": 0,
     }
 
     snapshot = state_admission.counters()
