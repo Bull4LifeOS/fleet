@@ -93,3 +93,50 @@ def test_a_row_whose_first_door_answers_gets_no_door_note(world, monkeypatch):
     monkeypatch.setattr(sv, 'run_agent', agent)
     assert sv.run_row('git1', hub, {'id': 't_x', 'brief_rel': 'b'}, [], 0, sv.time.time() + 3 * 3600) == 'ready'
     assert not [n for n in hub.notes if n.startswith('BURST git1: door ')]
+
+
+def test_no_change_budget_cut_resumes_on_the_next_key_of_the_same_model(world, monkeypatch):
+    hub, calls = Hub(), []
+    monkeypatch.setattr(sv, 'walk_doors', lambda entries, offset, slow: iter([
+        ('p/m1', 'p', 'm1', 0, 'k1'),
+        ('p/m1', 'p', 'm1', 1, 'k2'),
+        ('p/m2', 'p', 'm2', 0, 'k3'),
+    ]))
+
+    def agent(cmd, cwd, env, budget, stall=None, alive=None):
+        calls.append(cmd)
+        if len(calls) == 1:
+            return 124, '{"type":"step_start","sessionID":"ses_cut"}\n' + 'exploring\n' * 300_000
+        os.makedirs(os.path.join(cwd, 'studies'), exist_ok=True)
+        with open(os.path.join(cwd, 'studies', 'x-r1.md'), 'w', encoding='utf-8') as f:
+            f.write(FULL)
+        return 0, ''
+
+    monkeypatch.setattr(sv, 'run_agent', agent)
+    assert sv.run_row('git1', hub, {'id': 't_x', 'brief_rel': 'b'}, [], 0, sv.time.time() + 3 * 3600) == 'ready'
+    assert len(calls) == 2
+    assert '--session' not in calls[0]
+    assert calls[1][calls[1].index('-m') + 1] == 'p/m1'
+    assert calls[1][calls[1].index('--session') + 1] == 'ses_cut'
+
+
+def test_quick_429_does_not_handoff_its_session_to_the_next_model(world, monkeypatch):
+    hub, calls = Hub(), []
+    monkeypatch.setattr(sv, 'RETRY_TRIES', 0)
+    monkeypatch.setattr(sv, 'REFUSED_SIDS', set())
+
+    def agent(cmd, cwd, env, budget, stall=None, alive=None):
+        calls.append(cmd)
+        if len(calls) == 1:
+            return 1, '{"type":"error","sessionID":"ses_429","error":"429 Too Many Requests"}\n'
+        os.makedirs(os.path.join(cwd, 'studies'), exist_ok=True)
+        with open(os.path.join(cwd, 'studies', 'x-r1.md'), 'w', encoding='utf-8') as f:
+            f.write(FULL)
+        return 0, ''
+
+    monkeypatch.setattr(sv, 'run_agent', agent)
+    assert sv.run_row('git1', hub, {'id': 't_x', 'brief_rel': 'b'}, [], 0, sv.time.time() + 3 * 3600) == 'ready'
+    assert len(calls) == 2
+    assert '--session' not in calls[1]
+    assert calls[1][calls[1].index('-m') + 1] == 'p/m2'
+    assert sv.REFUSED_SIDS == {'ses_429'}

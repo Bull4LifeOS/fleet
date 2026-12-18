@@ -952,17 +952,27 @@ def run_row(name, hub, row, entries, offset, until):
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
     rc, out, took, model, tried, slow, slow_models = 1, '', 0, '', [], [0], set()
     full, i, first = '', 0, None
+    cut_model, cut_sid = '', None
+    resume_sid = None
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
+        resume_sid = cut_sid if full == cut_model else None
+        cut_model, cut_sid = '', None
         cfg, model = oc_config(prov, mname)
         with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
             json.dump(cfg, f)
+        cmd = ['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model]
+        if resume_sid:
+            cmd += ['--session', resume_sid, 'Continue the current row from the exploration already in this session. '
+                    'Complete and verify the row as instructed.']
+            log(name, rid, 'resuming budget-cut session on', full, 'key', i + 1)
+        else:
+            cmd.append(prompt)
         for attempt in range(RETRY_TRIES + 1):           # RUNNER-STRONG: a busy strong door is asked again, not left
             budget = max(60, min(AGENT_S, until - time.time() - 300))
             t0 = time.time()
             fw = FirstWrite(wt)                          # DOOR-YIELD: when this turn first changes its worktree
             try:
-                rc, out = run_agent(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
-                                    cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
+                rc, out = run_agent(cmd, cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
             finally:
                 first = fw.stop()
             took = int(time.time() - t0)
@@ -980,11 +990,17 @@ def run_row(name, hub, row, entries, offset, until):
         tried.append('%s#%d rc %s %ds' % (full, i + 1, rc, took))
         _, n_ahead = sh(['git', 'rev-list', '--count', start + '..HEAD'], cwd=wt)
         _, dirty = sh(['git', 'status', '--porcelain', '--', '.', ':!opencode.json'], cwd=wt)
-        if (n_ahead.strip() not in ('', '0')) or dirty.strip() or not door_failed(rc, out, took):
+        changed = n_ahead.strip() not in ('', '0') or bool(dirty.strip())
+        if changed or not door_failed(rc, out, took):
             with LOCK:
                 answered(full, i)
+                if resume_sid and changed:
+                    REFUSED_SIDS.discard(resume_sid)
             break
         refused_session(out, wt)
+        if rc == 124:
+            # A stream id belongs to this turn. The newest stored id alone can be an earlier try on this worktree.
+            cut_model, cut_sid = full, session_of(out) or resume_sid
         nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
         with LOCK:
             cool(full, i, rc, nkeys, busy=transient(rc, out, took), out=out)   # NO-ONE-HIT: counts; only a quota or a streak skips this key: the next one, and no agent here for COOL_S (a hang cools the whole model)
@@ -1016,7 +1032,7 @@ def run_row(name, hub, row, entries, offset, until):
         hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s); the row stays open for the lead'
                  % (name, took, rc, tried_text(tried)))
         return 'nothing'
-    sid = session_of(out) or root_session(wt)
+    sid = session_of(out) or resume_sid or root_session(wt)
     ask = check_ask(sid)
     if CHECK_S and model and ask and until - time.time() > 360:   # CHECK-PASS: no checker ran on a changed branch
         t1 = time.time()
