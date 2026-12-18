@@ -41,6 +41,23 @@ except Exception:  # pragma: no cover - exercised only without the package
 
 _DEFAULT_TIMEOUT = 300.0
 
+# Public, process-local measurements for K17 isolated reruns. The dictionary
+# is reset in place so callers holding a reference never see a stale snapshot.
+counters = {
+    "reruns": 0,
+    "pass_alone": 0,
+    "fails_alone": 0,
+    "unknown": 0,
+    "extra_seconds": 0.0,
+}
+
+
+def reset_counters():
+    """Reset the K17 rerun measurements in place for a new accounting period."""
+    for name in counters:
+        counters[name] = 0.0 if name == "extra_seconds" else 0
+
+
 _PATH_KEYS = (
     "worktree", "worktree_path", "path", "repo", "repo_path", "directory",
     "cwd", "dir", "root", "checkout", "branch_path", "location",
@@ -638,6 +655,57 @@ def run_tests(worktree=None, *args, timeout=None, command=None, cwd=None,
     )
 
 
+def rerun_alone(result, worktree=None, timeout=None, command=None, limit=5):
+    """Rerun each test named by a failed suite in a fresh pytest process.
+
+    This implements the "Take first" mechanism in ``docs/research/sl-q8.md``,
+    copying the 2026-11-30 merge-queue changelog "re-run just the failed checks
+    and keep the pull request's place in the queue". It only measures: the
+    caller retains the landing decision and the original result is unchanged.
+
+    ``result`` is the failed suite's :class:`TestResult`. Up to ``limit`` of
+    its ordered, distinct failing nodeids run once each as ``pytest NODEID -q``
+    through :func:`run_tests`. The default checkout is ``result.cwd``; the
+    optional worktree, timeout, and base command have the same meanings as in
+    :func:`run_tests`. The return value contains ``verdict``, per-test
+    ``nodeid``/``passed_alone``/``seconds`` records, and ``extra_seconds``.
+    Every test passing alone gives ``pass-alone``; any isolated failure gives
+    ``fails-alone``. No named test, a timed-out suite, or more failures than
+    ``limit`` gives ``unknown`` without launching a rerun.
+
+    The public ``counters`` dictionary exposes ``reruns`` (individual isolated
+    invocations), ``pass_alone``, ``fails_alone``, ``unknown`` (one per suite
+    verdict), and total ``extra_seconds``. :func:`reset_counters` starts a new
+    accounting period without replacing that dictionary.
+    """
+    nodeids = _all_failing_tests(result.output)
+    if result.timed_out or not nodeids or len(nodeids) > limit:
+        counters["unknown"] += 1
+        return {"verdict": "unknown", "tests": [], "extra_seconds": 0.0}
+
+    where = result.cwd if worktree is None else worktree
+    base_command = _coerce_command(command) or [sys.executable, "-m", "pytest"]
+    tests = []
+    extra_seconds = 0.0
+    for nodeid in nodeids:
+        alone = run_tests(
+            where, timeout=timeout, command=base_command + [nodeid, "-q"])
+        seconds = alone.duration
+        tests.append({
+            "nodeid": nodeid,
+            "passed_alone": alone.passed,
+            "seconds": seconds,
+        })
+        counters["reruns"] += 1
+        extra_seconds += seconds
+
+    verdict = ("pass-alone" if all(item["passed_alone"] for item in tests)
+               else "fails-alone")
+    counters[verdict.replace("-", "_")] += 1
+    counters["extra_seconds"] += extra_seconds
+    return {"verdict": verdict, "tests": tests, "extra_seconds": extra_seconds}
+
+
 def run_record(record, *args, **kwargs):
     """Run the suite for a landing-queue branch *record* (dict or object)."""
     return run_tests(record, *args, **kwargs)
@@ -686,5 +754,6 @@ __all__ = [
     "run_in_worktree", "run_worktree", "run_suite", "run_record",
     "run_record_tests", "check", "execute", "test",
     "extract_failing_test", "first_failing_test", "parse_failing_test",
+    "rerun_alone", "counters", "reset_counters",
     "TestResult", "Result", "RunResult", "LandingResult", "landing_queue",
 ]
