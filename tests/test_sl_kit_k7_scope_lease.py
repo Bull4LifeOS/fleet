@@ -76,6 +76,19 @@ def test_overlapping_glob_scopes_make_the_second_holder_wait(tmp_path):
     }
 
 
+def test_intersecting_character_classes_make_the_second_holder_wait(tmp_path):
+    """Treating bracket expressions as literals would allow a shared concrete path."""
+    module = _module()
+    store = _store(tmp_path)
+
+    assert module.lease(store, "row-a", "holder-a", ["src/file[12].py"], 100, 30) == (True, 1)
+    waiting, conflict = module.lease(store, "row-b", "holder-b", ["src/file[23].py"], 101, 30)
+
+    assert waiting is False
+    assert conflict["generation"] == 1
+    assert module.counters(store)["waits"] == 1
+
+
 def test_disjoint_work_grants_persistent_monotonic_generations(tmp_path):
     """Resetting generations or the store on each call would break fencing."""
     module = _module()
