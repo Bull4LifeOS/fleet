@@ -114,7 +114,10 @@ def notes_of(row):
     return out or list(row.get('notes') or [])
 
 
-SEND_BACK = ('FIX', 'RELEASE', 'RE-DISPATCH')   # a lead's word that the row is work again (PICKUP-RELEASE, below)
+SEND_BACK = ('FIX', 'RELEASE', 'RE-DISPATCH', 'RETRY')   # a lead's word that the row is work again (PICKUP-RELEASE, below)
+# RESUME-BRANCH (engine 12-18, row t_26121814395965b63c): the feeder's RETRY note (RETRY-RED, tools/burst_feeder.py) is a send-back
+# too. Without it newest_fix() handed the next attempt an OLDER FIX (K1 t_261218060724dbb151 12-18 12:59Z: the 07:47Z "files outside
+# FILES" note, while the RETRY said "4 failed"), so the reason the RETRY names ("fix that reason first") never reached the prompt.
 
 
 def sent_back(text, who, name):
@@ -338,6 +341,48 @@ def newest_fix(row, name=None):
         elif text.startswith('READY '):
             fix = ''
     return fix
+
+
+# RESUME-BRANCH (engine 12-18, row t_26121814395965b63c; docs/research/sl-q15.md: HSC-Bench arXiv 2610.36523 - a receiver handed
+# the state still repeated completed work; GitHub's coding agent answers a review on the SAME pull-request branch): run_row started
+# EVERY attempt from origin/main, so a row sent back for one narrow fault was rebuilt from nothing. The 27 newest finished runner
+# jobs to 12-18 10:46Z: 48 of 79 rows ran 2+ agent turns, and those repeats were 205,348 of 404,293 agent seconds (51 %) - K1
+# FENCED-JOURNAL took 3 x 60 min for one extra file, K8 GOAL-CONTRACT redid 58 min for 1 failing test of 6213. A FIX or RETRY that
+# names a fault in pushed work resumes the pushed branch, merged with origin/main; one that says nothing was built, and a lead's
+# RELEASE or RE-DISPATCH, start from origin/main as before. Every attempt is still a new agent session: only the code carries over
+# (docs/research/sl-q19.md, kit K12: a second attempt starts from a clean context).
+FRESH_WORDS = ('adds nothing beyond', 'no change after', 'not READY', 'TWO ATTEMPTS', 'row title holds')
+
+
+def resumable(fix):
+    """True when the newest send-back names a fault in pushed work (a lander FIX, a feeder RETRY after red tests): the next attempt
+    resumes the branch. False for '' , a lead's RELEASE / RE-DISPATCH, and an end that built nothing (FRESH_WORDS)."""
+    text = (fix or '').lstrip()
+    return text.startswith(('FIX', 'RETRY')) and not any(w in text for w in FRESH_WORDS)
+
+
+def resume_ref(branch, fix, cwd=None):
+    """the ref a new attempt on `branch` starts from: 'origin/<branch>' when resumable(fix) and that branch, fetched now, holds
+    commits beyond origin/main; else '' (the attempt starts from origin/main)"""
+    if not resumable(fix):
+        return ''
+    cwd = cwd or ROOT
+    rc, _ = sh(['git', 'fetch', '-q', 'origin', '+refs/heads/%s:refs/remotes/origin/%s' % (branch, branch)], cwd=cwd)
+    if rc:
+        return ''
+    rc, n = sh(['git', 'rev-list', '--count', 'origin/main..origin/' + branch], cwd=cwd)
+    return 'origin/' + branch if rc == 0 and n.strip().isdigit() and int(n.strip()) > 0 else ''
+
+
+def resume_text(ref, conflict):
+    """the prompt section of a resumed attempt ('' when it starts from origin/main)"""
+    if not ref:
+        return ''
+    how = ('it CONFLICTS with origin/main: first run `git merge origin/main`, resolve every conflict and commit' if conflict else
+           'merged with the newest origin/main')
+    return ('\n## Your branch already holds the last attempt\nThis worktree starts from %s, the work the last attempt pushed (%s). '
+            'Keep that work and fix only what the note above names; run the row\'s check and commit. Never rebuild it from '
+            'nothing.\n' % (ref, how))
 
 
 def kit_text(path):
@@ -878,7 +923,8 @@ def run_row(name, hub, row, entries, offset, until):
         raise
     sh(['git', 'fetch', '-q', 'origin'], cwd=ROOT)
     sh(['git', 'worktree', 'remove', '--force', wt], cwd=ROOT)
-    rc, out = sh(['git', 'worktree', 'add', '-q', '-B', branch, wt, 'origin/main'], cwd=ROOT)
+    start_ref = resume_ref(branch, newest_fix(row, name))          # RESUME-BRANCH: '' = a fresh attempt from origin/main
+    rc, out = sh(['git', 'worktree', 'add', '-q', '-B', branch, wt, start_ref or 'origin/main'], cwd=ROOT)
     if rc:
         log(name, rid, 'worktree failed rc', rc)
         return 'error'
@@ -887,11 +933,22 @@ def run_row(name, hub, row, entries, offset, until):
     os.makedirs(os.path.join(gitdir, 'info'), exist_ok=True)
     with open(os.path.join(gitdir, 'info', 'exclude'), 'a', encoding='utf-8') as f:
         f.write('\nopencode.json\n.opencode/\n')
-    prompt = prompt_for(name, row, brief)
-    pulse(hub, rid, 'BURST %s: working on this row now: one agent turn of up to %d min on each door it tries (a note at each door '
-                    'change), then a check pass and the tests; READY or a note follows' % (name, AGENT_S // 60))
     genv = {'GIT_AUTHOR_NAME': name, 'GIT_AUTHOR_EMAIL': name + '@b4l.invalid', 'GIT_COMMITTER_NAME': name,
             'GIT_COMMITTER_EMAIL': name + '@b4l.invalid'}
+    conflict = False
+    if start_ref:
+        mrc, _ = sh(['git', 'merge', '-q', '--no-edit', 'origin/main'], cwd=wt, env=dict(os.environ, **genv))
+        if mrc:
+            sh(['git', 'merge', '--abort'], cwd=wt)
+            conflict = True
+        _, kept = sh(['git', 'rev-list', '--count', 'origin/main..' + start_ref], cwd=wt)
+        log(name, rid, 'resume', start_ref, '(%s commit(s) of the last attempt; %s)' % (
+            kept.strip() or '?', 'conflicts with origin/main: the agent merges' if conflict else 'origin/main merged'))
+    _, start = sh(['git', 'rev-parse', 'HEAD'], cwd=wt)
+    start = start.strip() or 'origin/main'      # RESUME-BRANCH: this attempt's own commits are counted from here, never main
+    prompt = prompt_for(name, row, brief) + resume_text(start_ref, conflict)
+    pulse(hub, rid, 'BURST %s: working on this row now: one agent turn of up to %d min on each door it tries (a note at each door '
+                    'change), then a check pass and the tests; READY or a note follows' % (name, AGENT_S // 60))
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
     rc, out, took, model, tried, slow, slow_models = 1, '', 0, '', [], [0], set()
     full, i, first = '', 0, None
@@ -921,7 +978,7 @@ def run_row(name, hub, row, entries, offset, until):
             time.sleep(wait)
         count_slow(slow, slow_models, full, took)
         tried.append('%s#%d rc %s %ds' % (full, i + 1, rc, took))
-        _, n_ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
+        _, n_ahead = sh(['git', 'rev-list', '--count', start + '..HEAD'], cwd=wt)
         _, dirty = sh(['git', 'status', '--porcelain', '--', '.', ':!opencode.json'], cwd=wt)
         if (n_ahead.strip() not in ('', '0')) or dirty.strip() or not door_failed(rc, out, took):
             with LOCK:
@@ -947,7 +1004,7 @@ def run_row(name, hub, row, entries, offset, until):
         f.write(out)
     sh(['git', 'add', '-A', '--', '.', ':!opencode.json'], cwd=wt, env=dict(os.environ, **genv))
     sh(['git', 'commit', '-q', '-m', '%s: the agent left these changes uncommitted' % rid], cwd=wt, env=dict(os.environ, **genv))
-    _, ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
+    _, ahead = sh(['git', 'rev-list', '--count', start + '..HEAD'], cwd=wt)
     ahead = int(ahead.strip() or 0) if ahead.strip().isdigit() else 0
     log(name, rid, 'agent rc', rc, 'in', took, 's,', ahead, 'commit(s), door', full or 'none', 'key', i + 1,
         'first write', first_write_text(first))     # DOOR-YIELD: goodput per door, and when a turn starts writing
