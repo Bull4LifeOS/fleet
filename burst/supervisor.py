@@ -266,6 +266,14 @@ def push_branch(name, hub, rid, branch, wt):
     return None
 
 
+# RETRY-LOOP-CUT (engine 12-18, row t_26121807030567c0e9): every printed line reset the stall cut, so a door stuck in a refusal
+# loop ran its whole budget. 12-18 02:22-08:22Z on the board: 5 kimi-k3.1-pro doors took 3.72 h and changed nothing, 4 of them
+# ending on quota/402 after ~55 min each. A turn whose output since its last other line is RETRY_LOOP_LINES or more refusal lines
+# (RETRY_LINE) and no other line for RETRY_LOOP_S is cut as a stall (rc 125): the door is refused and the next one takes the row.
+# A turn that prints any other line (a tool call, a text event) between refusals is never cut by this rule.
+RETRY_LOOP_S, RETRY_LOOP_LINES = 10 * 60, 3
+
+
 def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
     """HANG-COOL (engine 12-09): one agent turn with its output streamed. rc 124 past its budget, rc 125 after `stall`
     seconds with no new output and no sign of life from `alive` (a callable: the epoch second of the turn's newest
@@ -276,11 +284,18 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
     p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                          encoding='utf-8', errors='replace')
     buf, last = [], [time.time()]
+    work, refused = [time.time()], [0]      # RETRY-LOOP-CUT: the newest other line, and the refusal lines printed since it
 
     def _read():
         for line in p.stdout:
             buf.append(line)
             last[0] = time.time()
+            if not line.strip():
+                continue
+            if RETRY_LINE.search(line):
+                refused[0] += 1
+            else:
+                work[0], refused[0] = last[0], 0
     t = threading.Thread(target=_read, daemon=True)
     t.start()
     t0 = time.time()
@@ -298,7 +313,8 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
                 seen = 0.0
             if seen > last[0]:
                 last[0] = min(seen, now)
-        if now - t0 > budget or now - last[0] > stall:
+        looping = refused[0] >= RETRY_LOOP_LINES and now - work[0] > RETRY_LOOP_S
+        if now - t0 > budget or now - last[0] > stall or looping:
             rc = 124 if now - t0 > budget else 125
             p.kill()
             try:
@@ -684,7 +700,8 @@ def oc_config(prov, model):
                                 'models': {model: {'name': model}}}}}, full)
 
 
-RETRY_LINE = re.compile(r'\b(?:429|rate[ _-]?limit(?:ed)?|too many requests|retry(?:ing)?|overloaded|503)\b', re.I)
+RETRY_LINE = re.compile(r'\b(?:429|402|rate[ _-]?limit(?:ed)?|too many requests|retry(?:ing)?|overloaded|503|quota|payment required|'
+                        r'(?:resource[ _-]?)?exhausted|insufficient[ _-]?(?:credits?|balance|funds))\b', re.I)
 
 
 def out_shape(out):
@@ -914,8 +931,9 @@ def run_row(name, hub, row, entries, offset, until):
             ((len(out or ''),) + out_shape(out) + (refusal_words(out),)))
         # DOOR-PULSE (engine 12-18): each door gets a fresh budget of up to AGENT_S, so a row that walks doors was silent past
         # 100 min (git1 Q1 12-18 01:22:32Z -> 03:03:52Z) and its lease ran out; the board hears each door change as it happens
-        pulse(hub, rid, 'BURST %s: door %s ended (rc %s in %d s, no change: %s); the next door of the chain takes the row now, '
-                        'up to %d min' % (name, full, rc, took, refusal_words(out) or 'no output', AGENT_S // 60))
+        pulse(hub, rid, 'BURST %s: door %s ended (rc %s in %d s, no change: %s; %d lines, %d refusal lines); the next door of the '
+                        'chain takes the row now, up to %d min' % ((name, full, rc, took, refusal_words(out) or 'no output') + out_shape(out)
+                                                                   + (AGENT_S // 60,)))
     else:
         if not tried:
             hub.note(rid, 'BURST %s: every door of the chain is cooling on this runner; the row waits' % name)
