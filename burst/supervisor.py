@@ -911,6 +911,10 @@ def run_row(name, hub, row, entries, offset, until):
             took = int(time.time() - t0)
             if attempt >= RETRY_TRIES or not transient(rc, out, took):
                 break
+            # BUSY-SESSIONS (engine 12-18, row t_2612181231314a10a7): a busy attempt did no work either, so its session is no
+            # session to judge; 12-18 the 429 retries of orca deepseek read as 84 sessions with no sub-agent (vitals free_power
+            # RED for git33, git35, git36) while no deepseek turn ran
+            refused_session(out, wt)
             wait = busy_wait(attempt)
             log(name, rid, 'door busy:', full, 'key', i + 1, '(%s in %d s): the same door again in %d s' %
                 (refusal_words(out), took, wait))
