@@ -116,6 +116,18 @@ def next_hours(runs):
     return max(1.0, math.ceil(need / 1800) / 2)
 
 
+def census_line(runs):
+    """CHAIN-CENSUS (row t_261218145109072be4): the waiting-shard census of a chain decline in one fixed-shape line, so a decline proves
+    itself from the run log: waiting = shards unowned and unacked, longest_s = the longest of their timeouts in seconds ('-' when none
+    waits), hours_ceil = what next_hours answered for this census ('-' for None). Same waiting rule as next_hours, which it does not touch. Pure."""
+    waits = [60 * float(r.get('timeout_min') or 120) for r in runs
+             for label, who in (r.get('shards') or {}).items()
+             if who is None and label not in set(r.get('acked') or ())]
+    hours = next_hours(runs)
+    return 'chain decline census waiting=%d longest_s=%s hours_ceil=%s' % (
+        len(waits), '%d' % max(waits) if waits else '-', '%g' % hours if hours is not None else '-')
+
+
 def keep_outbox(outbox, runs):
     """the outbox entries {(rid, label): path} the lead has not acked yet (a run gone from the queue is acked whole)"""
     acked = {r['rid']: set(r.get('acked') or ()) for r in runs}
@@ -382,6 +394,7 @@ def chain(runner, inputs, runs, on):
     hours = next_hours(runs)
     if hours is None:
         log('chain: no waiting shard a fresh run can start in its window; dispatching nothing')
+        log(census_line(runs))
         return False
     r = sh(['gh', 'workflow', 'run', 'study_workers.yml', '-R', os.environ.get('GITHUB_REPOSITORY', ''),
             '-f', 'runners=%s' % inputs['runners'], '-f', 'slots=%s' % inputs['slots'], '-f', 'hours=%s' % ('%g' % hours)],
@@ -460,7 +473,10 @@ def selftest():
     assert next_hours([dict(r42[0], shards={'0': 'slot-x', '1': 'slot-y'})]) is None, 'no waiting shard: dispatch nothing'
     assert next_hours([dict(r42[0], timeout_min=400, shards={'0': None, '1': None})]) is None, 'a shard no maximal run can start in its window: dispatch nothing'
     assert next_hours([dict(r42[0], timeout_min=30)]) == 1.0, 'a short waiting shard sizes to the 1 h floor'
-    print('study worker selftest: 14 of 14')
+    # CHAIN-CENSUS (row t_261218145109072be4): every decline names its waiting-shard census in one fixed-shape line
+    assert census_line([dict(r42[0], shards={'0': 'slot-x', '1': 'slot-y'})]) == 'chain decline census waiting=0 longest_s=- hours_ceil=-', 'a drained queue: nothing waits'
+    assert census_line([dict(r42[0], timeout_min=400, shards={'0': None, '1': 'slot-y'})]) == 'chain decline census waiting=1 longest_s=24000 hours_ceil=-', 'a 400-min shard waits and no maximal run can start it'
+    print('study worker selftest: 16 of 16')
     return 0
 
 
