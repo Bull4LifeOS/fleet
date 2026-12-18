@@ -402,3 +402,47 @@ def test_trial_mutating_inputs_never_edits_the_rule_record():
     before = copy.deepcopy(record)
     rule_ledger.trial(record, [_case("bad", "refuse")])
     assert record == before
+
+
+def test_retire_ok_refuses_an_incident_only_rule_and_admits_one_read_on_unseen_weeks():
+    """Retirement fails without a later-week refusal, not merely an incident replay."""
+    rule_ledger = _module()
+    rule_ledger.reset_counters()
+    incident = _case("incident", "refuse", args=[{"open_rows": 3}])
+    incident["week"] = "2026-W50"
+    record = _rule(rule_ledger, written_week="2026-W50")
+
+    incident_only = rule_ledger.retire_ok(record, [incident])
+    assert set(incident_only) == {"rule", "door", "unseen_cases", "retire", "why"}
+    assert incident_only["rule"] == "r-c07-idle"
+    assert incident_only["door"] == "registered"
+    assert incident_only["unseen_cases"] == 1
+    assert incident_only["retire"] is False
+    assert "unseen-week read" in incident_only["why"]
+
+    later = _case("later-known-bad", "refuse", args=[{"open_rows": 2}])
+    later["week"] = "2026-W51"
+    unseen = rule_ledger.retire_ok(record, [incident, later])
+    assert unseen["door"] == "registered"
+    assert unseen["unseen_cases"] == 2
+    assert unseen["retire"] is True
+
+
+def test_preamble_size_reports_the_loaded_layer_against_its_stated_budget():
+    """The retro sees real line/byte counts and either budget overflow blocks within."""
+    rule_ledger = _module()
+    base = "\n".join(["x"] * 45)
+    over_bytes = base + "x" * (30000 - len(base.encode("utf-8")))
+    under_bytes = base + "x" * (20000 - len(base.encode("utf-8")))
+
+    assert rule_ledger.preamble_size(over_bytes) == {
+        "lines": 45, "bytes": 30000, "within": False,
+    }
+    assert rule_ledger.preamble_size(under_bytes) == {
+        "lines": 45, "bytes": 20000, "within": True,
+    }
+
+    over_lines = "\n".join(["x"] * 201)
+    assert rule_ledger.preamble_size(over_lines) == {
+        "lines": 201, "bytes": 401, "within": False,
+    }

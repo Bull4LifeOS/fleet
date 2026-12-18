@@ -310,3 +310,65 @@ def prune_ok(rule_record):
             return False
     _COUNTERS["pruned"] += 1
     return True
+
+
+def retire_ok(rule_record, unseen_cases):
+    """Decide whether a registered door may replace its rule's preamble prose.
+
+    Admission alone is insufficient: at least one frozen known-bad case from a
+    week later than ``written_week`` must expect and receive a refusal. This
+    keeps incident-only replay from certifying transfer to work the rule never
+    saw, the failure measured in ``docs/research/sl-q17.md``.
+    """
+    admitted, door = register(rule_record)
+    frozen = _frozen_cases(unseen_cases)
+    is_record = isinstance(rule_record, dict)
+    written_week = rule_record.get("written_week") if is_record else None
+    receipt = {
+        "rule": rule_record.get("id") if is_record else None,
+        "door": door,
+        "unseen_cases": len(frozen),
+        "retire": False,
+        "why": "",
+    }
+    if not admitted:
+        receipt["why"] = "door is not registered: %s" % door
+        return receipt
+    if all(case.get("week") == written_week for case in frozen):
+        receipt["why"] = (
+            "unseen-week read required: incident-only evidence does not show transfer"
+        )
+        return receipt
+
+    check = _resolved_check(rule_record.get("check"))
+    entries = [_run_case(check, case) for case in frozen]
+    for case, entry in zip(frozen, entries):
+        try:
+            later_week = case.get("week") > written_week
+        except TypeError:
+            later_week = False
+        if (later_week and case.get("expect") == _REFUSING_STATUS
+                and entry["with_rule"].get("refused") is True):
+            receipt["retire"] = True
+            receipt["why"] = "registered door refused a known-bad case on an unseen week"
+            return receipt
+    receipt["why"] = (
+        "unseen-week read required: no later-week known-bad case was refused"
+    )
+    return receipt
+
+
+def preamble_size(text, line_cap=200, byte_cap=25600):
+    """Measure the always-loaded preamble against its stated line/byte budget.
+
+    UTF-8 bytes, rather than characters, make the retro's measurement match the
+    loaded-layer cost; requiring both limits shows when later loading would
+    truncate the rules instead of letting an oversized preamble look compliant.
+    """
+    lines = len(text.splitlines())
+    size = len(text.encode("utf-8"))
+    return {
+        "lines": lines,
+        "bytes": size,
+        "within": lines <= line_cap and size <= byte_cap,
+    }
