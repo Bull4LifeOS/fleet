@@ -148,6 +148,67 @@ def sh(cmd, cwd=None, timeout=600, env=None):
     return p.returncode, (p.stdout or '') + (p.stderr or '')
 
 
+# DOOR-YIELD (engine 12-18, row t_26121807030567c0e9): the runner seats' goodput is read from these logs (the engine's
+# tools/runner_goodput.py): 12-17..12-18 63 % of 115 timed seat-h left a commit, 23 % went to doors that ran up to 3600 s and
+# wrote nothing (step-5-preview 10.7 h in 21 tries, kimi-k3.1-pro 7.5 h in 60). The agent line did not say which door ran the
+# turn, nor when the turn first changed its worktree - so neither goodput per model nor a safe point to give up on a door that
+# writes nothing could be read. Each turn now logs its door and the seconds to its first worktree change (polled each minute).
+FIRST_WRITE_POLL_S = 60
+
+
+class FirstWrite:
+    """the seconds from a turn's start to the first change in its worktree (a new commit, or a changed file other than the
+    supervisor's own opencode.json), polled every FIRST_WRITE_POLL_S on a thread; stop() -> the seconds, or None when the
+    turn changed nothing. A change made between the last poll and the end reads as the end (at most one poll late)."""
+
+    def __init__(self, wt, every=None):
+        self.wt, self.every, self.t0, self.at = wt, FIRST_WRITE_POLL_S if every is None else every, time.time(), None
+        self._stop = threading.Event()
+        self._base = self._head()
+        self._t = threading.Thread(target=self._run, daemon=True)
+        self._t.start()
+
+    def _git(self, args):
+        """(rc, stdout) - stdout only: sh() merges stderr, and a git warning there would read as a changed worktree"""
+        p = subprocess.run(['git'] + args, cwd=self.wt, capture_output=True, text=True, timeout=30)
+        return p.returncode, p.stdout or ''
+
+    def _head(self):
+        rc, out = self._git(['rev-parse', 'HEAD'])
+        return out.strip() if rc == 0 else ''
+
+    def changed(self):
+        rc, dirty = self._git(['status', '--porcelain', '--', '.', ':!opencode.json'])
+        if rc == 0 and dirty.strip():
+            return True
+        head = self._head()
+        return bool(head) and bool(self._base) and head != self._base
+
+    def _run(self):
+        while not self._stop.wait(self.every):
+            try:
+                if self.changed():
+                    self.at = time.time() - self.t0
+                    return
+            except Exception:  # noqa: BLE001 - a failed poll is no reading; the next poll or stop() reads again
+                continue
+
+    def stop(self):
+        self._stop.set()
+        self._t.join(timeout=5)
+        if self.at is None:
+            try:
+                if self.changed():
+                    self.at = time.time() - self.t0
+            except Exception:  # noqa: BLE001
+                pass
+        return self.at
+
+
+def first_write_text(sec):
+    return 'none' if sec is None else '%d s' % sec
+
+
 WF_DIR, WF_MARK, WF_DIFF_CHARS = '.github/workflows/', 'WORKFLOW-PATCH', 6000
 
 
@@ -804,6 +865,7 @@ def run_row(name, hub, row, entries, offset, until):
             'GIT_COMMITTER_EMAIL': name + '@b4l.invalid'}
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
     rc, out, took, model, tried, slow, slow_models = 1, '', 0, '', [], [0], set()
+    full, i, first = '', 0, None
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
         cfg, model = oc_config(prov, mname)
         with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
@@ -811,8 +873,12 @@ def run_row(name, hub, row, entries, offset, until):
         for attempt in range(RETRY_TRIES + 1):           # RUNNER-STRONG: a busy strong door is asked again, not left
             budget = max(60, min(AGENT_S, until - time.time() - 300))
             t0 = time.time()
-            rc, out = run_agent(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
-                                cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
+            fw = FirstWrite(wt)                          # DOOR-YIELD: when this turn first changes its worktree
+            try:
+                rc, out = run_agent(['opencode', 'run', '--format', 'json', '--standalone', '--auto', '-m', model, prompt],
+                                    cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
+            finally:
+                first = fw.stop()
             took = int(time.time() - t0)
             if attempt >= RETRY_TRIES or not transient(rc, out, took):
                 break
@@ -849,7 +915,8 @@ def run_row(name, hub, row, entries, offset, until):
     sh(['git', 'commit', '-q', '-m', '%s: the agent left these changes uncommitted' % rid], cwd=wt, env=dict(os.environ, **genv))
     _, ahead = sh(['git', 'rev-list', '--count', 'origin/main..HEAD'], cwd=wt)
     ahead = int(ahead.strip() or 0) if ahead.strip().isdigit() else 0
-    log(name, rid, 'agent rc', rc, 'in', took, 's,', ahead, 'commit(s)')
+    log(name, rid, 'agent rc', rc, 'in', took, 's,', ahead, 'commit(s), door', full or 'none', 'key', i + 1,
+        'first write', first_write_text(first))     # DOOR-YIELD: goodput per door, and when a turn starts writing
     if ahead:
         pulse(hub, rid, 'BURST %s: the agent turn ended (rc %s in %d s, %d commit(s)); the check pass and the tests run next, '
                         'then the push' % (name, rc, took, ahead))
@@ -865,7 +932,8 @@ def run_row(name, hub, row, entries, offset, until):
         crc, cout = run_agent(check_cmd(model, sid, prompt, ask), cwd=wt, env=dict(env, OC_KEY=key),
                               budget=max(60, min(CHECK_S, until - time.time() - 300)), alive=lambda: store_activity(wt))
         kids = children_of(sid or session_of(cout))
-        log(name, rid, 'check pass rc', crc, 'in', int(time.time() - t1), 's,', kids, 'sub-agent(s), session', sid or 'new')
+        log(name, rid, 'check pass rc', crc, 'in', int(time.time() - t1), 's,', kids, 'sub-agent(s), session', sid or 'new',
+            'door', full or 'none')
         out += cout
         with open(os.path.join(OUT, '%s_%s.jsonl' % (name, rid)), 'a', encoding='utf-8') as f:
             f.write(cout)
