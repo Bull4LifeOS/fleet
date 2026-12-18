@@ -1,0 +1,20 @@
+# C-q10-key-cooldown.md: class-scoped per-key cooldown with a restore probe
+
+## INTENT
+docs/research/sl-q10.md (ROUTE-RECOVERY, verified CONFIRMED 11 of 11) takes first class-scoped, per-key cooldown keyed on the exact key+model id, never a family or prefix, with a restore probe replacing wall-clock expiry. Nothing in superleader/ stores cooldown state today: retry.py only backs off inside one call, and the probe and the class split are absent (the file's own fleet example costs both error classes the same fixed window). This row builds the store: a transient 429/408/timeout cools that one key+model id for a caller-set window and retries inside the same call, a hard 401/404 or a failed restore probe cools that key alone, and one cheap probe through the same door shape the row uses returns the strongest verified key the moment it answers - the source measured a first request of 17.6 s falling back, then 1.3 to 1.9 s once health-check routing could fall over.
+
+## OPEN ROWS
+none - no open row names a per-key cooldown module; docs/next_rows/ carries no brief touching cooldown state, and retry.py's in-call backoff stays exactly as it is (its MAX_DELAY of 30.0 s is a backoff clamp, not a cooldown store).
+
+## DONE WHEN
+- `classify(status=None, exc=None)` in the new superleader/key_cooldown.py returns `"transient"` for status 429 and 408, for a timeout and for connection errors raised as exceptions, `"hard"` for status 401 and 404, and `None` for anything else, so the class decides the action instead of one shared failure streak. Planted case from source 8 (average task success fell from 89.4% to 43.7% under access barriers because both classes cost the same): classify(429) is transient and classify(401) is hard. tests/test_key_cooldown.py::test_classify_splits_the_two_classes fails before the change (the module does not exist) and passes after.
+- `fail(store, key, model, kind, now, window)` records one failure for the exact (key, model id) pair and `ready(store, key, model, now)` reports whether that pair is cooling at `now`; a transient failure cools the pair until now+window and a hard failure cools that key alone for its own window, every window passed in by the caller because the module holds no constant quota of its own. Planted case from source 2 (`litellm_deployment_pod_cooled_down` exported as a measured event keyed on the deployment, never a family): a 429 on key A under model M leaves key A under a different model id and key B under M ready. tests/test_key_cooldown.py::test_cooldown_never_bleeds_across_key_or_model.
+- `probe_due(store, key, model, now)` is True once the cooling window elapsed, which is the only moment a cheap restore probe may run (expiry is replaced by the probe, not by a wall clock), and `probe_ok(store, key, model, now)` returns the pair to service immediately while `probe_fail(store, key, model, now)` cools that key alone again with the hard rule. Planted case from source 1 (first request 17.6 s, later 1.3 to 1.9 s) and source 9 (the restore probe carries a small task-shaped check through the same door shape, not a ping): a pair cooled at t=0 with window 30 is not probe_due at t=10, is probe_due at t=31, and is ready again immediately after probe_ok with no further wait. tests/test_key_cooldown.py::test_probe_returns_the_key_the_moment_it_answers.
+- `order(store, keys, model, now)` ranks candidate keys for one model id as ready first, then probe_due, then still cooling, matched on the exact key+model id only. Planted case: with keys A and B on model M and a transient failure on (A, M), order returns [B, A]; on model M2, A is first again. tests/test_key_cooldown.py::test_order_puts_the_ready_key_first.
+- `counters()` and `reset_counters()` expose the measure source 10 asks for as its own event kind: cooled pairs, probes run, restores and probe failures. The module is stdlib-only, holds all state in a plain dict passed in by the caller, and performs no I/O and no network.
+
+## FILES
+superleader/key_cooldown.py (new), tests/test_key_cooldown.py (new)
+
+## CHECK
+python -m pytest -q tests/test_key_cooldown.py

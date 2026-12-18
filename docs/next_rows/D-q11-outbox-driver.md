@@ -1,0 +1,20 @@
+# D-q11-outbox-driver.md: the reconcile-and-redispatch driver for the DM outbox
+
+## INTENT
+docs/research/sl-q11.md (DM-DELIVERY, verified CONFIRMED 7 of 9) takes first a transactional, action-acked DM outbox. superleader/outbox.py (SL-KIT K10) already records every message before any send with one stable logical id and keeps durable attempt and dead-letter state, but no module in superleader/ calls due, receive, ack or replay: the store has no driver, so an ambiguous send is retried blind and a dead letter has no owner. This row adds the driver the confirmed sources ask for - reconcile the uncertain prior action before any redispatch, retry on the same logical id across routes one destination lane at a time, and give the dead letter an owner with audited replay - because the confirmed source 9 measured 508 of 1,906 consensus-team checks (27%) duplicated under limited radio, and the file itself records that no source publishes a production duplicate-action rate, which is a finding to build against, not a zero rate.
+
+## OPEN ROWS
+none - no open row names superleader/outbox.py; the SL-KIT K10 row that built the module has landed (tests/test_sl_kit_k10_dm_outbox.py), and docs/next_rows/ carries no brief touching it.
+
+## DONE WHEN
+- `reconcile(store, message_id, asked, now)` in superleader/outbox.py takes a caller-injected `asked(message_id)` that returns the row action or check reference already durably recorded for that message, or None; when a reference exists the message is completed with it (one ack, no redelivery) and when it does not the message stays due. Planted case from source 2 (a poster that times out keeps its idempotency claim, so its retry gets a duplicate instead of applying the event twice): a DM whose row action already ran is acked by reconcile and never resent. tests/test_outbox.py::test_reconcile_completes_instead_of_redelivering fails before the change and passes after.
+- `redispatch(store, routes, now, send)` drives the due list from `due(store, now)`: for each message it reconciles first, then sends on the next route only with the same logical id, one destination lane at a time, recording every attempt through `sent`; a send whose outcome is uncertain (an exception, no ack) leaves the message due rather than sent. Planted case from source 6 (retry lanes isolated by destination; when a queue is full the writer waits, so nothing is dropped): a message with routes [webhook, file] whose webhook send raises is recorded on webhook and retried on file under the same id. tests/test_outbox.py::test_redispatch_same_id_next_route fails before and passes after.
+- `replay(store, message_id, owner=None)` gains the owner the confirmed source 4 names (protected dead-letter storage with audited authorized replay): a dead-letter record carries `owner`, a replay with no matching owner is refused and counted, and an owned replay returns the message to due and appends an audited entry with time, owner and reason. Planted case: a dead letter owned by a named seat replays and is due again, while a replay by another owner is refused. tests/test_outbox.py::test_replay_requires_the_owner fails before and passes after.
+- `receive(inbox, message_id, payload, lock=None)` takes an injectable lock so the dedupe decision is one atomic step: the read-modify-write runs inside the lock, and a second receive of the same id gets `"duplicate"` with exactly one stored record. Planted case from source 1 (the listener's replay check rejects the duplicate rather than executing the task twice): two receives under one lock produce one `"received"` and one `"duplicate"`. tests/test_outbox.py::test_receive_dedupes_under_the_lock fails before and passes after.
+- Every existing public name keeps its signature (`put`, `due`, `sent`, `receive`, `ack`, `replay`, `stable_id`, `reset_counters`, `counters`), notify.py's existing put-before-send wiring is untouched, tests/test_sl_kit_k10_dm_outbox.py and tests/test_notify.py stay green, and the module remains stdlib-only with no network.
+
+## FILES
+superleader/outbox.py (extended), tests/test_outbox.py (new)
+
+## CHECK
+python -m pytest -q tests/test_outbox.py

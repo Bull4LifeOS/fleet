@@ -1,0 +1,19 @@
+# D-q12-harness-stamp.md: every rating entering the pick chain carries its harness
+
+## INTENT
+docs/research/sl-q12.md (HARNESS-PER-MODEL, verified CONFIRMED 14 of 14) takes first the harness-profile stamp: every seat's recorded score carries the five fields that decide it - tool set size, compaction trigger, per-call token cap, stop rule, sub-agents on/off - beside the model id and the verdict. superleader/harness_profile.py (SL-KIT K13) already builds, stamps and compares that profile and model_pick.pick already filters by a profile key, but nothing stamps the records our pipeline hands to pick, so the confound the studies measured is still live in our fleet: the same frozen weights scored 39.1% and 46.0% on the identical 89 Terminal-Bench 2.1 tasks under two harnesses (source 3, whose authors warn the numbers cannot be compared across harnesses), while cost moves 2.1x to 3.0x with success rates that rarely differ significantly (source 1) - a rating without its profile sends C9 to the wrong model on a tax we cannot see.
+
+## OPEN ROWS
+none - no open row names superleader/model_pipeline.py or superleader/harness_profile.py; the SL-KIT K13 row that built the stamp has landed (tests/test_sl_kit_k13_harness_profile.py), and docs/next_rows/ carries no brief touching the pick chain.
+
+## DONE WHEN
+- `assign(models_source=None, leaderboard_source=None, *args, constraints=None, harness=None, **kwargs)` in superleader/model_pipeline.py stamps every scored candidate with `harness_profile.stamp` before `model_pick.pick` when the caller passes the five harness fields or a profile built by `harness_profile.profile`, and passes the profile key to pick so only same-key records are ranked and other-key candidates are dropped and counted (`cross_profile_refused`). Planted case from source 3 (the same weights: pi 39.1% and hermes 46.0% on the same 89 tasks): with the caller's harness key the picked rating is the same-key score - never the other harness's higher number - and the other-key rating lands in `diagnostics["rejected"]`. tests/test_model_pipeline.py::test_harness_stamp_gates_the_pick fails before the change and passes after.
+- When no harness argument is given but candidates arrive already stamped, assign derives the single shared key from the stamps and filters with it, so a stamped record is never ranked against an unstamped one (the unstamped one is dropped and counted under `unstamped_seen`); when the stamped candidates disagree on the key and no harness is given, the task kind's assignment is None and the disagreement is named in `diagnostics["rejected"]` rather than inventing a winner. Planted case: one model holding two ratings under two different keys is never ranked against itself. tests/test_model_pipeline.py::test_two_keys_never_ranked_together fails before and passes after.
+- With no stamps anywhere, assign behaves exactly as today: the result dict's shape, the `unmatched_models` / `unmatched_model_ids` / `unmatched` / `rejected` diagnostics, the constraint filter and every caller stay green, so tests/test_model_pipeline.py, tests/test_model_pipeline_edge.py and tests/test_model_pipeline_constraints.py pass unchanged (harness defaults to None and pick's existing no-harness path is what runs).
+- The row builds on what exists and adds no harness fields of its own: it calls `harness_profile.profile` and `harness_profile.stamp` and relies on pick's existing harness filter, and the result stays JSON-safe with plain model id strings, so a free winner still serialises under json.dumps with allow_nan=False. Counter check: `harness_profile.counters()["stamped"]` and `["cross_profile_refused"]` report what the assign call stamped and dropped.
+
+## FILES
+superleader/model_pipeline.py (extended), tests/test_model_pipeline.py
+
+## CHECK
+python -m pytest -q tests/test_model_pipeline.py
