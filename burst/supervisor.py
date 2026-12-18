@@ -798,8 +798,8 @@ def run_row(name, hub, row, entries, offset, until):
     with open(os.path.join(gitdir, 'info', 'exclude'), 'a', encoding='utf-8') as f:
         f.write('\nopencode.json\n.opencode/\n')
     prompt = prompt_for(name, row, brief)
-    pulse(hub, rid, 'BURST %s: working on this row now: one agent turn of up to %d min, then a check pass and the tests; '
-                    'READY or a note follows' % (name, AGENT_S // 60))
+    pulse(hub, rid, 'BURST %s: working on this row now: one agent turn of up to %d min on each door it tries (a note at each door '
+                    'change), then a check pass and the tests; READY or a note follows' % (name, AGENT_S // 60))
     genv = {'GIT_AUTHOR_NAME': name, 'GIT_AUTHOR_EMAIL': name + '@b4l.invalid', 'GIT_COMMITTER_NAME': name,
             'GIT_COMMITTER_EMAIL': name + '@b4l.invalid'}
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
@@ -834,6 +834,10 @@ def run_row(name, hub, row, entries, offset, until):
             cool(full, i, rc, nkeys, busy=transient(rc, out, took), out=out)   # NO-ONE-HIT: counts; only a quota or a streak skips this key: the next one, and no agent here for COOL_S (a hang cools the whole model)
         log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', rc, 'in', took, 's: the next door (%d bytes out, why: %s)' %
             (len(out or ''), refusal_words(out)))
+        # DOOR-PULSE (engine 12-18): each door gets a fresh budget of up to AGENT_S, so a row that walks doors was silent past
+        # 100 min (git1 Q1 12-18 01:22:32Z -> 03:03:52Z) and its lease ran out; the board hears each door change as it happens
+        pulse(hub, rid, 'BURST %s: door %s ended (rc %s in %d s, no change: %s); the next door of the chain takes the row now, '
+                        'up to %d min' % (name, full, rc, took, refusal_words(out) or 'no output', AGENT_S // 60))
     else:
         if not tried:
             hub.note(rid, 'BURST %s: every door of the chain is cooling on this runner; the row waits' % name)
