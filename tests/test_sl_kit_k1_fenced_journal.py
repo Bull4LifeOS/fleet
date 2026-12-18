@@ -36,6 +36,7 @@ file or GATES.md. Tests use real temporary files and no process or network.
 """
 
 from concurrent.futures import ThreadPoolExecutor
+import json
 from threading import Barrier
 from types import SimpleNamespace
 
@@ -166,6 +167,66 @@ def test_appends_at_the_newest_generation_cover_all_boundary_kinds(tmp_path):
     ]
     assert all(entry["generation"] == 1 for entry in j.entries("r1"))
     assert j.refused == 0
+
+
+def test_journal_persists_process_identity_at_every_boundary(tmp_path):
+    # Dropping process from any _record boundary must fail this exact identity check.
+    path = tmp_path / "journal.jsonl"
+    module = _module()
+    process = {"pid": 41, "started_at": 1000, "cmdline": "agent r1"}
+
+    generation = module.claim(path, "r1", "holder-a", process=process)
+    for kind in ("compaction", "handoff", "result"):
+        module.append(path, "r1", "holder-a", generation, kind, process=process)
+
+    recorded = module.entries(path, "r1")
+    assert [entry["kind"] for entry in recorded] == [
+        "claim", "compaction", "handoff", "result",
+    ]
+    assert [entry["generation"] for entry in recorded] == [1, 1, 1, 1]
+    assert [entry["process"] for entry in recorded] == [process, process, process, process]
+
+
+def test_reconcile_requires_the_same_live_process(tmp_path):
+    # Omitting the live-process comparison must let each changed identity proceed.
+    path = tmp_path / "journal.jsonl"
+    module = _module()
+    process = {"pid": 41, "started_at": 1000, "cmdline": "agent r1"}
+    path.write_text(json.dumps({
+        "kind": "claim", "row": "r1", "holder": "holder-a", "generation": 1,
+        "head_sha": "aaa", "effect": "in_flight", "process": process,
+    }) + "\n", encoding="utf-8")
+
+    verdict = module.reconcile(
+        path, "r1", "aaa", {"holder-a": 1},
+        live_processes={"holder-a": dict(process)},
+    )
+    assert verdict["action"] == "proceed"
+
+    j = _journal(path)
+    missing = j.reconcile(
+        "r1", "aaa", {"holder-a": 1}, live_processes={},
+    )
+    assert missing["action"] == "re-read"
+    assert "holder-a" in missing["why"]
+
+    for field, changed_value in (("pid", 42), ("started_at", 1001), ("cmdline", "agent r2")):
+        changed = dict(process)
+        changed[field] = changed_value
+        verdict = j.reconcile(
+            "r1", "aaa", {"holder-a": 1},
+            live_processes={"holder-a": changed},
+        )
+        assert verdict["action"] == "re-read", field
+        assert "holder-a" in verdict["why"], field
+
+    legacy = _journal(tmp_path / "legacy.jsonl")
+    legacy.claim("legacy", "holder-a", head_sha="aaa")
+    verdict = legacy.reconcile(
+        "legacy", "aaa", {"holder-a": 1},
+        live_processes={"holder-a": {"pid": 99, "started_at": 1, "cmdline": "other"}},
+    )
+    assert verdict["action"] == "proceed"
 
 
 def test_generic_append_cannot_bypass_the_claim_generation_counter(tmp_path):
