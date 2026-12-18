@@ -265,7 +265,9 @@ def _bullets(items, fallback):
     return lines if lines else ["- " + fallback]
 
 
-def render(rows=None, claims=None, decisions=None, next_step=None, path=None):
+def render(
+        rows=None, claims=None, decisions=None, next_step=None, path=None,
+        receipt=None):
     """Render a pre-compaction handoff as brief-shaped text.
 
     ``rows``, ``claims`` and ``decisions`` may each be a string, a record dict,
@@ -274,7 +276,9 @@ def render(rows=None, claims=None, decisions=None, next_step=None, path=None):
     section, so the result passes :func:`superleader.brief_lint.lint` for any
     input, while every supplied item appears verbatim (flattened to one line).
     ``path``, when given, is named in the FILES section so the reader knows
-    which file on disk they are holding.
+    which file on disk they are holding. An optional takeover ``receipt`` uses
+    the same canonical attachment as another-seat handoffs; omitting it leaves
+    the resumed-self output unchanged.
     """
     row_items = _items(rows)
     claim_items = _items(claims)
@@ -324,6 +328,7 @@ def render(rows=None, claims=None, decisions=None, next_step=None, path=None):
         "read this handoff file first after compaction, then take the "
         "recorded next step named below",
         title="Pre-compaction handoff",
+        receipt=receipt,
     )
 
     # Insert CLAIMS at the end of the OPEN body, DECISIONS at the end of the
@@ -372,16 +377,18 @@ def _destination(path):
     return Path(raw)
 
 
-def write(path, rows=None, claims=None, decisions=None, next_step=None):
+def write(
+        path, rows=None, claims=None, decisions=None, next_step=None, receipt=None):
     """Write the pre-compaction handoff to ``path`` and return that path.
 
     Parent directories are created when missing. Writing is a plain overwrite,
     so calling this twice keeps exactly one file at ``path`` holding the newest
-    handoff -- the stale state from the earlier call is gone. Raises
+    handoff -- the stale state from the earlier call is gone. The optional
+    takeover ``receipt`` is forwarded to :func:`render` unchanged. Raises
     ``ValueError`` when ``path`` is empty or is not path-like.
     """
     dest = _destination(path)
-    text = render(rows, claims, decisions, next_step, path=dest)
+    text = render(rows, claims, decisions, next_step, path=dest, receipt=receipt)
     parent = dest.parent
     if str(parent) not in ("", "."):
         parent.mkdir(parents=True, exist_ok=True)

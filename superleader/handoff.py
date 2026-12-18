@@ -92,15 +92,17 @@ def _section(label, value):
     return "{}: {}".format(label, text)
 
 
-def build(intent, open_rows, done_when, files, check, title="", contract=None):
+def build(
+        intent, open_rows, done_when, files, check, title="", contract=None,
+        receipt=None):
     """Build a hand-off brief from its fields.
 
     Returns markdown text with the headings INTENT, OPEN, DONE WHEN and FILES (the
     check is written under FILES as "CHECK: <check>"). ``open_rows`` and
     ``done_when`` may be a string or a list; a list renders one "- " line per
-    item and an empty list renders "none". An optional goal contract is attached
-    as canonical JSON so its atoms and frozen predicates travel with the brief;
-    omitting it preserves the original brief and parse shape. Raises
+    item and an empty list renders "none". An optional goal contract or takeover
+    receipt is attached as canonical JSON so its state travels with the brief;
+    omitting both preserves the original brief and parse shape. Raises
     ``ValueError`` naming the field when ``intent``, ``done_when``, ``files`` or
     ``check`` is empty, and when ``done_when`` names nothing a command can
     verify -- a backtick command, a test name or a verb such as passes, exits,
@@ -139,6 +141,12 @@ def build(intent, open_rows, done_when, files, check, title="", contract=None):
             allow_nan=False,
         )
         files_section = files_section + "\nGOAL CONTRACT: " + contract_text
+    if receipt is not None:
+        receipt_text = json.dumps(
+            receipt, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            allow_nan=False,
+        )
+        files_section = files_section + "\nTAKEOVER RECEIPT: " + receipt_text
     lines.append(files_section)
 
     return "\n".join(lines) + "\n"
@@ -201,8 +209,9 @@ def parse(text):
     """Parse a brief produced by :func:`build` back into its fields.
 
     Returns a dict with keys ``intent``, ``open_rows``, ``done_when``, ``files``
-    and ``check``. A brief built with a goal contract also has ``contract``;
-    legacy briefs keep exactly the original five keys.
+    and ``check``. A brief built with a goal contract also has ``contract``; one
+    built with a takeover receipt also has ``receipt``. Legacy briefs keep
+    exactly the original five keys.
     """
     text = "" if text is None else text
     if isinstance(text, bytes):
@@ -221,6 +230,8 @@ def parse(text):
     check = ""
     no_contract = object()
     attached_contract = no_contract
+    no_receipt = object()
+    attached_receipt = no_receipt
     remaining = []
     for ln in files_body.splitlines():
         s = ln.strip()
@@ -232,6 +243,15 @@ def parse(text):
                     # A malformed attachment is present but unusable; admission
                     # will refuse it instead of parse silently dropping the goal.
                     attached_contract = None
+            continue
+        if check and s.upper().startswith("TAKEOVER RECEIPT:"):
+            if attached_receipt is no_receipt:
+                try:
+                    attached_receipt = json.loads(s[len("TAKEOVER RECEIPT:"):].strip())
+                except (TypeError, ValueError):
+                    # Keep a malformed receipt visible as None so admission can
+                    # refuse it rather than silently dropping the sender's state.
+                    attached_receipt = None
             continue
         if s.upper().startswith("CHECK:"):
             if not check:
@@ -264,4 +284,6 @@ def parse(text):
     result["check"] = check
     if attached_contract is not no_contract:
         result["contract"] = attached_contract
+    if attached_receipt is not no_receipt:
+        result["receipt"] = attached_receipt
     return result
