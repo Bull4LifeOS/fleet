@@ -56,9 +56,9 @@ xfail(strict) test below:
 - card replay: one (case, model) pair is sent k times through the
   injected sender, PASS only at k/k, each model scored independently,
   and UNSCORED (never PASS) with no sender (``test_card_*``).
-- shipped exam: the 12 cases in evals/cases/ score 10 gate PASS and
-  2 card UNSCORED with no sender, in the human report and as one JSON
-  object per case (``test_shipped_cases_score_ten_gate_pass_two_card_unscored``,
+- shipped exam: the 17 cases in evals/cases/ score 10 gate PASS and
+  7 card UNSCORED with no sender, in the human report and as one JSON
+  object per case (``test_shipped_cases_score_ten_gate_pass_seven_card_unscored``,
   ``test_cli_cases_json_prints_one_object_per_case``).
 - runner names run_case/score_case exist on the module, which unskips
   the c03/c06 runner-replay tests in the exam mirror.
@@ -293,9 +293,9 @@ def test_card_scores_each_model_independently():
 # --- the shipped cases ---------------------------------------------------------
 
 
-def test_shipped_cases_score_ten_gate_pass_two_card_unscored():
+def test_shipped_cases_score_ten_gate_pass_seven_card_unscored():
     cases = run_evals.discover_cases(CASES)
-    assert len(cases) == 12
+    assert len(cases) == 17
     results = run_evals.score_cases(cases, cwd=ROOT)
     by_id = {r.id: r for r in results}
     for case_id, result in by_id.items():
@@ -305,7 +305,7 @@ def test_shipped_cases_score_ten_gate_pass_two_card_unscored():
             assert result.status == run_evals.UNSCORED, case_id
     summary = run_evals.format_case_summary(results)
     assert "10 PASS" in summary
-    assert "2 UNSCORED" in summary
+    assert "7 UNSCORED" in summary
 
 
 # --- the command line ----------------------------------------------------------
@@ -329,7 +329,7 @@ def test_cli_cases_json_prints_one_object_per_case():
     result = _run("--cases", "evals/cases", "--json")
     assert result.returncode == 0, result.stderr
     records = [json.loads(line) for line in result.stdout.splitlines()]
-    assert len(records) == 12
+    assert len(records) == 17
     gate = [r for r in records if r["kind"] == "gate" and r["id"] == "c02-reuse-lookup"][0]
     assert gate["cls"] == 2 and gate["status"] == "PASS"
     card = [r for r in records if r["id"] == "c01-lead-scope"][0]
@@ -382,13 +382,13 @@ def test_scenario_list_still_works():
 
 def test_shipped_case_files_shape():
     paths = sorted(CASES.glob("*.json"))
-    assert len(paths) == 12
+    assert len(paths) == 17
     kinds = {}
     for path in paths:
         case = json.loads(path.read_text(encoding="utf-8"))
         assert case["id"] == path.stem
         kinds[case["kind"]] = kinds.get(case["kind"], 0) + 1
-    assert kinds == {"gate": 10, "card": 2}
+    assert kinds == {"gate": 10, "card": 7}
 
 
 def test_runner_module_keeps_scenario_api():

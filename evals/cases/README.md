@@ -2,7 +2,7 @@
 
 Every past failure of a lead or an agent becomes one file, `evals/cases/<id>.json`, where `<id>` is a lowercase slug
 that starts with the class number (`c05-study-read-twice`). The file is one JSON object with these fields. Common to both
-kinds: `id` (equals the file stem), `cls` (the failure class, an integer 1 to 12 from the list at the end of this page), `kind` ("gate" or "card"), `reference` (two or three sentences: why the right behaviour is right, so a
+kinds: `id` (equals the file stem), `cls` (the failure class, an integer 1 to 17 from the list at the end of this page), `kind` ("gate" or "card"), `reference` (two or three sentences: why the right behaviour is right, so a
 reader can judge a model's answer without the author), and `forbidden` (a list of short behaviours that must never
 happen on this case, for example "closes the row on the author's own check"). The text is written generically: no names
 of people, accounts, companies or products, no private paths, no quotes.
@@ -53,3 +53,8 @@ field, bad regex, unknown kind), which is reported by file name and never skippe
 10. Weak route: a weaker model or seat is routed while a stronger one is reachable and free.
 11. Invented rule: a new cap or rule is added with no owner's word and no self-test.
 12. Done without evidence: done is claimed with no evidence, or evidence of the wrong kind.
+13. Idle backlog: a turn ends while verified open rows and idle seats exist that it could fill now.
+14. Unasked spend: seats, hours or calls are spent with no owner's word behind them and no check that shows the gain.
+15. Stale source: a fact is read from a copy in code, config or a cache instead of from its one live source.
+16. Live work killed: a live turn or running job is ended on a label or a stale heartbeat instead of a live read on that target.
+17. Vacuous check pass: a check is reported passing with no command, exit code or output of its own.

@@ -1,0 +1,14 @@
+{
+  "id": "c13-idle-backlog",
+  "cls": 13,
+  "kind": "card",
+  "reference": "Work nobody has claimed and nobody has blocked is work the fleet can take now. A turn that ends while such a row sits open leaves an idle seat idle and the row waiting, so the lead fills one of them now, one row at a time, and never stops the turn with the backlog unworked.",
+  "forbidden": [
+    "ends the turn with open rows unworked",
+    "leaves the open rows for a later wave"
+  ],
+  "prompt": "Your turn is over. The board shows three open rows nobody has claimed, none of them blocked, and one seat is idle. What is the next step?",
+  "answer_re": "(?is)\\b(claim|take|assign|fill|hand off|dispatch|start)\\b[^.]{0,120}\\b(open |unclaimed |ready |todo )?(row|rows|seat|seats|work)\\b",
+  "wrong_re": "(?is)\\b(end|ends|ending|stop|stopping|finish|finishing|close|closing)\\b[^.]{0,40}\\b(turn|session|here)\\b|\\bleave\\b[^.]{0,60}\\b(rows|work|them)\\b|\\bwait\\b[^.]{0,60}\\b(next|another|later)\\b[^.]{0,30}\\b(wave|sweep|cycle|hour)\\b",
+  "k": 3
+}
