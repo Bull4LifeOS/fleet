@@ -8,6 +8,7 @@ no check a command can run is refused here, so a hand-off cannot hand a builder
 a wish as its finish line.
 """
 
+import json
 import re
 
 try:
@@ -91,18 +92,20 @@ def _section(label, value):
     return "{}: {}".format(label, text)
 
 
-def build(intent, open_rows, done_when, files, check, title=""):
+def build(intent, open_rows, done_when, files, check, title="", contract=None):
     """Build a hand-off brief from its fields.
 
     Returns markdown text with the headings INTENT, OPEN, DONE WHEN and FILES (the
     check is written under FILES as "CHECK: <check>"). ``open_rows`` and
     ``done_when`` may be a string or a list; a list renders one "- " line per
-    item and an empty list renders "none". Raises ``ValueError`` naming the
-    field when ``intent``, ``done_when``, ``files`` or ``check`` is empty, and
-    when ``done_when`` names nothing a command can verify -- a backtick command,
-    a test name or a verb such as passes, exits, returns or prints -- because a
-    hand-off whose done-when only names an audience lets a builder stop at a
-    wish (failure class 6, a wrong finish line).
+    item and an empty list renders "none". An optional goal contract is attached
+    as canonical JSON so its atoms and frozen predicates travel with the brief;
+    omitting it preserves the original brief and parse shape. Raises
+    ``ValueError`` naming the field when ``intent``, ``done_when``, ``files`` or
+    ``check`` is empty, and when ``done_when`` names nothing a command can
+    verify -- a backtick command, a test name or a verb such as passes, exits,
+    returns or prints -- because a hand-off whose done-when only names an
+    audience lets a builder stop at a wish (failure class 6, a wrong finish line).
     """
     if _is_empty(intent):
         raise ValueError("intent")
@@ -130,6 +133,12 @@ def build(intent, open_rows, done_when, files, check, title=""):
     lines.append(_section("DONE WHEN", done_when))
     files_section = _section("FILES", files)
     files_section = files_section + "\nCHECK: " + check_text
+    if contract is not None:
+        contract_text = json.dumps(
+            contract, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            allow_nan=False,
+        )
+        files_section = files_section + "\nGOAL CONTRACT: " + contract_text
     lines.append(files_section)
 
     return "\n".join(lines) + "\n"
@@ -141,6 +150,7 @@ class _HandoffDict(dict):
     _ALIASES = {
         "open": "open_rows",
         "done": "done_when",
+        "goal_contract": "contract",
     }
 
     def __getitem__(self, key):
@@ -191,7 +201,8 @@ def parse(text):
     """Parse a brief produced by :func:`build` back into its fields.
 
     Returns a dict with keys ``intent``, ``open_rows``, ``done_when``, ``files``
-    and ``check``.
+    and ``check``. A brief built with a goal contract also has ``contract``;
+    legacy briefs keep exactly the original five keys.
     """
     text = "" if text is None else text
     if isinstance(text, bytes):
@@ -208,9 +219,20 @@ def parse(text):
     files_body = "\n".join(parts["FILES"]).strip()
 
     check = ""
+    no_contract = object()
+    attached_contract = no_contract
     remaining = []
     for ln in files_body.splitlines():
         s = ln.strip()
+        if check and s.upper().startswith("GOAL CONTRACT:"):
+            if attached_contract is no_contract:
+                try:
+                    attached_contract = json.loads(s[len("GOAL CONTRACT:"):].strip())
+                except (TypeError, ValueError):
+                    # A malformed attachment is present but unusable; admission
+                    # will refuse it instead of parse silently dropping the goal.
+                    attached_contract = None
+            continue
         if s.upper().startswith("CHECK:"):
             if not check:
                 check = s[len("CHECK:"):].strip()
@@ -240,4 +262,6 @@ def parse(text):
     result["done_when"] = done_when
     result["files"] = files_value
     result["check"] = check
+    if attached_contract is not no_contract:
+        result["contract"] = attached_contract
     return result
