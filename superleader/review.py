@@ -161,6 +161,17 @@ def review(diff_text, commit_message=""):
     return findings
 
 
+def review_with_ids(diff_text):
+    """Return review findings enriched with stable, line-independent ids.
+
+    The original ``review`` and ``ok`` APIs keep their existing finding shape;
+    this additive wrapper makes later ledger outcomes match across moved lines.
+    """
+    from superleader.finding_ledger import finding_id
+
+    return [{**finding, "id": finding_id(finding)} for finding in review(diff_text)]
+
+
 def ok(diff_text, commit_message=""):
     """True when review finds nothing in the diff and its commit message."""
     return not review(diff_text, commit_message)
