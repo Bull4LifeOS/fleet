@@ -684,6 +684,18 @@ def oc_config(prov, model):
                                 'models': {model: {'name': model}}}}}, full)
 
 
+RETRY_LINE = re.compile(r'\b(?:429|rate[ _-]?limit(?:ed)?|too many requests|retry(?:ing)?|overloaded|503)\b', re.I)
+
+
+def out_shape(out):
+    """DOOR-SHAPE (engine 12-18): (lines, retry lines) of a door's output - numbers only, never its text: these job logs are
+    public. 12-18 03:07-04:07Z git11's step-5-preview door printed 1.3 MB in 3600 s and changed nothing, and its stall cut
+    never fired because every printed line resets it (run_agent); whether such an hour is a 429 retry loop (cut it) or real
+    work cut before its first write (keep it) could not be read from the log."""
+    lines = [ln for ln in (out or '').splitlines() if ln.strip()]
+    return len(lines), sum(1 for ln in lines if RETRY_LINE.search(ln))
+
+
 def door_failed(rc, out, took):
     """True when the door, not the model, failed: a refusal word in the output, or a non-zero exit within DOOR_S"""
     low = (out or '').lower()
@@ -898,8 +910,8 @@ def run_row(name, hub, row, entries, offset, until):
         nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
         with LOCK:
             cool(full, i, rc, nkeys, busy=transient(rc, out, took), out=out)   # NO-ONE-HIT: counts; only a quota or a streak skips this key: the next one, and no agent here for COOL_S (a hang cools the whole model)
-        log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', rc, 'in', took, 's: the next door (%d bytes out, why: %s)' %
-            (len(out or ''), refusal_words(out)))
+        log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', rc, 'in', took, 's: the next door (%d bytes out, %d lines, %d retry lines, why: %s)' %
+            ((len(out or ''),) + out_shape(out) + (refusal_words(out),)))
         # DOOR-PULSE (engine 12-18): each door gets a fresh budget of up to AGENT_S, so a row that walks doors was silent past
         # 100 min (git1 Q1 12-18 01:22:32Z -> 03:03:52Z) and its lease ran out; the board hears each door change as it happens
         pulse(hub, rid, 'BURST %s: door %s ended (rc %s in %d s, no change: %s); the next door of the chain takes the row now, '
