@@ -61,6 +61,7 @@ Scope: primary sources first submitted or revised between 2026-10-18 and 2026-12
 ### 7. SCOPE: Compiling Natural-Language Policies into Neurosymbolic Predicate Programs
 
 - **URL:** https://arxiv.org/abs/2610.31062
+- **Quoted from:** https://arxiv.org/html/2610.31062v1, section 5 (the full text: the abstract page above does not carry the measurement sentence below; found by SL-VERIFY r1 q6 v2, source 7)
 - **Date:** 2026-10-22
 - **Mechanism 1:** Compile a written policy into an executable program of narrow neural predicates, deterministic extractors, and Python composition, leaving a trace of the predicate outputs behind every verdict.
 - **Mechanism 2:** Local and systemic adversaries generate counterexamples where the program diverges from the policy; search may add, remove, or reword predicates and returns the best candidate on a fixed seed pool.
