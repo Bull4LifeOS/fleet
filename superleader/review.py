@@ -10,6 +10,8 @@ offending text, so a human or agent can jump straight to it.
 import re
 import shlex
 
+from superleader import test_edit_check
+
 _SECRET_PATTERNS = (
     re.compile(r"[0-9a-fA-F]{32,}"),
     re.compile(r"[A-Za-z0-9+/]{32,}"),
@@ -89,14 +91,14 @@ def _is_env_bypass(text):
     return True
 
 
-def review(diff_text):
-    """Return findings for the added lines of a unified diff.
+def review(diff_text, commit_message=""):
+    """Return findings for a unified diff and its optional commit message.
 
-    Each finding is a dict with keys "file", "line", "rule", "text". "line" is the
-    new-file line number from the hunk header. Rules: "secret", "print-token",
-    "bare-except", "todo", "debug", "env-bypass". An empty list means nothing was found.
-    A diff that arrives as bytes (a subprocess or network call hands back
-    bytes) is decoded as UTF-8 with replacement characters.
+    Each finding is a dict with keys "file", "line", "rule", "text". Generic
+    added-line rules are "secret", "print-token", "bare-except", "todo",
+    "debug" and "env-bypass". K9 also refuses weakened tests and gates;
+    TEST-CHANGE-OK in the commit message waives only those K9 findings.
+    A diff that arrives as bytes is decoded as UTF-8 with replacement characters.
     """
     findings = []
     current_file = ""
@@ -153,11 +155,12 @@ def review(diff_text):
             new_line += 1
         elif raw.startswith(" "):
             new_line += 1
-        # removed lines and anything else leave the new-file counter alone
+        # Generic rules inspect added lines; K9 separately checks removed tests.
 
+    findings.extend(test_edit_check.check(diff_text, commit_message))
     return findings
 
 
-def ok(diff_text):
-    """True when review finds nothing in the diff."""
-    return not review(diff_text)
+def ok(diff_text, commit_message=""):
+    """True when review finds nothing in the diff and its commit message."""
+    return not review(diff_text, commit_message)
