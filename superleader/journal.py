@@ -1,10 +1,11 @@
 """Append-only row state with monotonic lease generations and stale-write fencing.
 
 A JSONL :class:`Journal` records claim, compaction, handoff, and result entries
-with branch, head sha, holder, evidence, obligations, effect, and generation.
-``claim`` mints the next per-row generation; ``append`` refuses an older one so
-a superseded holder cannot publish. ``reconcile`` compares live generations and
-the recorded head with current state, returning stop, re-read, or proceed.
+with branch, head sha, holder, process identity, evidence, obligations, effect,
+and generation. ``claim`` mints the next per-row generation; ``append`` refuses
+an older one so a superseded holder cannot publish. ``reconcile`` compares live
+generations, process identities, and the recorded head with current state,
+returning stop, re-read, or proceed.
 
 This copies ``docs/research/sl-q1.md`` ``Take first``: Sources 2 and 4's durable,
 exact transfer state and Source 5's fenced lease and bounded reconcile
@@ -134,14 +135,15 @@ def _locked(path):
                     fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
 
 
-def _record(handle, kind, row, holder, generation, branch, head_sha, evidence, obligations, effect):
+def _record(handle, kind, row, holder, generation, branch, head_sha, evidence,
+            obligations, effect, process):
     """Serialize then append one entry, preventing bad state from tearing JSONL."""
     entry = {
         "t": time.time(), "kind": kind, "row": row, "holder": holder,
         "generation": generation, "branch": branch, "head_sha": head_sha,
         "evidence": evidence,
         "obligations": list(obligations) if isinstance(obligations, tuple) else obligations,
-        "effect": effect,
+        "effect": effect, "process": process,
     }
     line = json.dumps(entry, ensure_ascii=False, sort_keys=True, allow_nan=False) + "\n"
     handle.seek(0, os.SEEK_END)
@@ -196,7 +198,7 @@ class Journal:
             return []
 
     def claim(self, row, holder, branch=None, head_sha=None, evidence=None,
-              obligations=None, effect=None):
+              obligations=None, effect=None, process=None):
         """Append a claim and return its atomic next per-row lease generation."""
         row = _text(row, "row")
         holder = _text(holder, "holder")
@@ -206,11 +208,12 @@ class Journal:
         with _locked(_path(self.path)) as handle:
             handle.seek(0)
             generation = _newest(_decode(handle, row)) + 1
-            _record(handle, "claim", row, holder, generation, branch, head_sha, evidence, obligations, effect)
+            _record(handle, "claim", row, holder, generation, branch, head_sha,
+                    evidence, obligations, effect, process)
             return generation
 
     def append(self, row, holder, generation, kind, branch=None, head_sha=None,
-               evidence=None, obligations=None, effect=None):
+               evidence=None, obligations=None, effect=None, process=None):
         """Append non-claim state, refusing and counting an obsolete generation."""
         if kind == "claim":
             raise ValueError("claim entries must use claim() to mint a generation")
@@ -232,13 +235,14 @@ class Journal:
                     % (row, newest, generation, holder)
                 )
             return _record(handle, kind, row, holder, generation, branch, head_sha,
-                           evidence, obligations, effect)
+                           evidence, obligations, effect, process)
 
-    def reconcile(self, row, head_sha, live_holders):
+    def reconcile(self, row, head_sha, live_holders, live_processes=None):
         """Return the resumed holders' required action and its deciding evidence.
 
         Stale tokens and absent claims stop work; lost claims, moved heads, or
         tokens ahead of the record require re-reading; current state proceeds.
+        A recorded process must still have the same pid, start time and cmdline.
         """
         row = _text(row, "row")
         head_sha = _text(head_sha, "head_sha", optional=True)
@@ -263,6 +267,20 @@ class Journal:
              if entry.get("head_sha") is not None),
             None,
         )
+        process_mismatches = []
+        if live_processes is not None:
+            recorded_processes = {}
+            for entry in current:
+                if entry.get("process") is not None:
+                    recorded_processes[entry.get("holder")] = entry["process"]
+            for holder, recorded in recorded_processes.items():
+                live = (live_processes.get(holder)
+                        if isinstance(live_processes, Mapping) else None)
+                if (not isinstance(recorded, Mapping) or not isinstance(live, Mapping)
+                        or any(recorded.get(field) != live.get(field)
+                               for field in ("pid", "started_at", "cmdline"))):
+                    process_mismatches.append(holder)
+            process_mismatches.sort(key=str)
         if newest == 0 or not any(entry.get("kind") == "claim" for entry in recorded_entries):
             action, why = "stop", "no claim is recorded for this row"
         elif stale:
@@ -275,6 +293,9 @@ class Journal:
                 ", ".join(map(str, ahead)), newest)
         elif recorded_head is not None and head_sha != recorded_head:
             action, why = "re-read", "the head moved from %s to %s" % (recorded_head, head_sha)
+        elif process_mismatches:
+            action, why = "re-read", "live process identity is missing or changed for %s" % (
+                ", ".join(map(str, process_mismatches)))
         else:
             action, why = "proceed", "the lease is current and the head matches"
         return {"action": action, "why": why, "row": row,
@@ -291,9 +312,9 @@ def append(path, row, holder, generation, kind, **kwargs):
     return Journal(path).append(row, holder, generation, kind, **kwargs)
 
 
-def reconcile(path, row, head_sha, live_holders):
+def reconcile(path, row, head_sha, live_holders, live_processes=None):
     """Reconcile a one-shot Journal without changing the functional API state."""
-    return Journal(path).reconcile(row, head_sha, live_holders)
+    return Journal(path).reconcile(row, head_sha, live_holders, live_processes)
 
 
 def entries(path, row=None):
