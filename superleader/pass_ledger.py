@@ -32,12 +32,21 @@ Pass ``higher_is_better=True`` or ``False`` to force one direction for numeric
 meters. :func:`record_decision` wraps a decision with its before/after values
 and reason, and :func:`append_record` appends that record as one JSON line so
 each change's verdict survives in a file.
+
+:func:`keep_gate` is the held-out gate for a changed harness: it keeps a
+change only when its pass share improves on held-out rows - rows that did not
+select the change and appear in every parent run - and the rows it newly breaks
+there sit under the parent's own run-to-run noise, measured from at least two
+runs of the unchanged parent; fewer parents or no held-out row reverts without
+a guess. :func:`record_keep_gate` wraps that verdict as a JSON-safe record, and
+:func:`counters`/:func:`reset_counters` expose its tallies.
 """
 
 import copy
 import json
 import re
 import time
+from collections import Counter
 from pathlib import Path
 
 
@@ -50,6 +59,10 @@ __all__ = [
     "decide",
     "record_decision",
     "append_record",
+    "keep_gate",
+    "record_keep_gate",
+    "counters",
+    "reset_counters",
 ]
 
 # Keys that identify a feature record, in the order they are tried.
@@ -639,3 +652,174 @@ def append_record(path, before, after, higher_is_better=None):
     with open(p, "a", encoding="utf-8") as handle:
         handle.write(line)
     return entry
+
+
+# --------------------------------------------------------------------------- #
+# Keep-or-revert on held-out rows (the keep gate)
+# --------------------------------------------------------------------------- #
+_KEEP_GATE_COUNTER_NAMES = (
+    "gates_run",
+    "kept",
+    "reverted_for_gain",
+    "reverted_for_collateral",
+    "reverted_for_no_measurement",
+)
+_COUNTERS = Counter()
+
+
+def counters():
+    """The keep-gate counters as a fresh dict, zero-valued keys included.
+
+    Counts every gate :func:`keep_gate` ran, the keeps, and the reverts split
+    by the side that failed - gain, collateral - plus the fail-closed
+    no-measurement ones. Mutating the returned dict does not touch the module.
+    """
+    return {name: _COUNTERS[name] for name in _KEEP_GATE_COUNTER_NAMES}
+
+
+def reset_counters():
+    """Zero the keep-gate counters (for tests or a new reporting period)."""
+    _COUNTERS.clear()
+
+
+def _normalise_parents(parent_runs):
+    """Parent runs as a list of dicts; a bare dict counts as one run."""
+    if isinstance(parent_runs, dict):
+        parent_runs = [parent_runs]
+    runs = list(parent_runs)
+    for run in runs:
+        if not isinstance(run, dict):
+            raise ValueError("parent runs must be dicts of row id to pass flag")
+    return runs
+
+
+def keep_gate(parent_runs, child_run, selected):
+    """Decide keep-or-revert for a harness change by its held-out rows alone.
+
+    What it does: it keeps a changed harness only when the change gains on
+    held-out rows - the child's rows that did not select the change and appear
+    in every parent run - and the rows it newly breaks there sit under the
+    parent's own run-to-run noise. ``held_out_gain`` is the child's pass share
+    on held-out rows minus the mean parent pass share, ``self_noise`` the share
+    of held-out rows whose result differs between any two parent runs, and
+    ``newly_broken`` the share that pass in every parent run and fail in the
+    child; the decision is ``"keep"`` only when the gain is positive and the
+    newly-broken share does not exceed the self-noise, else ``"revert"`` with a
+    reason naming which side failed.
+
+    Why: this is the noise-calibrated two-ledger keep gate taken from
+    docs/research/sl-q16.md "Take first" (line 218), copying its source 3
+    (ErrorBook-RSI), which measured a harness change kept on aggregate gain
+    while its collateral regressions ran above the parent's self-noise and
+    produced negative held-out net change - a change :func:`decide` alone
+    keeps, because it reads only the aggregate meter.
+
+    ``parent_runs`` is a list of at least two runs of the UNCHANGED parent on
+    the same rows, each a dict of row id to pass flag (a bare dict counts as
+    one run); ``child_run`` is the changed harness's run in the same shape;
+    ``selected`` is the set (or list) of row ids that chose the change - a
+    bare string is refused rather than guessed at. Fewer than two parent
+    runs, or no held-out row, reverts with the reason "no self-noise measured"
+    or "no held-out row" and no measured numbers: the gate fails closed,
+    never a guess. Each verdict is counted in the counters exposed by
+    :func:`counters` - gates_run, kept, reverted_for_gain,
+    reverted_for_collateral, reverted_for_no_measurement; a revert that fails
+    both sides counts under both.
+    """
+    runs = _normalise_parents(parent_runs)
+    if not isinstance(child_run, dict):
+        raise ValueError("child run must be a dict of row id to pass flag")
+    if isinstance(selected, str):
+        raise ValueError(
+            "selected must be a set or list of row ids, not a string")
+    chosen = set(selected)
+
+    _COUNTERS["gates_run"] += 1
+    result = {
+        "decision": "revert",
+        "reason": "",
+        "held_out_gain": None,
+        "self_noise": None,
+        "newly_broken": None,
+        "held_out": [],
+    }
+
+    if len(runs) < 2:
+        # Two runs of the unchanged parent are the only measurement of its own
+        # noise; without them the gate refuses to guess.
+        _COUNTERS["reverted_for_no_measurement"] += 1
+        result["reason"] = "no self-noise measured"
+        return result
+
+    held_out = [
+        row for row in child_run
+        if row not in chosen and all(row in run for run in runs)
+    ]
+    if not held_out:
+        _COUNTERS["reverted_for_no_measurement"] += 1
+        result["reason"] = "no held-out row"
+        return result
+
+    total = len(held_out)
+    child_share = sum(1 for row in held_out if child_run[row]) / total
+    parent_shares = [sum(1 for row in held_out if run[row]) / total
+                     for run in runs]
+    held_out_gain = child_share - sum(parent_shares) / len(parent_shares)
+    self_noise = (
+        sum(1 for row in held_out if len({run[row] for run in runs}) > 1)
+        / total)
+    newly_broken = (
+        sum(1 for row in held_out
+            if all(run[row] for run in runs) and not child_run[row])
+        / total)
+    result.update({
+        "held_out_gain": held_out_gain,
+        "self_noise": self_noise,
+        "newly_broken": newly_broken,
+        "held_out": sorted(held_out, key=str),
+    })
+
+    gain_failed = held_out_gain <= 0
+    collateral_failed = newly_broken > self_noise
+    if gain_failed and collateral_failed:
+        result["reason"] = (
+            "held-out gain %.4f is not positive and newly broken %.4f is "
+            "above self-noise %.4f"
+            % (held_out_gain, newly_broken, self_noise))
+    elif gain_failed:
+        result["reason"] = "held-out gain %.4f is not positive" % (
+            held_out_gain,)
+    elif collateral_failed:
+        result["reason"] = (
+            "newly broken %.4f is above self-noise %.4f"
+            % (newly_broken, self_noise))
+    else:
+        result["decision"] = "keep"
+        result["reason"] = (
+            "held-out gain %.4f with newly broken %.4f within self-noise %.4f"
+            % (held_out_gain, newly_broken, self_noise))
+    if result["decision"] == "keep":
+        _COUNTERS["kept"] += 1
+    else:
+        if gain_failed:
+            _COUNTERS["reverted_for_gain"] += 1
+        if collateral_failed:
+            _COUNTERS["reverted_for_collateral"] += 1
+    return result
+
+
+def record_keep_gate(parent_runs, child_run, selected=None):
+    """The keep-gate verdict as a JSON-safe record, in the shape of
+    :func:`record_decision`.
+
+    Returns the :func:`keep_gate` result plus ``parents`` (the number of parent
+    runs judged) and ``selected`` (the sorted row ids that chose the change),
+    so the verdict can be filed as one JSON line beside :func:`append_record`'s
+    records. ``selected=None`` means no row chose the change. The gate runs and
+    counts exactly once per call.
+    """
+    chosen = set() if selected is None else selected
+    record = keep_gate(parent_runs, child_run, chosen)
+    record["parents"] = len(_normalise_parents(parent_runs))
+    record["selected"] = sorted(set(chosen), key=str)
+    return record
