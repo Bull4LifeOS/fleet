@@ -1,31 +1,33 @@
-# THE MONEY GUARD of the burst: the only models an agent may run. Each is free on its provider's own price list
-# (models.dev, OpenCode's price DB, input 0 and output 0, read 2026-12-06). A paid model never goes here.
-opencode-go/beam-contributor
-opencode-go/muse-ember-1.1-free   # input 0 output 0 on https://opencode.ai/docs/zen/, "Free" on /docs/go/ (read 2026-12-10)
-opencode-go/subq-savant-1.4-free
-opencode-go/longcat-2.5-free
-opencode-go/hungerg-free
-# The lead router's free routes (12-06 21:51Z build): each is a free-tier, stealth or preview model of its door
-# (model_router class free/stealth/preview/unlimited), reached only with our free keys.
-nous/stealth/tinsel-alpha
-openrouter/stealth/tinsel-alpha
-vercel/stealth/tinsel-alpha
+# THE MONEY GUARD of the burst: the only models an agent may run - written by seat_model_sync --chains from
+# free-model-census (free classes with tool-use on the providers supervisor KEY_PREFIX reaches). A paid model never goes here.
 google/gemini-4-hydrogen
-orca/deepseek/deepseek-v4.1-flash-1214-free   # request price 0 on https://api.orcarouter.ai/v1/models (read 2026-12-16); the undated -free id is no longer listed
+nvidia/moonshotai/kimi-k3.1-pro
+orca/deepseek/deepseek-v4.1-flash-1214-free
+openrouter/z-ai/glm-5.3:free
+nvidia/thinkingmachines/inkling-2-small
+nvidia/minimaxai/minimax-m3.1-flash
 nvidia/stepfun-ai/step-5-preview
-orca/tencent/hy3-free
-google/gemma-4-31b-it
-openrouter/google/gemma-4-31b-it:free
-nvidia/poolside/laguna-xs-2.1
-openrouter/baidu/ernie-5.5-flash-preview:free
-google/gemini-3.7-flash
-google/gemini-3-flash-preview
-google/gemini-3.5-flash
-google/gemini-3.8-flash
-nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b
+nvidia/z-ai/glm-5.3-flash
+orca/z-ai/glm-5.3-flash-free
+nvidia/qwen/qwen4-35b-a3b
+nvidia/thinkingmachines/inkling-2-mini
+opencode-go/beam-contributor
+vercel/reflection/beam-contributor
 openrouter/nvidia/nemotron-3.5-super-vl:free
+google/gemini-3.5-flash-lite
+openrouter/nvidia/nemotron-3.5-lightning:free
+vercel/nvidia/nemotron-3.5-lightning-free
+google/gemma-4-26b-a4b-it
+openrouter/google/gemma-4-26b-a4b-it:free
+vercel/stealth/glyph-cluster
+nvidia/nvidia/nemotron-3-ultra-550b-a55b
+openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
 google/gemini-3.6-flash
-# RUNNER-STRONG (engine 2026-12-17): verified $0 in site/current/data/free-route.json free_by (read 18:3xZ)
-nvidia/moonshotai/kimi-k3.1-pro   # provider-free (NVIDIA's free API tier), AA 47
-openrouter/z-ai/glm-5.3:free   # listed-0 on OpenRouter (a ':free' id), AA 32
-nvidia/minimaxai/minimax-m3.1-flash   # provider-free (NVIDIA's free API tier), AA 29
+google/gemini-2.5-flash-lite
+google/gemini-3.1-flash-lite
+opencode-go/subq-savant-1.4-free
+openrouter/recursive/flint-v1.1:free
+openrouter/scaledown/toolcall:free
+vercel/recursive/flint-v1.1
+vercel/scaledown/toolcall
+vercel/subquadratic/subq-savant-1.4

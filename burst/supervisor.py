@@ -452,17 +452,36 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
 # CHAIN-FALLBACK-ALL (engine 12-16 19:5xZ, t_2612161959388eea18): the floor-passing pair first, then every listed free model as a
 # fallback, so two cooling doors never idle 40 of 50 runners (gitlead 19:07Z: 0/40/10); model_chain.json's why has the order.
 FALLBACK_CHAIN = ['google/gemini-4-hydrogen',
-                  'nvidia/moonshotai/kimi-k3.1-pro',
-                  'orca/deepseek/deepseek-v4.1-flash-1214-free',
-                  'openrouter/z-ai/glm-5.3:free',
-                  'nvidia/stepfun-ai/step-5-preview',
-                  'nvidia/minimaxai/minimax-m3.1-flash',
-                  'opencode-go/beam-contributor',
-                  'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b',
-                  'openrouter/nvidia/nemotron-3.5-super-vl:free',
-                  'google/gemini-3.6-flash',
-                  'nvidia/poolside/laguna-xs-2.1',
-                  'opencode-go/subq-savant-1.4-free']
+                 'nvidia/moonshotai/kimi-k3.1-pro',
+                 'orca/deepseek/deepseek-v4.1-flash-1214-free',
+                 'openrouter/z-ai/glm-5.3:free',
+                 'nvidia/thinkingmachines/inkling-2-small',
+                 'nvidia/minimaxai/minimax-m3.1-flash',
+                 'nvidia/stepfun-ai/step-5-preview',
+                 'nvidia/z-ai/glm-5.3-flash',
+                 'orca/z-ai/glm-5.3-flash-free',
+                 'nvidia/qwen/qwen4-35b-a3b',
+                 'nvidia/thinkingmachines/inkling-2-mini',
+                 'opencode-go/beam-contributor',
+                 'vercel/reflection/beam-contributor',
+                 'openrouter/nvidia/nemotron-3.5-super-vl:free',
+                 'google/gemini-3.5-flash-lite',
+                 'openrouter/nvidia/nemotron-3.5-lightning:free',
+                 'vercel/nvidia/nemotron-3.5-lightning-free',
+                 'google/gemma-4-26b-a4b-it',
+                 'openrouter/google/gemma-4-26b-a4b-it:free',
+                 'vercel/stealth/glyph-cluster',
+                 'nvidia/nvidia/nemotron-3-ultra-550b-a55b',
+                 'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free',
+                 'google/gemini-3.6-flash',
+                 'google/gemini-2.5-flash-lite',
+                 'google/gemini-3.1-flash-lite',
+                 'opencode-go/subq-savant-1.4-free',
+                 'openrouter/recursive/flint-v1.1:free',
+                 'openrouter/scaledown/toolcall:free',
+                 'vercel/recursive/flint-v1.1',
+                 'vercel/scaledown/toolcall',
+                 'vercel/subquadratic/subq-savant-1.4']
 
 
 def effective_chain(chain):
@@ -1392,9 +1411,30 @@ def _selftest_runner_strong():
     COOL.clear()
     FAILS.clear()
     assert STAGGER_S >= 15 and RETRY_TRIES >= 1 and STREAK_COOL_S <= 600
-    aa = {'google/gemini-4-hydrogen': 54, 'nvidia/moonshotai/kimi-k3.1-pro': 47, 'orca/deepseek/deepseek-v4.1-flash-1214-free': 41,
-          'openrouter/z-ai/glm-5.3:free': 32, 'nvidia/stepfun-ai/step-5-preview': 29, 'nvidia/minimaxai/minimax-m3.1-flash': 29,
-          'opencode-go/beam-contributor': 18, 'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b': 14}
+    aa = {
+        'google/gemini-4-hydrogen': 54.0,
+        'nvidia/moonshotai/kimi-k3.1-pro': 47.0,
+        'orca/deepseek/deepseek-v4.1-flash-1214-free': 41.0,
+        'openrouter/z-ai/glm-5.3:free': 32.0,
+        'nvidia/thinkingmachines/inkling-2-small': 31.0,
+        'nvidia/minimaxai/minimax-m3.1-flash': 29.0,
+        'nvidia/stepfun-ai/step-5-preview': 29.0,
+        'nvidia/z-ai/glm-5.3-flash': 28.0,
+        'orca/z-ai/glm-5.3-flash-free': 28.0,
+        'nvidia/qwen/qwen4-35b-a3b': 25.0,
+        'nvidia/thinkingmachines/inkling-2-mini': 20.0,
+        'opencode-go/beam-contributor': 18.0,
+        'vercel/reflection/beam-contributor': 18.0,
+        'openrouter/nvidia/nemotron-3.5-super-vl:free': 14.0,
+        'google/gemini-3.5-flash-lite': 12.0,
+        'openrouter/nvidia/nemotron-3.5-lightning:free': 6.0,
+        'vercel/nvidia/nemotron-3.5-lightning-free': 6.0,
+        'google/gemma-4-26b-a4b-it': 5.1,
+        'openrouter/google/gemma-4-26b-a4b-it:free': 5.1,
+        'vercel/stealth/glyph-cluster': 3.5,
+        'nvidia/nvidia/nemotron-3-ultra-550b-a55b': 0.5,
+        'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free': 0.5,
+    }
     chain = load_chain()
     rated = [aa[c] for c in chain if c in aa]
     assert rated == sorted(rated, reverse=True) and len(rated) == len(aa), 'RUNNER-STRONG: the chain is strongest first: %s' % chain
