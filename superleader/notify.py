@@ -5,11 +5,17 @@ One call gates a candidate DM on :mod:`superleader.dm_rules`, renders it through
 it to either a webhook URL or a file sink. A dry run returns what would be sent
 and performs no side effects, so the whole outbound path can be exercised
 without touching the network or the filesystem.
+
+When an outbox store path is given, the DM is recorded in :mod:`superleader.outbox`
+durably before any send and each route records its attempt, so a route failure or a
+crash leaves the message due for a resend instead of lost. With no store path the
+behavior is exactly as described above.
 """
 
 
 import json
 import os
+import time
 from pathlib import Path
 
 try:
@@ -43,6 +49,14 @@ except ImportError:  # pragma: no cover
         import notice_file as _notice_file_mod
     except ImportError:
         _notice_file_mod = None
+
+try:
+    from . import outbox as _outbox_mod
+except ImportError:  # pragma: no cover
+    try:
+        import outbox as _outbox_mod
+    except ImportError:
+        _outbox_mod = None
 
 
 def _has_text_key(value):
@@ -182,6 +196,28 @@ def _clean_path(value):
                 return None
         return value if raw else None
     return None
+
+
+def _id_text(value):
+    """Return a plain str id (an outbox message id, a row id) or None; never raises.
+
+    The outbox store keys messages by their id, so the id has to be a string: bytes
+    are decoded, anything else goes through ``str`` rather than reaching the store as
+    a key ``json`` cannot write. An empty or whitespace-only id means "none given",
+    exactly as an empty path means "no path".
+    """
+    if value is None:
+        return None
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            value = bytes(value).decode("utf-8", "replace")
+        except Exception:
+            return None
+    try:
+        cleaned = str(value)
+    except Exception:
+        return None
+    return cleaned if cleaned.strip() else None
 
 
 def _as_payload_dict(provided_payload):
@@ -324,6 +360,11 @@ def _normalize_args(args, kwargs):
     transport = kwargs.pop("transport", None)
     dry_run = _as_bool(kwargs.pop("dry_run", kwargs.pop("dryrun", kwargs.pop("dry", False))))
     mode = kwargs.pop("mode", kwargs.pop("format", None))
+    # Outbox path: when given, the DM is recorded in a transactional outbox store
+    # before any send, with the row it asks about and an optional message id.
+    outbox = kwargs.pop("outbox", kwargs.pop("outbox_path", kwargs.pop("store", None)))
+    message_id = kwargs.pop("message_id", kwargs.pop("msg_id", None))
+    row = kwargs.pop("row", kwargs.pop("row_id", None))
 
     # A sink name is plain lowercase text; a hostile str subclass or a
     # non-string cannot name a sink, so normalize once here instead of
@@ -432,6 +473,10 @@ def _normalize_args(args, kwargs):
         "transport": transport,
         "dry_run": dry_run,
         "mode": mode,
+        # No store path means no outbox: today's behavior is unchanged.
+        "outbox": _clean_path(outbox),
+        "message_id": _id_text(message_id),
+        "row": _id_text(row),
     }
 
 
@@ -477,6 +522,9 @@ def notify(*args, **kwargs):
     transport = spec["transport"]
     dry_run = spec["dry_run"]
     mode = spec["mode"]
+    store_path = spec["outbox"]
+    message_id = spec["message_id"]
+    row = spec["row"]
 
     payload = _render_payload(text, provided_payload)
 
@@ -502,9 +550,20 @@ def notify(*args, **kwargs):
     if dry_run:
         return payload
 
+    outbox_id = None
+    if store_path is not None:
+        # The message is recorded durably BEFORE any send: a send that raises or a
+        # process that dies afterwards leaves it due for a resend, never lost.
+        if _outbox_mod is None:
+            raise RuntimeError("superleader.outbox is required to send through an outbox store")
+        outbox_id = message_id or _outbox_mod.stable_id(payload, row)
+        _outbox_mod.put(store_path, outbox_id, payload, row)
+
     result = payload
     # Webhook dispatch.
     if "webhook" in sinks and url is not None:
+        if store_path is not None:
+            _outbox_mod.sent(store_path, outbox_id, "webhook", time.time())
         if transport is None:
             transport = lambda *a, **k: (200, b"")
         if _webhook_mod is not None:
@@ -545,6 +604,8 @@ def notify(*args, **kwargs):
             result = payload
     # File dispatch.
     if "file" in sinks and path is not None:
+        if store_path is not None:
+            _outbox_mod.sent(store_path, outbox_id, "file", time.time())
         if _notice_file_mod is not None:
             written = False
             for fname in ("write", "save", "write_notice", "append", "dump"):
@@ -591,7 +652,8 @@ run = notify
 
 class Notifier:
     def __init__(self, webhook_url=None, url=None, path=None, file=None,
-                 transport=None, dry_run=False, sink=None, mode=None, **kwargs):
+                 transport=None, dry_run=False, sink=None, mode=None,
+                 outbox=None, row=None, **kwargs):
         if url is None:
             url = webhook_url
         if path is None:
@@ -608,6 +670,10 @@ class Notifier:
             kw["sink"] = sink
         if mode is not None:
             kw["mode"] = mode
+        if outbox is not None:
+            kw["outbox"] = outbox
+        if row is not None:
+            kw["row"] = row
         spec = _normalize_args((), kw)
         self.url = spec["url"]
         self.path = spec["path"]
@@ -615,6 +681,8 @@ class Notifier:
         self.transport = spec["transport"]
         self.dry_run = spec["dry_run"]
         self.mode = spec["mode"]
+        self.outbox = spec["outbox"]
+        self.row = spec["row"]
         self.extra = {}
 
     def notify(self, *args, **kwargs):
@@ -631,6 +699,11 @@ class Notifier:
             kw["mode"] = self.mode
         if self.sink is not None and "sink" not in kw:
             kw["sink"] = self.sink
+        if self.outbox is not None and "outbox" not in kw and "outbox_path" not in kw \
+                and "store" not in kw:
+            kw["outbox"] = self.outbox
+        if self.row is not None and "row" not in kw and "row_id" not in kw:
+            kw["row"] = self.row
         return notify(*args, **kw)
 
     send = notify
