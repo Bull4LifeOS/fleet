@@ -6,5 +6,9 @@ opencode.json
 .opencode/
 # a local board a test or an agent run creates (superleader board init); never committed
 .superleader/
+# GATES-LEDGER (engine 12-18, row t_261218023034dc85ca): the unlazy skill's acceptance ledger is the agent's working file, never
+# product; 8 burst branches carried it and burst_lander sent each back for a file outside the brief's FILES
+GATES.md
+gates/
 # world_lab installs (npm ci)
 node_modules/

@@ -172,6 +172,23 @@ def scrub(text, n=240):
     return re.sub(r'(?:gh[pousr]_|github_pat_)\w+', '***', one)[-n:]
 
 
+LEDGER = ('GATES.md', 'gates')   # GATES-LEDGER: the unlazy skill's working ledger (SKILL.md: "GATES.md in the working directory")
+
+
+def drop_ledger(wt, env=None):
+    """GATES-LEDGER (engine 12-18, row t_261218023034dc85ca): untrack the unlazy skill's ledger (GATES.md, gates/) that this branch
+    carries against origin/main, with one commit, and leave the files on disk for the agent. Measured 02:29Z 12-18: 8 burst/ branches
+    carried GATES.md and burst_lander sent each back ("changed files outside the brief's FILES: GATES.md"), one runner turn lost per
+    row. .gitignore stops a new git add; this cleans a branch that already carries it. -> the paths dropped ([] = nothing to do)"""
+    _, names = sh(['git', 'diff', '--name-only', '-z', '--no-renames', 'origin/main..HEAD', '--'] + list(LEDGER), cwd=wt)
+    gone = sorted({n.strip() for n in str(names).replace('\0', '\n').split('\n') if n.strip()})
+    if not gone:
+        return []
+    sh(['git', 'rm', '-r', '-q', '--cached', '--ignore-unmatch', '--'] + gone, cwd=wt, env=env)
+    sh(['git', 'commit', '-q', '-m', 'GATES-LEDGER: the agent\'s unlazy ledger stays on its disk, never on the branch'], cwd=wt, env=env)
+    return gone
+
+
 def push_branch(name, hub, rid, branch, wt):
     """push the worktree's HEAD as branch. None when it is pushed; else the verdict the row ends with, the cause on its note:
     'workflow' (a change under .github/workflows is reported as a diff, never pushed) or 'error' (the push said why)"""
@@ -864,6 +881,7 @@ def run_row(name, hub, row, entries, offset, until):
            env=dict(os.environ, **genv))
         why = stub_why(wt, study)
         log(name, rid, 'study turn rc', src, '-', why or 'the study has its body')
+    drop_ledger(wt, dict(os.environ, **genv))      # GATES-LEDGER: before the tests and the READY sha, so the pushed tip is the tested one
     trc, tout = sh([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider'], cwd=wt, timeout=TEST_S)
     tail = [ln for ln in tout.strip().splitlines() if ln.strip()][-1:] or ['no test output']
     _, sha = sh(['git', 'rev-parse', 'HEAD'], cwd=wt)
