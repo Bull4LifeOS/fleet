@@ -1604,14 +1604,16 @@ def selftest():
         for cmd in (['git', 'add', '-A'], ['git', 'commit', '-q', '-m', 'wf']):
             assert sh(cmd, cwd=wt2, env=gen)[0] == 0
         assert push_branch('git15', hub, 't_1', 'burst/t_1', wt2) == 'workflow'
-        assert sh(['git', 'ls-remote', origin, 'refs/heads/burst/t_1'])[1].strip() == ''         # nothing pushed
+        rc, out = sh(['git', 'ls-remote', origin, 'refs/heads/burst/t_1'], cwd=d)
+        assert rc == 0 and not out.strip(), (rc, out)                                         # nothing pushed
         assert 'WORKFLOW-PATCH' in hub.notes[-1][1] and '.github/workflows/x.yml' in hub.notes[-1][1] and 'name: x' in hub.notes[-1][1]
         assert sh(['git', 'reset', '-q', '--hard', 'origin/main'], cwd=wt2)[0] == 0
         open(os.path.join(wt2, 'b.txt'), 'w').write('b')
         for cmd in (['git', 'add', '-A'], ['git', 'commit', '-q', '-m', 'b']):
             assert sh(cmd, cwd=wt2, env=gen)[0] == 0
         assert push_branch('git15', hub, 't_2', 'burst/t_2', wt2) is None                      # an ordinary change still pushes
-        assert sh(['git', 'ls-remote', origin, 'refs/heads/burst/t_2'])[1].strip() != ''
+        rc, out = sh(['git', 'ls-remote', origin, 'refs/heads/burst/t_2'], cwd=d)
+        assert rc == 0 and out.strip().endswith('\trefs/heads/burst/t_2'), (rc, out)
         assert sh(['git', 'remote', 'set-url', 'origin', os.path.join(d, 'nowhere.git')], cwd=wt2)[0] == 0
         assert push_branch('git15', hub, 't_3', 'burst/t_3', wt2) == 'error'
         assert 'failed (rc' in hub.notes[-1][1] and 'nowhere' in hub.notes[-1][1], hub.notes[-1]    # the refusal text is on the note
