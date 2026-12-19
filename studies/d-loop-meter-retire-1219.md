@@ -126,3 +126,26 @@ test's own intent and was found by the suite, not guessed):
    now pins the same facts (agent rostered, no idle minutes, one row landed)
    through ``fleet_data.collect``, the surviving reader, instead of the
    removed ``meter.summary``.
+4. ``tests/test_git22_fleet_data_idle_minutes_huge_int_cycle495.py`` (the
+   huge-int idle-conversion carrier) monkeypatched ``fleet_data._meter_mod``
+   in its three anchors and three xfail pins; the six targets are retargeted
+   to ``fleet_data._idle_minutes_fast`` (the surviving injection point for
+   the idle dict). The audited defect - ``float(10**400)`` raising
+   OverflowError in the coercion loop, whose except clause is
+   ``(TypeError, ValueError)`` - is unchanged, so the pins still fail red
+   and the READY-PATCH (add OverflowError to that clause) still applies.
+5. ``skills/superleader/SKILL.md`` named ``superleader wake`` and
+   ``superleader meter`` in its command-line paragraph;
+   ``tests/test_skill.py::test_skill_commands_are_cli_commands`` enforces
+   that every backticked command is a real ``if cmd ==`` dispatch in
+   cli.py, so both mentions are removed (``status`` stays, rephrased as
+   "for the fleet's state"); the front-matter description keeps the word
+   "wake" (``test_description_names_the_four_uses`` requires it) and the
+   skill's own ``references/loop.md`` table row is untouched (it is the
+   skill's reference page, not ``superleader/loop.py``).
+6. ``tests/test_validate_next_rows.py``'s embedded MANIFEST_TEXT still
+   listed ``superleader/loop.py`` and ``superleader/meter.py`` as FILES
+   entries; the test's own codified retirement precedent (``retired =
+   {"superleader/pace.py"}`` for F-pace-retire, same date) decides it: the
+   two dead paths join the ``retired`` set (asserted absent), the 98-entry
+   count and the historical prose lines inside the embedded artifacts stay.
