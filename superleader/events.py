@@ -95,6 +95,14 @@ def append(path, kind, agent, row=None, t=None, **extra):
     t = _check_timestamp(t, "t")
 
     target = _coerce_path(path)
+    # SURROGATE-PATH (engine 12-19): Linux refuses a path that is not valid UTF-8 (a lone surrogate) at open(), but
+    # Windows takes it: the laptop's suite wrote "\ud800.jsonl" into the working folder (the repo root, twice on 12-19)
+    # and test_unencodable_path_reads_empty_but_append_raises failed there. Checked here, every platform refuses the
+    # same path before any folder or file is touched.
+    try:
+        str(target).encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError("path is not encodable as UTF-8: %s" % (exc,)) from exc
 
     event = {"t": t, "agent": agent, "kind": kind, "row": row}
     for key, value in extra.items():
