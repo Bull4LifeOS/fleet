@@ -1333,6 +1333,7 @@ def test_embedded_validator_rejects_row_without_check(tmp_path):
 def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     """Every FILES entry: fleet root, no engine/bot part, disjoint, real.
 
+<<<<<<< HEAD
     ``superleader/pace.py`` was retired (F-pace-retire, 2026-12-19), so the
     snapshot's one reference to it is pinned as absent; every other entry
     must still exist. ``superleader/landing_verify.py`` was retired
@@ -1341,8 +1342,14 @@ def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     ``superleader/pass_ledger.py`` was retired (F-pass_ledger-retire,
     2026-12-19), so its dead FILES entry was removed from the snapshot
     as well; every remaining entry must still exist.
+=======
+    ``superleader/pace.py`` was retired (F-pace-retire, 2026-12-19) and
+    ``superleader/setup_check.py`` was retired (G-setup-check-retire,
+    2026-12-19), so the snapshot's references to them are pinned as absent;
+    every other entry must still exist.
+>>>>>>> f2cbf38a (t_2612191726522694bb: retire the seven-check setup meter nothing runs)
     """
-    retired = {"superleader/pace.py"}
+    retired = {"superleader/pace.py", "superleader/setup_check.py"}
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
     assert len(entries) == 97
