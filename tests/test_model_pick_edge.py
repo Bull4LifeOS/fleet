@@ -231,22 +231,15 @@ def test_windows_style_paths_are_plain_names():
 
 
 def test_model_score_failure_falls_back(monkeypatch):
-    """Injected failure of the module's only external call must not crash.
+    """The scoring module is retired, so its delegate attribute is None.
 
-    model_pick makes no I/O, subprocess or network calls itself; it
-    delegates scoring to model_score.  Fake that delegation raising (and
-    then absent entirely, as if its import failed) and pin that the
-    built-in fallback still picks correctly.
+    model_pick makes no I/O, subprocess or network calls itself; with the
+    scoring delegate absent (as if its import failed) the built-in fallback
+    must still pick correctly.
     """
 
-    def boom(*args, **kwargs):
-        raise RuntimeError("injected failure")
-
-    delegate = mp._model_score_mod
-    assert delegate is not None
-    for attr in ("is_free", "cost", "raw_score", "score_per_cost", "_cost_pair"):
-        monkeypatch.setattr(delegate, attr, boom)
-
+    # mp._model_score_mod is None (the scoring module was retired): the
+    # built-in fallback below must decide on its own.
     free_cand = _cand("free", score=1, cost={"input": 0, "output": 0})
     paid = _cand("paid", score=8, cost={"input": 1, "output": 1})
     assert mp.is_free(free_cand) is True

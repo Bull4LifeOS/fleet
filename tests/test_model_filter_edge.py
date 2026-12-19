@@ -430,17 +430,17 @@ def test_injected_scoring_failures_fall_back_to_local_fields(monkeypatch):
     pricey = _candidate("pricey", cost={"input": 3, "output": 3}, score=1)
     free = _candidate("free", cost={"input": 0, "output": 0}, score=9)
 
-    monkeypatch.setattr(model_filter._model_score, "cost", boom)
+    # model_filter._model_score is None (the scoring module was retired), so
+    # each constraint below is decided by the module's own local fallback
+    # (_total_cost, _is_free, _raw_score) rather than a delegated call.
     kept, rejected = filter_candidates([cheap, pricey], max_cost=3)
     assert kept == [cheap]
     assert rejected[0]["constraint"] == "cost"
 
-    monkeypatch.setattr(model_filter._model_score, "is_free", boom)
     kept, rejected = filter_candidates([cheap, free], free_only=True)
     assert kept == [free]
     assert rejected[0]["constraint"] == "free_only"
 
-    monkeypatch.setattr(model_filter._model_score, "raw_score", boom)
     kept, rejected = filter_candidates([cheap, pricey], min_score=5)
     assert kept == [cheap]
     assert rejected[0]["constraint"] == "min_score"

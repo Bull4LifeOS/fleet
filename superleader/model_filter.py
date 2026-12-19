@@ -16,13 +16,11 @@ from __future__ import annotations
 
 import math
 
-try:
-    from . import model_score as _model_score
-except Exception:  # noqa: BLE001 - allow running as a top-level module too
-    try:
-        import model_score as _model_score  # type: ignore[no-redef]
-    except Exception:  # noqa: BLE001
-        _model_score = None
+# superleader.model_score was retired (row E-model-score-retire): nothing in
+# the live harness ranks with it, and this module's local cost/free/score
+# fallbacks (_total_cost, _is_free, _raw_score below) already carry the
+# decision when the scoring module is absent - today's missing-module path.
+_model_score = None
 
 _WRAPPER_KEYS = ("model", "data", "record", "entry", "candidate", "info", "meta", "matched")
 _CONTEXT_KEYS = (
@@ -36,6 +34,15 @@ _LIMIT_CONTEXT_KEYS = (
 _COST_KEYS = (
     "cost", "costs", "input_cost", "output_cost", "cost_input",
     "cost_output", "input", "output", "price", "total_cost",
+)
+# Record fields that can hold a {task_kind: score} mapping. The local
+# ``_raw_score`` fallback reads the entry matching ``task_kind`` when a
+# candidate carries no single top-level ``score`` (the retired model_score
+# read these; the local fallback now does the same).
+_SCORE_MAPPING_FIELDS = (
+    "scores", "score_by_task", "task_scores", "scores_by_task",
+    "leaderboard", "ratings", "results", "metrics", "values",
+    "score_per_task", "per_task",
 )
 # Attribute names read from record objects whose fields are not in ``__dict__``
 # (slots, namedtuples): every key the accessors below may look up.
@@ -346,6 +353,23 @@ def _raw_score(candidate, task_kind):
         if parsed is not None:
             return parsed
     for record in _candidate_dicts(candidate):
+        # A task-kind score mapping (``scores``/``task_scores``/...) wins
+        # over the single top-level score, as the delegated scorer did. A
+        # mapping value is only a score when it is a plain number, never a
+        # nested dict/list; an unhashable task_kind must not crash the walk.
+        if task_kind is not None:
+            for field in _SCORE_MAPPING_FIELDS:
+                mapping = _safe_get(record, field)
+                if not isinstance(mapping, dict):
+                    continue
+                try:
+                    value = mapping.get(task_kind)
+                except Exception:  # noqa: BLE001 - unhashable/evil task kind
+                    continue
+                if value is not None and not isinstance(value, (dict, list)):
+                    parsed = _as_number(value)
+                    if parsed is not None:
+                        return parsed
         parsed = _as_number(_safe_get(record, "score"))
         if parsed is not None:
             return parsed

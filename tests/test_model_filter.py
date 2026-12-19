@@ -214,34 +214,64 @@ def test_raw_record_shapes_are_accepted():
 
 
 def test_filter_accepts_models_dev_records():
-    # The shape models_dev.read returns: modalities dict, context_limit,
-    # cost dict and a free flag, before any leaderboard scores are attached.
-    from superleader import models_dev
-
-    records = models_dev.parse(
+    # The flat record shape models_dev.read used to return, inlined because
+    # that module was retired (row E-model-score-retire): modalities dict,
+    # context_limit, cost dict and a free flag, before any leaderboard
+    # scores are attached.
+    records = [
         {
-            "provider-a": {
-                "id": "provider-a",
-                "models": {
-                    "free-text": {
-                        "id": "free-text",
-                        "cost": {"input": 0, "output": 0},
-                        "modalities": {"input": ["text"], "output": ["text"]},
-                        "limit": {"context": 8192},
-                    },
-                    "paid-vision": {
-                        "id": "paid-vision",
-                        "cost": {"input": 1, "output": 1},
-                        "modalities": {
-                            "input": ["text", "image"],
-                            "output": ["text"],
-                        },
-                        "limit": {"context": 128000},
-                    },
-                },
-            }
-        }
-    )
+            "id": "free-text",
+            "model_id": "free-text",
+            "modelId": "free-text",
+            "name": "free-text",
+            "provider": "provider-a",
+            "provider_id": "provider-a",
+            "providerId": "provider-a",
+            "cost": {"input": 0, "output": 0},
+            "costs": {"input": 0, "output": 0},
+            "cost_per_million": {"input": 0, "output": 0},
+            "cost_per_million_tokens": {"input": 0, "output": 0},
+            "input_cost": 0,
+            "output_cost": 0,
+            "cost_input": 0,
+            "cost_output": 0,
+            "modalities": {"input": ["text"], "output": ["text"]},
+            "context": 8192,
+            "context_limit": 8192,
+            "context_window": 8192,
+            "max_context": 8192,
+            "limit": {"context": 8192},
+            "free": True,
+            "is_free": True,
+            "free_model": True,
+        },
+        {
+            "id": "paid-vision",
+            "model_id": "paid-vision",
+            "modelId": "paid-vision",
+            "name": "paid-vision",
+            "provider": "provider-a",
+            "provider_id": "provider-a",
+            "providerId": "provider-a",
+            "cost": {"input": 1, "output": 1},
+            "costs": {"input": 1, "output": 1},
+            "cost_per_million": {"input": 1, "output": 1},
+            "cost_per_million_tokens": {"input": 1, "output": 1},
+            "input_cost": 1,
+            "output_cost": 1,
+            "cost_input": 1,
+            "cost_output": 1,
+            "modalities": {"input": ["text", "image"], "output": ["text"]},
+            "context": 128000,
+            "context_limit": 128000,
+            "context_window": 128000,
+            "max_context": 128000,
+            "limit": {"context": 128000},
+            "free": False,
+            "is_free": False,
+            "free_model": False,
+        },
+    ]
 
     kept, rejected = filter_candidates(
         records, require_modality="image", min_context=32768

@@ -3,13 +3,11 @@ from __future__ import annotations
 
 import math
 
-try:
-    from . import model_score as _model_score_mod
-except Exception:
-    try:
-        import model_score as _model_score_mod
-    except Exception:
-        _model_score_mod = None
+# superleader.model_score was retired (row E-model-score-retire): nothing in
+# the live harness ranks with it, and this module's local score/cost/free
+# fallbacks (score_per_cost, is_free, cost, _cost_pair below) already carry
+# the ranking when the scoring module is absent - today's missing-module path.
+_model_score_mod = None
 
 _TASK_KEYS = ("task_kind", "task", "task_name", "task_id", "kind", "category", "type", "use_case", "usecase")
 _NAME_KEYS = ("name", "model_name", "title", "display_name", "id", "model_id", "canonical_id", "slug", "model")
