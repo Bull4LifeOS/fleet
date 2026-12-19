@@ -19,6 +19,7 @@ import json
 import os
 import random
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -428,6 +429,14 @@ DOOR_S, COOL_S, ATTEMPTS = 150, 900, 6
 # chunks (a reasoning model thinking) keeps its 15 min, and no door is cooled or skipped by this (NO-ONE-HIT): the next turn
 # asks the same strong door first again.
 HEADER_MS = {'nvidia': 120000}
+# DOOR-PREFLIGHT (engine 12-19, row t_2612190329122a38b6): HEADER-CUT still pays about 4 x 120 s on every row for every silent
+# key above the door that answers (12-19 02:00-02:37Z: kimi-k3.1-pro and step-5-preview on NVIDIA gave no headers in 900 s,
+# while inkling-2-small on the same door gave them in 0.8 s and its first token at 21 s: headers come at dispatch, before
+# the prompt is read). Before an agent turn on such a door, one 1-token streaming request (the kind LiteLLM's health checks
+# send) must get response headers within PREFLIGHT_S seconds. Silence is one failure on that key (NO-ONE-HIT unchanged: 3 in a
+# row hold that key STREAK_COOL_S, never the model or the provider) and the walk takes the next door; any HTTP answer, a 429
+# included, is a door that answers, and the turn runs as before.
+PREFLIGHT_S = {'nvidia': 45}
 # RUNNER-STRONG (engine 12-17, t_261217183752ecfdbe): a door that answers "busy" (429 rate limit, 503) in seconds is not gone.
 # Run 50046054123 runner 3: Orca's DeepSeek (AA 41) refused '429,rate_limit' in 2 s on all 3 keys at every row start because 10
 # agents started 5 s apart; each refusal cooled that key 900 s, so the agents sat a full hour on step-5 (29) or lower, while
@@ -776,6 +785,30 @@ def oc_config(prov, model):
                                 'models': {model: {'name': model}}}}}, full)
 
 
+def preflight(prov, model, key, timeout=None, base=None):
+    """DOOR-PREFLIGHT: False only when the door gave no response headers to a 1-token request within PREFLIGHT_S (or
+    `timeout`); a door with no preflight, any HTTP answer and a refused connection are True: only silence skips a turn.
+    The key goes in the request header only, never in a log."""
+    timeout = PREFLIGHT_S.get(prov) if timeout is None else timeout
+    if not timeout:
+        return True
+    body = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': 'Reply OK.'}], 'max_tokens': 1,
+                       'stream': True}).encode()
+    req = urllib.request.Request((base or DOORS[prov]) + '/chat/completions', data=body, method='POST',
+                                 headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
+    try:
+        urllib.request.urlopen(req, timeout=timeout).close()
+    except urllib.error.HTTPError:
+        return True
+    except urllib.error.URLError as e:
+        return not isinstance(e.reason, (socket.timeout, TimeoutError))
+    except (socket.timeout, TimeoutError):
+        return False
+    except OSError:
+        return True
+    return True
+
+
 RETRY_LINE = re.compile(r'\b(?:429|402|rate[ _-]?limit(?:ed)?|too many requests|retry(?:ing)?|overloaded|503|quota|payment required|'
                         r'(?:resource[ _-]?)?exhausted|insufficient[ _-]?(?:credits?|balance|funds))\b', re.I)
 
@@ -1024,6 +1057,14 @@ def run_row(name, hub, row, entries, offset, until):
     cut_sessions = {}
     resume_sid = None
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
+        if not preflight(prov, mname, key):
+            # DOOR-PREFLIGHT: a silent door costs PREFLIGHT_S here, not an agent turn of four header waits
+            tried.append('%s#%d no headers in %d s' % (full, i + 1, PREFLIGHT_S[prov]))
+            with LOCK:
+                cool(full, i, 125)
+            log(name, rid, 'door silent:', full, 'key', i + 1, 'gave no response headers to a 1-token request in',
+                PREFLIGHT_S[prov], 's: the next door')
+            continue
         resume_sid = cut_sessions.get(full)
         cfg, model = oc_config(prov, mname)
         with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
@@ -1541,6 +1582,41 @@ def _selftest_turn_notes():
     print('supervisor TURN-NOTES: a runner row says it works when its turn starts and when it ends; a refused note never stops it')
 
 
+def _selftest_preflight():
+    import http.server
+    stop = threading.Event()
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get('Content-Length') or 0))
+            if self.path.startswith('/silent/'):
+                stop.wait(5)
+                return
+            self.send_response(429 if self.path.startswith('/busy/') else 200)
+            self.send_header('Content-Type', 'text/event-stream')
+            self.end_headers()
+            self.wfile.write(b'data: {}\n\n')
+
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = 'http://127.0.0.1:%d' % srv.server_address[1]
+    try:
+        t0 = time.time()
+        assert preflight('nvidia', 'm', 'k', timeout=1, base=base + '/silent') is False and time.time() - t0 < 4
+        assert preflight('nvidia', 'm', 'k', timeout=1, base=base + '/ok') is True
+        assert preflight('nvidia', 'm', 'k', timeout=1, base=base + '/busy') is True      # a 429 answers: RUNNER-STRONG retries it
+        assert preflight('google', 'm', 'k', base=base + '/silent') is True               # no preflight on this door: no request
+        assert 'nvidia' in PREFLIGHT_S and 0 < PREFLIGHT_S['nvidia'] * 1000 < HEADER_MS['nvidia']
+    finally:
+        stop.set()
+        srv.shutdown()
+        srv.server_close()
+
+
 def selftest():
     assert agent_numbers(1, 2) == [1, 2] and agent_numbers(5, 10)[-1] == 50 and agent_numbers(2, 99) == list(range(11, 21))
     assert waiting({'notes': []}, 'git1')
@@ -1594,6 +1670,8 @@ def selftest():
     assert oc_config('nvidia', 'm')[0]['provider']['x-nvidia']['options']['headerTimeout'] == HEADER_MS['nvidia'] < 300000
     assert all('headerTimeout' not in oc_config(p, 'm')[0]['provider']['x-' + p]['options'] for p in DOORS if p not in HEADER_MS)
     assert 'chunkTimeout' not in json.dumps(oc_config('nvidia', 'm')[0]) and 'Timeout' not in json.dumps(oc_config('opencode-go', 'b')[0])
+    # DOOR-PREFLIGHT: silence skips the turn; an answer of any kind, or a door with no preflight, runs it
+    _selftest_preflight()
     # CHECK-PASS: the session id of a turn, its sub-agents in the store, and the turn that sends the checker and the reader
     assert session_of('{"type":"step_start","sessionID":"ses_ab1","part":{}}') == 'ses_ab1' and session_of('no json') is None
     assert session_of('{"session_id": "ses_x2"}') == 'ses_x2'
