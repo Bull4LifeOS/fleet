@@ -15,6 +15,7 @@ worktree). PUBLIC LOGS: counts, row ids, durations and model names only, never a
 """
 import argparse
 import calendar
+import datetime
 import json
 import os
 import random
@@ -283,8 +284,33 @@ def push_branch(name, hub, rid, branch, wt):
 # A turn that prints any other line (a tool call, a text event) between refusals is never cut by this rule.
 RETRY_LOOP_S, RETRY_LOOP_LINES = 10 * 60, 3
 
+# RETRY-RUN-METER (engine 12-19, row t_261219120258087f1b): 24 h to 12-19 09:44Z the loop cut fired 159 times (kimi-k3.1-pro 68,
+# step-5-preview 50, minimax-m3.1-flash 39), each after >= RETRY_LOOP_S of retries only; no record said whether a run that long
+# ever recovers, or how long the provider itself asked to wait. OpenCode honours the provider's retry-after(-ms) header and prints
+# each backoff as a retry event {attempt, nextRetryAt, error}. run_agent(stats=) now keeps, per turn: the retry lines, each
+# refusal run that ended in a work event (its seconds since the last work event, its retries) and the longest wait asked.
+RUN_STATS = threading.local()    # run_agent leaves its turn's stats here (.last), per seat thread; a stand-in leaves None
+NEXT_RETRY = re.compile(r'"nextRetryAt"\s*:\s*"?([^",}\s]+)')
 
-def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
+
+def retry_wait(line, now):
+    """RETRY-RUN-METER: seconds from `now` to a retry event's nextRetryAt (epoch ms or s, or an ISO time), 0 when it names none"""
+    m = NEXT_RETRY.search(line or '')
+    if not m:
+        return 0
+    v = m.group(1)
+    try:
+        at = float(v)
+        at = at / 1000.0 if at > 1e11 else at
+    except ValueError:
+        try:
+            at = datetime.datetime.fromisoformat(v.replace('Z', '+00:00')).timestamp()
+        except ValueError:
+            return 0
+    return max(0, int(round(at - now)))
+
+
+def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
     """HANG-COOL (engine 12-09): one agent turn with its output streamed. rc 124 past its budget, rc 125 after `stall`
     seconds with no new output and no sign of life from `alive` (a callable: the epoch second of the turn's newest
     session-store write, so a sub-agent working while the parent's stream is quiet is not cut, engine 12-10); the output
@@ -295,6 +321,9 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
                          encoding='utf-8', errors='replace')
     buf, last = [], [time.time()]
     work, refused = [time.time()], [0]      # RETRY-LOOP-CUT: the newest other line, and the refusal lines printed since it
+    st = stats if stats is not None else {}
+    st.update(retries=0, recovered=[], asked=0)     # RETRY-RUN-METER: what this turn's retries cost and how they ended
+    RUN_STATS.last = st
 
     def _read():
         for line in p.stdout:
@@ -304,7 +333,11 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
                 continue
             if refusal_line(line):                  # DOOR-LINES: a work event (a tool read that quotes '429') is never one
                 refused[0] += 1
+                st['retries'] += 1
+                st['asked'] = max(st['asked'], retry_wait(line, last[0]))
             else:
+                if refused[0]:                      # RETRY-RUN-METER: the door recovered after this many s and retries
+                    st['recovered'].append((int(last[0] - work[0]), refused[0]))
                 work[0], refused[0] = last[0], 0
     t = threading.Thread(target=_read, daemon=True)
     t.start()
@@ -1205,11 +1238,17 @@ def run_row(name, hub, row, entries, offset, until):
             budget = max(DOOR_MIN_S, min(AGENT_S, until - time.time() - ROW_MARGIN_S))
             t0 = time.time()
             fw = FirstWrite(wt)                          # DOOR-YIELD: when this turn first changes its worktree
+            RUN_STATS.last = None                        # RETRY-RUN-METER: run_agent leaves this turn's stats here
             try:
                 rc, out = run_agent(cmd, cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
             finally:
                 first = fw.stop()
             took = int(time.time() - t0)
+            rstats = getattr(RUN_STATS, 'last', None) or {}
+            if rstats.get('retries'):                   # RETRY-RUN-METER: seconds/retries of each recovered run, the wait asked
+                log(name, rid, 'retry runs:', full, 'key', i + 1, 'rc', rc, 'in', took, 's, retries', rstats['retries'],
+                    'recovered', ','.join('%ds/%d' % r for r in rstats['recovered']) or '-', 'longest wait asked',
+                    rstats['asked'], 's')
             if attempt >= RETRY_TRIES or not transient(rc, out, took):
                 break
             # BUSY-SESSIONS (engine 12-18, row t_2612181231314a10a7): a busy attempt did no work either, so its session is no
