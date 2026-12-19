@@ -2,9 +2,10 @@
 # free-model-census (free classes with tool-use on the providers supervisor KEY_PREFIX reaches). A paid model never goes here.
 google/gemini-4-hydrogen
 nvidia/moonshotai/kimi-k3.1-pro
-orca/deepseek/deepseek-v4.1-flash-1214-free
+orca/deepseek/deepseek-v4.1-flash-free
 openrouter/z-ai/glm-5.3:free
 nvidia/thinkingmachines/inkling-2-small
+orca/tencent/hy4-preview-free
 nvidia/minimaxai/minimax-m3.1-flash
 nvidia/stepfun-ai/step-5-preview
 nvidia/z-ai/glm-5.3-flash
@@ -22,7 +23,9 @@ openrouter/google/gemma-4-26b-a4b-it:free
 vercel/stealth/glyph-cluster
 nvidia/nvidia/nemotron-3-ultra-550b-a55b
 openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+orca/deepseek/deepseek-v4-flash-free
 google/gemini-3.6-flash
+orca/tencent/hy3-free
 google/gemini-2.5-flash-lite
 google/gemini-3.1-flash-lite
 opencode-go/subq-savant-1.4-free
