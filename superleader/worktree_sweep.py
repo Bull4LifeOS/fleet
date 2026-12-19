@@ -17,21 +17,24 @@ dirty trees are only ever reported, because the modules that name them
 only report.
 """
 
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
 try:
+    from . import clean as _clean
     from . import worktree as _worktree
-    from . import worktree_changes as _changes
     from . import worktree_prune as _prune
     from . import worktree_repair as _repair
     from . import worktree_stale as _stale
+    from .worktree_status import inside_root as _inside_root
 except ImportError:  # pragma: no cover - flat layout fallback
+    import clean as _clean
     import worktree as _worktree
-    import worktree_changes as _changes
     import worktree_prune as _prune
     import worktree_repair as _repair
     import worktree_stale as _stale
+    from worktree_status import inside_root as _inside_root
 
 __all__ = ["sweep", "SweepResult", "Result"]
 
@@ -103,6 +106,47 @@ def _is_dir(path):
         return Path(path).is_dir()
     except (OSError, ValueError):
         return False
+
+
+def _worktree_dirty(root, path):
+    """Report whether ``path`` (inside ``root``) has any tracked or untracked
+    change, mirroring the retired ``worktree_changes`` dirty semantics.
+
+    Returns ``(dirty, error)``; ``error`` is None on success and a reason
+    string when git could not read the tree. Raises ``ValueError`` when
+    ``path`` escapes ``root``, matching the retired module's guard.
+    """
+    if not _inside_root(root, path):
+        raise ValueError("worktree path escapes the repository tree")
+    try:
+        result = subprocess.run(
+            ["git", "status", "--porcelain=v1"],
+            cwd=path,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, ValueError) as exc:
+        return False, "not a git worktree: %s (%s)" % (path, exc)
+    if result.returncode != 0:
+        return False, None
+    text = result.stdout or ""
+    dirty = False
+    for line in text.splitlines():
+        if len(line) < 3:
+            continue
+        if line[:2] in ("??", "!!"):
+            continue
+        if line[0] not in (" ", "?", "!") or line[1] not in (" ", "?", "!"):
+            dirty = True
+            break
+    if not dirty:
+        try:
+            untracked = _clean.untracked(text)
+        except Exception:
+            untracked = []
+        if untracked:
+            dirty = True
+    return dirty, None
 
 
 def sweep(root, now=None, max_age_days=7, dry_run=True):
