@@ -1253,6 +1253,73 @@ def burst_on(read=None):
     return on
 
 
+def _pick_mappings(entry):
+    """the mapping (row) dicts carried by one todo entry, or [entry] when entry itself is a mapping.
+
+    agent_loop's todo holds 3-tuples ``(r, full, k)``; the score/cost/blocked live on the row dicts ``r`` and ``full``.
+    A test or caller may also pass a bare mapping, a tuple/list of mappings, or a single entry - all are read the same way."""
+    if entry is None:
+        return []
+    getter = getattr(entry, 'get', None)
+    if callable(getter):
+        return [entry]
+    out = []
+    if isinstance(entry, (list, tuple)):
+        for part in entry:
+            g = getattr(part, 'get', None)
+            if callable(g):
+                out.append(part)
+    return out
+
+
+def pick_first(todo):
+    """the todo entry to work next: highest gain per cost first, board order on ties.
+
+    Orders ``todo`` by ``superleader.queue.value`` of its row dicts (gain per cost; an unscored row counts 0, so rows the
+    board has not estimated keep today's exact board order). Blocked rows are never chosen while an unblocked row remains.
+    Imports ``superleader.queue`` lazily and falls back to ``todo[0]`` in board order when the kit is absent or unreadable,
+    so a broken import can never stop a seat."""
+    try:
+        entries = list(todo)
+    except Exception:  # noqa: BLE001 - a non-iterable todo is treated as one entry
+        entries = [todo]
+    if not entries:
+        return None
+    try:
+        if ROOT not in sys.path:
+            sys.path.append(ROOT)
+        from superleader import queue
+    except Exception:  # noqa: BLE001 - kit absent: board order, never a stop
+        return entries[0]
+
+    def _value(entry):
+        mappings = _pick_mappings(entry)
+        if not mappings:
+            return 0.0
+        vals = []
+        for m in mappings:
+            try:
+                vals.append(queue.value(m))
+            except Exception:  # noqa: BLE001 - one bad row does not sink the ranking
+                vals.append(0.0)
+        return max(vals) if vals else 0.0
+
+    def _blocked(entry):
+        for m in _pick_mappings(entry):
+            try:
+                if m.get('blocked'):
+                    return True
+            except Exception:  # noqa: BLE001
+                continue
+        return False
+
+    live = [e for e in entries if not _blocked(e)]
+    pool = live if live else entries
+    # stable sort: equal gain per cost keeps today's board order
+    ordered = sorted(pool, key=lambda e: -_value(e))
+    return ordered[0] if ordered else entries[0]
+
+
 def agent_loop(n, entries, token, until, stats, hub=None):
     """WORKER LOOP (the admin 12-06 21:30Z: "the runner should stay alive and taking tasks non stop for 5.5hours just like
     the phones do"): claim the next row, work it to its end, post the result, claim the next; an empty queue waits NAP_S
@@ -1301,7 +1368,7 @@ def agent_loop(n, entries, token, until, stats, hub=None):
             time.sleep(NAP_S)
             continue
         waited = False
-        row, full, k = todo[0]
+        row, full, k = pick_first(todo)
         tries[k] = tries.get(k, 0) + 1
         with LOCK:
             RUNNER['busy'].add(name)         # SIBLING-WAIT: an agent of this runner with no row waits while this one works
