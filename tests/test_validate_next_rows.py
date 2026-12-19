@@ -405,7 +405,6 @@ DONE WHEN:
 - any behaviour fix is confined to superleader/landing_verify.py, and `python3 -m pytest -q` passes for the whole suite
 
 FILES:
-- superleader/landing_verify.py
 - tests/test_landing_verify_edge.py (new)
 
 CHECK: `python3 -m pytest -q tests/test_landing_verify_edge.py`
@@ -1339,11 +1338,14 @@ def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     ``superleader/github_board.py`` was retired with the GitHub board cluster
     (B-github-board-cluster-retire, 2026-12-19), so the snapshot's references
     to them are pinned as absent; every other entry must still exist.
+    ``superleader/landing_verify.py`` was retired (C-landing-verify-retire,
+    2026-12-19), so its dead FILES entry was removed from the snapshot;
+    every remaining entry must still exist.
     """
     retired = {"superleader/pace.py", "superleader/github_board.py"}
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
-    assert len(entries) == 99
+    assert len(entries) == 98
     paths = [p for p, _ in entries]
     assert "engine" not in "".join(paths)
     assert len(paths) == len(set(paths))
