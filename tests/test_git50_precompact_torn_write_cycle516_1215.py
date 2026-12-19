@@ -1,6 +1,40 @@
 """Audit of the ``superleader/precompact.py`` write path (row t_261215092300f08d25,
 SL-GOAL study git50, fill16 cycle516).
 
+RETIREMENT NOTE (2026-12-19, row t_26121906591744d0e2, F-precompact-retire):
+``superleader/precompact.py`` is retired - a live census on this checkout found
+no production caller (``grep -rn "precompact" burst/ study/ .github/`` = zero
+matches; the only ``superleader/`` hits are ``setup_check.py``'s name-matching
+strings, which the filed G-setup-check-retire row deletes). The four
+precompact-dependent tests, the two ``xfail`` pins and the READY-PATCH below
+are void: they patched a module that no longer exists, and the brief's claim
+that this file did not import precompact was false (its old line 98 was
+``from superleader import brief_lint, precompact``). This file stays with one
+test - the ``_atomic_write`` anchor - because it is the suite's only direct
+coverage of the live ``superleader.fleet_files._atomic_write`` primitive
+(``grep -rln "_atomic_write" tests/`` on 2026-12-19: this file only). The
+original audit text below is kept as dated history, not as a pending
+instruction. Disposition of the round-1 lander FIX (assert-removed at
+:138/:139/:140/:151 and the rest of the removed tests): TEST-CHANGE-OK,
+see the row's commit message - every removed assert belonged to the four
+precompact-bound tests and the two xfail pins; the anchor test is
+unchanged and nothing else in this file was weakened. The READY-PATCH
+below is void with the module.
+
+RETIREMENT NOTE 2 (2026-12-19, row t_261219075701203825, SL-A CHECK fleet_files
+retire): ``superleader/fleet_files.py`` is retired - no module under superleader/,
+burst/, study/, .github/, examples/ or tools/ imports it and ``superleader/cli.py``'s
+dispatch never names it; the publish surface it offered (a report folder on disk) is
+not a live-harness surface. The ``_atomic_write`` anchor test - the note above's one
+surviving test - is removed together with the module and the line that imported that
+primitive, because its subject no longer exists. With the precompact tests already
+removed by fdb3ef33 (the note above), this file keeps its audit text as dated history
+and collects no tests: a single-file ``pytest -q`` run reports "no tests ran" (exit
+5). The row's replacement coverage is its CHECK - the full suite green plus the
+import grep for the retired primitive printing nothing under superleader/ and tests/.
+The READY-PATCH import lines above are marked obsolete because the primitive they
+name is retired with the module.
+
 STUDY (FIRST-GO, written before the first body line of this file, 2026-12-15):
 - ASKS: audit one fleet-repo tool/module to a failing test and a fix. Target:
   ``superleader.precompact.write`` - the pre-compaction handoff writer, the
@@ -60,10 +94,10 @@ signal it landed):
     @@ imports (precompact.py:14-17)
      try:
          from . import handoff as _handoff
-    +    from .fleet_files import _atomic_write
+    +    # _atomic_write retired with fleet_files (SL-A); patch obsolete
      except ImportError:  # pragma: no cover
          import handoff as _handoff
-    +    from fleet_files import _atomic_write
+    +    # _atomic_write retired with fleet_files (SL-A); patch obsolete
 
     @@ write (precompact.py:388)
     -    dest.write_text(text, encoding="utf-8")
@@ -90,131 +124,3 @@ reasons). Sources are dated above (git17 study 2026-12-15; fleet_files
 primitive landed 2026-12-08); the ranked recipe is the READY-PATCH: reuse
 ``_atomic_write`` (winner), direct ``write_text`` rejected (torn file).
 """
-
-from pathlib import Path
-
-import pytest
-
-from superleader import brief_lint, precompact
-
-PATCH_TORN = ("READY-PATCH pending: lead applies the fleet_files._atomic_write "
-              "swap in superleader/precompact.py and removes this xfail "
-              "(fill16 cycle516, git50)")
-PATCH_FIX = ("READY-PATCH pending: same swap lands _atomic_write in "
-             "superleader/precompact.py; remove this xfail once applied "
-             "(fill16 cycle516, git50)")
-xfail_torn = pytest.mark.xfail(strict=True, reason=PATCH_TORN)
-xfail_fix = pytest.mark.xfail(strict=True, reason=PATCH_FIX)
-
-
-def test_repo_atomic_primitive_is_live_and_cleans_up(tmp_path):
-    """The reuse candidate the recipe names is in-repo and leaves no temps.
-
-    Why: the fix must reuse ``superleader.fleet_files._atomic_write`` (exam
-    class 2), so this anchor proves it exists, replaces in place, and cleans
-    up its staged temp - measured, not assumed.
-    """
-    from superleader.fleet_files import _atomic_write
-
-    dest = tmp_path / "state.md"
-    _atomic_write(dest, "first content here")
-    assert dest.read_text(encoding="utf-8") == "first content here"
-    _atomic_write(dest, "second content here")
-    assert dest.read_text(encoding="utf-8") == "second content here"
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["state.md"]
-
-
-def test_write_still_leaves_one_lint_clean_file(tmp_path):
-    """The audited contract holds: one file, brief-lint clean, no leftovers."""
-    path = tmp_path / "handoff.md"
-    precompact.write(
-        path,
-        ["t_1 an open row that is still here"],
-        ["agent-a took t_1"],
-        ["land only work whose checks pass"],
-        "read this handoff file first",
-    )
-    text = path.read_text(encoding="utf-8")
-    assert "t_1 an open row that is still here" in text
-    assert brief_lint.lint(text) == []
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["handoff.md"]
-
-
-def test_render_is_lint_clean_for_a_typical_handoff():
-    """A mixed-shape handoff (strings plus a record dict) renders lint-clean."""
-    text = precompact.render(
-        rows=["t_1 an open row that is still here", {"id": "t_2", "title": "another open row", "status": "claimed"}],
-        claims=["agent-a took t_1 and t_2"],
-        decisions=["land only work whose checks pass"],
-        next_step="read this handoff file first, then take t_1",
-    )
-    assert "t_1 an open row that is still here" in text
-    assert "t_2 another open row" in text
-    assert brief_lint.lint(text) == []
-
-
-@xfail_torn
-def test_torn_write_keeps_the_previous_handoff(tmp_path, monkeypatch):
-    """A failure inside the handoff write must never leave the file torn.
-
-    Why: the pre-compaction handoff is the only state that survives a context
-    cut; an in-place truncating write means a crash mid-write (full disk,
-    killed process) destroys the previous handoff and the new one never
-    lands, so the next agent resumes from an empty file. Staging to a temp
-    file first (fleet_files._atomic_write) keeps the old handoff readable
-    until the new one is complete.
-    """
-    path = tmp_path / "handoff.md"
-    precompact.write(
-        path,
-        ["old row that is still open here"],
-        ["old claim is still held"],
-        ["old decision still stands"],
-        "old next step that is still pending",
-    )
-    original = path.read_text(encoding="utf-8")
-
-    def torn_write_text(self, data, *args, **kwargs):
-        # Mimic write_text's truncating open: the target is emptied first, so
-        # any failure after the open leaves the previous handoff gone.
-        with open(self, "w", encoding="utf-8"):
-            pass
-        raise OSError("simulated crash mid-write")
-
-    monkeypatch.setattr(Path, "write_text", torn_write_text)
-    crashed = False
-    try:
-        precompact.write(
-            path,
-            ["new row replaces the old one"],
-            ["new claim replaces the old one"],
-            ["new decision replaces the old one"],
-            "new next step replaces the old one",
-        )
-    except OSError:
-        crashed = True
-
-    surviving = path.read_text(encoding="utf-8")
-    assert surviving.strip(), (
-        "the handoff file was left empty by the write: stage to a temp file "
-        "and os.replace, as superleader.fleet_files._atomic_write already does"
-    )
-    if crashed:
-        assert surviving == original, (
-            "a torn write destroyed the previous handoff instead of keeping "
-            "it readable until the new one is staged"
-        )
-    else:
-        assert "new row replaces the old one" in surviving
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["handoff.md"]
-
-
-@xfail_fix
-def test_landed_fix_uses_the_repo_atomic_primitive():
-    """The READY-PATCH lands ``_atomic_write`` in ``superleader/precompact.py``.
-
-    Why: this is the landing signal - it stays red until the lead applies the
-    patch above, then XPASS(strict) reports the fix is in.
-    """
-    source = Path(precompact.__file__).read_text(encoding="utf-8")
-    assert "_atomic_write" in source, "READY-PATCH not applied to precompact.py"

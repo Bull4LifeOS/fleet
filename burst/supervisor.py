@@ -15,6 +15,7 @@ worktree). PUBLIC LOGS: counts, row ids, durations and model names only, never a
 """
 import argparse
 import calendar
+import datetime
 import json
 import os
 import random
@@ -283,8 +284,33 @@ def push_branch(name, hub, rid, branch, wt):
 # A turn that prints any other line (a tool call, a text event) between refusals is never cut by this rule.
 RETRY_LOOP_S, RETRY_LOOP_LINES = 10 * 60, 3
 
+# RETRY-RUN-METER (engine 12-19, row t_261219120258087f1b): 24 h to 12-19 09:44Z the loop cut fired 159 times (kimi-k3.1-pro 68,
+# step-5-preview 50, minimax-m3.1-flash 39), each after >= RETRY_LOOP_S of retries only; no record said whether a run that long
+# ever recovers, or how long the provider itself asked to wait. OpenCode honours the provider's retry-after(-ms) header and prints
+# each backoff as a retry event {attempt, nextRetryAt, error}. run_agent(stats=) now keeps, per turn: the retry lines, each
+# refusal run that ended in a work event (its seconds since the last work event, its retries) and the longest wait asked.
+RUN_STATS = threading.local()    # run_agent leaves its turn's stats here (.last), per seat thread; a stand-in leaves None
+NEXT_RETRY = re.compile(r'"nextRetryAt"\s*:\s*"?([^",}\s]+)')
 
-def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
+
+def retry_wait(line, now):
+    """RETRY-RUN-METER: seconds from `now` to a retry event's nextRetryAt (epoch ms or s, or an ISO time), 0 when it names none"""
+    m = NEXT_RETRY.search(line or '')
+    if not m:
+        return 0
+    v = m.group(1)
+    try:
+        at = float(v)
+        at = at / 1000.0 if at > 1e11 else at
+    except ValueError:
+        try:
+            at = datetime.datetime.fromisoformat(v.replace('Z', '+00:00')).timestamp()
+        except ValueError:
+            return 0
+    return max(0, int(round(at - now)))
+
+
+def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
     """HANG-COOL (engine 12-09): one agent turn with its output streamed. rc 124 past its budget, rc 125 after `stall`
     seconds with no new output and no sign of life from `alive` (a callable: the epoch second of the turn's newest
     session-store write, so a sub-agent working while the parent's stream is quiet is not cut, engine 12-10); the output
@@ -295,6 +321,9 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
                          encoding='utf-8', errors='replace')
     buf, last = [], [time.time()]
     work, refused = [time.time()], [0]      # RETRY-LOOP-CUT: the newest other line, and the refusal lines printed since it
+    st = stats if stats is not None else {}
+    st.update(retries=0, recovered=[], asked=0)     # RETRY-RUN-METER: what this turn's retries cost and how they ended
+    RUN_STATS.last = st
 
     def _read():
         for line in p.stdout:
@@ -304,7 +333,11 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
                 continue
             if refusal_line(line):                  # DOOR-LINES: a work event (a tool read that quotes '429') is never one
                 refused[0] += 1
+                st['retries'] += 1
+                st['asked'] = max(st['asked'], retry_wait(line, last[0]))
             else:
+                if refused[0]:                      # RETRY-RUN-METER: the door recovered after this many s and retries
+                    st['recovered'].append((int(last[0] - work[0]), refused[0]))
                 work[0], refused[0] = last[0], 0
     t = threading.Thread(target=_read, daemon=True)
     t.start()
@@ -443,6 +476,18 @@ HEADER_MS = {'nvidia': 120000}
 # row hold that key STREAK_COOL_S, never the model or the provider) and the walk takes the next door; any HTTP answer, a 429
 # included, is a door that answers, and the turn runs as before.
 PREFLIGHT_S = {'nvidia': 45}
+# STATUS-PREFLIGHT (engine 12-19, row t_261219120258087f1b): REVERSES the line above that any HTTP answer, a 429 included, starts
+# the turn - why: RUNNER-STRONG asks a busy door again only when the TURN refuses within QUICK_S, but OpenCode retries a 429 inside
+# the turn with its own backoff, so these turns refused for 10-15 min and were never asked again. Six runner job logs 12-18 22:12Z
+# ..12-19 09:44Z: 63.0 seat-h of refused doors, 28.2 h of them turns that printed only refusals (kimi-k3.1-pro 36 of 36 tries,
+# 8.81 h; step-5-preview 6.90 h; minimax-m3.1-flash 6.05 h; glm-5.3:free 200 of 242, 5.20 h). Now the preflight's own 429 is the
+# door's answer: door_gate asks the same door again after busy_wait (RETRY_TRIES), and a door that refuses each time is refused in
+# seconds with no turn started. NO-ONE-HIT is unchanged: cool() counts it as one failure, and only a per-day word rests the key.
+# OpenRouter gets the status read only (STATUS_S): silence there still starts the turn.
+STATUS_S = {'openrouter': 20}
+PF_STATUS = (429,)          # measured on 429 only: any other status starts the turn as before
+PF_WORDS = (('rate_limit', ('rate limit', 'rate_limit', 'ratelimit', 'too many requests')), ('overloaded', ('overloaded',)),
+            ('quota', ('quota',)))
 # RUNNER-STRONG (engine 12-17, t_261217183752ecfdbe): a door that answers "busy" (429 rate limit, 503) in seconds is not gone.
 # Run 50046054123 runner 3: Orca's DeepSeek (AA 41) refused '429,rate_limit' in 2 s on all 3 keys at every row start because 10
 # agents started 5 s apart; each refusal cooled that key 900 s, so the agents sat a full hour on step-5 (29) or lower, while
@@ -568,6 +613,7 @@ OC_DB = os.path.join(os.path.expanduser('~'), '.local', 'share', 'opencode', 'op
 
 
 REFUSED_SIDS: set = set()     # sessions of the turns a door refused (run_row): no work, so not a session to judge
+CUT_SESSIONS = {}             # (runner seat, row worktree) -> (row instructions, OpenCode session)
 
 
 def refused_session(out, wt, db=OC_DB):
@@ -792,10 +838,14 @@ def oc_config(prov, model):
 
 
 def preflight(prov, model, key, timeout=None, base=None):
-    """DOOR-PREFLIGHT: False only when the door gave no response headers to a 1-token request within PREFLIGHT_S (or
-    `timeout`); a door with no preflight, any HTTP answer and a refused connection are True: only silence skips a turn.
-    The key goes in the request header only, never in a log."""
-    timeout = PREFLIGHT_S.get(prov) if timeout is None else timeout
+    """DOOR-PREFLIGHT: False only when a door in PREFLIGHT_S gave no response headers to a 1-token request within its
+    seconds (or `timeout`); STATUS-PREFLIGHT: a str when the door answered that request with a refusal (preflight_refusal:
+    'HTTP 429' and our fixed words found in its body); True for any other answer, a refused connection, silence on a
+    status-only door (STATUS_S) and a door with no preflight. The key goes in the request header only, never in a log; the
+    body is read for our fixed words only, never kept or printed."""
+    silence_skips = prov in PREFLIGHT_S
+    if timeout is None:
+        timeout = PREFLIGHT_S.get(prov) or STATUS_S.get(prov)
     if not timeout:
         return True
     body = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': 'Reply OK.'}], 'max_tokens': 1,
@@ -804,15 +854,55 @@ def preflight(prov, model, key, timeout=None, base=None):
                                  headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
     try:
         urllib.request.urlopen(req, timeout=timeout).close()
-    except urllib.error.HTTPError:
-        return True
+    except urllib.error.HTTPError as e:
+        try:
+            text = e.read(4096).decode('utf-8', 'replace')
+        except Exception:
+            text = ''
+        return preflight_refusal(e.code, text) or True
     except urllib.error.URLError as e:
-        return not isinstance(e.reason, (socket.timeout, TimeoutError))
+        return not (silence_skips and isinstance(e.reason, (socket.timeout, TimeoutError)))
     except (socket.timeout, TimeoutError):
-        return False
+        return not silence_skips
     except OSError:
         return True
     return True
+
+
+def preflight_refusal(code, text):
+    """STATUS-PREFLIGHT: the plain line a refused 1-token request stands for ('HTTP 429 rate_limit per-day'), built from our
+    own fixed words only (error bodies can carry account details: never a word of theirs is kept), or '' when the status is
+    no refusal we act on"""
+    if code not in PF_STATUS:
+        return ''
+    low = (text or '').lower()
+    words = [w for w, needles in PF_WORDS if any(n in low for n in needles)]
+    flat = low.replace(' ', '').replace('_', '').replace('-', '')
+    if any(w in flat for w in ('perday', 'daily', 'requestsperday')):
+        words.append('per-day')
+    return ' '.join(['HTTP %d' % code] + words)
+
+
+def door_gate(prov, model, key, say=None, wait=None, timeout=None, base=None):
+    """STATUS-PREFLIGHT: (answer, seconds of its last ask) of the preflight before an agent turn, asked again on a quick busy
+    refusal the way RUNNER-STRONG asks a busy turn again (the same door after busy_wait, RETRY_TRIES times). True: start the
+    turn; False: silent; a str: the door refused the 1-token request each time, so no turn starts on it. `say(why, wait_s,
+    took_s)` hears each re-ask."""
+    wait = busy_wait if wait is None else wait
+    t0 = time.time()
+    ask = (lambda: preflight(prov, model, key)) if timeout is None and base is None else (
+        lambda: preflight(prov, model, key, timeout=timeout, base=base))
+    pf = ask()
+    n = 0
+    while isinstance(pf, str) and n < RETRY_TRIES and transient(1, pf, 1):
+        w = wait(n)
+        if say:
+            say(pf, w, int(time.time() - t0))
+        time.sleep(w)
+        n += 1
+        t0 = time.time()
+        pf = ask()
+    return pf, max(1, int(time.time() - t0))
 
 
 RETRY_LINE = re.compile(r'\b(?:429|402|rate[ _-]?limit(?:ed)?|too many requests|retry(?:ing)?|overloaded|503|quota|payment required|'
@@ -1055,6 +1145,7 @@ def run_row(name, hub, row, entries, offset, until):
     rid = row['id']
     branch = 'burst/' + rid
     wt = os.path.join(WORK, rid)
+    fix = newest_fix(row, name)
     try:     # BRIEF-FIRST (engine 12-10): 12-10 00:14-11:08Z every row's brief sat where the seats may not read it
         brief = hub.brief(row.get('brief_rel'))
     except urllib.error.HTTPError as e:
@@ -1066,7 +1157,7 @@ def run_row(name, hub, row, entries, offset, until):
         raise
     sh(['git', 'fetch', '-q', 'origin'], cwd=ROOT)
     sh(['git', 'worktree', 'remove', '--force', wt], cwd=ROOT)
-    start_ref = resume_ref(branch, newest_fix(row, name))          # RESUME-BRANCH: '' = a fresh attempt from origin/main
+    start_ref = resume_ref(branch, fix)                            # RESUME-BRANCH: '' = a fresh attempt from origin/main
     rc, out = sh(['git', 'worktree', 'add', '-q', '-B', branch, wt, start_ref or 'origin/main'], cwd=ROOT)
     if rc:
         log(name, rid, 'worktree failed rc', rc)
@@ -1095,7 +1186,13 @@ def run_row(name, hub, row, entries, offset, until):
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
     rc, out, took, model, tried, slow, slow_models = 1, '', 0, '', [], [0], set()
     full, i, first = '', 0, None
-    carry = None        # DOOR-CARRY: the session of the newest door that failed after real work; the next door continues it
+    session_key = (name, wt)
+    revision = (fix, row.get('brief_rel'), brief)
+    with LOCK:
+        saved_revision, carry = CUT_SESSIONS.get(session_key, (None, None))
+        if saved_revision != revision:
+            CUT_SESSIONS.pop(session_key, None)
+            carry = None
     resume_sid = None
     late = False
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
@@ -1106,7 +1203,18 @@ def run_row(name, hub, row, entries, offset, until):
             log(name, rid, "the job's time is up: no door starts with %d s left; the row's work so far goes to its branch" %
                 max(0, int(until - time.time())))
             break
-        if not preflight(prov, mname, key):
+        pf, pf_took = door_gate(prov, mname, key, say=lambda why, w, took: log(
+            name, rid, 'door busy:', full, 'key', i + 1, '(%s in %d s): the same door again in %d s' % (refusal_words(why), took, w)))
+        if isinstance(pf, str):
+            # STATUS-PREFLIGHT: the door refused the 1-token request and its re-asks: no turn, so no session, carry or note changes
+            tried.append('%s#%d %s at the door' % (full, i + 1, refusal_words(pf)))
+            nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
+            with LOCK:
+                cool(full, i, 1, nkeys, busy=transient(1, pf, 1), out=pf)     # NO-ONE-HIT: one failure, as a refused turn
+            log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', 1, 'in', pf_took, 's: the next door (%d bytes out, %d lines, '
+                '%d retry lines, why: %s)' % ((len(pf),) + out_shape(pf) + (refusal_words(pf),)))
+            continue
+        if pf is False:
             # DOOR-PREFLIGHT: a silent door costs PREFLIGHT_S here, not an agent turn of four header waits
             tried.append('%s#%d no headers in %d s' % (full, i + 1, PREFLIGHT_S[prov]))
             with LOCK:
@@ -1130,11 +1238,17 @@ def run_row(name, hub, row, entries, offset, until):
             budget = max(DOOR_MIN_S, min(AGENT_S, until - time.time() - ROW_MARGIN_S))
             t0 = time.time()
             fw = FirstWrite(wt)                          # DOOR-YIELD: when this turn first changes its worktree
+            RUN_STATS.last = None                        # RETRY-RUN-METER: run_agent leaves this turn's stats here
             try:
                 rc, out = run_agent(cmd, cwd=wt, env=dict(env, OC_KEY=key), budget=budget, alive=lambda: store_activity(wt))
             finally:
                 first = fw.stop()
             took = int(time.time() - t0)
+            rstats = getattr(RUN_STATS, 'last', None) or {}
+            if rstats.get('retries'):                   # RETRY-RUN-METER: seconds/retries of each recovered run, the wait asked
+                log(name, rid, 'retry runs:', full, 'key', i + 1, 'rc', rc, 'in', took, 's, retries', rstats['retries'],
+                    'recovered', ','.join('%ds/%d' % r for r in rstats['recovered']) or '-', 'longest wait asked',
+                    rstats['asked'], 's')
             if attempt >= RETRY_TRIES or not transient(rc, out, took):
                 break
             # BUSY-SESSIONS (engine 12-18, row t_2612181231314a10a7): a busy attempt did no work either, so its session is no
@@ -1153,12 +1267,13 @@ def run_row(name, hub, row, entries, offset, until):
         if changed or not door_failed(rc, out, took):
             with LOCK:
                 answered(full, i)
-                if resume_sid and changed:
+                if resume_sid:
                     REFUSED_SIDS.discard(resume_sid)
+            carry = None
             break
         refused_sid = refused_session(out, wt)
         # A silent fresh turn can hand off only a root created during its own attempt.
-        cut_sid = session_of(out) or resume_sid
+        cut_sid = resume_sid or session_of(out)
         if not cut_sid and refused_sid != prior_sid:
             cut_sid = refused_sid
         carry = carry_after(rc, out, took, resume_sid, cut_sid)
@@ -1175,7 +1290,7 @@ def run_row(name, hub, row, entries, offset, until):
     else:
         if not tried:
             hub.note(rid, 'BURST %s: every door of the chain is cooling on this runner; the row waits' % name)
-            return 'cooling'
+            return 'cut' if carry else 'cooling'
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, '%s_%s.jsonl' % (name, rid)), 'w', encoding='utf-8') as f:
         f.write(out)
@@ -1183,6 +1298,14 @@ def run_row(name, hub, row, entries, offset, until):
     sh(['git', 'commit', '-q', '-m', '%s: the agent left these changes uncommitted' % rid], cwd=wt, env=dict(os.environ, **genv))
     _, ahead = sh(['git', 'rev-list', '--count', start + '..HEAD'], cwd=wt)
     ahead = int(ahead.strip() or 0) if ahead.strip().isdigit() else 0
+    # The session belongs to this job, and agent_loop needs time to start another row.
+    if until - time.time() < MIN_ROW_S + ROW_MARGIN_S:
+        carry = None
+    with LOCK:
+        if carry and not ahead:
+            CUT_SESSIONS[session_key] = (revision, carry)
+        else:
+            CUT_SESSIONS.pop(session_key, None)
     log(name, rid, 'agent rc', rc, 'in', took, 's,', ahead, 'commit(s), door', full or 'none', 'key', i + 1,
         'first write', first_write_text(first))     # DOOR-YIELD: goodput per door, and when a turn starts writing
     if ahead:
@@ -1190,10 +1313,13 @@ def run_row(name, hub, row, entries, offset, until):
                         'then the push' % (name, rc, took, ahead))
     log(name, rid, 'skills loaded:', ', '.join(skills_loaded(out)) or 'none')
     if not ahead:
+        if carry:
+            pulse(hub, rid, 'BURST %s: a cut session is retained for the next attempt on this row' % name)
+            return 'cut'
         hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s)%s; the row stays open for the lead'
                  % (name, took, rc, tried_text(tried), ' - the runner job reached its deadline' if late else ''))
         return 'nothing'
-    sid = session_of(out) or resume_sid or root_session(wt)
+    sid = resume_sid or session_of(out) or root_session(wt)
     ask = check_ask(sid)
     if CHECK_S and model and ask and until - time.time() > 360:   # CHECK-PASS: no checker ran on a changed branch
         t1 = time.time()
@@ -1340,11 +1466,12 @@ def agent_loop(n, entries, token, until, stats, hub=None):
     and asks again. It ends at the job's time (a row starts only with MIN_ROW_S + ROW_MARGIN_S left), on BURST_ON 0, when the
     board refuses the seat (401/403), or after IDLE_S with no row it can work (BURST-TODO-STATUS, engine 12-10: a drained
     queue must not hold 5 runners for 5.5 h; burst_feeder dispatches a new run when rows are open again).
-    A row is tried at most twice per FIX the lead sends and per brief_rel (a row that keeps failing never eats the seat; a
-    row whose brief was unreadable is tried again once its brief_rel changes). Returns why it ended."""
+    A row gets two ordinary tries per FIX and brief_rel. A cut continuation can retry after a pause within the job's
+    deadline. A row whose brief was unreadable is tried again once its brief_rel changes. Returns why it ended."""
     name = 'git%d' % n
     hub = hub or Hub(name, token)
     tries, idle_since, may_claim, waited = {}, time.time(), True, False
+    retry_after = {}
     while True:
         if until - time.time() < MIN_ROW_S + ROW_MARGIN_S:
             log(name, 'less than %d min left in the job: ends' % ((MIN_ROW_S + ROW_MARGIN_S) // 60))
@@ -1354,10 +1481,11 @@ def agent_loop(n, entries, token, until, stats, hub=None):
             return 'off'
         try:
             todo = []
+            now = time.time()
             for r in hub.rows():
                 full = hub.row(r['id'])
                 k = (r['id'], newest_fix(full, name), full.get('brief_rel') or r.get('brief_rel'))
-                if tries.get(k, 0) < 2 and waiting(full, name):
+                if tries.get(k, 0) < 2 and now >= retry_after.get(k, 0) and waiting(full, name):
                     todo.append((r, full, k))
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
@@ -1409,6 +1537,9 @@ def agent_loop(n, entries, token, until, stats, hub=None):
             tries[k] = 2                     # noted once; the row comes back when its brief_rel changes or a FIX comes
         else:
             idle_since = time.time()         # a row worked: the idle clock starts again
+            if verdict == 'cut':
+                tries[k] -= 1
+                retry_after[k] = idle_since + NAP_S
         with LOCK:
             stats.setdefault(name, {}).setdefault(verdict, 0)
             stats[name][verdict] += 1
@@ -1698,7 +1829,9 @@ def _selftest_turn_notes():
 
 def _selftest_preflight():
     import http.server
+    import inspect
     stop = threading.Event()
+    FLIPPED = []
 
     class H(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -1709,7 +1842,16 @@ def _selftest_preflight():
             if self.path.startswith('/silent/'):
                 stop.wait(5)
                 return
-            self.send_response(429 if self.path.startswith('/busy/') else 200)
+            if self.path.startswith('/day/'):
+                body = b'{"error": {"message": "Rate limit exceeded: free-models-per-day. Account org-secret-1", "code": 429}}'
+                self.send_response(429)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            FLIPPED.append(self.path) if self.path.startswith('/flip/') else None
+            flip = self.path.startswith('/flip/') and len(FLIPPED) == 1
+            self.send_response(429 if self.path.startswith('/busy/') or flip else 200)
             self.send_header('Content-Type', 'text/event-stream')
             self.end_headers()
             self.wfile.write(b'data: {}\n\n')
@@ -1722,7 +1864,23 @@ def _selftest_preflight():
         t0 = time.time()
         assert preflight('nvidia', 'm', 'k', timeout=1, base=base + '/silent') is False and time.time() - t0 < 4
         assert preflight('nvidia', 'm', 'k', timeout=1, base=base + '/ok') is True
-        assert preflight('nvidia', 'm', 'k', timeout=1, base=base + '/busy') is True      # a 429 answers: RUNNER-STRONG retries it
+        # STATUS-PREFLIGHT: a 429 is the door's answer, a busy one: asked again like a quick busy turn, then refused with no turn
+        pf = preflight('nvidia', 'm', 'k', timeout=1, base=base + '/busy')
+        assert pf == 'HTTP 429' and transient(1, pf, 1) and refusal_words(pf) == '429', pf
+        heard = []
+        got, took = door_gate('nvidia', 'm', 'k', say=lambda why, w, t: heard.append(w), wait=lambda n: 0, timeout=1,
+                              base=base + '/busy')
+        assert got == 'HTTP 429' and len(heard) == RETRY_TRIES and took >= 1, (got, heard)
+        day = preflight('openrouter', 'm', 'k', timeout=1, base=base + '/day')
+        assert day == 'HTTP 429 rate_limit per-day' and day_spent(day) and not transient(1, day, 1), day
+        assert 'org' not in day and 'secret' not in day                                # our fixed words only
+        got, _ = door_gate('nvidia', 'm', 'k', wait=lambda n: 0, timeout=1, base=base + '/flip')
+        assert got is True and len(FLIPPED) == 2, (got, FLIPPED)                         # busy once, then the turn starts
+        assert preflight('openrouter', 'm', 'k', timeout=1, base=base + '/silent') is True  # status only: silence runs the turn
+        assert preflight_refusal(503, 'overloaded') == '' and preflight_refusal(401, 'unauthorized') == ''
+        src = inspect.getsource(run_row)
+        g, r, s = src.find('door_gate('), src.find('run_agent(cmd'), src.find('isinstance(pf, str)')
+        assert 0 <= g < s < src.find('continue', s) < r, 'STATUS-PREFLIGHT: run_row must refuse a door the gate refused before any turn'
         assert preflight('google', 'm', 'k', base=base + '/silent') is True               # no preflight on this door: no request
         assert 'nvidia' in PREFLIGHT_S and 0 < PREFLIGHT_S['nvidia'] * 1000 < HEADER_MS['nvidia']
     finally:

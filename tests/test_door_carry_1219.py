@@ -9,6 +9,9 @@ import importlib.util
 import json
 import os
 import time
+from types import SimpleNamespace
+
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location('resume_branch_harness_1219', os.path.join(HERE, 'test_resume_branch_1218.py'))
@@ -43,10 +46,15 @@ def walk(monkeypatch, doors):
 
 def drive(tmp_path, monkeypatch, doors, turns):
     """run one row over `doors`; turns[i](cmd, cwd) answers the i-th agent call; returns (cmds, logs, hub)"""
+    row = rb._row('BURST git1: working on this row now')
+    cmds, logs, hub, _ = drive_rows(tmp_path, monkeypatch, [(doors, row)], turns)
+    return cmds, logs, hub
+
+
+def drive_rows(tmp_path, monkeypatch, runs, turns):
     root, _, _, _ = rb._origin(tmp_path)
     logs, cmds = [], []
     rb._env(monkeypatch, tmp_path, root, logs)
-    walk(monkeypatch, doors)
     monkeypatch.setattr(sup, 'preflight', lambda prov, mname, key: True)
     monkeypatch.setattr(sup, 'cool', lambda *a, **k: None)
     monkeypatch.setattr(sup, 'answered', lambda *a, **k: None)
@@ -56,8 +64,11 @@ def drive(tmp_path, monkeypatch, doors, turns):
         return turns[min(len(cmds), len(turns)) - 1](cmd, cwd)
     monkeypatch.setattr(sup, 'run_agent', agent)
     hub = rb.Hub()
-    sup.run_row('git1', hub, rb._row('BURST git1: working on this row now'), [], 0, time.time() + 3600)
-    return cmds, logs, hub
+    results = []
+    for doors, row in runs:
+        walk(monkeypatch, doors)
+        results.append(sup.run_row('git1', hub, row, [], 0, time.time() + 3600))
+    return cmds, logs, hub, results
 
 
 def works(cmd, cwd):
@@ -102,3 +113,51 @@ def test_a_resumed_door_that_works_and_is_cut_again_hands_on_the_same_session(tm
     cmds, _, _ = drive(tmp_path, monkeypatch, ['m1', 'm2', 'm3'],
                        [lambda cmd, cwd: (125, explored('ses_cut')), lambda cmd, cwd: (124, explored('ses_cut', 5)), works])
     assert [resumed(c) for c in cmds] == [None, 'ses_cut', 'ses_cut'], cmds
+
+
+def test_carry_survives_cooldown_and_repeated_refusals_across_rows(tmp_path, monkeypatch):
+    row = rb._row('BURST git1: working on this row now')
+    runs = [(['m1'], row), ([], row), (['m2'], row), (['m3'], row)]
+    busy = [lambda cmd, cwd: (1, refused('ses_cut'))] * (sup.RETRY_TRIES + 1)
+    turns = [lambda cmd, cwd: (124, explored('ses_cut')), *busy, works]
+    cmds, _, _, results = drive_rows(tmp_path, monkeypatch, runs, turns)
+
+    assert [resumed(c) for c in cmds] == [None] + ['ses_cut'] * (len(turns) - 1), cmds
+    assert results == ['cut', 'cut', 'cut', 'ready']
+
+
+@pytest.mark.parametrize('updated', [rb._row(rb.NARROW), {**rb._row('progress'), 'brief_rel': 'new.md'}])
+def test_changed_row_instructions_start_without_the_carried_session(tmp_path, monkeypatch, updated):
+    row = rb._row('BURST git1: working on this row now')
+    cmds, _, _, results = drive_rows(tmp_path, monkeypatch, [(['m1'], row), (['m2'], updated)],
+                                     [lambda cmd, cwd: (124, explored('ses_old')), works])
+
+    assert resumed(cmds[-1]) is None, cmds[-1]
+    assert results == ['cut', 'ready']
+
+
+def test_cut_retries_wait_without_exhausting_the_worker_attempts(monkeypatch):
+    now = 3600
+    starts = []
+    row = {**rb._row('progress'), 'status': 'claimed'}
+    hub = SimpleNamespace(rows=lambda: [row], row=lambda rid: row)
+
+    def sleep(seconds):
+        nonlocal now
+        now += seconds
+
+    def run_row(*args):
+        starts.append(now)
+        return 'cut' if len(starts) < 3 else 'ready'
+
+    monkeypatch.setattr(sup, 'time', SimpleNamespace(time=lambda: now, sleep=sleep))
+    monkeypatch.setattr(sup, 'RUNNER', {'busy': set(), 'last_busy': 0})
+    monkeypatch.setattr(sup, 'burst_on', lambda: len(starts) < 3)
+    monkeypatch.setattr(sup, 'log', lambda *args: None)
+    monkeypatch.setattr(sup, 'pick_first', lambda todo: todo[0])
+    monkeypatch.setattr(sup, 'run_row', run_row)
+
+    stats = {}
+    assert sup.agent_loop(1, [], '', now + 7200, stats, hub=hub) == 'off'
+    assert starts == [3600, 3600 + sup.NAP_S, 3600 + 2 * sup.NAP_S]
+    assert stats == {'git1': {'cut': 2, 'ready': 1}}
