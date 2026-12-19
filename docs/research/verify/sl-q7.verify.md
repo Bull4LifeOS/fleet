@@ -1,6 +1,6 @@
 # SL-VERIFY r5 Q7 CLAIM-EPOCH: every source of docs/research/sl-q7.md against its page
 
-Verified 2026-12-18 for row t_2612181244291238b4. The research file itself was not touched (brief KEEP). Nine cited sources in the file, nine rows here—none skipped. Every cited page was opened and read; linked PR diffs were checked where the regression details live there. Source 7 explicitly describes the algorithm at the PR's merge revision rather than a newly introduced algorithm, so that public merge-revision source file was checked too. “What the page actually says” is quoted from those public pages, not copied from the research file; reported measurements were not rerun.
+Verified 2026-12-18; re-verified 2026-12-19 with every URL below re-opened and every quote, date, and number re-checked against the live page, for row t_2612181244291238b4. The research file itself was not touched (brief KEEP). Nine cited sources in the file, nine rows here—none skipped. Every cited page was opened and read; linked PR diffs were checked where the regression details live there. Source 7 explicitly describes the algorithm at the PR's merge revision rather than a newly introduced algorithm, so that public merge-revision source file was checked too. “What the page actually says” is quoted from those public pages, not copied from the research file; reported measurements were not rerun.
 
 | URL | Date the file wrote | Date the page shows | Claim or number the file quotes | What the page actually says (quoted, max 2 lines) | Verdict |
 | --- | --- | --- | --- | --- | --- |
