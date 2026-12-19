@@ -37,12 +37,30 @@ FILES_PER_AREA = 8
 _RANK_MEASUREMENTS = {}
 
 
-def _row_pool(n_rows, rng):
-    """Generate one seeded workload shared by comparable dispatch policies."""
+def _scope_shape(scopes, n_agents):
+    """Return ``(areas, files_per_area)`` for one workload.
+
+    ``scopes`` is optional; when it is given, it pins the workload (the K7
+    table rows replay exactly).  Otherwise it grows with the run: at least six
+    areas and, past ten agents, one new area for every further ten agents, so
+    the shard policy's concurrency ceiling is no longer pinned at 48 scopes.
+    """
+    if scopes is not None:
+        return scopes, FILES_PER_AREA
+    return max(AREAS, n_agents // 10), FILES_PER_AREA
+
+
+def _row_pool(n_rows, rng, scopes=None):
+    """Generate one seeded workload shared by comparable dispatch policies.
+
+    ``scopes`` pins the workload when supplied (the K7 table rows replay
+    exactly); by default it grows with n_agents via :func:`_scope_shape`.
+    """
+    areas, files_per_area = _scope_shape(scopes, n_rows // 3 if n_rows >= 3 else 1)
     rows = []
     for index in range(n_rows):
-        area = rng.randrange(AREAS)
-        file_index = rng.randrange(FILES_PER_AREA)
+        area = rng.randrange(areas)
+        file_index = rng.randrange(files_per_area)
         service_time = rng.randint(1, 4)
         rows.append({
             "id": "row-%05d" % index,
@@ -75,17 +93,21 @@ def _direct_claims(mode, idle, waiting, span):
     return list(zip(idle, ranked[:count]))
 
 
-def _shard_claims(idle, waiting, in_flight, span, overlap_cache):
+def _shard_claims(idle, waiting, in_flight, span, overlap_cache, areas=None):
     """Prefilter with cached overlaps, then let the real area shard dispatch.
 
     Shard.coordinate intentionally re-reads every candidate's active overlaps.
     At 1000 agents that repeats identical JSON-less path normalization hundreds
     of thousands of times.  The prefilter changes no decision: it uses the same
     overlaps() call and queue order, while the shard remains the final authority.
+    ``areas`` is the workload's scope count (defaults to AREAS so the K7 table
+    rows replay exactly); a scaled workload supplies its own larger count.
     """
+    if areas is None:
+        areas = AREAS
     claims = []
-    for area in range(AREAS):
-        builders = [agent for agent in idle if agent % AREAS == area]
+    for area in range(areas):
+        builders = [agent for agent in idle if agent % areas == area]
         if not builders:
             continue
         local_waiting = [row for row in waiting if row["area"] == area]
@@ -204,8 +226,13 @@ def _positive_integer(value, name):
 
 
 def simulate(n_agents, n_rows, seed, mode, span=DEFAULT_SPAN,
-             plant_double_claim=False):
-    """Run one seeded experiment and return its seven comparable measures."""
+             plant_double_claim=False, scopes=None):
+    """Run one seeded experiment and return its seven comparable measures.
+
+    ``scopes`` pins the workload when supplied (the K7 table rows replay
+    exactly).  By default the workload grows with the fleet: the shard policy's
+    idle share then measures the policy, not the workload's 48-scope cap.
+    """
     _positive_integer(n_agents, "n_agents")
     _positive_integer(n_rows, "n_rows")
     _positive_integer(span, "span")
@@ -213,7 +240,8 @@ def simulate(n_agents, n_rows, seed, mode, span=DEFAULT_SPAN,
         raise ValueError("unknown mode: %s" % mode)
 
     rng = random.Random(seed)
-    waiting = _row_pool(n_rows, rng)
+    waiting = _row_pool(n_rows, rng, scopes=scopes)
+    areas, _files_per_area = _scope_shape(scopes, n_agents)
     rank_duration = _rank_ms(waiting, seed)
     in_flight = []
     agent_rows = {}
@@ -231,7 +259,8 @@ def simulate(n_agents, n_rows, seed, mode, span=DEFAULT_SPAN,
         tick += 1
         idle = [agent for agent in range(n_agents) if agent not in agent_rows]
         if mode == "shards":
-            claims = _shard_claims(idle, waiting, in_flight, span, overlap_cache)
+            claims = _shard_claims(idle, waiting, in_flight, span, overlap_cache,
+                                   areas=areas)
         else:
             claims = _direct_claims(mode, idle, waiting, span)
         if plant_double_claim and tick == 1:
@@ -282,12 +311,15 @@ def main(argv=None):
     parser.add_argument("--agents", default="10,100,1000")
     parser.add_argument("--rows-per-agent", type=int, default=3)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--scopes", type=int, default=None,
+                        help="Pin the workload's scope count instead of letting it grow with the fleet")
     args = parser.parse_args(argv)
     agent_counts = [int(item.strip()) for item in args.agents.split(",") if item.strip()]
     results = []
     for agents in agent_counts:
         for mode in ("lead", "self", "shards"):
-            result = simulate(agents, agents * args.rows_per_agent, args.seed, mode)
+            result = simulate(agents, agents * args.rows_per_agent, args.seed, mode,
+                              scopes=args.scopes)
             results.append((agents, mode, result))
     print(_markdown_table(results))
     return 0
