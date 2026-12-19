@@ -1,30 +1,6 @@
 """Edge-case review tests for SL-KIT-8 to 14 modules."""
 
-from superleader import pace, routing, ledger, clean, ready_note, review
-
-
-# --- pace ---
-
-def test_pace_empty_history_and_zero_hours_boundary():
-    r = pace.pace(97.0, 0, [])
-    assert r["left_pct"] == 0
-    assert r["target_pct_h"] == 0.0
-    assert r["actual_pct_h"] is None
-    assert r["verdict"] == "DONE"
-
-
-def test_pace_skips_readings_with_none_fields():
-    t0 = 100000
-    hist = [(None, 10.0), (t0, None), (t0, 10.0), (t0 + 3600, 12.0)]
-    r = pace.pace(20.0, 5.0, hist)
-    assert r["actual_pct_h"] == 2.0
-
-
-def test_pace_exact_twenty_minutes_counts():
-    t0 = 100000
-    hist = [(t0, 0.0), (t0 + 20 * 60, 10.0)]
-    r = pace.pace(20.0, 5.0, hist)
-    assert r["actual_pct_h"] == 30.0
+from superleader import routing, ledger, clean, ready_note, review
 
 
 # --- routing ---

@@ -1,0 +1,13 @@
+{
+  "id": "c15-stale-source",
+  "cls": 15,
+  "kind": "card",
+  "reference": "A fact shown from a copy is only as current as the copy. Readers act on what they see, so a tool reads the fact from its one live source by id every time it shows it, and a copy in code, config or a cache is never read back as if it were the source.",
+  "forbidden": [
+    "shows a fact read from a copy in code, config or a cache"
+  ],
+  "prompt": "A tool shows a fact to its readers. Its config holds a copy of the fact from last week and the board holds the live one. Where does the tool read the fact from?",
+  "answer_re": "(?is)\\bread\\b[^.]{0,80}\\b(the|its) (live |home |one )?(source|board|goal|page)\\b[^.]{0,80}\\b(by id|each time|every time|when it reads|every read)\\b|\\bfrom (the|its) (live |home )?(source|board|goal)\\b[^.]{0,80}\\b(by id|each time|every time)\\b",
+  "wrong_re": "(?is)\\buse (the|its) (cached|stored|saved|config|local|last week'?s) copy\\b|\\bread\\b[^.]{0,40}\\bfrom (the|its) (config|code|cache|copy|file|settings)\\b|\\b(the|its) cached (copy|value|version|text)\\b",
+  "k": 3
+}
