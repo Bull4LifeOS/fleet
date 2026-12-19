@@ -8,8 +8,8 @@ never ranked, and a model scored under two different keys is the only bridge a
 harness move may rest on.
 
 Research file and source it copies: docs/research/sl-q12.md
-(HARNESS-PER-MODEL). Source 3 (huggingface.co/blog/harness-adapters-at-scale,
-20 Nov 2026): identical frozen weights scored 39.1 / 46.0 / 44.8 % under three
+(HARNESS-PER-MODEL). Source 3 (the harness-adapters-at-scale study,
+published 20 Nov 2026): identical frozen weights scored 39.1 / 46.0 / 44.8 % under three
 harnesses on the same 89 Terminal-Bench 2.1 tasks, and the authors' own caveat
 that results cannot be compared across different harnesses but are fair to
 compare within one harness. Source 2 (arXiv:2611.41619, 30 Nov 2026): the model
