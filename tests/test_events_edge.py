@@ -153,13 +153,18 @@ def test_read_directory_yields_empty(tmp_path):
     assert events.read(tmp_path) == []
 
 
-def test_unencodable_path_reads_empty_but_append_raises():
+def test_unencodable_path_reads_empty_but_append_raises(tmp_path, monkeypatch):
     """Bug found: a lone-surrogate path made read() raise UnicodeEncodeError
     instead of treating the log as unreadable. Read now yields [] like
-    other unreadable paths, while append still surfaces the error."""
+    other unreadable paths, while append still surfaces the error.
+    SURROGATE-PATH (12-19): on Windows the filesystem took the name, append
+    wrote the file into the working folder (the repo root) and did not raise;
+    the test now runs in its own folder and checks nothing was written."""
+    monkeypatch.chdir(tmp_path)
     assert events.read("\ud800.jsonl") == []
     with pytest.raises(ValueError):
         events.append("\ud800.jsonl", "note", "a", t=1)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_invalid_utf8_line_skipped_valid_neighbours_kept(tmp_path):
