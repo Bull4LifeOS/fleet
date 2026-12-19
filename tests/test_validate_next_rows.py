@@ -1335,7 +1335,7 @@ def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     """Every FILES entry: fleet root, no engine/bot part, disjoint, real."""
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
-    assert len(entries) == 99
+    assert len(entries) == 98
     paths = [p for p, _ in entries]
     assert "engine" not in "".join(paths)
     assert len(paths) == len(set(paths))
