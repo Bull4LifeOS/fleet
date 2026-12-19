@@ -21,6 +21,20 @@ precompact-bound tests and the two xfail pins; the anchor test is
 unchanged and nothing else in this file was weakened. The READY-PATCH
 below is void with the module.
 
+RETIREMENT NOTE 2 (2026-12-19, row t_261219075701203825, SL-A CHECK fleet_files
+retire): ``superleader/fleet_files.py`` is retired - no module under superleader/,
+burst/, study/, .github/, examples/ or tools/ imports it and ``superleader/cli.py``'s
+dispatch never names it; the publish surface it offered (a report folder on disk) is
+not a live-harness surface. The ``_atomic_write`` anchor test - the note above's one
+surviving test - is removed together with the module and the line that imported that
+primitive, because its subject no longer exists. With the precompact tests already
+removed by fdb3ef33 (the note above), this file keeps its audit text as dated history
+and collects no tests: a single-file ``pytest -q`` run reports "no tests ran" (exit
+5). The row's replacement coverage is its CHECK - the full suite green plus the
+import grep for the retired primitive printing nothing under superleader/ and tests/.
+The READY-PATCH import lines above are marked obsolete because the primitive they
+name is retired with the module.
+
 STUDY (FIRST-GO, written before the first body line of this file, 2026-12-15):
 - ASKS: audit one fleet-repo tool/module to a failing test and a fix. Target:
   ``superleader.precompact.write`` - the pre-compaction handoff writer, the
@@ -80,10 +94,10 @@ signal it landed):
     @@ imports (precompact.py:14-17)
      try:
          from . import handoff as _handoff
-    +    from .fleet_files import _atomic_write
+    +    # _atomic_write retired with fleet_files (SL-A); patch obsolete
      except ImportError:  # pragma: no cover
          import handoff as _handoff
-    +    from fleet_files import _atomic_write
+    +    # _atomic_write retired with fleet_files (SL-A); patch obsolete
 
     @@ write (precompact.py:388)
     -    dest.write_text(text, encoding="utf-8")
@@ -110,21 +124,3 @@ reasons). Sources are dated above (git17 study 2026-12-15; fleet_files
 primitive landed 2026-12-08); the ranked recipe is the READY-PATCH: reuse
 ``_atomic_write`` (winner), direct ``write_text`` rejected (torn file).
 """
-
-def test_repo_atomic_primitive_is_live_and_cleans_up(tmp_path):
-    """The reuse candidate the recipe names is in-repo and leaves no temps.
-
-    Why: the fix must reuse ``superleader.fleet_files._atomic_write`` (exam
-    class 2), so this anchor proves it exists, replaces in place, and cleans
-    up its staged temp - measured, not assumed. Since the 2026-12-19
-    retirement of precompact (row t_26121906591744d0e2) this anchor is also
-    the suite's only direct coverage of that live primitive, so it stays.
-    """
-    from superleader.fleet_files import _atomic_write
-
-    dest = tmp_path / "state.md"
-    _atomic_write(dest, "first content here")
-    assert dest.read_text(encoding="utf-8") == "first content here"
-    _atomic_write(dest, "second content here")
-    assert dest.read_text(encoding="utf-8") == "second content here"
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["state.md"]
