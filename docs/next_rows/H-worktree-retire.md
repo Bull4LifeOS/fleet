@@ -1,0 +1,19 @@
+## INTENT
+Retire superleader/worktree.py: it creates, lists and removes per-row git worktrees safely (inside-root guarded), and the live harness already does the whole worktree job outside the kit - the engine hands every seat its own worktree before burst/supervisor.py runs (supervisor.py:5) and run_row removes and re-adds it with raw git (supervisor.py:1159-1161, `git worktree remove --force` then `git worktree add -q -B`), no `git worktree` command exists anywhere in burst/, study/ or .github/ that this module serves, and no measured seat-time gap (47% commit rate, 41% no-change doors, 1560 s first write) touches it. It is the last live module of the worktree family: its kit importers are worktree_sweep.py:24, worktree_clean.py:19, worktree_prune.py:39 and worktree_status.py:28 (guarded imports, all four modules deleted by the open family retire rows filed 12-19) and branch_prune.py:32-38 (a guarded import whose documented `git worktree list --porcelain` fallback is already its only path once this module is gone), so once those rows land nothing imports it and no test pins it.
+
+## OPEN ROWS
+H-worktree-sweep-retire, H-worktree-clean-retire, H-worktree-prune-retire and H-worktree-status-retire (open, filed 12-19) delete the only four kit files importing this module (worktree_sweep.py:24, worktree_clean.py:19, worktree_prune.py:39, worktree_status.py:28); this row is built after those four land, so no surviving file imports an already-deleted module. H-worktree-clean-retire also deletes tests/test_docs_worktrees.py, whose WORKTREE_MODULES snapshot (tests/test_docs_worktrees.py:12-21) pins this module's file into existence, and H-worktree-status-retire deletes tests/test_howto_worktrees.py; without those deletions this row's module deletion turns the suite red, which is why this row lands last in the family. The open H-worktree-changes-retire, H-worktree-repair-retire and H-worktree-stale-retire rows import nothing of this module (worktree_changes.py:22 imports only worktree_status) and share no file with this row. No other open row touches superleader/worktree.py, its test files or superleader/branch_prune.py.
+
+## DONE WHEN
+- superleader/worktree.py, tests/test_worktree.py and tests/test_worktree_edge.py are deleted (tests/test_worktree.py:16 and tests/test_worktree_edge.py:18 are the only hard importers; tests/test_validate_next_rows.py:417 names the module only inside embedded regression-fixture text, not an import).
+- superleader/branch_prune.py's guarded import block (branch_prune.py:32-38) is replaced by the explicit `_worktree = None` fallback: the module-level name the existing guard (branch_prune.py:254) and the tests' monkeypatching (tests/test_branch_prune.py:432,501,522,550) already use survives, and `_checked_out_branches` keeps taking its documented porcelain path (branch_prune.py:267), so `python3 -m pytest -q tests/test_branch_prune.py` passes with the module gone.
+- `grep -rn "import worktree" superleader/` shows no import of this module once the four open family rows have landed (superleader/cli.py has no worktree dispatch entry), and `python3 -m pytest -q` passes whole; docs/howto/worktrees.md, docs/WORKTREES.md and docs/howto/cleanup-verdict.md stay untouched (outside this row's FILES, pinned by no test once H-worktree-clean-retire has landed) and go stale with the family.
+
+## FILES
+- superleader/worktree.py (deleted)
+- tests/test_worktree.py (deleted)
+- tests/test_worktree_edge.py (deleted)
+- superleader/branch_prune.py (only its import block at lines 32-38 replaced by the `_worktree = None` fallback; no other line touched)
+
+## CHECK
+python -m pytest -q tests/
