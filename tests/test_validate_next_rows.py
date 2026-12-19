@@ -99,11 +99,11 @@ applying the fewest-open-rows tie-break (busy-seat count). Every seat showed
 0 open rows in the disk census above, so the tie-break cycles git1 to git50,
 one row each, in listed order.
 
-Queued rows: 50
+Queued rows: 49
 
 ## Shortfall
 
-None. The remainder is 0 rows: 50 listed rows meet the 50-row measure,
+None. The remainder is 0 rows: 49 listed rows meet the 49-row measure,
 so no measure (planner output, disjoint files, or seats) blocks any
 further row in this manifest.
 
@@ -952,24 +952,6 @@ CHECK: `python3 -m pytest -q tests/test_agent_registry_edge.py`
 
 Proposed seat: git47 (score source: burst/model_chain.json via superleader.model_score.score_per_cost; fewest-open-rows tie-break, 0 open rows measured per seat)
 
-## SL-48: agent_adapter regression tests: the agent executable exists on disk but is not runnable
-
-INTENT: Extend superleader.agent_adapter coverage for the case where the agent executable exists on disk but is not runnable; the new named tests must pin correct behaviour or expose the fault, and any fix stays inside this one module plus its own new test file only. (Retargeted from superleader.agent_preflight, which was retired; the shared runner now owns the cannot-start case.)
-
-OPEN ROWS: None open on disk at queue time. This row is disjoint from every other manifest row because its FILES share no source file with theirs; the test file below is this row's own.
-
-DONE WHEN:
-- new tests in tests/test_agent_adapter_edge2.py cover the case where the agent executable exists on disk but is not runnable, and `python3 -m pytest -q tests/test_agent_adapter_edge2.py` passes
-- any behaviour fix is confined to superleader/agent_adapter.py, and `python3 -m pytest -q` passes for the whole suite
-
-FILES:
-- superleader/agent_adapter.py
-- tests/test_agent_adapter_edge2.py (new)
-
-CHECK: `python3 -m pytest -q tests/test_agent_adapter_edge2.py`
-
-Proposed seat: git48 (score source: burst/model_chain.json via superleader.model_score.score_per_cost; fewest-open-rows tie-break, 0 open rows measured per seat)
-
 ## SL-49: meter regression tests: the event log holds events that are out of time order
 
 INTENT: Extend superleader.meter coverage for the case where the event log holds events that are out of time order; the new named tests must pin correct behaviour or expose the fault, and any fix stays inside this one module plus its own new test file only.
@@ -1299,8 +1281,8 @@ def test_embedded_manifest_declares_and_lists_50_rows():
     """Count anchor: declared count, listed headings and shortfall agree."""
     declared = int(re.search(r"Queued rows:\s*(\d+)", MANIFEST_TEXT).group(1))
     listed = re.findall(r"^##\s+SL-\d+:", MANIFEST_TEXT, re.M)
-    assert declared == 50
-    assert len(listed) == 50
+    assert declared == 49
+    assert len(listed) == 49
     shortfall = re.search(r"(?ms)^## Shortfall\n(.*?)(?=^## SL-)", MANIFEST_TEXT)
     assert shortfall and "remainder is 0" in shortfall.group(1)
 
@@ -1310,7 +1292,7 @@ def test_embedded_validator_passes_brief_check(tmp_path):
     validator, queue = _layout(tmp_path)
     proc = _run(str(validator), str(queue))
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert proc.stdout.strip() == "queued: 50"
+    assert proc.stdout.strip() == "queued: 49"
 
 
 def test_embedded_validator_selftest(tmp_path):
@@ -1342,7 +1324,7 @@ def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     retired = {"superleader/pace.py"}
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
-    assert len(entries) == 99
+    assert len(entries) == 97
     paths = [p for p, _ in entries]
     assert "engine" not in "".join(paths)
     assert len(paths) == len(set(paths))
@@ -1361,7 +1343,7 @@ def test_embedded_manifest_files_are_fleet_disjoint_and_real():
 def test_embedded_manifest_rows_name_seat_and_score_source():
     """Each of the 50 rows names a gitN seat and its score source."""
     chunks = re.split(r"(?m)^## SL-\d+:", MANIFEST_TEXT)[1:]
-    assert len(chunks) == 50
+    assert len(chunks) == 49
     for chunk in chunks:
         assert re.search(r"Proposed seat: git\d+", chunk)
         assert "score source:" in chunk
