@@ -953,21 +953,21 @@ CHECK: `python3 -m pytest -q tests/test_agent_registry_edge.py`
 
 Proposed seat: git47 (score source: burst/model_chain.json via superleader.model_score.score_per_cost; fewest-open-rows tie-break, 0 open rows measured per seat)
 
-## SL-48: agent_preflight regression tests: the agent executable exists on disk but is not runnable
+## SL-48: agent_adapter regression tests: the agent executable exists on disk but is not runnable
 
-INTENT: Extend superleader.agent_preflight coverage for the case where the agent executable exists on disk but is not runnable; the new named tests must pin correct behaviour or expose the fault, and any fix stays inside this one module plus its own new test file only.
+INTENT: Extend superleader.agent_adapter coverage for the case where the agent executable exists on disk but is not runnable; the new named tests must pin correct behaviour or expose the fault, and any fix stays inside this one module plus its own new test file only. (Retargeted from superleader.agent_preflight, which was retired; the shared runner now owns the cannot-start case.)
 
 OPEN ROWS: None open on disk at queue time. This row is disjoint from every other manifest row because its FILES share no source file with theirs; the test file below is this row's own.
 
 DONE WHEN:
-- new tests in tests/test_agent_preflight_edge.py cover the case where the agent executable exists on disk but is not runnable, and `python3 -m pytest -q tests/test_agent_preflight_edge.py` passes
-- any behaviour fix is confined to superleader/agent_preflight.py, and `python3 -m pytest -q` passes for the whole suite
+- new tests in tests/test_agent_adapter_edge2.py cover the case where the agent executable exists on disk but is not runnable, and `python3 -m pytest -q tests/test_agent_adapter_edge2.py` passes
+- any behaviour fix is confined to superleader/agent_adapter.py, and `python3 -m pytest -q` passes for the whole suite
 
 FILES:
-- superleader/agent_preflight.py
-- tests/test_agent_preflight_edge.py (new)
+- superleader/agent_adapter.py
+- tests/test_agent_adapter_edge2.py (new)
 
-CHECK: `python3 -m pytest -q tests/test_agent_preflight_edge.py`
+CHECK: `python3 -m pytest -q tests/test_agent_adapter_edge2.py`
 
 Proposed seat: git48 (score source: burst/model_chain.json via superleader.model_score.score_per_cost; fewest-open-rows tie-break, 0 open rows measured per seat)
 

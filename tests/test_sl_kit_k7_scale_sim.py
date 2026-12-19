@@ -203,3 +203,94 @@ def test_unknown_mode_is_rejected():
     module = _module()
     with pytest.raises(ValueError, match="mode"):
         module.simulate(2, 4, seed=1, mode="unknown")
+"""K7b SCALE-SCOPES: the workload grows with the fleet; the fixed one replays K7.
+
+Appended to tests/test_sl_kit_k7_scale_sim.py (the file K7 owns), never a new
+file, so K7's own 30 tests keep pinning the fixed 48-scope workload.
+"""
+
+
+def test_scaled_workload_at_one_thousand_agents_measures_the_policy_not_the_cap():
+    """At 1000 agents the shard policy must not read the workload's 48-scope cap."""
+    module = _module()
+    scaled = module.simulate(1000, 3000, seed=1, mode="shards")
+    fixed = module.simulate(1000, 3000, seed=1, mode="shards", scopes=6)
+    assert fixed["idle_share"] > scaled["idle_share"], (
+        "a fixed 48-scope workload must idle more than a scaled one at 1000 agents"
+    )
+    assert scaled["scope_conflicts"] == 0
+    assert scaled["landed"] == 3000
+
+
+def test_fixed_workload_reproduces_k7_table_rows_exactly():
+    """The pinned scope count is the K7 measurement, unchanged for every policy."""
+    module = _module()
+    expected = {
+        ("lead", 10): {"landed": 30, "ticks": 10, "duplicate_claims": 0, "scope_conflicts": 3},
+        ("self", 10): {"landed": 30, "ticks": 10, "duplicate_claims": 0, "scope_conflicts": 4},
+        ("shards", 10): {"landed": 30, "ticks": 23, "duplicate_claims": 0, "scope_conflicts": 0},
+        ("lead", 100): {"landed": 300, "ticks": 45, "duplicate_claims": 0, "scope_conflicts": 73},
+        ("self", 100): {"landed": 300, "ticks": 12, "duplicate_claims": 0, "scope_conflicts": 444},
+        ("shards", 100): {"landed": 300, "ticks": 34, "duplicate_claims": 0, "scope_conflicts": 0},
+        ("lead", 1000): {"landed": 3000, "ticks": 410, "duplicate_claims": 0, "scope_conflicts": 1086},
+        ("self", 1000): {"landed": 3000, "ticks": 14, "duplicate_claims": 0, "scope_conflicts": 47380},
+        ("shards", 1000): {"landed": 3000, "ticks": 254, "duplicate_claims": 0, "scope_conflicts": 0},
+    }
+    idle = {
+        ("lead", 10): 0.140000,
+        ("self", 10): 0.140000,
+        ("shards", 10): 0.626087,
+        ("lead", 100): 0.821778,
+        ("self", 100): 0.331667,
+        ("shards", 100): 0.764118,
+        ("lead", 1000): 0.979968,
+        ("self", 1000): 0.413357,
+        ("shards", 1000): 0.967665,
+    }
+    for (mode, agents), result in expected.items():
+        actual = module.simulate(agents, agents * 3, seed=1, mode=mode, scopes=6)
+        for key, value in result.items():
+            assert actual[key] == value, (mode, agents, key, actual[key], value)
+        assert round(actual["idle_share"], 6) == idle[(mode, agents)], (
+            mode, agents, actual["idle_share"], idle[(mode, agents)]
+        )
+
+
+def test_cli_prints_both_workloads_by_default_and_by_argument():
+    """The CLI prints each mode at 10/100/1000 on both workloads."""
+    module = _module()
+    scaled = subprocess.run(
+        [sys.executable, "-m", "superleader.scale_sim", "--agents", "10,100,1000",
+         "--rows-per-agent", "3", "--seed", "1"],
+        check=True, capture_output=True, text=True, timeout=60,
+    )
+    fixed = subprocess.run(
+        [sys.executable, "-m", "superleader.scale_sim", "--agents", "10,100,1000",
+         "--rows-per-agent", "3", "--seed", "1", "--scopes", "6"],
+        check=True, capture_output=True, text=True, timeout=60,
+    )
+    for completed in (scaled, fixed):
+        lines = completed.stdout.splitlines()
+        assert lines[0].startswith("| agents | mode | landed |")
+        assert len(lines) == 11
+        modes = [(a, m) for a in (10, 100, 1000) for m in ("lead", "self", "shards")]
+        for line, (agents, mode) in zip(lines[2:], modes):
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            assert cells[0] == str(agents)
+            assert cells[1] == mode
+    # the default (scaled) table and the pinned table must differ at 1000 agents
+    assert scaled.stdout.splitlines()[-1] != fixed.stdout.splitlines()[-1]
+
+
+def test_scope_shape_defaults_grow_but_a_pin_stays_fixed():
+    """The optional scopes parameter pins the workload; default grows past six."""
+    module = _module()
+    areas, files = module._scope_shape(None, 1000)
+    assert areas == 100
+    assert files == module.FILES_PER_AREA
+    pinned_areas, pinned_files = module._scope_shape(6, 1000)
+    assert pinned_areas == 6
+    assert pinned_files == module.FILES_PER_AREA
+    small_areas, _ = module._scope_shape(None, 10)
+    assert small_areas == module.AREAS
+
