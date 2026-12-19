@@ -418,6 +418,16 @@ KEY_PREFIX = {'openrouter': 'OPENROUTER_', 'google': 'GEMINI_', 'vercel': 'VERCE
               'orca': 'ORCA_', 'ifm': 'IFM_', 'opencode-go': 'OC_KEY_A'}
 SECRET_PREFIXES = tuple(KEY_PREFIX.values()) + ('HUB_GIT_',)
 DOOR_S, COOL_S, ATTEMPTS = 150, 900, 6
+# HEADER-CUT (engine 12-19, row t_261219022254209b2a): opencode waits up to 300 s for a door's response HEADERS and retries a
+# timed-out request three times (@opencode/cli 2.2.7: headerTimeout ?? 300000, chunkTimeout ?? 900000; opencode's providers
+# docs, 'Timeouts'). A door that queues a request without answering cost 4 x 300 s: in 30 runner jobs to 12-19 00:25Z, 64
+# NVIDIA attempts ended 'rc 125 in 907 s (4 lines, 3 retry lines)' with no change (69,282 runner-seconds), and a row walked
+# kimi #1, kimi #2, step-5 and minimax (all NVIDIA) for about an hour before a door that answers. HEADER_MS shortens only the
+# wait for the headers on the doors measured to queue (the legacy 'options' block lifts headerTimeout into the provider's
+# settings: checked on 2.2.7 against a stub that never answers, 4 attempts then an error event). The gap between streamed
+# chunks (a reasoning model thinking) keeps its 15 min, and no door is cooled or skipped by this (NO-ONE-HIT): the next turn
+# asks the same strong door first again.
+HEADER_MS = {'nvidia': 120000}
 # RUNNER-STRONG (engine 12-17, t_261217183752ecfdbe): a door that answers "busy" (429 rate limit, 503) in seconds is not gone.
 # Run 50046054123 runner 3: Orca's DeepSeek (AA 41) refused '429,rate_limit' in 2 s on all 3 keys at every row start because 10
 # agents started 5 s apart; each refusal cooled that key 900 s, so the agents sat a full hour on step-5 (29) or lower, while
@@ -761,7 +771,8 @@ def oc_config(prov, model):
     full = pid + '/' + model
     return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full, 'mcp': {'context7': CONTEXT7}, **SUB_CONFIG,
              'provider': {pid: {'npm': '@ai-sdk/openai-compatible', 'name': pid,   # a built-in's name (openrouter) clashes: no route
-                                'options': {'baseURL': DOORS[prov], 'apiKey': '{env:OC_KEY}'},
+                                'options': dict({'baseURL': DOORS[prov], 'apiKey': '{env:OC_KEY}'},
+                                                **({'headerTimeout': HEADER_MS[prov]} if prov in HEADER_MS else {})),
                                 'models': {model: {'name': model}}}}}, full)
 
 
@@ -1578,6 +1589,11 @@ def selftest():
     assert mid == 'x-openrouter/stealth/tinsel-alpha' and cfg['provider']['x-openrouter']['options']['baseURL'] == DOORS['openrouter']
     assert 'stealth/tinsel-alpha' in cfg['provider']['x-openrouter']['models'] and '{env:OC_KEY}' in json.dumps(cfg)
     assert oc_config('opencode-go', 'beam-contributor')[1] == 'opencode-go/beam-contributor'
+    # HEADER-CUT: a queued NVIDIA door stops waiting for headers after HEADER_MS; every other door keeps opencode's default,
+    # and no door's chunk gap (a reasoning model streaming nothing for minutes) is touched
+    assert oc_config('nvidia', 'm')[0]['provider']['x-nvidia']['options']['headerTimeout'] == HEADER_MS['nvidia'] < 300000
+    assert all('headerTimeout' not in oc_config(p, 'm')[0]['provider']['x-' + p]['options'] for p in DOORS if p not in HEADER_MS)
+    assert 'chunkTimeout' not in json.dumps(oc_config('nvidia', 'm')[0]) and 'Timeout' not in json.dumps(oc_config('opencode-go', 'b')[0])
     # CHECK-PASS: the session id of a turn, its sub-agents in the store, and the turn that sends the checker and the reader
     assert session_of('{"type":"step_start","sessionID":"ses_ab1","part":{}}') == 'ses_ab1' and session_of('no json') is None
     assert session_of('{"session_id": "ses_x2"}') == 'ses_x2'
