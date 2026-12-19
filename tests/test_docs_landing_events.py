@@ -50,7 +50,10 @@ def test_doc_exists():
 # it: the page is not that row's file, so its stale mention of that one
 # retired module waits for a doc row. Every other module the page names must
 # exist, or this check stays red.
-RETIRED_BUT_STILL_NAMED = {"notice_log"}
+# ``fleet_rate`` joined the set on 2026-12-19 by row A-fleet-rate-retire for
+# the same reason: this page names it among the log's readers and is not that
+# row's file, so its stale mention waits for a doc row too.
+RETIRED_BUT_STILL_NAMED = {"notice_log", "fleet_rate"}
 
 
 def test_named_modules_exist():

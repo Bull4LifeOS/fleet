@@ -746,7 +746,6 @@ DONE WHEN:
 - any behaviour fix is confined to superleader/pass_ledger.py, and `python3 -m pytest -q` passes for the whole suite
 
 FILES:
-- superleader/pass_ledger.py
 - tests/test_pass_ledger_edge.py (new)
 
 CHECK: `python3 -m pytest -q tests/test_pass_ledger_edge.py`
@@ -1340,12 +1339,15 @@ def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     to them are pinned as absent; every other entry must still exist.
     ``superleader/landing_verify.py`` was retired (C-landing-verify-retire,
     2026-12-19), so its dead FILES entry was removed from the snapshot;
-    every remaining entry must still exist.
+    every remaining entry must still exist. ``superleader/pass_ledger.py``
+    was retired (F-pass_ledger-retire, 2026-12-19), so its dead FILES entry
+    was removed from the snapshot as well; every remaining entry must still
+    exist.
     """
     retired = {"superleader/pace.py", "superleader/github_board.py"}
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
-    assert len(entries) == 98
+    assert len(entries) == 97
     paths = [p for p, _ in entries]
     assert "engine" not in "".join(paths)
     assert len(paths) == len(set(paths))
