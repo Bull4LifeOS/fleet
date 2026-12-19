@@ -1,6 +1,6 @@
 # SL-RESEARCH r4 Q15 HANDOFF: handing a task between agents without losing intent, decisions or evidence (measured rework)
 
-Research cutoff and fetch date: **2026-12-18**. The five sources below were published or substantively revised in the inclusive **2026-10-18 through 2026-12-18** window; every linked abstract and full-text page was opened in this run. No product was run, and no sign-up or paid trial was used. All are free to read: source 1 carries the arXiv perpetual non-exclusive license; sources 2–5 carry CC BY 4.0. Every result number is inside a verbatim quotation, and comparisons that do not isolate a handoff mechanism are labelled as such.
+Research fetch dates: **2026-12-18** (first pass, sources 1–5) and **2026-12-19** (second pass, sources 6–14 — this revision). Every source was published or substantively revised in the inclusive **2026-10-18 through 2026-12-18** window, and every linked page was opened in the run that cited it. No product was run, and no sign-up or paid trial was used; all are free to read. First-pass licenses: source 1 carries the arXiv perpetual non-exclusive license, sources 2–5 CC BY 4.0. The second-pass arXiv pages I opened link a license without naming it on the page, so those sources are recorded as free public abstract and HTML only. Every result number is inside a verbatim quotation, and comparisons that do not isolate a handoff mechanism are labelled as such.
 
 ## STUDY note (FIRST-GO, written before the research body)
 
