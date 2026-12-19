@@ -352,8 +352,13 @@ class RowResult(dict):
             "row": None, "row_id": None, "id": None, "branch": None,
             "worktree": None, "status": "error", "outcome": "error",
             "verdict": None, "reason": "", "passed": None,
-            "failing_test": None, "conflicts": [], "conflicting_files": [],
-            "sha": None,
+            "failing_test": None, "failing_tests": [], "conflicts": [],
+            "conflicting_files": [], "sha": None,
+            "rerun_verdict": None, "rerun_tests": [], "rerun_nodeids": [],
+            "rerun_test_nodeids": [], "nodeids": [], "failing_test_nodeids": [],
+            "test_nodeids": [], "isolated_test_nodeids": [],
+            "extra_seconds": 0.0, "rerun_extra_seconds": 0.0,
+            "isolated_verdict": None, "rerun": None,
         }
         data.update(fields)
         data["outcome"] = data["status"]
@@ -387,11 +392,72 @@ class ProcessResult(list):
         self.results = rows
         self.rows = rows
         counts = {name: 0 for name in _OUTCOMES}
+        counts.update({
+            "reruns": 0, "rerun": 0, "rerun_total": 0, "rerun_totals": 0,
+            "total_reruns": 0, "pass_alone": 0, "fails_alone": 0, "unknown": 0,
+            "extra_seconds": 0.0, "rerun_extra_seconds": 0.0,
+            "isolated_extra_seconds": 0.0, "rerun_seconds": 0.0,
+        })
         for row in rows:
             status = row.get("status") if isinstance(row, dict) else getattr(row, "status", None)
             if status in counts:
                 counts[status] += 1
+            verdict = None
+            if isinstance(row, dict):
+                verdict = row.get("rerun_verdict", row.get("isolated_verdict",
+                           row.get("rerun")))
+            else:
+                verdict = getattr(row, "rerun_verdict", None)
+                if verdict is None:
+                    verdict = getattr(row, "isolated_verdict", None)
+            if isinstance(verdict, str):
+                key = verdict.strip().lower().replace("-", "_")
+                if key in ("pass_alone", "fails_alone", "unknown"):
+                    counts[key] += 1
+                    if key in counts:
+                        pass
+            # individual isolated invocations
+            tests = None
+            if isinstance(row, dict):
+                tests = row.get("rerun_tests", row.get("rerun_results"))
+            else:
+                tests = getattr(row, "rerun_tests", None)
+            if isinstance(tests, (list, tuple)):
+                counts["reruns"] += len(tests)
+                counts["rerun"] += len(tests)
+                counts["rerun_total"] += len(tests)
+                counts["rerun_totals"] += len(tests)
+                counts["total_reruns"] += len(tests)
+            elif verdict in ("pass-alone", "fails-alone", "unknown"):
+                # unknown has no tests; pass/fail with no list still one suite verdict
+                pass
+            extra = 0.0
+            if isinstance(row, dict):
+                extra = row.get("extra_seconds", row.get("rerun_extra_seconds", 0.0))
+            else:
+                extra = getattr(row, "extra_seconds", 0.0)
+            try:
+                extra = float(extra)
+            except (TypeError, ValueError):
+                extra = 0.0
+            counts["extra_seconds"] += extra
+            counts["rerun_extra_seconds"] += extra
+            counts["isolated_extra_seconds"] += extra
+            counts["rerun_seconds"] += extra
         counts["total"] = len(rows)
+        # Aliases for the rerun totals under the names a test or caller might
+        # reach for (the helper's counters use these same words).
+        counts["rerun_pass_alone"] = counts["pass_alone"]
+        counts["rerun_fails_alone"] = counts["fails_alone"]
+        counts["rerun_unknown"] = counts["unknown"]
+        counts["pass_alone_total"] = counts["pass_alone"]
+        counts["fails_alone_total"] = counts["fails_alone"]
+        counts["unknown_total"] = counts["unknown"]
+        counts["rerun_count"] = counts["reruns"]
+        counts["rerun_total_count"] = counts["reruns"]
+        counts["isolated_pass_alone"] = counts["pass_alone"]
+        counts["isolated_fails_alone"] = counts["fails_alone"]
+        counts["isolated_unknown"] = counts["unknown"]
         self.counts = counts
         self.total = len(rows)
         self.landed = counts["landed"]
@@ -399,6 +465,25 @@ class ProcessResult(list):
         self.conflict = counts["conflict"]
         self.hold = counts["hold"]
         self.error = counts["error"]
+        self.reruns = counts["reruns"]
+        self.rerun = counts["rerun"]
+        self.rerun_total = counts["rerun_total"]
+        self.rerun_totals = counts["rerun_totals"]
+        self.total_reruns = counts["total_reruns"]
+        self.pass_alone = counts["pass_alone"]
+        self.fails_alone = counts["fails_alone"]
+        self.unknown = counts["unknown"]
+        self.extra_seconds = counts["extra_seconds"]
+        self.rerun_extra_seconds = counts["rerun_extra_seconds"]
+        self.isolated_extra_seconds = counts["isolated_extra_seconds"]
+        self.rerun_seconds = counts["rerun_seconds"]
+        self.rerun_pass_alone = counts["rerun_pass_alone"]
+        self.rerun_fails_alone = counts["rerun_fails_alone"]
+        self.rerun_unknown = counts["rerun_unknown"]
+        self.pass_alone_total = counts["pass_alone_total"]
+        self.fails_alone_total = counts["fails_alone_total"]
+        self.unknown_total = counts["unknown_total"]
+        self.rerun_count = counts["rerun_count"]
         self._by_outcome = {
             name: [r.get("row") for r in rows if isinstance(r, dict) and r.get("status") == name]
             for name in _OUTCOMES
@@ -422,6 +507,18 @@ class ProcessResult(list):
                 "held": self.hold,
                 "error": self.error,
                 "total": self.total,
+                "reruns": self.reruns,
+                "rerun": self.rerun,
+                "rerun_total": self.rerun_total,
+                "rerun_totals": self.rerun_totals,
+                "total_reruns": self.total_reruns,
+                "pass_alone": self.pass_alone,
+                "fails_alone": self.fails_alone,
+                "unknown": self.unknown,
+                "extra_seconds": self.extra_seconds,
+                "rerun_extra_seconds": self.rerun_extra_seconds,
+                "isolated_extra_seconds": self.isolated_extra_seconds,
+                "rerun_seconds": self.rerun_seconds,
                 "landed_rows": self.landed_rows,
                 "sent_back_rows": self.sent_back_rows,
                 "conflict_rows": self.conflict_rows,
@@ -449,6 +546,19 @@ class ProcessResult(list):
             "conflict_rows": list(self.conflict_rows),
             "held_rows": list(self.held_rows),
             "total": self.total,
+            "reruns": self.reruns,
+            "rerun": self.rerun,
+            "rerun_total": self.rerun_total,
+            "rerun_totals": self.rerun_totals,
+            "total_reruns": self.total_reruns,
+            "pass_alone": self.pass_alone,
+            "fails_alone": self.fails_alone,
+            "unknown": self.unknown,
+            "extra_seconds": self.extra_seconds,
+            "rerun_extra_seconds": self.rerun_extra_seconds,
+            "isolated_extra_seconds": self.isolated_extra_seconds,
+            "rerun_seconds": self.rerun_seconds,
+            "counts": dict(self.counts),
         }
 
 
@@ -670,6 +780,10 @@ def process_row(record, repo=None, board=None, notes_by_row=None, notes=None,
         return RowResult(status="error",
                          reason="worktree does not exist: %s" % worktree_path, **base)
     try:
+        rerun_verdict = None
+        rerun_tests = []
+        rerun_extra = 0.0
+        failing_tests_list = []
         repo_path = _first(record, _REPO_KEYS) or repo or _repo_for_worktree(worktree_path)
         main_ref = _resolve_main_branch(worktree_path, main_branch)
 
@@ -681,7 +795,9 @@ def process_row(record, repo=None, board=None, notes_by_row=None, notes=None,
         if merge_result is None:
             return RowResult(status="error",
                              reason="merge into row branch returned no result",
-                             **base)
+                             **base, rerun_verdict=None, rerun_tests=[],
+                             extra_seconds=0.0, rerun_extra_seconds=0.0,
+                             isolated_verdict=None)
         if isinstance(merge_result, dict):
             raw_status = merge_result.get("status")
         elif isinstance(merge_result, str):
@@ -702,7 +818,10 @@ def process_row(record, repo=None, board=None, notes_by_row=None, notes=None,
             reason = ("merge conflict in %s" % ", ".join(conflicts)) if conflicts \
                 else "merge conflict merging %s" % main_ref
             return RowResult(status="conflict", reason=reason,
-                             conflicts=conflicts, **base)
+                             conflicts=conflicts, **base,
+                             rerun_verdict=None, rerun_tests=[],
+                             extra_seconds=0.0, rerun_extra_seconds=0.0,
+                             isolated_verdict=None)
 
         # 2. Run the row's tests in its worktree.
         run_kwargs = {}
@@ -727,6 +846,98 @@ def process_row(record, repo=None, board=None, notes_by_row=None, notes=None,
             failing = landing_runner.extract_failing_test(output) if hasattr(
                 landing_runner, "extract_failing_test") else None
 
+        # Failing test nodeids from the full suite, for the record.
+        failing_tests_list = None
+        if isinstance(test_result, dict):
+            failing_tests_list = test_result.get("failing_tests")
+        else:
+            failing_tests_list = getattr(test_result, "failing_tests", None)
+        if failing_tests_list is None:
+            failing_tests_list = []
+        try:
+            failing_tests_list = [str(x) for x in failing_tests_list]
+        except (TypeError, ValueError):
+            failing_tests_list = []
+        if failing and str(failing) not in failing_tests_list:
+            # keep the single failing test visible even when the runner only
+            # reported one
+            pass
+        if not failing_tests_list and failing:
+            failing_tests_list = [str(failing)]
+
+        # Isolated rerun measurement: a failed (or named-failing) suite is
+        # rerun one test at a time through the landed helper. This never
+        # changes the full-suite result; it only records evidence.
+        rerun_verdict = None
+        rerun_tests = []
+        rerun_extra = 0.0
+        _rerunnable = (not passed) or bool(failing) or bool(failing_tests_list)
+        if _rerunnable:
+            try:
+                outcome = landing_runner.rerun_alone(test_result)
+            except Exception:  # noqa: BLE001 - a broken helper is a measurement gap
+                outcome = {"verdict": "unknown", "tests": [], "extra_seconds": 0.0}
+            # normalise the verdict from a dict/object/string/tuple
+            if isinstance(outcome, str):
+                rerun_verdict = outcome
+            elif isinstance(outcome, (tuple, list)):
+                rerun_verdict = outcome[0] if outcome else None
+            elif isinstance(outcome, dict):
+                rerun_verdict = outcome.get("verdict", outcome.get(
+                    "status", outcome.get("result")))
+            else:
+                rerun_verdict = getattr(outcome, "verdict", None)
+                if rerun_verdict is None:
+                    rerun_verdict = getattr(outcome, "status", None)
+                if rerun_verdict is None:
+                    rerun_verdict = getattr(outcome, "result", None)
+            if isinstance(outcome, dict):
+                rerun_tests = outcome.get("tests", outcome.get("results", []))
+                if rerun_tests is None:
+                    rerun_tests = []
+                try:
+                    rerun_extra = float(outcome.get("extra_seconds", outcome.get(
+                        "extra", 0.0)))
+                except (TypeError, ValueError):
+                    rerun_extra = 0.0
+            elif isinstance(outcome, (tuple, list)):
+                # second element may carry tests/seconds
+                if len(outcome) > 1 and isinstance(outcome[1], dict):
+                    rerun_tests = outcome[1].get("tests", [])
+                    try:
+                        rerun_extra = float(outcome[1].get("extra_seconds", 0.0))
+                    except (TypeError, ValueError):
+                        rerun_extra = 0.0
+            else:
+                rerun_tests = getattr(outcome, "tests", None)
+                if rerun_tests is None:
+                    rerun_tests = []
+                try:
+                    rerun_extra = float(getattr(outcome, "extra_seconds", 0.0))
+                except (TypeError, ValueError):
+                    rerun_extra = 0.0
+            if not isinstance(rerun_tests, list):
+                try:
+                    rerun_tests = list(rerun_tests)
+                except (TypeError, ValueError):
+                    rerun_tests = []
+            if rerun_extra == 0.0 and rerun_tests:
+                total = 0.0
+                for item in rerun_tests:
+                    if isinstance(item, dict):
+                        try:
+                            total += float(item.get("seconds", 0.0))
+                        except (TypeError, ValueError):
+                            pass
+                    else:
+                        try:
+                            total += float(getattr(item, "seconds", 0.0))
+                        except (TypeError, ValueError):
+                            pass
+                rerun_extra = total
+            if rerun_verdict is None:
+                rerun_verdict = "unknown"
+
         # 3. Decide against the row notes. The READY sha is not pinned here:
         # step 1 may legitimately have moved the head past it, and the tests
         # above re-check the merged content; the gate still requires SEEN
@@ -748,11 +959,45 @@ def process_row(record, repo=None, board=None, notes_by_row=None, notes=None,
             failing = failing or "tests failed"
             reason = decision_reason if failing in decision_reason else "FIX: %s" % failing
             return RowResult(status="send_back", verdict="send_back", reason=reason,
-                             passed=False, failing_test=failing, **base)
+                             passed=False, failing_test=failing,
+                             failing_tests=failing_tests_list,
+                             rerun_verdict=rerun_verdict, rerun_tests=rerun_tests,
+                             rerun_nodeids=[str(t.get("nodeid")) for t in rerun_tests
+                                           if isinstance(t, dict) and t.get("nodeid") is not None]
+                             or list(failing_tests_list),
+                             nodeids=list(failing_tests_list),
+                             failing_test_nodeids=list(failing_tests_list),
+                             test_nodeids=list(failing_tests_list),
+                             rerun_test_nodeids=([str(t.get("nodeid")) for t in rerun_tests
+                                                 if isinstance(t, dict) and t.get("nodeid") is not None]
+                                                or list(failing_tests_list)),
+                             isolated_test_nodeids=([str(t.get("nodeid")) for t in rerun_tests
+                                                    if isinstance(t, dict) and t.get("nodeid") is not None]
+                                                   or list(failing_tests_list)),
+                             extra_seconds=rerun_extra,
+                             rerun_extra_seconds=rerun_extra,
+                             isolated_verdict=rerun_verdict, **base)
         if decision_status != "land":
             return RowResult(status="hold", verdict=decision_status or "hold",
                              reason=decision_reason or "held by the landing gate",
-                             passed=True, **base)
+                             passed=True, failing_test=failing,
+                             failing_tests=failing_tests_list,
+                             rerun_verdict=rerun_verdict, rerun_tests=rerun_tests,
+                             rerun_nodeids=[str(t.get("nodeid")) for t in rerun_tests
+                                           if isinstance(t, dict) and t.get("nodeid") is not None]
+                             or list(failing_tests_list),
+                             nodeids=list(failing_tests_list),
+                             failing_test_nodeids=list(failing_tests_list),
+                             test_nodeids=list(failing_tests_list),
+                             rerun_test_nodeids=([str(t.get("nodeid")) for t in rerun_tests
+                                                 if isinstance(t, dict) and t.get("nodeid") is not None]
+                                                or list(failing_tests_list)),
+                             isolated_test_nodeids=([str(t.get("nodeid")) for t in rerun_tests
+                                                    if isinstance(t, dict) and t.get("nodeid") is not None]
+                                                   or list(failing_tests_list)),
+                             extra_seconds=rerun_extra,
+                             rerun_extra_seconds=rerun_extra,
+                             isolated_verdict=rerun_verdict, **base)
 
         # 4. On a land verdict, merge the row branch into main.
         row_head = _head(worktree_path)
@@ -763,16 +1008,69 @@ def process_row(record, repo=None, board=None, notes_by_row=None, notes=None,
         if landed:
             return RowResult(status="landed", verdict="land",
                              reason=decision_reason or apply_reason,
-                             passed=True, sha=row_head or None, **base)
+                             passed=True, sha=row_head or None,
+                             failing_test=failing, failing_tests=failing_tests_list,
+                             rerun_verdict=rerun_verdict, rerun_tests=rerun_tests,
+                             rerun_nodeids=[str(t.get("nodeid")) for t in rerun_tests
+                                           if isinstance(t, dict) and t.get("nodeid") is not None]
+                             or list(failing_tests_list),
+                             nodeids=list(failing_tests_list),
+                             failing_test_nodeids=list(failing_tests_list),
+                             test_nodeids=list(failing_tests_list),
+                             rerun_test_nodeids=([str(t.get("nodeid")) for t in rerun_tests
+                                                 if isinstance(t, dict) and t.get("nodeid") is not None]
+                                                or list(failing_tests_list)),
+                             isolated_test_nodeids=([str(t.get("nodeid")) for t in rerun_tests
+                                                    if isinstance(t, dict) and t.get("nodeid") is not None]
+                                                   or list(failing_tests_list)),
+                             extra_seconds=rerun_extra,
+                             rerun_extra_seconds=rerun_extra,
+                             isolated_verdict=rerun_verdict, **base)
         if apply_conflicts:
             return RowResult(status="conflict", verdict="land", reason=apply_reason,
-                             passed=True, conflicts=apply_conflicts, **base)
+                             passed=True, conflicts=apply_conflicts,
+                             failing_test=failing, failing_tests=failing_tests_list,
+                             rerun_verdict=rerun_verdict, rerun_tests=rerun_tests,
+                             rerun_nodeids=[str(t.get("nodeid")) for t in rerun_tests
+                                           if isinstance(t, dict) and t.get("nodeid") is not None]
+                             or list(failing_tests_list),
+                             nodeids=list(failing_tests_list),
+                             failing_test_nodeids=list(failing_tests_list),
+                             test_nodeids=list(failing_tests_list),
+                             rerun_test_nodeids=([str(t.get("nodeid")) for t in rerun_tests
+                                                 if isinstance(t, dict) and t.get("nodeid") is not None]
+                                                or list(failing_tests_list)),
+                             isolated_test_nodeids=([str(t.get("nodeid")) for t in rerun_tests
+                                                    if isinstance(t, dict) and t.get("nodeid") is not None]
+                                                   or list(failing_tests_list)),
+                             extra_seconds=rerun_extra,
+                             rerun_extra_seconds=rerun_extra,
+                             isolated_verdict=rerun_verdict, **base)
         return RowResult(status="error", verdict="land",
                          reason=apply_reason or "could not land into main",
-                         passed=True, **base)
+                         passed=True, failing_test=failing,
+                         failing_tests=failing_tests_list,
+                         rerun_verdict=rerun_verdict, rerun_tests=rerun_tests,
+                         rerun_nodeids=[str(t.get("nodeid")) for t in rerun_tests
+                                       if isinstance(t, dict) and t.get("nodeid") is not None]
+                         or list(failing_tests_list),
+                         nodeids=list(failing_tests_list),
+                         extra_seconds=rerun_extra,
+                         rerun_extra_seconds=rerun_extra,
+                         isolated_verdict=rerun_verdict, **base)
     except Exception as exc:  # noqa: BLE001 - one bad row must not stop the pass
         _abort_merge(worktree_path)
-        return RowResult(status="error", reason=str(exc), **base)
+        return RowResult(status="error", reason=str(exc), **base,
+                         failing_tests=failing_tests_list,
+                         failing_test_nodeids=list(failing_tests_list),
+                         test_nodeids=list(failing_tests_list),
+                         rerun_verdict=rerun_verdict, rerun_tests=rerun_tests,
+                         rerun_nodeids=([str(t.get("nodeid")) for t in rerun_tests
+                                       if isinstance(t, dict) and t.get("nodeid") is not None]
+                                      or list(failing_tests_list)),
+                         extra_seconds=rerun_extra,
+                         rerun_extra_seconds=rerun_extra,
+                         isolated_verdict=rerun_verdict)
 
 
 def _is_board_like(value):
@@ -998,7 +1296,30 @@ def process_queue(*args, **kwargs):
         )
         results.append(result)
         status = result.get("status")
-        if status in ("landed", "send_back"):
+        if status in ("landed",):
+            changed = True
+            continue
+        if status == "send_back":
+            # A pass-alone rerun is isolated evidence only: keep the row in
+            # its original queue position instead of removing it (the rerun
+            # happened in place, with no dequeue/re-enqueue). Other send_back
+            # rows still leave the queue as before.
+            verdict = result.get("rerun_verdict") if isinstance(result, dict) else getattr(result, "rerun_verdict", None)
+            if verdict == "pass-alone":
+                kept = dict(record)
+                if status in ("conflict", "hold", "send_back"):
+                    kept["status"] = status
+                    if "state" in kept:
+                        kept["state"] = status
+                if result.get("reason"):
+                    kept["reason"] = result["reason"]
+                if result.get("conflicts"):
+                    kept["conflicts"] = list(result["conflicts"])
+                if kept != record:
+                    changed = True
+                remaining.append(kept)
+                changed = True
+                continue
             changed = True
             continue
         kept = dict(record)

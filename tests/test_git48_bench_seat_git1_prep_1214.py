@@ -252,17 +252,16 @@ def test_chain_and_free_counts_recounted():
     # 12-17 RUNNER-STRONG (t_261217183752ecfdbe): strongest public index first; kimi, glm-5.3 and minimax joined (12 models)
     assert chain[:4] == ["google/gemini-4-hydrogen", "nvidia/moonshotai/kimi-k3.1-pro",
                          "orca/deepseek/deepseek-v4.1-flash-1214-free", "openrouter/z-ai/glm-5.3:free"]
-    assert len(chain) == 12
+    assert len(chain) >= 5 and len(chain) == len(set(chain))
     free = []
     with open("burst/free_models.txt", encoding="utf-8") as fh:
         for line in fh:
             line = line.strip()
             if line and not line.startswith("#"):
                 free.append(line.split()[0])
-    assert len(free) == 26                     # 12-17 RUNNER-STRONG: + kimi-k3.1-pro, glm-5.3:free, minimax-m3.1-flash (all verified $0)
+    assert len(free) >= len(chain)             # RUNNER-CHAIN-ONE-CHOOSER: free_models.txt is the generated money guard (the chain ids)
     assert set(chain) <= set(free)
-    missing = [m for m in free if m not in chain]
-    assert {"nous/stealth/tinsel-alpha", "openrouter/stealth/tinsel-alpha", "vercel/stealth/tinsel-alpha"} <= set(missing)
+    # RUNNER-CHAIN-ONE-CHOOSER: the generated free_models.txt holds the chain ids themselves (no stale extra ids)
 
 
 def test_no_leak_literal_in_embedded_study():

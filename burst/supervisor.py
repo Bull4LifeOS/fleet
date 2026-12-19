@@ -295,7 +295,7 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
             last[0] = time.time()
             if not line.strip():
                 continue
-            if RETRY_LINE.search(line):
+            if refusal_line(line):                  # DOOR-LINES: a work event (a tool read that quotes '429') is never one
                 refused[0] += 1
             else:
                 work[0], refused[0] = last[0], 0
@@ -452,17 +452,36 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
 # CHAIN-FALLBACK-ALL (engine 12-16 19:5xZ, t_2612161959388eea18): the floor-passing pair first, then every listed free model as a
 # fallback, so two cooling doors never idle 40 of 50 runners (gitlead 19:07Z: 0/40/10); model_chain.json's why has the order.
 FALLBACK_CHAIN = ['google/gemini-4-hydrogen',
-                  'nvidia/moonshotai/kimi-k3.1-pro',
-                  'orca/deepseek/deepseek-v4.1-flash-1214-free',
-                  'openrouter/z-ai/glm-5.3:free',
-                  'nvidia/stepfun-ai/step-5-preview',
-                  'nvidia/minimaxai/minimax-m3.1-flash',
-                  'opencode-go/beam-contributor',
-                  'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b',
-                  'openrouter/nvidia/nemotron-3.5-super-vl:free',
-                  'google/gemini-3.6-flash',
-                  'nvidia/poolside/laguna-xs-2.1',
-                  'opencode-go/subq-savant-1.4-free']
+                 'nvidia/moonshotai/kimi-k3.1-pro',
+                 'orca/deepseek/deepseek-v4.1-flash-1214-free',
+                 'openrouter/z-ai/glm-5.3:free',
+                 'nvidia/thinkingmachines/inkling-2-small',
+                 'nvidia/minimaxai/minimax-m3.1-flash',
+                 'nvidia/stepfun-ai/step-5-preview',
+                 'nvidia/z-ai/glm-5.3-flash',
+                 'orca/z-ai/glm-5.3-flash-free',
+                 'nvidia/qwen/qwen4-35b-a3b',
+                 'nvidia/thinkingmachines/inkling-2-mini',
+                 'opencode-go/beam-contributor',
+                 'vercel/reflection/beam-contributor',
+                 'openrouter/nvidia/nemotron-3.5-super-vl:free',
+                 'google/gemini-3.5-flash-lite',
+                 'openrouter/nvidia/nemotron-3.5-lightning:free',
+                 'vercel/nvidia/nemotron-3.5-lightning-free',
+                 'google/gemma-4-26b-a4b-it',
+                 'openrouter/google/gemma-4-26b-a4b-it:free',
+                 'vercel/stealth/glyph-cluster',
+                 'nvidia/nvidia/nemotron-3-ultra-550b-a55b',
+                 'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free',
+                 'google/gemini-3.6-flash',
+                 'google/gemini-2.5-flash-lite',
+                 'google/gemini-3.1-flash-lite',
+                 'opencode-go/subq-savant-1.4-free',
+                 'openrouter/recursive/flint-v1.1:free',
+                 'openrouter/scaledown/toolcall:free',
+                 'vercel/recursive/flint-v1.1',
+                 'vercel/scaledown/toolcall',
+                 'vercel/subquadratic/subq-savant-1.4']
 
 
 def effective_chain(chain):
@@ -750,18 +769,56 @@ RETRY_LINE = re.compile(r'\b(?:429|402|rate[ _-]?limit(?:ed)?|too many requests|
                         r'(?:resource[ _-]?)?exhausted|insufficient[ _-]?(?:credits?|balance|funds))\b', re.I)
 
 
+# DOOR-LINES (engine 12-19, row t_261219000825d0b3c2): `opencode run --format json` prints one JSON event a line (read in the installed
+# @opencode/cli run command 12-19): text, reasoning, tool_use (part.state.output holds the tool's content), step_start, step_finish and
+# background_wait are the agent's WORK; retry ({attempt, nextRetryAt, error}, on session.retry.scheduled) and error ({error}) are the
+# door talking. Every refusal reader below scanned the whole output, so the agent's own reads counted: 12-18 22:51Z-00:08Z all five
+# round-70 planners ended each door 'rc 125 in 907 s, no change: none; 4 lines, 3 refusal lines' on step-5-preview and minimax-m3.1
+# (no refusal word at all - 'retry' inside tool_use lines of our brief and code), RETRY-LOOP-CUT cut the slow working turns, and
+# no planner wrote a row in 2 h; and day_spent() read 'daily' in any file a tool read, holding that key to its reset (NO-ONE-HIT).
+# Now a line is a refusal only when it is a retry event, or a non-work line (an error event, a plain stderr line) with RETRY_LINE's
+# words; door_failed, transient, day_spent and refusal_words read door_text(out). Session-id readers keep the whole output.
+WORK_EVENTS = frozenset(('text', 'reasoning', 'tool_use', 'step_start', 'step_finish', 'background_wait'))
+
+
+def line_kind(line):
+    """'work' (an OpenCode work event), 'retry' (its 429 backoff event) or 'plain' (an error event, any other JSON, a stderr line)"""
+    s = (line or '').strip()
+    if s.startswith('{'):
+        try:
+            kind = json.loads(s).get('type')
+        except (ValueError, AttributeError):
+            return 'plain'
+        if kind in WORK_EVENTS:
+            return 'work'
+        if kind == 'retry':
+            return 'retry'
+    return 'plain'
+
+
+def refusal_line(line):
+    """True for a line that says the door refused: a retry event, or a non-work line with a refusal word (RETRY_LINE)"""
+    kind = line_kind(line)
+    return kind == 'retry' or (kind == 'plain' and bool(RETRY_LINE.search(line or '')))
+
+
+def door_text(out):
+    """the output without the agent's work events: what the door itself said (retry and error events, plain lines)"""
+    return '\n'.join(ln for ln in (out or '').splitlines() if line_kind(ln) != 'work')
+
+
 def out_shape(out):
     """DOOR-SHAPE (engine 12-18): (lines, retry lines) of a door's output - numbers only, never its text: these job logs are
     public. 12-18 03:07-04:07Z git11's step-5-preview door printed 1.3 MB in 3600 s and changed nothing, and its stall cut
     never fired because every printed line resets it (run_agent); whether such an hour is a 429 retry loop (cut it) or real
     work cut before its first write (keep it) could not be read from the log."""
     lines = [ln for ln in (out or '').splitlines() if ln.strip()]
-    return len(lines), sum(1 for ln in lines if RETRY_LINE.search(ln))
+    return len(lines), sum(1 for ln in lines if refusal_line(ln))
 
 
 def door_failed(rc, out, took):
-    """True when the door, not the model, failed: a refusal word in the output, or a non-zero exit within DOOR_S"""
-    low = (out or '').lower()
+    """True when the door, not the model, failed: a refusal word in what the door said (door_text), or a non-zero exit within DOOR_S"""
+    low = door_text(out).lower()
     if rc in (124, 125):        # HANG-COOL: a turn cut at its budget or its stall, with no change, is the door's fault
         return True
     return rc != 0 and (took < DOOR_S or any(w in low for w in REFUSED))
@@ -772,7 +829,7 @@ def transient(rc, out, took):
     strong door is worth another try after a short wait, never a fall down the chain"""
     if rc in (0, 124, 125) or took >= QUICK_S:
         return False
-    low = (out or '').lower()
+    low = door_text(out).lower()                 # DOOR-LINES
     return any(w in low for w in TRANSIENT) and not any(w in low for w in HARD) and not day_spent(out)
 
 
@@ -798,7 +855,7 @@ FAILS = {}   # NO-ONE-HIT: (model, key index) -> failures in a row on this runne
 def day_spent(out):
     """NO-ONE-HIT: True only when the provider's own refusal says a PER-DAY allowance is spent (Google's quotaId
     '...PerDay...', OpenRouter's 'free-models-per-day'); a per-minute or unnamed 'quota' is a busy door, never a day's rest"""
-    low = (out or '').lower().replace(' ', '').replace('_', '').replace('-', '')
+    low = door_text(out).lower().replace(' ', '').replace('_', '').replace('-', '')     # DOOR-LINES: never a tool read's 'daily'
     return any(w in low for w in ('perday', 'daily', 'requestsperday'))
 
 
@@ -878,7 +935,7 @@ def tried_text(tried, n=400):
 def refusal_words(out):
     """the fixed REFUSED words found in a door's output, comma-joined, else 'none': why a door failed, for the public log
     (the words of our own list only, never a line of the output)"""
-    low = (out or '').lower()
+    low = door_text(out).lower()                 # DOOR-LINES
     return ','.join(w for w in REFUSED if w in low) or 'none'
 
 
@@ -1413,9 +1470,30 @@ def _selftest_runner_strong():
     COOL.clear()
     FAILS.clear()
     assert STAGGER_S >= 15 and RETRY_TRIES >= 1 and STREAK_COOL_S <= 600
-    aa = {'google/gemini-4-hydrogen': 54, 'nvidia/moonshotai/kimi-k3.1-pro': 47, 'orca/deepseek/deepseek-v4.1-flash-1214-free': 41,
-          'openrouter/z-ai/glm-5.3:free': 32, 'nvidia/stepfun-ai/step-5-preview': 29, 'nvidia/minimaxai/minimax-m3.1-flash': 29,
-          'opencode-go/beam-contributor': 18, 'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b': 14}
+    aa = {
+        'google/gemini-4-hydrogen': 54.0,
+        'nvidia/moonshotai/kimi-k3.1-pro': 47.0,
+        'orca/deepseek/deepseek-v4.1-flash-1214-free': 41.0,
+        'openrouter/z-ai/glm-5.3:free': 32.0,
+        'nvidia/thinkingmachines/inkling-2-small': 31.0,
+        'nvidia/minimaxai/minimax-m3.1-flash': 29.0,
+        'nvidia/stepfun-ai/step-5-preview': 29.0,
+        'nvidia/z-ai/glm-5.3-flash': 28.0,
+        'orca/z-ai/glm-5.3-flash-free': 28.0,
+        'nvidia/qwen/qwen4-35b-a3b': 25.0,
+        'nvidia/thinkingmachines/inkling-2-mini': 20.0,
+        'opencode-go/beam-contributor': 18.0,
+        'vercel/reflection/beam-contributor': 18.0,
+        'openrouter/nvidia/nemotron-3.5-super-vl:free': 14.0,
+        'google/gemini-3.5-flash-lite': 12.0,
+        'openrouter/nvidia/nemotron-3.5-lightning:free': 6.0,
+        'vercel/nvidia/nemotron-3.5-lightning-free': 6.0,
+        'google/gemma-4-26b-a4b-it': 5.1,
+        'openrouter/google/gemma-4-26b-a4b-it:free': 5.1,
+        'vercel/stealth/glyph-cluster': 3.5,
+        'nvidia/nvidia/nemotron-3-ultra-550b-a55b': 0.5,
+        'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free': 0.5,
+    }
     chain = load_chain()
     rated = [aa[c] for c in chain if c in aa]
     assert rated == sorted(rated, reverse=True) and len(rated) == len(aa), 'RUNNER-STRONG: the chain is strongest first: %s' % chain
