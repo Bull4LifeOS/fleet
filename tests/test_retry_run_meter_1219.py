@@ -46,7 +46,7 @@ def test_an_iso_next_retry_and_no_retry_at_all():
     assert 100 <= stats['asked'] <= 121, stats
     quiet = {}
     S.run_agent(_script([json.dumps({'type': 'text'})]), None, None, 60, stall=20, stats=quiet)
-    assert quiet == {'retries': 0, 'recovered': [], 'asked': 0}, quiet
+    assert quiet == {'retries': 0, 'recovered': [], 'asked': 0, 'gaps': []}, quiet
 
 
 def test_run_row_logs_the_retry_runs_line():
