@@ -527,10 +527,11 @@ REFUSED_SIDS: set = set()     # sessions of the turns a door refused (run_row): 
 
 
 def refused_session(out, wt, db=OC_DB):
-    """note the session of a refused turn: the one its stream named, else the newest run in folder `wt`"""
+    """record and return the refused turn's session ID, from the stream or the newest run in `wt`"""
     sid = session_of(out) or root_session(wt, db)
     if sid:
         REFUSED_SIDS.add(sid)
+    return sid
 
 
 def session_counts(db=OC_DB):
@@ -952,11 +953,10 @@ def run_row(name, hub, row, entries, offset, until):
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
     rc, out, took, model, tried, slow, slow_models = 1, '', 0, '', [], [0], set()
     full, i, first = '', 0, None
-    cut_model, cut_sid = '', None
+    cut_sessions = {}
     resume_sid = None
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
-        resume_sid = cut_sid if full == cut_model else None
-        cut_model, cut_sid = '', None
+        resume_sid = cut_sessions.get(full)
         cfg, model = oc_config(prov, mname)
         with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
             json.dump(cfg, f)
@@ -968,6 +968,7 @@ def run_row(name, hub, row, entries, offset, until):
         else:
             cmd.append(prompt)
         for attempt in range(RETRY_TRIES + 1):           # RUNNER-STRONG: a busy strong door is asked again, not left
+            prior_sid = None if resume_sid else root_session(wt)
             budget = max(60, min(AGENT_S, until - time.time() - 300))
             t0 = time.time()
             fw = FirstWrite(wt)                          # DOOR-YIELD: when this turn first changes its worktree
@@ -997,13 +998,17 @@ def run_row(name, hub, row, entries, offset, until):
                 if resume_sid and changed:
                     REFUSED_SIDS.discard(resume_sid)
             break
-        refused_session(out, wt)
+        refused_sid = refused_session(out, wt)
         if rc == 124:
-            # A stream id belongs to this turn. The newest stored id alone can be an earlier try on this worktree.
-            cut_model, cut_sid = full, session_of(out) or resume_sid
+            # A silent fresh turn can hand off only a root created during its own attempt.
+            cut_sid = session_of(out) or resume_sid
+            if not cut_sid and refused_sid != prior_sid:
+                cut_sid = refused_sid
+            if cut_sid:
+                cut_sessions[full] = cut_sid
         nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
         with LOCK:
-            cool(full, i, rc, nkeys, busy=transient(rc, out, took), out=out)   # NO-ONE-HIT: counts; only a quota or a streak skips this key: the next one, and no agent here for COOL_S (a hang cools the whole model)
+            cool(full, i, rc, nkeys, busy=transient(rc, out, took), out=out)   # NO-ONE-HIT: quota or a streak cools this key
         log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', rc, 'in', took, 's: the next door (%d bytes out, %d lines, %d retry lines, why: %s)' %
             ((len(out or ''),) + out_shape(out) + (refusal_words(out),)))
         # DOOR-PULSE (engine 12-18): each door gets a fresh budget of up to AGENT_S, so a row that walks doors was silent past
