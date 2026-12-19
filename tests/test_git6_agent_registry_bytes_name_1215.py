@@ -73,8 +73,8 @@ def test_anchor_unknown_name_raises():
 
 
 def test_anchor_build_command_text_works():
-    argv = agent_registry.build_command("shell", "")
-    assert argv and argv[0] == "sh"
+    argv = agent_registry.build_command("opencode", "")
+    assert argv and argv[0] == "opencode"
 
 
 @xfail_patch
@@ -89,8 +89,8 @@ def test_bytearray_name_resolves_claude():
 
 @xfail_patch
 def test_bytes_build_command_resolves_executable():
-    argv = agent_registry.build_command(b"shell", "")
-    assert argv and argv[0] == "sh"
+    argv = agent_registry.build_command(b"opencode", "")
+    assert argv and argv[0] == "opencode"
 
 
 def test_study_note_five_parts_present():

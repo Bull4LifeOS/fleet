@@ -2,8 +2,8 @@
 
 A lead selects an agent by a config or command-line name instead of
 importing an adapter module directly. This registry maps the landed
-adapter names (``opencode``, ``claude``, ``codex``, ``aider`` and
-``shell``) to their adapter modules and passes ``build_command`` and
+adapter names (``opencode``, ``claude``, ``codex`` and ``aider``) to
+their adapter modules and passes ``build_command`` and
 ``run`` calls through to the selected adapter, so naming an agent in
 one place is enough to build its command line or run it.
 """
@@ -17,12 +17,11 @@ from . import (
     claude_adapter,
     codex_adapter,
     opencode_adapter,
-    shell_adapter,
 )
 
 __all__ = ["ADAPTERS", "build_command", "get_adapter", "list_names", "run"]
 
-_NAMES = ("opencode", "claude", "codex", "aider", "shell")
+_NAMES = ("opencode", "claude", "codex", "aider")
 
 #: The canonical name of each landed adapter, in registry order, mapped
 #: to that adapter's module.
@@ -31,22 +30,18 @@ ADAPTERS = {
     "claude": claude_adapter,
     "codex": codex_adapter,
     "aider": aider_adapter,
-    "shell": shell_adapter,
 }
 
 # Lookup keys have hyphens treated as underscores (see ``_lookup_key``)
 # and then separators removed, so ``open-code``/``open_code`` both key
 # as ``opencode`` and ``claude-code``/``claude_code`` as ``claudecode``,
-# alongside the plain canonical names. ``shell-command``/``shell_command``
-# key as ``shellcommand``, the shell adapter's alias.
+# alongside the plain canonical names.
 _LOOKUP = {
     "opencode": opencode_adapter,
     "claude": claude_adapter,
     "claudecode": claude_adapter,
     "codex": codex_adapter,
     "aider": aider_adapter,
-    "shell": shell_adapter,
-    "shellcommand": shell_adapter,
 }
 
 
@@ -86,9 +81,8 @@ def get_adapter(name):
 
     Matching is stripped and case-insensitive, with hyphens treated as
     underscores, so ``claude-code`` and ``open-code`` are aliases for
-    ``claude`` and ``opencode``, and ``shell-command`` is an alias for
-    ``shell``. An unknown name raises ``ValueError`` naming the bad name
-    and every known name.
+    ``claude`` and ``opencode``. An unknown name raises ``ValueError``
+    naming the bad name and every known name.
     """
     if isinstance(name, str):
         module = _LOOKUP.get(_lookup_key(name))
