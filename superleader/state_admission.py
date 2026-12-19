@@ -4,9 +4,14 @@ This implements the read-time envelope from ``docs/research/sl-q9.md``'s
 "Take first": a hold, cooldown, pin, or cache entry carries an owner, fencing
 generation, observation/expiry times, dependency versions, and a precondition.
 It copies the executable-recheck mechanism of "Selective skill maintenance"
-(https://arxiv.org/abs/2611.22525) and the fail-closed evidence/version gate of
-GATE-DT (https://arxiv.org/html/2611.38067v1). Validation is selective: only
-this entry is refused; no unrelated state is flushed.
+(https://arxiv.org/abs/2611.22525), the fail-closed evidence/version gate of
+GATE-DT (https://arxiv.org/html/2611.38067v1), the dependent invalidation of
+Material-support provenance (https://arxiv.org/abs/2611.35443) behind
+:func:`supersede`, the commit-time dependency revalidation of REVISE v2
+(https://arxiv.org/html/2609.00643v2) behind :func:`recheck`, and the
+archive-late-writes-as-history isolation of VENOM (https://arxiv.org/html/2612.18131v1)
+behind :func:`late_write`. Validation is selective: only this entry is refused;
+no unrelated state is flushed.
 
 ``versions`` supplies current evidence as ``{"owner": name, "generation":
 integer, "deps": {name: version}}``. The injected ``check`` executes the

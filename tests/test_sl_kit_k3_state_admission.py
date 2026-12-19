@@ -265,6 +265,15 @@ def test_route_all_admits_each_enveloped_pin_independently():
     assert result == {"valid": "a", "expired": "b"}
 
 
+def test_docstring_names_the_research_file_every_copied_source_and_the_measure():
+    """A docstring that drops a source or the measure fails the kit's record rule."""
+    doc = state_admission.__doc__ or ""
+    assert "docs/research/sl-q9.md" in doc
+    for source in ("2611.22525", "2611.35443", "2611.38067", "2609.00643", "2612.18131"):
+        assert source in doc, "docstring must name copied source %s" % source
+    assert "counters" in doc
+
+
 def test_verdict_ignores_an_expired_weak_pin_but_keeps_legacy_weak_pin_refusal():
     """Validating only route() would let verdict() still honor the quarantined pin."""
     expired = {"id": "r", "need": 5, "pinned": "weak", "envelope": _entry(expires_at=15)}
