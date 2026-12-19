@@ -78,8 +78,8 @@ def test_anchor_build_command_text_works():
 
 
 @xfail_patch
-def test_bytes_name_resolves_opencode():
-    assert agent_registry.get_adapter(b"opencode") is agent_registry.ADAPTERS["opencode"]
+def test_bytes_name_resolves_claude():
+    assert agent_registry.get_adapter(b"claude") is agent_registry.ADAPTERS["claude"]
 
 
 @xfail_patch
