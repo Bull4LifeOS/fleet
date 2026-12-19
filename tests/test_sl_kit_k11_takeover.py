@@ -15,13 +15,23 @@ STUDY note (FIRST-GO, written in GATES.md before this test file):
 - DONE-10/10: all four functions and five counters are exercised; false and
   unverifiable evidence cannot be admitted; repeated done/failed actions are
   refused; legacy output is unchanged; only K11's four allowed files change.
+
+RETIREMENT NOTE (2026-12-19, row t_26121906591744d0e2): the optional
+precompact wiring this study asked for was retired together with
+``superleader/precompact.py`` (a live census found no production caller). The
+two receipt-parity tests that exercised that wiring are gone with the module;
+every takeover/handoff test in this file is unchanged. Disposition of the
+round-1 lander FIX (assert-removed finding): TEST-CHANGE-OK, see the row's
+commit message - the two removed tests imported precompact; the live half of
+their coverage (handoff.build(receipt=...) round-trip through handoff.parse,
+single TAKEOVER RECEIPT: marker) is exercised by unchanged tests in this file.
 """
 
 import copy
 
 import pytest
 
-from superleader import brief_lint, handoff, handoff_gate, precompact
+from superleader import handoff, handoff_gate
 
 try:
     from superleader import takeover
@@ -366,44 +376,6 @@ def test_legacy_file_named_like_receipt_is_not_consumed_before_check():
 
     assert parsed["files"] == fields["files"]
     assert "receipt" not in parsed
-
-
-def test_precompact_reuses_the_same_receipt_and_legacy_render_is_unchanged():
-    """Two formats would make a resumed self lose evidence another seat retains."""
-    module = _module()
-    record = _receipt(module)
-    args = (["row one remains open"], ["claim"], ["decision"], "take a new action")
-
-    legacy = precompact.render(*args)
-    resumed = precompact.render(*args, receipt=record)
-    direct = handoff.build(receipt=record, **_fields())
-
-    assert "TAKEOVER RECEIPT:" not in legacy
-    assert brief_lint.lint(resumed) == []
-    marker = "TAKEOVER RECEIPT: "
-    direct_json = direct.split(marker, 1)[1].splitlines()[0]
-    resumed_json = resumed.split(marker, 1)[1].splitlines()[0]
-    assert resumed_json == direct_json
-    assert handoff.parse(resumed)["receipt"] == record
-
-
-def test_precompact_write_can_carry_a_receipt(tmp_path):
-    """Render-only wiring would lose the resumed-self receipt in the real writer."""
-    module = _module()
-    record = _receipt(module)
-    path = tmp_path / "handoff.md"
-
-    result = precompact.write(
-        path,
-        ["row one remains open"],
-        ["claim"],
-        ["decision"],
-        "take a new action",
-        receipt=record,
-    )
-
-    assert result == path
-    assert handoff.parse(path.read_text(encoding="utf-8"))["receipt"] == record
 
 
 def test_counters_measure_every_requested_outcome_and_reset_cleanly():
