@@ -61,8 +61,8 @@ xfail_patch = pytest.mark.xfail(
 
 
 def test_anchor_text_name_resolves():
-    assert agent_registry.get_adapter("opencode") is agent_registry.ADAPTERS["opencode"]
-    assert agent_registry.get_adapter("  OpenCode  ") is agent_registry.ADAPTERS["opencode"]
+    assert agent_registry.get_adapter("claude") is agent_registry.ADAPTERS["claude"]
+    assert agent_registry.get_adapter("  CLAUDE  ") is agent_registry.ADAPTERS["claude"]
 
 
 def test_anchor_unknown_name_raises():

@@ -7,7 +7,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "howto" / "agents.md"
 
 REQUIRED_MODULES = (
-    "superleader/opencode_adapter.py",
     "superleader/claude_adapter.py",
     "superleader/codex_adapter.py",
     "superleader/aider_adapter.py",
@@ -52,7 +51,7 @@ def test_word_count_in_range():
 
 
 def test_page_names_each_adapter():
-    """The page names all four landed adapters by their full module path."""
+    """The page names all three landed adapters by their full module path."""
     text = _doc_text()
     for path in REQUIRED_MODULES:
         # The module the page claims must really be there to name.

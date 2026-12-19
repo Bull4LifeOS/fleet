@@ -33,28 +33,28 @@ def _fake_agent(folder, name, marker=None):
 
 
 def test_resolve_returns_the_adapter_default_executable():
-    assert agent_preflight.resolve("opencode") == "opencode"
+    assert agent_preflight.resolve("shell") == "sh"
     assert agent_preflight.resolve("  Claude-Code ") == "claude"
     assert agent_preflight.resolve("codex") == "codex"
     assert agent_preflight.resolve("aider") == "aider"
 
 
 def test_resolve_uses_an_explicit_executable():
-    assert agent_preflight.resolve("opencode", executable="/tmp/other-agent") == (
+    assert agent_preflight.resolve("claude", executable="/tmp/other-agent") == (
         "/tmp/other-agent"
     )
 
 
 def test_fake_executable_on_path_is_ok_and_is_not_started(tmp_path, monkeypatch):
     marker = tmp_path / "started"
-    fake = _fake_agent(tmp_path, "opencode", marker=marker)
+    fake = _fake_agent(tmp_path, "claude", marker=marker)
     monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ.get("PATH", ""))
 
-    report = agent_preflight.preflight("opencode")
+    report = agent_preflight.preflight("claude")
 
     assert report["ok"] is True
-    assert report["name"] == "opencode"
-    assert report["executable"] == "opencode"
+    assert report["name"] == "claude"
+    assert report["executable"] == "claude"
     assert report["path"] == str(fake)
     assert report["why"] == ""
     assert not marker.exists(), "preflight must not start the executable"
@@ -63,13 +63,13 @@ def test_fake_executable_on_path_is_ok_and_is_not_started(tmp_path, monkeypatch)
 def test_missing_executable_is_reported_as_not_ok(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
 
-    report = agent_preflight.preflight("opencode")
+    report = agent_preflight.preflight("claude")
 
     assert report["ok"] is False
-    assert report["name"] == "opencode"
-    assert report["executable"] == "opencode"
+    assert report["name"] == "claude"
+    assert report["executable"] == "claude"
     assert report["path"] is None
-    assert "opencode" in report["why"]
+    assert "claude" in report["why"]
 
 
 def test_check_is_the_same_preflight_answer(tmp_path, monkeypatch):

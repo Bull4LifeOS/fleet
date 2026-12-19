@@ -10,7 +10,6 @@ You drive it all from Python, one row at a time.
 
 ## Pick an adapter
 
-- `superleader/opencode_adapter.py` builds `[executable, "run", prompt]`.
 - `superleader/claude_adapter.py` builds `[executable, "-p", prompt]`.
 - `superleader/codex_adapter.py` builds `[executable, "exec", prompt]`.
 - `superleader/aider_adapter.py` builds
@@ -32,8 +31,8 @@ installation instead of launching a run that cannot start.
 ```python
 import shutil
 
-found = shutil.which("opencode")
-command = opencode_adapter.build_command(row, executable=found or "opencode")
+found = shutil.which("claude")
+command = claude_adapter.build_command(row, executable=found or "claude")
 ```
 
 Then pass an explicit timeout to `run`. Always pass one, even for a quick
@@ -53,7 +52,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from superleader import opencode_adapter
+from superleader import claude_adapter
 
 row = {"id": "r1", "title": "Fix the failing test", "body": "Run the tests first."}
 
@@ -68,9 +67,9 @@ with tempfile.TemporaryDirectory() as tmp:
     fake.chmod(0o755)
 
     assert shutil.which(str(fake)) is not None
-    command = opencode_adapter.build_command(row, executable=str(fake))
+    command = claude_adapter.build_command(row, executable=str(fake))
     print(command)
-    result = opencode_adapter.run(row, executable=str(fake), timeout=30)
+    result = claude_adapter.run(row, executable=str(fake), timeout=30)
     print(result.status)
     print(result.stdout)
 ```
