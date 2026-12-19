@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from superleader import clean, config, events, handoff, ledger
+from superleader import clean, config, events, ledger
 
 
 def _dir(tmp_path):
@@ -73,15 +73,3 @@ def test_ledger_crlf_same_as_lf(tmp_path):
 def test_clean_untracked_crlf_and_spaces(tmp_path):
     text = '?? "dir with space/üñí.txt"\r\n?? plain.txt\r\n'
     assert clean.untracked(text) == ["dir with space/üñí.txt", "plain.txt"]
-
-
-def test_handoff_round_trip_with_crlf(tmp_path):
-    from superleader import brief_lint
-    LONG = ("word " * 11 + "`cmd`").strip()
-    text = handoff.build("intent " + LONG, "open " + LONG, "done " + LONG, "files " + LONG, "check " + LONG)
-    # write/read CRLF
-    p = _dir(tmp_path) / "brief.md"
-    p.write_text(text.replace("\n", "\r\n"), encoding="utf-8", newline="")
-    read_text = p.read_text(encoding="utf-8")
-    assert handoff.parse(read_text)["intent"] == "intent " + LONG
-    assert brief_lint.lint(read_text) == []

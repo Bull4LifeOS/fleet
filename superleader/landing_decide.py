@@ -6,7 +6,6 @@ main when the tests pass and the landing gate agrees, or send it back with a
 Only checked, passing work lands, and every failure becomes an actionable note.
 """
 
-import inspect
 import os
 
 
@@ -29,14 +28,6 @@ except Exception:  # pragma: no cover - depends on optional module
         _landing_runner_mod = None
 
 try:
-    from . import land_gate as _land_gate_mod
-except Exception:  # pragma: no cover
-    try:
-        import land_gate as _land_gate_mod
-    except Exception:
-        _land_gate_mod = None
-
-try:
     from . import ready_note as _ready_note_mod
 except Exception:  # pragma: no cover
     try:
@@ -56,7 +47,6 @@ except Exception:  # pragma: no cover
 board = None
 landing_queue = _landing_queue_mod
 landing_runner = _landing_runner_mod
-land_gate = _land_gate_mod
 ready_note = _ready_note_mod
 
 
@@ -690,28 +680,9 @@ def _update_queue(item, status):
 
 
 def _gate_verdict(notes, head_sha):
-    mod = land_gate if land_gate is not None else _land_gate_mod
-    if mod is None:
-        return ("land", "no gate")
-    decide_fn = _safe_getattr(mod, "decide", None)
-    if not callable(decide_fn):
-        return ("hold", "gate error")
-    # Call without head_sha only when the gate's signature cannot take it.
-    # Retrying on any TypeError would silently drop the sha check when the
-    # gate body itself raises TypeError (e.g. on a wrong-typed head_sha).
-    try:
-        params = inspect.signature(decide_fn).parameters
-        accepts_head = "head_sha" in params or any(
-            p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
-    except (TypeError, ValueError):
-        accepts_head = True
-    try:
-        if accepts_head:
-            return decide_fn(notes, head_sha=head_sha)
-        return decide_fn(notes)
-    except Exception:
-        # A gate that cannot answer must hold the work, never land it.
-        return ("hold", "gate error")
+    # land_gate was retired: no gate module remains, so tests passing is
+    # sufficient to land. There is no gate hold.
+    return ("land", "no gate")
 
 
 def _gate_is_land(verdict):

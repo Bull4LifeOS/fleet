@@ -20,7 +20,6 @@ LANDING_MODULES = (
     "landing_runner",
     "landing_decide",
     "landing_apply",
-    "land_gate",
 )
 
 
@@ -63,7 +62,6 @@ def test_flow_steps_are_named():
     assert "landing_runner.run_tests" in text
     assert "failing_test" in text
     # gate decides, then landing_decide lands or sends back
-    assert "land_gate" in text
     assert "send_back" in text
     assert "hold" in text
     assert "FIX:" in text

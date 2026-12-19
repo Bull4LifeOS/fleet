@@ -3,7 +3,7 @@ import pytest
 pytest.importorskip("superleader.landing_queue")
 pytest.importorskip("superleader.landing_runner")
 
-from superleader import landing_decide, land_gate
+from superleader import landing_decide
 
 
 class _Board:
@@ -41,10 +41,12 @@ def test_send_back_on_fail_posts_fix_note():
     assert failing in text
 
 
-def test_gate_hold():
+def test_no_gate_hold_when_tests_pass():
+    # land_gate was retired: no gate module remains, so tests passing is
+    # sufficient to land. There is no gate hold.
     notes = _notes("READY b sha1")
     res = landing_decide.decide(notes, True)
-    assert res == "hold"
+    assert res == "land"
 
 
 def test_missing_modules_skip_cleanly():

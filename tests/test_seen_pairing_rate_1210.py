@@ -28,7 +28,6 @@ import re
 
 import pytest
 from superleader.files_disjoint import files_of
-from superleader.land_gate import decide
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUDY_PATH = os.path.join(HERE, "studies", "seen-pairing-rate-1210.md")
@@ -324,24 +323,6 @@ def test_recomputed_anchors_match_text():
     assert f"{100 / 53:.2f}" in STUDY_TEXT
     assert f"{52 / 53 * 100:.1f}%" in STUDY_TEXT
     assert "51/53" in STUDY_TEXT
-
-
-def test_gate_cases_match_findings():
-    ready = "READY burst/x abcdef123456"
-    cases = [
-        (["SEEN: pytest ok", ready], "land"),
-        ([ready], "hold"),
-        (["SEEN pytest ok", ready], "hold"),  # no colon: parser SEEN, gate no-SEEN
-        (["SEEN:", ready], "land"),  # bare SEEN pairs (F2)
-        (["SEEN: ok", ready, "FIX: redo", ready], "hold"),  # FIX cancels (F4)
-        (["SEEN: ok", ready, ready], "land"),  # same-sha re-post keeps SEEN
-        (["BURST git15: the push failed (rc 1)"], "hold"),  # push-fail shape (F1)
-        ([ready, "SEEN: late"], "hold"),  # SEEN after READY never pairs
-    ]
-    for notes, verdict in cases:
-        assert decide(notes)[0] == verdict, notes
-    for token in ("bare `SEEN:`", "same-sha", "BURST-only"):
-        assert token in STUDY_TEXT, token
 
 
 def test_ranked_rules_first_is_do_first():

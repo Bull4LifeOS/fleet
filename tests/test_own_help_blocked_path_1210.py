@@ -94,7 +94,6 @@ from datetime import datetime, timezone
 
 import pytest
 from superleader.files_disjoint import files_of
-from superleader.land_gate import decide
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUDY_PATH = os.path.join(HERE, "studies", "own-help-blocked-path-1210.md")
@@ -580,17 +579,6 @@ def test_scope_note_and_files_of_root_cause_measured():
     assert files_of("## FILES\nstudies/own-help-blocked-path-1210.md\n") == [
         "studies/own-help-blocked-path-1210.md"]
     assert "DECIDED:" in STUDY_TEXT
-
-
-def test_land_gate_help_decided_token_invariance_live():
-    seen_ready = ["SEEN: x", "READY burst/t_x abc1234def", "HELP: x"]
-    assert decide(seen_ready, "abc1234def")[0] == "land"
-    assert decide(seen_ready + ["DECIDED: land - y"], "abc1234def")[0] == "land"
-    assert decide(seen_ready + ["HELP: repeat"], "abc1234def")[0] == "land"
-    help_after_fix = ["SEEN: x", "READY burst/t_x abc1234def", "FIX: x"]
-    assert decide(help_after_fix, "abc1234def") == ("hold", "FIX after READY")
-    assert decide(["READY burst/t_x abc1234def", "HELP: x"],
-                  "abc1234def")[0] == "hold"
 
 
 def test_no_leak_literal_in_embedded_study():

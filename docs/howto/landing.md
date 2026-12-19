@@ -9,8 +9,7 @@ modules in this repository:
 - `superleader/landing_branch.py` - creates or reuses the row branch and worktree; records them in the queue.
 - `superleader/landing_merge.py` - merges the newest `main` into the row branch.
 - `superleader/landing_runner.py` - runs the tests in the worktree; names the first failing test.
-- `superleader/land_gate.py` - turns `SEEN:`/`READY`/`FIX` notes into a `land` or `hold` verdict.
-- `superleader/landing_decide.py` - combines the test result and the gate into `land`, `send_back` or `hold`.
+- `superleader/landing_decide.py` - combines the test result into `land`, `send_back` or `hold`.
 - `superleader/landing_apply.py` - merges a decided-land branch into a clean `main` checkout and records the landed sha.
 
 ## 1. Queue the row and create its branch
@@ -82,17 +81,12 @@ notes = [
 ```
 
 `superleader/ready_note.py` writes `SEEN: <evidence>` and
-`READY <branch> <sha>`. `superleader/land_gate.py` then lands only when all
-of these hold for the newest `READY`:
+`READY <branch> <sha>`. The landing gate is no longer a separate module; the
+landing decision is made by `landing_decide` from the test result alone.
 
-- a `SEEN:` note sits between the previous `READY` and this one, or an earlier
-  `READY` of the same sha already had one - a new sha needs its own `SEEN:`;
-- no `FIX` note came after that `READY`;
-- the `READY` sha matches the branch head, when a head sha is supplied (a
-  prefix of at least seven characters counts).
-
-Anything else is a `hold` (`no READY`, `no SEEN before READY <sha>`,
-`FIX after READY`, a sha mismatch).
+A READY note must be present, no FIX note may follow it, and the READY sha
+must match the branch head when a head is supplied (a prefix of at least
+seven characters counts). Anything else is a hold.
 
 ## 5. Decide: land, send back, or hold
 

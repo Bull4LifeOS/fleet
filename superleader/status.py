@@ -10,11 +10,6 @@ import datetime
 import math
 import time
 
-try:
-    from . import land_gate
-except ImportError:  # pragma: no cover
-    import land_gate
-
 
 # Timestamp keys tried, in order, when reading a note's or row's time. The board
 # stores note times under ``at`` (see burst supervisor's ``notes_of``), but other
@@ -120,6 +115,31 @@ def _dict_time(obj):
     return None
 
 
+def _note_text_value(note):
+    """Inline replacement for the retired land_gate._note_text: extract note
+    text from a dict (note/text keys) or a scalar, decoding bytes and stripping
+    a leading BOM, never raising."""
+    if isinstance(note, dict):
+        try:
+            value = note.get('note') or note.get('text') or ''
+        except Exception:
+            value = ''
+    else:
+        value = note
+    if value is None:
+        text = ''
+    elif isinstance(value, str):
+        text = value
+    elif isinstance(value, (bytes, bytearray)):
+        text = bytes(value).decode('utf-8', 'replace')
+    else:
+        try:
+            text = str(value)
+        except Exception:
+            text = ''
+    return text.lstrip('\ufeff')
+
+
 def _note_text(note):
     try:
         if isinstance(note, (bytes, bytearray)):
@@ -134,7 +154,7 @@ def _note_text(note):
                     clone[key] = bytes(raw).decode("utf-8", "replace")
             if clone is not None:
                 note = clone
-        text = land_gate._note_text(note)
+        text = _note_text_value(note)
     except Exception:  # noqa: BLE001 - an unreadable note is simply not READY
         return ""
     if isinstance(text, str):
