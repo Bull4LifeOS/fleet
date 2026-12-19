@@ -24,6 +24,7 @@ from collections.abc import Mapping
 
 try:
     from . import (
+        harness_profile,
         leaderboard,
         model_filter,
         model_match,
@@ -32,6 +33,10 @@ try:
         models_dev,
     )
 except ImportError:  # pragma: no cover - direct module use
+    try:
+        import harness_profile
+    except Exception:  # pragma: no cover
+        harness_profile = None
     import leaderboard
     import model_filter
     import model_match
@@ -40,6 +45,22 @@ except ImportError:  # pragma: no cover - direct module use
     import models_dev
 
 __all__ = ["assign", "run", "assign_models"]
+
+
+def _hp():
+    """Return the harness_profile module, importing lazily if needed."""
+    global harness_profile
+    if harness_profile is None:
+        try:
+            from . import harness_profile as _mod
+        except Exception:  # pragma: no cover - direct module use
+            try:
+                import harness_profile as _mod
+            except Exception:
+                _mod = None
+        harness_profile = _mod
+    return harness_profile
+
 
 # The only per-task-kind constraint keys assign forwards to model_filter.
 _CONSTRAINT_KEYS = (
@@ -217,7 +238,7 @@ def _constraints_by_kind(constraints):
 
 
 def assign(models_source=None, leaderboard_source=None, *args, constraints=None,
-           **kwargs):
+           harness=None, **kwargs):
     """Assign one model per task kind from public model/leaderboard data.
 
     Args:
@@ -255,6 +276,63 @@ def assign(models_source=None, leaderboard_source=None, *args, constraints=None,
                 break
     if leaderboard_source is None and args:
         leaderboard_source = args[0]
+
+    hp_mod = _hp()
+    _fields = getattr(hp_mod, "FIELDS", ("tools_n", "compaction_trigger", "token_cap", "stop_rule", "subagents")) if hp_mod is not None else ("tools_n", "compaction_trigger", "token_cap", "stop_rule", "subagents")
+
+    # Build a harness profile when the caller passes the five fields (either
+    # as a mapping under ``harness`` or as keyword arguments) or a profile
+    # already built by harness_profile.profile. A bare key string is also
+    # accepted and used for filtering without stamping.
+    harness_fields = {}
+    for _f in _fields:
+        if _f in kwargs:
+            harness_fields[_f] = kwargs.pop(_f)
+    prof = None
+    key = None
+    if hp_mod is not None:
+        if len(harness_fields) == len(_fields):
+            try:
+                prof = hp_mod.profile(**harness_fields)
+            except Exception:
+                prof = None
+        if prof is None and harness is not None:
+            if isinstance(harness, str):
+                text = harness.strip()
+                key = text if text else None
+            elif isinstance(harness, dict):
+                if all(f in harness for f in _fields):
+                    # Prefer a profile the caller already built (identity
+                    # preserved for stamping) when it carries a valid key;
+                    # otherwise rebuild it from the five fields.
+                    if isinstance(harness.get("key"), str) and harness.get("key").strip():
+                        prof = harness
+                    else:
+                        try:
+                            prof = hp_mod.profile(**{f: harness[f] for f in _fields})
+                        except Exception:
+                            prof = None
+                elif isinstance(harness.get("harness"), dict):
+                    nested = harness["harness"]
+                    if all(f in nested for f in _fields):
+                        if isinstance(nested.get("key"), str) and nested.get("key").strip():
+                            prof = nested
+                        else:
+                            try:
+                                prof = hp_mod.profile(**{f: nested[f] for f in _fields})
+                            except Exception:
+                                prof = None
+                    elif isinstance(nested.get("key"), str) and nested.get("key").strip():
+                        prof = nested
+                if prof is None and isinstance(harness.get("key"), str) and harness.get("key").strip():
+                    prof = harness
+        if prof is not None:
+            try:
+                key = prof.get("key") if isinstance(prof, dict) else None
+                if isinstance(key, str):
+                    key = key.strip() or None
+            except Exception:
+                key = None
 
     # Each delegated step is guarded separately: a failing step (a
     # directory passed as a file, non-UTF-8 bytes, a file-like whose
@@ -297,6 +375,20 @@ def assign(models_source=None, leaderboard_source=None, *args, constraints=None,
         matched = list(matched)
     else:
         matched = []
+
+    # Promote a harness stamp carried by the original record or the matched
+    # leaderboard entry onto the matched model, so the pick chain can see it.
+    for model in matched:
+        if isinstance(model, dict) and model.get("harness") is None:
+            raw = model.get("_raw")
+            if isinstance(raw, dict) and raw.get("harness") is not None:
+                model["harness"] = raw["harness"]
+            else:
+                for _entry_key in ("leaderboard_entry", "entry", "leaderboard"):
+                    ent = model.get(_entry_key)
+                    if isinstance(ent, dict) and ent.get("harness") is not None:
+                        model["harness"] = ent["harness"]
+                        break
 
     matched_models = []
     unmatched_ids = []
@@ -348,6 +440,91 @@ def assign(models_source=None, leaderboard_source=None, *args, constraints=None,
             scored = []
         candidates = [c for c in scored if _has_task_score(c, task_kind)]
 
+        # Harness handling for this task kind.
+        task_key = key
+        task_prof = prof
+        disagreement = False
+        hp_mod_local = _hp()
+        if hp_mod_local is not None:
+            # When no harness was given, derive a single shared key from any
+            # stamps already present on the candidates.
+            if task_prof is None and task_key is None:
+                present_keys = set()
+                for c in candidates:
+                    try:
+                        ck = hp_mod_local.key_of(c)
+                    except Exception:
+                        ck = None
+                    if ck is not None:
+                        present_keys.add(ck)
+                if len(present_keys) == 1:
+                    task_key = next(iter(present_keys))
+                elif len(present_keys) > 1:
+                    disagreement = True
+            # Stamp unstamped candidates when a profile is available.
+            if task_prof is not None:
+                stamped = []
+                for c in candidates:
+                    try:
+                        if hp_mod_local.key_of(c) is None:
+                            stamped.append(hp_mod_local.stamp(c, task_prof))
+                        else:
+                            stamped.append(c)
+                    except Exception:
+                        stamped.append(c)
+                candidates = stamped
+
+        if disagreement:
+            # Refuse to invent a winner across disagreeing harness keys.
+            for c in candidates:
+                rejected_candidates.append({
+                    "model_id": _model_id(c),
+                    "task_kind": task_kind,
+                    "constraint": "harness_profile",
+                    "reason": "harness_key_disagreement",
+                })
+            assignments[task_kind] = None
+            continue
+
+        # Manual harness filtering for diagnostics, mirroring model_pick's
+        # filter so dropped candidates are named in rejected. The actual
+        # filtering (and counter increment) happens in model_pick.pick via
+        # the harness= argument below.
+        if task_key is not None and hp_mod_local is not None and candidates:
+            try:
+                matching = [c for c in candidates if hp_mod_local.key_of(c) == task_key]
+                if matching:
+                    kept_ids = {id(c) for c in matching}
+                else:
+                    kept_ids = {id(c) for c in candidates if hp_mod_local.key_of(c) is None}
+                dropped = [c for c in candidates if id(c) not in kept_ids]
+            except Exception:
+                dropped = []
+            for c in dropped:
+                ck = None
+                try:
+                    ck = hp_mod_local.key_of(c)
+                except Exception:
+                    ck = None
+                reason = "cross_profile" if ck is not None and ck != task_key else "unstamped"
+                rejected_candidates.append({
+                    "model_id": _model_id(c),
+                    "task_kind": task_kind,
+                    "constraint": "harness_profile",
+                    "reason": reason,
+                })
+
+        # Count unstamped candidates for the single-key derived case.
+        if task_prof is None and task_key is not None and hp_mod_local is not None and key is None:
+            unstamped_n = sum(1 for c in candidates if hp_mod_local.key_of(c) is None)
+            # Only count if there are stamped candidates too (derived key).
+            stamped_n = sum(1 for c in candidates if hp_mod_local.key_of(c) is not None)
+            if stamped_n > 0 and unstamped_n > 0:
+                try:
+                    hp_mod_local.counters["unstamped_seen"] += unstamped_n
+                except Exception:
+                    pass
+
         rule = constraint_table.get(task_kind)
         if rule:
             kept, rejected = model_filter.filter_candidates(
@@ -363,7 +540,10 @@ def assign(models_source=None, leaderboard_source=None, *args, constraints=None,
                 })
 
         try:
-            picked = model_pick.pick(candidates, task_kind) if candidates else None
+            if candidates and task_key is not None:
+                picked = model_pick.pick(candidates, task_kind, harness=task_key)
+            else:
+                picked = model_pick.pick(candidates, task_kind) if candidates else None
         except Exception:
             picked = None
         picked_id = _model_id(picked) if isinstance(picked, dict) else None
