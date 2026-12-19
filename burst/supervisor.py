@@ -35,8 +35,14 @@ OUT = os.path.join(ROOT, 'burst_out')
 WORK = os.path.join(os.path.dirname(ROOT), 'burst_work')
 IDLE_S = 20 * 60          # BURST-TODO-STATUS (engine 12-10): an agent with no row it can work for this long ends
 NAP_S = 60                # an empty queue asks again after this
-AGENT_S = 60 * 60         # one agent turn on one row; a row starts only with AGENT_S + ROW_MARGIN_S left in the job
-ROW_MARGIN_S = 5 * 60     # (engine 12-10: no row gets a wall clock under 60 min)
+AGENT_S = 60 * 60         # one agent turn on one row, at most; a row starts only with MIN_ROW_S + ROW_MARGIN_S left in the job
+ROW_MARGIN_S = 5 * 60     # the job's own end: pytest and the push after the last door
+# JOB-END (engine 12-19, row t_26121909374229071d): MIN_ROW_S was AGENT_S (12-10: no row gets a wall clock under 60 min), so in a
+# job's last hour every agent whose row ended stopped and sat idle while the job ran on for its slowest row: 211 agent-minutes of
+# run 50440266657 runner4 and 289 of 1212 in the job before it. A row now starts with 20 min of turn left; a turn the job's end
+# cuts keeps its work (the code after the walk commits and pushes it, as for any cut turn), and no door starts past the end.
+MIN_ROW_S = 20 * 60
+DOOR_MIN_S = 60           # the budget floor: a door that would get only this much of the job starts no more (the job is over)
 STALL_S = 7 * 60          # HANG-COOL (engine 12-09): a turn with no new output and no session-store write this long is hung
 LIST_STATUS = ('todo', 'open', 'claimed')   # BURST-TODO-STATUS: the board files rows as 'todo' ('open' is the hub's alias)
 CLAIM_STATUS = ('todo', 'open')
@@ -1091,7 +1097,15 @@ def run_row(name, hub, row, entries, offset, until):
     full, i, first = '', 0, None
     carry = None        # DOOR-CARRY: the session of the newest door that failed after real work; the next door continues it
     resume_sid = None
+    late = False
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
+        if until - time.time() - ROW_MARGIN_S < DOOR_MIN_S:
+            # JOB-END: 12-19 08:57-09:30Z (until 09:02Z) six agents made 46 attempts on 60 s doors past the job's end, which ran
+            # on 28 min to 15 min short of the job's 350-min kill; the row's work so far is committed and pushed below
+            late = True
+            log(name, rid, "the job's time is up: no door starts with %d s left; the row's work so far goes to its branch" %
+                max(0, int(until - time.time())))
+            break
         if not preflight(prov, mname, key):
             # DOOR-PREFLIGHT: a silent door costs PREFLIGHT_S here, not an agent turn of four header waits
             tried.append('%s#%d no headers in %d s' % (full, i + 1, PREFLIGHT_S[prov]))
@@ -1113,7 +1127,7 @@ def run_row(name, hub, row, entries, offset, until):
             cmd.append(prompt)
         for attempt in range(RETRY_TRIES + 1):           # RUNNER-STRONG: a busy strong door is asked again, not left
             prior_sid = None if resume_sid else root_session(wt)
-            budget = max(60, min(AGENT_S, until - time.time() - 300))
+            budget = max(DOOR_MIN_S, min(AGENT_S, until - time.time() - ROW_MARGIN_S))
             t0 = time.time()
             fw = FirstWrite(wt)                          # DOOR-YIELD: when this turn first changes its worktree
             try:
@@ -1176,8 +1190,8 @@ def run_row(name, hub, row, entries, offset, until):
                         'then the push' % (name, rc, took, ahead))
     log(name, rid, 'skills loaded:', ', '.join(skills_loaded(out)) or 'none')
     if not ahead:
-        hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s); the row stays open for the lead'
-                 % (name, took, rc, tried_text(tried)))
+        hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s)%s; the row stays open for the lead'
+                 % (name, took, rc, tried_text(tried), ' - the runner job reached its deadline' if late else ''))
         return 'nothing'
     sid = session_of(out) or resume_sid or root_session(wt)
     ask = check_ask(sid)
@@ -1323,7 +1337,7 @@ def pick_first(todo):
 def agent_loop(n, entries, token, until, stats, hub=None):
     """WORKER LOOP (the admin 12-06 21:30Z: "the runner should stay alive and taking tasks non stop for 5.5hours just like
     the phones do"): claim the next row, work it to its end, post the result, claim the next; an empty queue waits NAP_S
-    and asks again. It ends at the job's time (a row starts only with AGENT_S + ROW_MARGIN_S left), on BURST_ON 0, when the
+    and asks again. It ends at the job's time (a row starts only with MIN_ROW_S + ROW_MARGIN_S left), on BURST_ON 0, when the
     board refuses the seat (401/403), or after IDLE_S with no row it can work (BURST-TODO-STATUS, engine 12-10: a drained
     queue must not hold 5 runners for 5.5 h; burst_feeder dispatches a new run when rows are open again).
     A row is tried at most twice per FIX the lead sends and per brief_rel (a row that keeps failing never eats the seat; a
@@ -1332,8 +1346,8 @@ def agent_loop(n, entries, token, until, stats, hub=None):
     hub = hub or Hub(name, token)
     tries, idle_since, may_claim, waited = {}, time.time(), True, False
     while True:
-        if until - time.time() < AGENT_S + ROW_MARGIN_S:
-            log(name, 'less than %d min left in the job: ends' % ((AGENT_S + ROW_MARGIN_S) // 60))
+        if until - time.time() < MIN_ROW_S + ROW_MARGIN_S:
+            log(name, 'less than %d min left in the job: ends' % ((MIN_ROW_S + ROW_MARGIN_S) // 60))
             return 'time'
         if not burst_on():
             log(name, 'burst/BURST_ON is 0: ends')
@@ -1532,7 +1546,7 @@ def _selftest_board():
         assert keep['run_row']('git3', Hub('git3', 'x'), board['t_gl'], [], 3, time.time() + 7200) == 'nobrief'
         assert 'not readable by this seat (HTTP 404)' in json.dumps(board['t_gl']['events'])
         n_calls = len(calls)
-        assert agent_loop(3, [], 'x', time.time() + AGENT_S, {}) == 'time' and len(calls) == n_calls   # no row under 60 min
+        assert agent_loop(3, [], 'x', time.time() + MIN_ROW_S + 60, {}) == 'time' and len(calls) == n_calls   # no row under 25 min
         # CLAIM-403: a refused claim never stops the work (the 222 rows the burst finished were all worked unclaimed)
         mode['claim'], ends = 'deny', {}
         board['t_403'] = {'id': 't_403', 'title': 'D', 'status': 'todo', 'assignee': 'git3',
