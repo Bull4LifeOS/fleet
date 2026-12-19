@@ -1,7 +1,7 @@
 # How the cleanup verdict decides dirty
 
 `superleader/clean.py` holds the single verdict on whether a tree is dirty.
-Four worktree callers ask that one question before anything is removed, and
+Three worktree callers ask that one question before anything is removed, and
 they all share this one rule instead of reimplementing it: a tree is dirty
 when it has untracked files of its own or stale temporary files. Nothing else
 counts.
@@ -12,7 +12,6 @@ For the surrounding flow -- create, list, prune, sweep -- see
 
 - `superleader/clean.py` - the single verdict on whether a tree is dirty.
 - `superleader/worktree_status.py` - clean or dirty status for one or all trees.
-- `superleader/worktree_changes.py` - tracked changes by state, not just untracked files.
 - `superleader/worktree_prune.py` - remove worktrees whose branch merged into main.
 - `superleader/worktree_clean.py` - remove worktrees only after the verdict says clean.
 
@@ -53,8 +52,7 @@ entries at all rather than a crash.
 
 Tracked changes are outside the verdict. Staged, unstaged, deleted, renamed
 and conflicted edits to tracked files leave the verdict unchanged, so a tree
-with tracked modifications is clean by this rule; use
-`worktree_changes.changes` for that fuller picture. Ignored files (`!!`)
+with tracked modifications is clean by this rule. Ignored files (`!!`)
 never count as untracked either.
 
 An unreadable status is not a verdict. The callers fail closed: when
@@ -67,9 +65,6 @@ kept, never removed on a guess.
   through `clean.verdict`, then adds the `clean`/`dirty` aliases, the
   untracked aliases and the path guard that rejects a worktree outside the
   repository root.
-- `worktree_changes.changes` reuses `clean.untracked` for its untracked list,
-  so both answers agree exactly; its own `dirty` flag is deliberately wider,
-  because staged and unstaged edits count there too.
 - `worktree_prune.prune` consults the verdict -- through `worktree_clean`'s
   dry-run guard, never a deletion -- before removing a merged tree, and keeps
   a merged tree whose verdict is not ok.
@@ -91,6 +86,4 @@ available.
   `clean.verdict`, not into a hand-rolled check.
 - A not-ok verdict stopped the removal and read `why` before anything was
   deleted.
-- Tracked edits were read with `worktree_changes.changes`, since the verdict
-  stays silent about them.
 - A failed status run was treated as dirty, not as clean.
