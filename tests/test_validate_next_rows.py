@@ -729,7 +729,7 @@ DONE WHEN:
 - any behaviour fix is confined to superleader/ledger.py, and `python3 -m pytest -q` passes for the whole suite
 
 FILES:
-- superleader/ledger.py
+- superleader/ledger.py (new)
 - tests/test_ledger_edge2.py (new)
 
 CHECK: `python3 -m pytest -q tests/test_ledger_edge2.py`

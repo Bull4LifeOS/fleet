@@ -124,11 +124,7 @@ A retro turns repeated faults into checks. `superleader/retro.py` groups records
 by rule, sums the minutes lost and counts them, then picks an action: enforce
 with a hook when a shown rule was still broken, else point at an existing check,
 else propose a new check. Groups are ranked by minutes lost, costliest first, so
-the worst faults are fixed first. `superleader/ledger.py` keeps an append-only
-ledger of approaches that failed, one JSON object per line with subject,
-approach, verdict (refuted or kept) and why; `do_not_repeat` finds the refuted
-entries whose approach overlaps a given text, best first, so no agent tries a
-failed approach again. `superleader/clean.py` is the check a builder runs before
+the worst faults are fixed first. `superleader/clean.py` is the check a builder runs before
 saying done: it reports untracked files and stale temporary files older than
 three days.
 
