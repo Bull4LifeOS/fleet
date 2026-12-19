@@ -3,24 +3,21 @@
 This page walks a new user through choosing a model for each task kind from
 public data, using the landed modules in this repository. Everything runs
 in memory from a clean checkout: no accounts, no keys and no network calls.
-
-Note: `superleader/models_dev.py` and `superleader/model_score.py` were
-retired (row `E-model-score-retire`); their logic is now inlined in
-`superleader/model_pipeline.py` (see "One call instead of five" below).
-The executable example `examples/howto_models.py` was removed with them.
-The surviving modules (`leaderboard`, `model_match`, `model_filter`,
-`model_pick`) are unchanged.
+`examples/howto_models.py` is the executable version of this page; run it
+last to see the same picks printed.
 
 ## The two input shapes
 
-The flow joins two independent public sources. The fixtures below are the
-same ones the (now retired) example carried; they are reproduced here so
-the page stays self-contained.
+The flow joins two independent public sources. The example carries both as
+small module-level dicts in `examples/howto_models.py`, and this page uses
+those same dicts rather than inventing new fixtures.
 
 The first shape is a models.dev `api.json` document: provider id -> provider
-object -> `models` object -> model id -> model object. Each model carries
-its id, name, `cost` per million input and output tokens, `modalities`,
-and a context `limit`.
+object -> `models` object -> model id -> model object. Each model carries its
+id, name, `cost` per million input and output tokens, `modalities`, and a
+context `limit`. `superleader/models_dev.py` flattens that nesting into one
+plain record per model, adding `input_cost`, `output_cost`, `free` and
+`context_limit`.
 
 ```python
 MODELS_DEV = {
@@ -82,42 +79,51 @@ LEADERBOARD = {
 }
 ```
 
-## The flow
+## The five-step flow
 
-The flow is now one call (`model_pipeline.assign`), which wires together
-the surviving steps plus the inlined `models_dev.read` and
-`model_score.annotate` logic. See "One call instead of five" below.
-
-The individual surviving steps, for inspection or alteration:
+The flow is five calls, one per module. The snippet below imports the two
+fixtures from the example and runs the whole chain.
 
 ```python
-from superleader import leaderboard, model_match, model_pick
+from examples.howto_models import LEADERBOARD, MODELS_DEV
+from superleader import leaderboard, model_match, model_pick, model_score, models_dev
 
-# 1. leaderboard.parse - parse the public scores.
+# 1. models_dev.read - flatten the models.dev-shaped data.
+records = models_dev.read(MODELS_DEV)
+
+# 2. leaderboard.parse - parse the public scores.
 scores = leaderboard.parse(LEADERBOARD)
 
-# 2. model_match.match - join scores onto model records.
-#    (records come from the now-inlined models_dev.read step.)
+# 3. model_match.match - join scores onto model records.
 matched = model_match.match(records, scores)
 
-# 3. model_pick.pick - one winner per task kind.
+# 4. model_score.annotate - one scored candidate per (model, task kind).
+candidates = []
+for model in matched:
+    for task_kind in sorted(model.get("scores") or {}):
+        candidates.append(model_score.annotate(model, task_kind))
+
+# 5. model_pick.pick - one winner per task kind.
 picked = model_pick.pick(candidates)
 print(picked["coding"]["id"], picked["chat"]["id"])
 ```
 
-- `superleader/leaderboard.py` - `leaderboard.parse` accepts a path, a
-  file-like object, a JSON string, or already-parsed data, and returns the
-  normalized score mapping.
-- `superleader/model_match.py` - `model_match.match` tries id, then name,
-  then normalized slug; unmatched models are kept so you can see coverage.
+- `superleader/models_dev.py` - `models_dev.read` accepts a path, a file-like
+  object, a JSON string, or already-parsed data, and returns flat records.
+- `superleader/leaderboard.py` - `leaderboard.parse` accepts the same kinds of
+  sources and returns the normalized score mapping.
+- `superleader/model_match.py` - `model_match.match` tries id, then name, then
+  normalized slug; unmatched models are kept so you can see coverage.
+- `superleader/model_score.py` - `model_score.annotate` stamps the task kind,
+  its raw score, total cost and `score_per_cost` onto a copy of the model.
+  Step 4 expands each matched model into one candidate per task kind because
+  a model can carry scores for several kinds at once.
 - `superleader/model_pick.py` - `model_pick.pick` groups the candidates by
   `task_kind` and returns the best one per kind.
-- `superleader/model_filter.py` - `model_filter.filter_candidates` drops
-  candidates that fail a task's constraints before picking.
 
 ## The free-first rule
 
-`model_pick` computes value as the raw score divided by total cost (input
+`model_score` computes value as the raw score divided by total cost (input
 plus output). A model is free only when both costs are zero, and missing
 costs count as zero. A free model's value is infinite, so it ranks above
 every paid model even one with a higher raw score. Among paid models, the
@@ -126,21 +132,37 @@ highest score per cost wins.
 In the fixtures, the free coder wins `coding` with a score of 60 and cost 0.
 For `chat`, the cheap chat model scores 85 at cost 2, so 42.5 per cost,
 beating the pricey model's 96 at cost 20, or 4.8 per cost. `model_pick.pick`
-applies the same rule, so the expected picks are:
+applies the same rule, so the example prints:
 
 ```
-coding: model-free-coder (score=60, cost=0)
-chat: model-cheap-chat (score=85, cost=2)
+Picked models:
+  coding: model-free-coder (score=60, cost=0, score_per_cost=inf)
+  chat: model-cheap-chat (score=85, cost=2, score_per_cost=42.5)
 ```
+
+## Run the example
+
+From the repository root, run:
+
+```bash
+python3 -m examples.howto_models
+```
+
+Use `python -m examples.howto_models` instead when `python` is your Python 3
+interpreter name. From the repository root, either command prints the five
+steps, the four flattened records, the matched count, the candidate count and
+the picked model per task kind, ending with the two picked lines above.
 
 ## One call instead of five
 
-`superleader/model_pipeline.py` wires the same steps together (including
-the now-inlined `models_dev.read` and `model_score.annotate` logic).
+`superleader/model_pipeline.py` wires the same five steps together.
 `model_pipeline.assign(models_source, leaderboard_source)` returns plain,
 JSON-safe ids:
 
 ```python
+from examples.howto_models import LEADERBOARD, MODELS_DEV
+from superleader import model_pipeline
+
 result = model_pipeline.assign(MODELS_DEV, LEADERBOARD)
 print(result["assignments"])  # {'chat': 'model-cheap-chat', 'coding': 'model-free-coder'}
 print(result["diagnostics"]["unmatched_models"])  # []
@@ -148,6 +170,6 @@ print(result["diagnostics"]["unmatched_models"])  # []
 
 The `assignments` mapping holds one model id per task kind, or `None` when no
 candidate covers it. The `diagnostics` mapping names the task kinds found and
-the models that matched no leaderboard entry. Use the individual surviving
-steps when you want to inspect or alter each stage; use `model_pipeline.assign`
+the models that matched no leaderboard entry. Use the five explicit steps
+when you want to inspect or alter each stage; use `model_pipeline.assign`
 when you only need the final choice.
