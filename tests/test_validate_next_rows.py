@@ -298,7 +298,6 @@ DONE WHEN:
 - any behaviour fix is confined to superleader/landing_bisect.py, and `python3 -m pytest -q` passes for the whole suite
 
 FILES:
-- superleader/landing_bisect.py
 - tests/test_landing_bisect_edge2.py (new)
 
 CHECK: `python3 -m pytest -q tests/test_landing_bisect_edge2.py`
@@ -1337,7 +1336,7 @@ def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     """Every FILES entry: fleet root, no engine/bot part, disjoint, real."""
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
-    assert len(entries) == 100
+    assert len(entries) == 99
     paths = [p for p, _ in entries]
     assert "engine" not in "".join(paths)
     assert len(paths) == len(set(paths))
