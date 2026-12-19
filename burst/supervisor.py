@@ -35,8 +35,14 @@ OUT = os.path.join(ROOT, 'burst_out')
 WORK = os.path.join(os.path.dirname(ROOT), 'burst_work')
 IDLE_S = 20 * 60          # BURST-TODO-STATUS (engine 12-10): an agent with no row it can work for this long ends
 NAP_S = 60                # an empty queue asks again after this
-AGENT_S = 60 * 60         # one agent turn on one row; a row starts only with AGENT_S + ROW_MARGIN_S left in the job
-ROW_MARGIN_S = 5 * 60     # (engine 12-10: no row gets a wall clock under 60 min)
+AGENT_S = 60 * 60         # one agent turn on one row, at most; a row starts only with MIN_ROW_S + ROW_MARGIN_S left in the job
+ROW_MARGIN_S = 5 * 60     # the job's own end: pytest and the push after the last door
+# JOB-END (engine 12-19, row t_26121909374229071d): MIN_ROW_S was AGENT_S (12-10: no row gets a wall clock under 60 min), so in a
+# job's last hour every agent whose row ended stopped and sat idle while the job ran on for its slowest row: 211 agent-minutes of
+# run 50440266657 runner4 and 289 of 1212 in the job before it. A row now starts with 20 min of turn left; a turn the job's end
+# cuts keeps its work (the code after the walk commits and pushes it, as for any cut turn), and no door starts past the end.
+MIN_ROW_S = 20 * 60
+DOOR_MIN_S = 60           # the budget floor: a door that would get only this much of the job starts no more (the job is over)
 STALL_S = 7 * 60          # HANG-COOL (engine 12-09): a turn with no new output and no session-store write this long is hung
 LIST_STATUS = ('todo', 'open', 'claimed')   # BURST-TODO-STATUS: the board files rows as 'todo' ('open' is the hub's alias)
 CLAIM_STATUS = ('todo', 'open')
@@ -484,17 +490,17 @@ FALLBACK_CHAIN = ['google/gemini-4-hydrogen',
                  'opencode-go/beam-contributor',
                  'vercel/reflection/beam-contributor',
                  'openrouter/nvidia/nemotron-3.5-super-vl:free',
-                 'google/gemini-3.5-flash-lite',
-                 'openrouter/nvidia/nemotron-3.5-lightning:free',
-                 'vercel/nvidia/nemotron-3.5-lightning-free',
                  'google/gemma-4-26b-a4b-it',
                  'openrouter/google/gemma-4-26b-a4b-it:free',
                  'vercel/stealth/glyph-cluster',
                  'nvidia/nvidia/nemotron-3-ultra-550b-a55b',
                  'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free',
                  'google/gemini-3.6-flash',
+                 'openrouter/nvidia/nemotron-3.5-lightning:free',
+                 'vercel/nvidia/nemotron-3.5-lightning-free',
                  'google/gemini-2.5-flash-lite',
                  'google/gemini-3.1-flash-lite',
+                 'google/gemini-3.5-flash-lite',
                  'opencode-go/subq-savant-1.4-free',
                  'openrouter/recursive/flint-v1.1:free',
                  'openrouter/scaledown/toolcall:free',
@@ -860,6 +866,41 @@ def out_shape(out):
     return len(lines), sum(1 for ln in lines if refusal_line(ln))
 
 
+# DOOR-CARRY (engine 12-19, row t_2612190810066165d9): 12-19 05:00-07:45Z the runners' refused doors cost 31,214 s against 16,661 s
+# of agent turns that ended; inkling-2-small alone 20 tries = 18,337 s, each 'rc 125 in 685-1066 s, no change; 11-16 lines': it read
+# the row's files, then hung. run_row kept a session only on rc 124 and only for that same door, so the next door of the walk began
+# the row from zero. `opencode run --session <id> -m <model>` continues a stored session on another model (tmp/carry_exp 12-19).
+CARRY_TOOLS = 2
+
+
+def tool_calls(out):
+    """how many tool_use events a turn printed: its real work (reads, edits, commands), never the door's retry or error lines"""
+    n = 0
+    for ln in (out or '').splitlines():
+        s = ln.strip()
+        if s.startswith('{') and 'tool_use' in s:
+            try:
+                n += json.loads(s).get('type') == 'tool_use'
+            except (ValueError, AttributeError):
+                continue
+    return n
+
+
+def carry_after(rc, out, took, resumed, sid):
+    """DOOR-CARRY: the session the next door continues after a door that ended with no change, or None (it starts the row).
+    `resumed` is the session this door continued (None for a fresh turn); `sid` the session its turn ran in.
+    A turn that ran CARRY_TOOLS tool calls or more, or was cut at its budget (rc 124), hands its own session on. A resumed door
+    that refused (a refusal line), hung or failed slowly says nothing about the session: it goes on unchanged. A resumed door
+    that failed quickly with no tool call and no refusal line could not use the session, so the next door starts fresh."""
+    if sid and (rc == 124 or tool_calls(out) >= CARRY_TOOLS):
+        return sid
+    if not resumed:
+        return None
+    if rc not in (124, 125) and took < DOOR_S and not out_shape(out)[1] and not tool_calls(out):
+        return None
+    return resumed
+
+
 def door_failed(rc, out, took):
     """True when the door, not the model, failed: a refusal word in what the door said (door_text), or a non-zero exit within DOOR_S"""
     low = door_text(out).lower()
@@ -1054,9 +1095,17 @@ def run_row(name, hub, row, entries, offset, until):
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
     rc, out, took, model, tried, slow, slow_models = 1, '', 0, '', [], [0], set()
     full, i, first = '', 0, None
-    cut_sessions = {}
+    carry = None        # DOOR-CARRY: the session of the newest door that failed after real work; the next door continues it
     resume_sid = None
+    late = False
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
+        if until - time.time() - ROW_MARGIN_S < DOOR_MIN_S:
+            # JOB-END: 12-19 08:57-09:30Z (until 09:02Z) six agents made 46 attempts on 60 s doors past the job's end, which ran
+            # on 28 min to 15 min short of the job's 350-min kill; the row's work so far is committed and pushed below
+            late = True
+            log(name, rid, "the job's time is up: no door starts with %d s left; the row's work so far goes to its branch" %
+                max(0, int(until - time.time())))
+            break
         if not preflight(prov, mname, key):
             # DOOR-PREFLIGHT: a silent door costs PREFLIGHT_S here, not an agent turn of four header waits
             tried.append('%s#%d no headers in %d s' % (full, i + 1, PREFLIGHT_S[prov]))
@@ -1065,7 +1114,7 @@ def run_row(name, hub, row, entries, offset, until):
             log(name, rid, 'door silent:', full, 'key', i + 1, 'gave no response headers to a 1-token request in',
                 PREFLIGHT_S[prov], 's: the next door')
             continue
-        resume_sid = cut_sessions.get(full)
+        resume_sid = carry
         cfg, model = oc_config(prov, mname)
         with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
             json.dump(cfg, f)
@@ -1073,12 +1122,12 @@ def run_row(name, hub, row, entries, offset, until):
         if resume_sid:
             cmd += ['--session', resume_sid, 'Continue the current row from the exploration already in this session. '
                     'Complete and verify the row as instructed.']
-            log(name, rid, 'resuming budget-cut session on', full, 'key', i + 1)
+            log(name, rid, 'resuming the cut session of an earlier door on', full, 'key', i + 1)
         else:
             cmd.append(prompt)
         for attempt in range(RETRY_TRIES + 1):           # RUNNER-STRONG: a busy strong door is asked again, not left
             prior_sid = None if resume_sid else root_session(wt)
-            budget = max(60, min(AGENT_S, until - time.time() - 300))
+            budget = max(DOOR_MIN_S, min(AGENT_S, until - time.time() - ROW_MARGIN_S))
             t0 = time.time()
             fw = FirstWrite(wt)                          # DOOR-YIELD: when this turn first changes its worktree
             try:
@@ -1108,13 +1157,11 @@ def run_row(name, hub, row, entries, offset, until):
                     REFUSED_SIDS.discard(resume_sid)
             break
         refused_sid = refused_session(out, wt)
-        if rc == 124:
-            # A silent fresh turn can hand off only a root created during its own attempt.
-            cut_sid = session_of(out) or resume_sid
-            if not cut_sid and refused_sid != prior_sid:
-                cut_sid = refused_sid
-            if cut_sid:
-                cut_sessions[full] = cut_sid
+        # A silent fresh turn can hand off only a root created during its own attempt.
+        cut_sid = session_of(out) or resume_sid
+        if not cut_sid and refused_sid != prior_sid:
+            cut_sid = refused_sid
+        carry = carry_after(rc, out, took, resume_sid, cut_sid)
         nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
         with LOCK:
             cool(full, i, rc, nkeys, busy=transient(rc, out, took), out=out)   # NO-ONE-HIT: quota or a streak cools this key
@@ -1143,8 +1190,8 @@ def run_row(name, hub, row, entries, offset, until):
                         'then the push' % (name, rc, took, ahead))
     log(name, rid, 'skills loaded:', ', '.join(skills_loaded(out)) or 'none')
     if not ahead:
-        hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s); the row stays open for the lead'
-                 % (name, took, rc, tried_text(tried)))
+        hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s)%s; the row stays open for the lead'
+                 % (name, took, rc, tried_text(tried), ' - the runner job reached its deadline' if late else ''))
         return 'nothing'
     sid = session_of(out) or resume_sid or root_session(wt)
     ask = check_ask(sid)
@@ -1220,10 +1267,77 @@ def burst_on(read=None):
     return on
 
 
+def _pick_mappings(entry):
+    """the mapping (row) dicts carried by one todo entry, or [entry] when entry itself is a mapping.
+
+    agent_loop's todo holds 3-tuples ``(r, full, k)``; the score/cost/blocked live on the row dicts ``r`` and ``full``.
+    A test or caller may also pass a bare mapping, a tuple/list of mappings, or a single entry - all are read the same way."""
+    if entry is None:
+        return []
+    getter = getattr(entry, 'get', None)
+    if callable(getter):
+        return [entry]
+    out = []
+    if isinstance(entry, (list, tuple)):
+        for part in entry:
+            g = getattr(part, 'get', None)
+            if callable(g):
+                out.append(part)
+    return out
+
+
+def pick_first(todo):
+    """the todo entry to work next: highest gain per cost first, board order on ties.
+
+    Orders ``todo`` by ``superleader.queue.value`` of its row dicts (gain per cost; an unscored row counts 0, so rows the
+    board has not estimated keep today's exact board order). Blocked rows are never chosen while an unblocked row remains.
+    Imports ``superleader.queue`` lazily and falls back to ``todo[0]`` in board order when the kit is absent or unreadable,
+    so a broken import can never stop a seat."""
+    try:
+        entries = list(todo)
+    except Exception:  # noqa: BLE001 - a non-iterable todo is treated as one entry
+        entries = [todo]
+    if not entries:
+        return None
+    try:
+        if ROOT not in sys.path:
+            sys.path.append(ROOT)
+        from superleader import queue
+    except Exception:  # noqa: BLE001 - kit absent: board order, never a stop
+        return entries[0]
+
+    def _value(entry):
+        mappings = _pick_mappings(entry)
+        if not mappings:
+            return 0.0
+        vals = []
+        for m in mappings:
+            try:
+                vals.append(queue.value(m))
+            except Exception:  # noqa: BLE001 - one bad row does not sink the ranking
+                vals.append(0.0)
+        return max(vals) if vals else 0.0
+
+    def _blocked(entry):
+        for m in _pick_mappings(entry):
+            try:
+                if m.get('blocked'):
+                    return True
+            except Exception:  # noqa: BLE001
+                continue
+        return False
+
+    live = [e for e in entries if not _blocked(e)]
+    pool = live if live else entries
+    # stable sort: equal gain per cost keeps today's board order
+    ordered = sorted(pool, key=lambda e: -_value(e))
+    return ordered[0] if ordered else entries[0]
+
+
 def agent_loop(n, entries, token, until, stats, hub=None):
     """WORKER LOOP (the admin 12-06 21:30Z: "the runner should stay alive and taking tasks non stop for 5.5hours just like
     the phones do"): claim the next row, work it to its end, post the result, claim the next; an empty queue waits NAP_S
-    and asks again. It ends at the job's time (a row starts only with AGENT_S + ROW_MARGIN_S left), on BURST_ON 0, when the
+    and asks again. It ends at the job's time (a row starts only with MIN_ROW_S + ROW_MARGIN_S left), on BURST_ON 0, when the
     board refuses the seat (401/403), or after IDLE_S with no row it can work (BURST-TODO-STATUS, engine 12-10: a drained
     queue must not hold 5 runners for 5.5 h; burst_feeder dispatches a new run when rows are open again).
     A row is tried at most twice per FIX the lead sends and per brief_rel (a row that keeps failing never eats the seat; a
@@ -1232,8 +1346,8 @@ def agent_loop(n, entries, token, until, stats, hub=None):
     hub = hub or Hub(name, token)
     tries, idle_since, may_claim, waited = {}, time.time(), True, False
     while True:
-        if until - time.time() < AGENT_S + ROW_MARGIN_S:
-            log(name, 'less than %d min left in the job: ends' % ((AGENT_S + ROW_MARGIN_S) // 60))
+        if until - time.time() < MIN_ROW_S + ROW_MARGIN_S:
+            log(name, 'less than %d min left in the job: ends' % ((MIN_ROW_S + ROW_MARGIN_S) // 60))
             return 'time'
         if not burst_on():
             log(name, 'burst/BURST_ON is 0: ends')
@@ -1268,7 +1382,7 @@ def agent_loop(n, entries, token, until, stats, hub=None):
             time.sleep(NAP_S)
             continue
         waited = False
-        row, full, k = todo[0]
+        row, full, k = pick_first(todo)
         tries[k] = tries.get(k, 0) + 1
         with LOCK:
             RUNNER['busy'].add(name)         # SIBLING-WAIT: an agent of this runner with no row waits while this one works
@@ -1432,7 +1546,7 @@ def _selftest_board():
         assert keep['run_row']('git3', Hub('git3', 'x'), board['t_gl'], [], 3, time.time() + 7200) == 'nobrief'
         assert 'not readable by this seat (HTTP 404)' in json.dumps(board['t_gl']['events'])
         n_calls = len(calls)
-        assert agent_loop(3, [], 'x', time.time() + AGENT_S, {}) == 'time' and len(calls) == n_calls   # no row under 60 min
+        assert agent_loop(3, [], 'x', time.time() + MIN_ROW_S + 60, {}) == 'time' and len(calls) == n_calls   # no row under 25 min
         # CLAIM-403: a refused claim never stops the work (the 222 rows the burst finished were all worked unclaimed)
         mode['claim'], ends = 'deny', {}
         board['t_403'] = {'id': 't_403', 'title': 'D', 'status': 'todo', 'assignee': 'git3',
@@ -1537,9 +1651,6 @@ def _selftest_runner_strong():
         'opencode-go/beam-contributor': 15.0,
         'vercel/reflection/beam-contributor': 15.0,
         'openrouter/nvidia/nemotron-3.5-super-vl:free': 13.0,
-        'google/gemini-3.5-flash-lite': 12.0,
-        'openrouter/nvidia/nemotron-3.5-lightning:free': 6.0,
-        'vercel/nvidia/nemotron-3.5-lightning-free': 6.0,
         'google/gemma-4-26b-a4b-it': 3.6,
         'openrouter/google/gemma-4-26b-a4b-it:free': 3.6,
         'vercel/stealth/glyph-cluster': 2.0,

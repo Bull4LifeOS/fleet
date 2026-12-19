@@ -289,3 +289,34 @@ def test_counter_snapshot_is_independent_and_reset_starts_a_new_window():
     assert goal_contract.counters()["admitted"] == 1
     goal_contract.reset_counters()
     assert goal_contract.counters() == expected
+
+
+def test_admit_refuses_a_predicate_dict_that_names_no_expectation():
+    """A predicate without an expected outcome cannot be judged, so it is no evidence."""
+    goal_contract = _module()
+    goal_contract.reset_counters()
+    contract = goal_contract.contract(
+        ["first check passes"],
+        [{"cmd": "first"}],
+        known_good=_predicate("good"),
+        known_bad=_predicate("bad"),
+    )
+
+    assert goal_contract.admit(contract, _base()) == (False, "no_predicate")
+    assert goal_contract.counters()["no_predicate"] == 1
+    assert goal_contract.counters()["admitted"] == 0
+
+
+def test_admit_refuses_a_contract_that_names_no_known_good_control():
+    """Without a positive control, landing could never prove the reference still passes."""
+    goal_contract = _module()
+    goal_contract.reset_counters()
+    contract = goal_contract.contract(
+        ["first check passes"],
+        [_predicate("first")],
+        known_bad=_predicate("bad"),
+    )
+
+    assert goal_contract.admit(contract, _base()) == (False, "vacuous_control")
+    assert goal_contract.counters()["vacuous_control"] == 1
+    assert goal_contract.counters()["admitted"] == 0
