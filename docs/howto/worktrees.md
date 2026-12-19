@@ -9,7 +9,6 @@ in this repository:
 
 - `superleader/worktree.py` - create, list and remove per-row worktrees safely.
 - `superleader/worktree_status.py` - clean or dirty status for one or all trees.
-- `superleader/worktree_changes.py` - tracked changes by state, not just untracked files.
 - `superleader/worktree_repair.py` - forget registrations whose directory vanished.
 - `superleader/worktree_prune.py` - remove worktrees whose branch merged into main.
 - `superleader/worktree_stale.py` - report idle worktrees old enough to consider.
@@ -40,28 +39,21 @@ tree before git runs, and both return a result that unpacks as `(path, branch)`.
 `worktree`, `branch`, `HEAD`, and flags such as `detached`, `locked` and
 `prunable`.
 
-## 2. Check a tree: status, then changes
+## 2. Check a tree: status
 
 ```python
-from superleader import worktree_changes, worktree_status
+from superleader import worktree_status
 
 status = worktree_status.status(Path.cwd(), created.path)
 status["ok"]          # True when the tree is clean
 status["untracked"]   # untracked files that block removal
 status["why"]         # plain reason when it is not clean
-
-diff = worktree_changes.changes(Path.cwd(), created.path)
-diff["staged"], diff["unstaged"], diff["untracked"]
-diff["deleted"], diff["renamed"], diff["conflicted"]
-diff["dirty"]         # True when any of those lists is non-empty
 ```
 
 `worktree_status.status` runs `git status --porcelain` and applies
 `clean.verdict`, so it answers the removal question: are there untracked or
-stale files? That also means tracked edits still report clean. Use
-`worktree_changes.changes` for the fuller picture of staged, unstaged,
-untracked, deleted, renamed and conflicted paths. Both refuse a worktree
-outside the repository root.
+stale files? That also means tracked edits still report clean. It refuses a
+worktree outside the repository root.
 
 ## 3. Repair ghost registrations
 
@@ -158,8 +150,7 @@ default, so always pass `dry_run=True` for their first pass.
 ## Checklist
 
 - The row has one worktree on its own branch, listed by `worktree.list_worktrees`.
-- `worktree_status.status` is clean, and `worktree_changes.changes` shows only
-  the work you meant to keep.
+- `worktree_status.status` is clean and shows only the work you meant to keep.
 - Ghost registrations were previewed with `worktree_repair.repair` before
   applying.
 - Merged trees were previewed with `worktree_prune.prune(..., dry_run=True)`

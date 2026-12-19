@@ -12,7 +12,6 @@ DOC = ROOT / "docs" / "howto" / "worktrees.md"
 WORKTREE_MODULES = (
     "worktree",
     "worktree_status",
-    "worktree_changes",
     "worktree_repair",
     "worktree_prune",
     "worktree_stale",
@@ -56,9 +55,8 @@ def test_flow_steps_are_named():
     # create one per-row worktree, then list them
     assert "worktree.create" in text or "create_worktree" in text
     assert "worktree.list_worktrees" in text
-    # check a tree's status, then the fuller change breakdown
+    # check a tree's status
     assert "worktree_status.status" in text
-    assert "worktree_changes.changes" in text
     # repair ghost registrations, prune merged trees, find idle trees
     assert "worktree_repair.repair" in text
     assert "worktree_prune.prune" in text
