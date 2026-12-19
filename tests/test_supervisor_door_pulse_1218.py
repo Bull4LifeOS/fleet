@@ -7,7 +7,9 @@ expired at 1 h, and the free leader filed STALL on live seats (gitlead 03:00Z on
 """
 import importlib.util
 import os
+import sqlite3
 import subprocess
+from contextlib import closing
 from unittest.mock import Mock
 
 import pytest
@@ -16,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location('burst_supervisor_door_pulse', os.path.join(ROOT, 'burst', 'supervisor.py'))
 sv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sv)
+read_root_session = sv.root_session
 
 BRIEF = '# W-x: a study\n\n## FILES\n\n- studies/x-r1.md\n\n## CHECK\n\npytest\n'
 FULL = '# x\n' + ''.join('\n## %d section\n\n%s\n' % (n, 'a measured line with its source. ' * 80) for n in (1, 2, 3))
@@ -103,17 +106,21 @@ def test_budget_cut_session_survives_busy_same_model_keys(world, monkeypatch, se
     hub, calls = Hub(), []
     entries = [('p/m1', 'p', 'm1', ['k1', 'k2', 'k3']), TWO_MODELS[1]]
     clock = sv.time.time()
-    store_session = 'ses_old'
+    session_db = str(world / 'opencode.db')
+    directory = str(world / 'work' / 't_x')
+    with closing(sqlite3.connect(session_db)) as store, store:
+        store.execute('create table session_v2 (id text, parent_id text, directory text)')
+        store.execute('insert into session_v2 values (?, null, ?)', ('ses_old', directory))
     fake_time = Mock(wraps=sv.time)
     fake_time.time.side_effect = lambda: clock
     fake_time.sleep.return_value = None
     monkeypatch.setattr(sv, 'time', fake_time)
     monkeypatch.setattr(sv, 'RETRY_TRIES', 1)
-    monkeypatch.setattr(sv, 'root_session', lambda wt, db=None: store_session)
+    monkeypatch.setattr(sv, 'root_session', lambda wt, db=None: read_root_session(wt, session_db))
     sv.FAILS[('p/m1', 0)] = sv.FAIL_STREAK - 1
 
     def agent(cmd, cwd, env, budget, stall=None, alive=None):
-        nonlocal clock, store_session
+        nonlocal clock
         key = env['OC_KEY']
         calls.append((key, cmd))
         if key == 'k1':
@@ -122,7 +129,8 @@ def test_budget_cut_session_survives_busy_same_model_keys(world, monkeypatch, se
             if session_source == 'stream':
                 return 124, '{"type":"step_start","sessionID":"ses_cut"}\n' + 'exploring\n' * 300_000
             if session_source == 'new store session':
-                store_session = 'ses_cut'
+                with closing(sqlite3.connect(session_db)) as store, store:
+                    store.execute('insert into session_v2 values (?, null, ?)', ('ses_cut', cwd))
             return 124, ''
         if key == 'k2':
             clock += 2
@@ -143,6 +151,7 @@ def test_budget_cut_session_survives_busy_same_model_keys(world, monkeypatch, se
             assert '--session' not in cmd
         else:
             assert cmd[cmd.index('--session') + 1] == 'ses_cut'
+    assert 'ses_cut' not in sv.REFUSED_SIDS
 
 
 def test_quick_429_does_not_handoff_its_session_to_the_next_model(world, monkeypatch):
