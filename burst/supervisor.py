@@ -860,6 +860,41 @@ def out_shape(out):
     return len(lines), sum(1 for ln in lines if refusal_line(ln))
 
 
+# DOOR-CARRY (engine 12-19, row t_2612190810066165d9): 12-19 05:00-07:45Z the runners' refused doors cost 31,214 s against 16,661 s
+# of agent turns that ended; inkling-2-small alone 20 tries = 18,337 s, each 'rc 125 in 685-1066 s, no change; 11-16 lines': it read
+# the row's files, then hung. run_row kept a session only on rc 124 and only for that same door, so the next door of the walk began
+# the row from zero. `opencode run --session <id> -m <model>` continues a stored session on another model (tmp/carry_exp 12-19).
+CARRY_TOOLS = 2
+
+
+def tool_calls(out):
+    """how many tool_use events a turn printed: its real work (reads, edits, commands), never the door's retry or error lines"""
+    n = 0
+    for ln in (out or '').splitlines():
+        s = ln.strip()
+        if s.startswith('{') and 'tool_use' in s:
+            try:
+                n += json.loads(s).get('type') == 'tool_use'
+            except (ValueError, AttributeError):
+                continue
+    return n
+
+
+def carry_after(rc, out, took, resumed, sid):
+    """DOOR-CARRY: the session the next door continues after a door that ended with no change, or None (it starts the row).
+    `resumed` is the session this door continued (None for a fresh turn); `sid` the session its turn ran in.
+    A turn that ran CARRY_TOOLS tool calls or more, or was cut at its budget (rc 124), hands its own session on. A resumed door
+    that refused (a refusal line), hung or failed slowly says nothing about the session: it goes on unchanged. A resumed door
+    that failed quickly with no tool call and no refusal line could not use the session, so the next door starts fresh."""
+    if sid and (rc == 124 or tool_calls(out) >= CARRY_TOOLS):
+        return sid
+    if not resumed:
+        return None
+    if rc not in (124, 125) and took < DOOR_S and not out_shape(out)[1] and not tool_calls(out):
+        return None
+    return resumed
+
+
 def door_failed(rc, out, took):
     """True when the door, not the model, failed: a refusal word in what the door said (door_text), or a non-zero exit within DOOR_S"""
     low = door_text(out).lower()
@@ -1054,7 +1089,7 @@ def run_row(name, hub, row, entries, offset, until):
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
     rc, out, took, model, tried, slow, slow_models = 1, '', 0, '', [], [0], set()
     full, i, first = '', 0, None
-    cut_sessions = {}
+    carry = None        # DOOR-CARRY: the session of the newest door that failed after real work; the next door continues it
     resume_sid = None
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
         if not preflight(prov, mname, key):
@@ -1065,7 +1100,7 @@ def run_row(name, hub, row, entries, offset, until):
             log(name, rid, 'door silent:', full, 'key', i + 1, 'gave no response headers to a 1-token request in',
                 PREFLIGHT_S[prov], 's: the next door')
             continue
-        resume_sid = cut_sessions.get(full)
+        resume_sid = carry
         cfg, model = oc_config(prov, mname)
         with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
             json.dump(cfg, f)
@@ -1073,7 +1108,7 @@ def run_row(name, hub, row, entries, offset, until):
         if resume_sid:
             cmd += ['--session', resume_sid, 'Continue the current row from the exploration already in this session. '
                     'Complete and verify the row as instructed.']
-            log(name, rid, 'resuming budget-cut session on', full, 'key', i + 1)
+            log(name, rid, 'resuming the cut session of an earlier door on', full, 'key', i + 1)
         else:
             cmd.append(prompt)
         for attempt in range(RETRY_TRIES + 1):           # RUNNER-STRONG: a busy strong door is asked again, not left
@@ -1108,13 +1143,11 @@ def run_row(name, hub, row, entries, offset, until):
                     REFUSED_SIDS.discard(resume_sid)
             break
         refused_sid = refused_session(out, wt)
-        if rc == 124:
-            # A silent fresh turn can hand off only a root created during its own attempt.
-            cut_sid = session_of(out) or resume_sid
-            if not cut_sid and refused_sid != prior_sid:
-                cut_sid = refused_sid
-            if cut_sid:
-                cut_sessions[full] = cut_sid
+        # A silent fresh turn can hand off only a root created during its own attempt.
+        cut_sid = session_of(out) or resume_sid
+        if not cut_sid and refused_sid != prior_sid:
+            cut_sid = refused_sid
+        carry = carry_after(rc, out, took, resume_sid, cut_sid)
         nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
         with LOCK:
             cool(full, i, rc, nkeys, busy=transient(rc, out, took), out=out)   # NO-ONE-HIT: quota or a streak cools this key
