@@ -295,7 +295,7 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None):
             last[0] = time.time()
             if not line.strip():
                 continue
-            if RETRY_LINE.search(line):
+            if refusal_line(line):                  # DOOR-LINES: a work event (a tool read that quotes '429') is never one
                 refused[0] += 1
             else:
                 work[0], refused[0] = last[0], 0
@@ -768,18 +768,56 @@ RETRY_LINE = re.compile(r'\b(?:429|402|rate[ _-]?limit(?:ed)?|too many requests|
                         r'(?:resource[ _-]?)?exhausted|insufficient[ _-]?(?:credits?|balance|funds))\b', re.I)
 
 
+# DOOR-LINES (engine 12-19, row t_261219000825d0b3c2): `opencode run --format json` prints one JSON event a line (read in the installed
+# @opencode/cli run command 12-19): text, reasoning, tool_use (part.state.output holds the tool's content), step_start, step_finish and
+# background_wait are the agent's WORK; retry ({attempt, nextRetryAt, error}, on session.retry.scheduled) and error ({error}) are the
+# door talking. Every refusal reader below scanned the whole output, so the agent's own reads counted: 12-18 22:51Z-00:08Z all five
+# round-70 planners ended each door 'rc 125 in 907 s, no change: none; 4 lines, 3 refusal lines' on step-5-preview and minimax-m3.1
+# (no refusal word at all - 'retry' inside tool_use lines of our brief and code), RETRY-LOOP-CUT cut the slow working turns, and
+# no planner wrote a row in 2 h; and day_spent() read 'daily' in any file a tool read, holding that key to its reset (NO-ONE-HIT).
+# Now a line is a refusal only when it is a retry event, or a non-work line (an error event, a plain stderr line) with RETRY_LINE's
+# words; door_failed, transient, day_spent and refusal_words read door_text(out). Session-id readers keep the whole output.
+WORK_EVENTS = frozenset(('text', 'reasoning', 'tool_use', 'step_start', 'step_finish', 'background_wait'))
+
+
+def line_kind(line):
+    """'work' (an OpenCode work event), 'retry' (its 429 backoff event) or 'plain' (an error event, any other JSON, a stderr line)"""
+    s = (line or '').strip()
+    if s.startswith('{'):
+        try:
+            kind = json.loads(s).get('type')
+        except (ValueError, AttributeError):
+            return 'plain'
+        if kind in WORK_EVENTS:
+            return 'work'
+        if kind == 'retry':
+            return 'retry'
+    return 'plain'
+
+
+def refusal_line(line):
+    """True for a line that says the door refused: a retry event, or a non-work line with a refusal word (RETRY_LINE)"""
+    kind = line_kind(line)
+    return kind == 'retry' or (kind == 'plain' and bool(RETRY_LINE.search(line or '')))
+
+
+def door_text(out):
+    """the output without the agent's work events: what the door itself said (retry and error events, plain lines)"""
+    return '\n'.join(ln for ln in (out or '').splitlines() if line_kind(ln) != 'work')
+
+
 def out_shape(out):
     """DOOR-SHAPE (engine 12-18): (lines, retry lines) of a door's output - numbers only, never its text: these job logs are
     public. 12-18 03:07-04:07Z git11's step-5-preview door printed 1.3 MB in 3600 s and changed nothing, and its stall cut
     never fired because every printed line resets it (run_agent); whether such an hour is a 429 retry loop (cut it) or real
     work cut before its first write (keep it) could not be read from the log."""
     lines = [ln for ln in (out or '').splitlines() if ln.strip()]
-    return len(lines), sum(1 for ln in lines if RETRY_LINE.search(ln))
+    return len(lines), sum(1 for ln in lines if refusal_line(ln))
 
 
 def door_failed(rc, out, took):
-    """True when the door, not the model, failed: a refusal word in the output, or a non-zero exit within DOOR_S"""
-    low = (out or '').lower()
+    """True when the door, not the model, failed: a refusal word in what the door said (door_text), or a non-zero exit within DOOR_S"""
+    low = door_text(out).lower()
     if rc in (124, 125):        # HANG-COOL: a turn cut at its budget or its stall, with no change, is the door's fault
         return True
     return rc != 0 and (took < DOOR_S or any(w in low for w in REFUSED))
@@ -790,7 +828,7 @@ def transient(rc, out, took):
     strong door is worth another try after a short wait, never a fall down the chain"""
     if rc in (0, 124, 125) or took >= QUICK_S:
         return False
-    low = (out or '').lower()
+    low = door_text(out).lower()                 # DOOR-LINES
     return any(w in low for w in TRANSIENT) and not any(w in low for w in HARD) and not day_spent(out)
 
 
@@ -816,7 +854,7 @@ FAILS = {}   # NO-ONE-HIT: (model, key index) -> failures in a row on this runne
 def day_spent(out):
     """NO-ONE-HIT: True only when the provider's own refusal says a PER-DAY allowance is spent (Google's quotaId
     '...PerDay...', OpenRouter's 'free-models-per-day'); a per-minute or unnamed 'quota' is a busy door, never a day's rest"""
-    low = (out or '').lower().replace(' ', '').replace('_', '').replace('-', '')
+    low = door_text(out).lower().replace(' ', '').replace('_', '').replace('-', '')     # DOOR-LINES: never a tool read's 'daily'
     return any(w in low for w in ('perday', 'daily', 'requestsperday'))
 
 
@@ -896,7 +934,7 @@ def tried_text(tried, n=400):
 def refusal_words(out):
     """the fixed REFUSED words found in a door's output, comma-joined, else 'none': why a door failed, for the public log
     (the words of our own list only, never a line of the output)"""
-    low = (out or '').lower()
+    low = door_text(out).lower()                 # DOOR-LINES
     return ','.join(w for w in REFUSED if w in low) or 'none'
 
 
