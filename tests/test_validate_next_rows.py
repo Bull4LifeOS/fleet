@@ -1332,7 +1332,13 @@ def test_embedded_validator_rejects_row_without_check(tmp_path):
 
 
 def test_embedded_manifest_files_are_fleet_disjoint_and_real():
-    """Every FILES entry: fleet root, no engine/bot part, disjoint, real."""
+    """Every FILES entry: fleet root, no engine/bot part, disjoint, real.
+
+    ``superleader/pace.py`` was retired (F-pace-retire, 2026-12-19), so the
+    snapshot's one reference to it is pinned as absent; every other entry
+    must still exist.
+    """
+    retired = {"superleader/pace.py"}
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
     assert len(entries) == 98
@@ -1343,7 +1349,9 @@ def test_embedded_manifest_files_are_fleet_disjoint_and_real():
         parts = Path(path).parts
         assert parts[0] in {"superleader", "tests"}
         assert "engine" not in parts and "bot" not in parts
-        if is_new:
+        if path in retired:
+            assert not (ROOT / path).exists(), path
+        elif is_new:
             assert not (ROOT / path).exists(), path
         else:
             assert (ROOT / path).exists(), path
