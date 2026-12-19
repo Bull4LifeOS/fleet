@@ -18,7 +18,6 @@ pytest.importorskip("superleader.landing_decide")
 
 from superleader import (  # noqa: E402 - imported after the importorskip checks
     events,
-    fleet_rate,
     landing_events,
     landing_process,
     landing_queue,
@@ -383,5 +382,6 @@ def test_fleet_views_read_the_recorded_log(tmp_path):
     assert len(logged) == 1
     now = logged[0]["t"] + 1
     assert meter.summary(logged, now) == ["%s: idle 0m, rows 1" % AGENT]
-    assert fleet_rate.landed_per_hour(elog, now, hours=1) == 1.0
-    assert fleet_rate.per_agent(elog, now, hours=1) == {AGENT: 1.0}
+    # The windowed-rate reader that also read this log was retired on
+    # 2026-12-19 by row A-fleet-rate-retire, so only the meter view is pinned
+    # here; the log this test writes is still the one a fleet view reads.
