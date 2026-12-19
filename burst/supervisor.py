@@ -580,6 +580,7 @@ OC_DB = os.path.join(os.path.expanduser('~'), '.local', 'share', 'opencode', 'op
 
 
 REFUSED_SIDS: set = set()     # sessions of the turns a door refused (run_row): no work, so not a session to judge
+CUT_SESSIONS = {}             # (runner seat, row worktree) -> (row instructions, OpenCode session)
 
 
 def refused_session(out, wt, db=OC_DB):
@@ -1111,6 +1112,7 @@ def run_row(name, hub, row, entries, offset, until):
     rid = row['id']
     branch = 'burst/' + rid
     wt = os.path.join(WORK, rid)
+    fix = newest_fix(row, name)
     try:     # BRIEF-FIRST (engine 12-10): 12-10 00:14-11:08Z every row's brief sat where the seats may not read it
         brief = hub.brief(row.get('brief_rel'))
     except urllib.error.HTTPError as e:
@@ -1122,7 +1124,7 @@ def run_row(name, hub, row, entries, offset, until):
         raise
     sh(['git', 'fetch', '-q', 'origin'], cwd=ROOT)
     sh(['git', 'worktree', 'remove', '--force', wt], cwd=ROOT)
-    start_ref = resume_ref(branch, newest_fix(row, name))          # RESUME-BRANCH: '' = a fresh attempt from origin/main
+    start_ref = resume_ref(branch, fix)                            # RESUME-BRANCH: '' = a fresh attempt from origin/main
     rc, out = sh(['git', 'worktree', 'add', '-q', '-B', branch, wt, start_ref or 'origin/main'], cwd=ROOT)
     if rc:
         log(name, rid, 'worktree failed rc', rc)
@@ -1151,7 +1153,13 @@ def run_row(name, hub, row, entries, offset, until):
     env = dict({'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', ''), 'LANG': 'C.UTF-8'}, **genv)
     rc, out, took, model, tried, slow, slow_models = 1, '', 0, '', [], [0], set()
     full, i, first = '', 0, None
-    carry = None        # DOOR-CARRY: the session of the newest door that failed after real work; the next door continues it
+    session_key = (name, wt)
+    revision = (fix, row.get('brief_rel'), brief)
+    with LOCK:
+        saved_revision, carry = CUT_SESSIONS.get(session_key, (None, None))
+        if saved_revision != revision:
+            CUT_SESSIONS.pop(session_key, None)
+            carry = None
     resume_sid = None
     late = False
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
@@ -1220,12 +1228,13 @@ def run_row(name, hub, row, entries, offset, until):
         if changed or not door_failed(rc, out, took):
             with LOCK:
                 answered(full, i)
-                if resume_sid and changed:
+                if resume_sid:
                     REFUSED_SIDS.discard(resume_sid)
+            carry = None
             break
         refused_sid = refused_session(out, wt)
         # A silent fresh turn can hand off only a root created during its own attempt.
-        cut_sid = session_of(out) or resume_sid
+        cut_sid = resume_sid or session_of(out)
         if not cut_sid and refused_sid != prior_sid:
             cut_sid = refused_sid
         carry = carry_after(rc, out, took, resume_sid, cut_sid)
@@ -1242,7 +1251,7 @@ def run_row(name, hub, row, entries, offset, until):
     else:
         if not tried:
             hub.note(rid, 'BURST %s: every door of the chain is cooling on this runner; the row waits' % name)
-            return 'cooling'
+            return 'cut' if carry else 'cooling'
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, '%s_%s.jsonl' % (name, rid)), 'w', encoding='utf-8') as f:
         f.write(out)
@@ -1250,6 +1259,14 @@ def run_row(name, hub, row, entries, offset, until):
     sh(['git', 'commit', '-q', '-m', '%s: the agent left these changes uncommitted' % rid], cwd=wt, env=dict(os.environ, **genv))
     _, ahead = sh(['git', 'rev-list', '--count', start + '..HEAD'], cwd=wt)
     ahead = int(ahead.strip() or 0) if ahead.strip().isdigit() else 0
+    # The session belongs to this job, and agent_loop needs time to start another row.
+    if until - time.time() < MIN_ROW_S + ROW_MARGIN_S:
+        carry = None
+    with LOCK:
+        if carry and not ahead:
+            CUT_SESSIONS[session_key] = (revision, carry)
+        else:
+            CUT_SESSIONS.pop(session_key, None)
     log(name, rid, 'agent rc', rc, 'in', took, 's,', ahead, 'commit(s), door', full or 'none', 'key', i + 1,
         'first write', first_write_text(first))     # DOOR-YIELD: goodput per door, and when a turn starts writing
     if ahead:
@@ -1257,10 +1274,13 @@ def run_row(name, hub, row, entries, offset, until):
                         'then the push' % (name, rc, took, ahead))
     log(name, rid, 'skills loaded:', ', '.join(skills_loaded(out)) or 'none')
     if not ahead:
+        if carry:
+            pulse(hub, rid, 'BURST %s: a cut session is retained for the next attempt on this row' % name)
+            return 'cut'
         hub.note(rid, 'BURST %s: no change after %d s (agent rc %s; doors tried: %s)%s; the row stays open for the lead'
                  % (name, took, rc, tried_text(tried), ' - the runner job reached its deadline' if late else ''))
         return 'nothing'
-    sid = session_of(out) or resume_sid or root_session(wt)
+    sid = resume_sid or session_of(out) or root_session(wt)
     ask = check_ask(sid)
     if CHECK_S and model and ask and until - time.time() > 360:   # CHECK-PASS: no checker ran on a changed branch
         t1 = time.time()
@@ -1407,11 +1427,12 @@ def agent_loop(n, entries, token, until, stats, hub=None):
     and asks again. It ends at the job's time (a row starts only with MIN_ROW_S + ROW_MARGIN_S left), on BURST_ON 0, when the
     board refuses the seat (401/403), or after IDLE_S with no row it can work (BURST-TODO-STATUS, engine 12-10: a drained
     queue must not hold 5 runners for 5.5 h; burst_feeder dispatches a new run when rows are open again).
-    A row is tried at most twice per FIX the lead sends and per brief_rel (a row that keeps failing never eats the seat; a
-    row whose brief was unreadable is tried again once its brief_rel changes). Returns why it ended."""
+    A row gets two ordinary tries per FIX and brief_rel. A cut continuation can retry after a pause within the job's
+    deadline. A row whose brief was unreadable is tried again once its brief_rel changes. Returns why it ended."""
     name = 'git%d' % n
     hub = hub or Hub(name, token)
     tries, idle_since, may_claim, waited = {}, time.time(), True, False
+    retry_after = {}
     while True:
         if until - time.time() < MIN_ROW_S + ROW_MARGIN_S:
             log(name, 'less than %d min left in the job: ends' % ((MIN_ROW_S + ROW_MARGIN_S) // 60))
@@ -1421,10 +1442,11 @@ def agent_loop(n, entries, token, until, stats, hub=None):
             return 'off'
         try:
             todo = []
+            now = time.time()
             for r in hub.rows():
                 full = hub.row(r['id'])
                 k = (r['id'], newest_fix(full, name), full.get('brief_rel') or r.get('brief_rel'))
-                if tries.get(k, 0) < 2 and waiting(full, name):
+                if tries.get(k, 0) < 2 and now >= retry_after.get(k, 0) and waiting(full, name):
                     todo.append((r, full, k))
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
@@ -1476,6 +1498,9 @@ def agent_loop(n, entries, token, until, stats, hub=None):
             tries[k] = 2                     # noted once; the row comes back when its brief_rel changes or a FIX comes
         else:
             idle_since = time.time()         # a row worked: the idle clock starts again
+            if verdict == 'cut':
+                tries[k] -= 1
+                retry_after[k] = idle_since + NAP_S
         with LOCK:
             stats.setdefault(name, {}).setdefault(verdict, 0)
             stats[name][verdict] += 1
