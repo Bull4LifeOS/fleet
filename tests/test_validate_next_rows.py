@@ -298,7 +298,6 @@ DONE WHEN:
 - any behaviour fix is confined to superleader/landing_bisect.py, and `python3 -m pytest -q` passes for the whole suite
 
 FILES:
-- superleader/landing_bisect.py
 - tests/test_landing_bisect_edge2.py (new)
 
 CHECK: `python3 -m pytest -q tests/test_landing_bisect_edge2.py`
