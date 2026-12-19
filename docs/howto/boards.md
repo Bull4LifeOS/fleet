@@ -28,7 +28,7 @@ holds it (default `SUPERLEADER_TOKEN`), and `config.token(settings)` reads it.
 
 `superleader/board_factory.py` turns the chosen `backend` setting into a board
 instance (`config.board_from` delegates to it). The values written by
-`board init` are `sqlite`, `github`, and `hosted`. To switch backends, change
+`board init` are `sqlite` and `hosted`. To switch backends, change
 the setting — in the config file or with `SUPERLEADER_BACKEND` — not the callers.
 
 ## Option 1: local file board
@@ -61,35 +61,6 @@ Without `board init`, the environment switch is equivalent:
 `SUPERLEADER_BACKEND=sqlite`, `SUPERLEADER_DB_PATH=.superleader/board.db`,
 and `SUPERLEADER_AGENT=a1`. Copying that one database file copies the board.
 
-## Option 2: issue-tracker board
-
-`superleader/github_board.py` stores each row as an issue in a repository you
-own. Labels carry the status (`open`, `claimed`, or `done` for a closed
-issue), `claim` adds the `claimed` label, and `note` posts a comment. Set
-the variable named by `token_env` (default `SUPERLEADER_TOKEN`) in your
-shell; never paste its value into `config.json` or code. Then run:
-
-```bash
-superleader board init --backend github --repo OWNER/REPO --agent a1
-```
-
-This creates `.superleader/config.json` with `"backend": "github"` and the
-`owner` and `repo` split from `OWNER/REPO`. The environment switch is
-`SUPERLEADER_BACKEND=github` with `SUPERLEADER_REPO=OWNER/REPO` (or
-`SUPERLEADER_OWNER` plus `SUPERLEADER_REPO=REPO`). Direct construction reads
-the token from `SUPERLEADER_TOKEN` when you do not pass one:
-
-```python
-from superleader.github_board import GithubBoard
-
-board = GithubBoard(owner="OWNER", repo="REPO")
-row = board.create(title="First row", body="details")
-board.claim(row["id"])
-board.note(row["id"], "started")
-print(board.row(row["id"]))
-print(board.rows(status="open"))
-```
-
 ## Switch and check
 
 Re-run `superleader board init` with the other `--backend`, edit `"backend"`
@@ -108,6 +79,4 @@ print(board.rows())
 ```
 
 Pick the local file board for an offline, single-file board you can copy with
-your repository. Pick the issue-tracker board when you want rows visible in a
-tracker you already use. To return to the hosted demo board, see
-`docs/QUICKSTART.md`.
+your repository. To return to the hosted demo board, see `docs/QUICKSTART.md`.

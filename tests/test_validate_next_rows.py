@@ -1335,11 +1335,12 @@ def test_embedded_validator_rejects_row_without_check(tmp_path):
 def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     """Every FILES entry: fleet root, no engine/bot part, disjoint, real.
 
-    ``superleader/pace.py`` was retired (F-pace-retire, 2026-12-19), so the
-    snapshot's one reference to it is pinned as absent; every other entry
-    must still exist.
+    ``superleader/pace.py`` was retired (F-pace-retire, 2026-12-19) and
+    ``superleader/github_board.py`` was retired with the GitHub board cluster
+    (B-github-board-cluster-retire, 2026-12-19), so the snapshot's references
+    to them are pinned as absent; every other entry must still exist.
     """
-    retired = {"superleader/pace.py"}
+    retired = {"superleader/pace.py", "superleader/github_board.py"}
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
     assert len(entries) == 99
