@@ -18,9 +18,9 @@ DOC = ROOT / "docs" / "howto" / "landing-events.md"
 # kit module appends it, the extra fields that emitter writes beyond the
 # common t/agent/kind/row every event carries)
 EXPECTED = {
-    "start": ("superleader/loop.py", ()),
+    "start": (None, ()),
     "end": (None, ()),
-    "idle": ("superleader/loop.py", ()),
+    "idle": (None, ()),
     "row_done": ("superleader/landing_events.py", ()),
     "note": ("superleader/landing_events.py", ("outcome", "reason")),
 }
@@ -99,7 +99,7 @@ def test_page_names_the_outcomes_and_readers():
     text = _doc_text()
     for word in ("landed", "send_back", "conflict", "hold", "error"):
         assert word in text, word
-    for name in ("meter.py", "fleet_rate.py", "fleet_data.py"):
+    for name in ("fleet_rate.py", "fleet_data.py"):
         assert "superleader/%s" % name in text
     assert "events.append" in text
     assert "events.read" in text

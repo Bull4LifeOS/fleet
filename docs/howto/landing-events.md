@@ -2,19 +2,17 @@
 
 Every land, send-back and rollback the fleet performs is one event in the
 shared append-only log, so a lead reads what happened, in order, instead of
-re-deriving it from the queue afterwards. Three modules write to the log and
+re-deriving it from the queue afterwards. Two modules write to the log and
 the rest of the kit only reads it:
 
 - `superleader/events.py` - the log itself: one JSON line per event, appended
   in order and read back in file order.
 - `superleader/landing_events.py` - records the outcome of one landing pass:
   a `row_done` per landed row, a `note` per send-back, conflict, hold or error.
-- `superleader/loop.py` - records each wake: a `start` when it claims a row,
-  an `idle` when it has nothing to take.
 - `superleader/notice_log.py` - records each outbound notice as a `notice`
   event (that kind is registered on the log at import).
 
-The readers - `superleader/meter.py`, `superleader/fleet_rate.py` and
+The readers - `superleader/fleet_rate.py` and
 `superleader/fleet_data.py` - turn that same log into the fleet reports; they
 never write to it.
 
@@ -40,9 +38,9 @@ event order.
 
 | kind | emitted by | when | extra fields |
 | --- | --- | --- | --- |
-| `start` | `superleader/loop.py` | the wake claimed a row | none; `row` is the claimed row id |
-| `end` | reserved - no kit module appends it | counted as agent activity by `meter.busy_no_gain` | - |
-| `idle` | `superleader/loop.py` | the wake found nothing to take | none; `row` is `null` |
+| `start` | reserved - no kit module appends it | an agent claimed a row | none; `row` is the claimed row id |
+| `end` | reserved - no kit module appends it | counted as agent activity in the fleet reports | - |
+| `idle` | reserved - no kit module appends it | an agent found nothing to take | none; `row` is `null` |
 | `row_done` | `superleader/landing_events.py` | one landing result came back `landed` | none; `row` is the landed row id |
 | `note` | `superleader/landing_events.py` | the result was `send_back`, `conflict`, `hold` or `error` | `outcome`, `reason` |
 | `notice` | `superleader/notice_log.py` | one outbound notice was sent or refused | `status`, `text`, `reason` |
@@ -85,18 +83,15 @@ the `SUPERLEADER_EVENTS` environment variable) and read it through the fleet
 views rather than by hand:
 
 ```python
-from superleader import fleet_rate, meter
+from superleader import fleet_rate
 
-meter.summary(events_path, now)                          # "agent-a: idle 12m, rows 3"
-meter.busy_no_gain(events_path, now, hours=2)            # busy agents with no landed row
 fleet_rate.landed_per_hour(events_path, now, hours=2)    # rows landed per hour
 fleet_rate.per_agent(events_path, now, hours=2)          # the same, per agent
 ```
 
 `fleet_data.collect` derives all of these once for the fleet renderers
 (`fleet_markdown`, `fleet_html`, `fleet_files`, `fleet_command`), so one event
-log feeds every report. From the shell, `python3 -m superleader meter --events
-events.jsonl` prints the per-agent summary and the busy-no-gain line.
+log feeds every report.
 
 ## Checklist
 
@@ -104,6 +99,6 @@ events.jsonl` prints the per-agent summary and the busy-no-gain line.
   with it, so every pass outcome reached the log.
 - One `row_done` per landed row; a `note` with `outcome` and `reason` for
   every send-back, conflict, hold and error.
-- Read through `meter`, `fleet_rate` or `fleet_data`; never re-parse the file
+- Read through `fleet_rate` or `fleet_data`; never re-parse the file
   by hand.
 - `end` is reserved: no wake closes it, so busy activity is read from `start`.

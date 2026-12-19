@@ -18,11 +18,11 @@ pytest.importorskip("superleader.landing_decide")
 
 from superleader import (  # noqa: E402 - imported after the importorskip checks
     events,
+    fleet_data,
     fleet_rate,
     landing_events,
     landing_process,
     landing_queue,
-    meter,
 )
 
 
@@ -382,6 +382,11 @@ def test_fleet_views_read_the_recorded_log(tmp_path):
     logged = events.read(elog)
     assert len(logged) == 1
     now = logged[0]["t"] + 1
-    assert meter.summary(logged, now) == ["%s: idle 0m, rows 1" % AGENT]
+    # The recorded log reads back through the fleet views: the agent is on
+    # the roster, has no idle minutes, and landed one row.
+    rep = fleet_data.collect([], logged, now=now)
+    assert rep["agents"] == [AGENT]
+    assert rep["idle_minutes"] == {}
+    assert rep["rows_landed_per_hour"] == 1
     assert fleet_rate.landed_per_hour(elog, now, hours=1) == 1.0
     assert fleet_rate.per_agent(elog, now, hours=1) == {AGENT: 1.0}

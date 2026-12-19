@@ -41,7 +41,7 @@ READY-PATCH (apply to ``superleader/fleet_data.py``, then remove the
 
 import pytest
 
-from superleader import fleet_data, meter
+from superleader import fleet_data
 
 pytest.importorskip("superleader.fleet_data")
 
@@ -57,7 +57,9 @@ def _clean_events():
 
 def test_anchor_fast_path_matches_meter_on_clean_log():
     events = _clean_events()
-    assert fleet_data._idle_minutes_fast(events, 10.0) == meter.idle_minutes(events, 10.0)
+    # The value meter.idle_minutes returned for this log: idle t=1 resolved
+    # by the start at t=5, (5 - 1) / 60 minutes.
+    assert fleet_data._idle_minutes_fast(events, 10.0) == {"a": (5.0 - 1.0) / 60.0}
 
 
 def test_anchor_fast_path_empty_log():
@@ -66,7 +68,8 @@ def test_anchor_fast_path_empty_log():
 
 def test_anchor_fast_path_matches_meter_open_idle():
     events = [{"t": 1.0, "agent": "a", "kind": "idle"}]
-    assert fleet_data._idle_minutes_fast(events, 10.0) == meter.idle_minutes(events, 10.0)
+    # The value meter.idle_minutes returned: an open idle runs to now.
+    assert fleet_data._idle_minutes_fast(events, 10.0) == {"a": (10.0 - 1.0) / 60.0}
 
 
 # --- defects: red now, green with the READY-PATCH ---------------------------
@@ -78,21 +81,24 @@ def test_fast_path_skips_nan_start_timestamp():
         {"t": float("nan"), "agent": "a", "kind": "start"},
     ]
     result = fleet_data._idle_minutes_fast(events, 10.0)
-    assert result == meter.idle_minutes(events, 10.0)
+    # meter.idle_minutes skipped the NaN start and ran the idle to now: 9/60.
+    assert result == {"a": 0.15}
 
 
 @pytest.mark.xfail(strict=True, reason="unhashable agent raises in the fast path")
 def test_fast_path_skips_unhashable_agent():
     events = [{"t": 1.0, "agent": ["a"], "kind": "idle"}]
     result = fleet_data._idle_minutes_fast(events, 10.0)
-    assert result == meter.idle_minutes(events, 10.0)
+    # meter.idle_minutes skipped the unhashable agent: no totals at all.
+    assert result == {}
 
 
 @pytest.mark.xfail(strict=True, reason="non-dict event raises in the fast path")
 def test_fast_path_skips_non_dict_event():
     events = ["bad", {"t": 1.0, "agent": "a", "kind": "idle"}]
     result = fleet_data._idle_minutes_fast(events, 10.0)
-    assert result == meter.idle_minutes(events, 10.0)
+    # meter.idle_minutes skipped the non-dict event, ran the idle to now.
+    assert result == {"a": 0.15}
 
 
 @pytest.mark.xfail(strict=True, reason="string t raises in the fast path")
@@ -102,11 +108,13 @@ def test_fast_path_skips_string_timestamp():
         {"t": "2.0", "agent": "a", "kind": "start"},
     ]
     result = fleet_data._idle_minutes_fast(events, 10.0)
-    assert result == meter.idle_minutes(events, 10.0)
+    # meter.idle_minutes skipped the string-t start, ran the idle to now.
+    assert result == {"a": 0.15}
 
 
 @pytest.mark.xfail(strict=True, reason="NaN now poisons the fast path")
 def test_fast_path_skips_nan_now():
     events = [{"t": 1.0, "agent": "a", "kind": "idle"}]
     result = fleet_data._idle_minutes_fast(events, float("nan"))
-    assert result == meter.idle_minutes(events, float("nan"))
+    # meter.idle_minutes refused to measure an open idle against a bad now.
+    assert result == {}

@@ -5,7 +5,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from superleader import fleet_data, meter, status
+from superleader import fleet_data, status
 
 
 def test_empty_inputs():
@@ -49,7 +49,7 @@ def test_mixed_board_shapes():
         {"t": 0, "agent": "a", "kind": "row_done", "row": "r1"},
     ]
     data = fleet_data.collect(rows, events, now=now, agents=["a", "b", "c"])
-    assert data["idle_minutes"] == meter.idle_minutes(events, now)
+    assert data["idle_minutes"] == {"a": 10.0}
     assert data["rows_landed_per_hour"] == 1
     assert "a" in data["assignments"] or "b" in data["assignments"]
 
@@ -66,9 +66,27 @@ def test_idle_and_landed_match_meter_and_hand_count():
         {"t": 30, "agent": "b", "kind": "row_done", "row": "r3"},
     ]
     data = fleet_data.collect([], events, now=now)
-    assert data["idle_minutes"] == meter.idle_minutes(events, now)
+    assert data["idle_minutes"] == {"a": 10.0, "b": 5.0}
     hand = sum(1 for e in events if e.get("kind") == "row_done")
     assert data["rows_landed_per_hour"] == hand
+
+
+def test_busy_no_gain_window_scan():
+    """The report's own window scan: start/end activity inside the hours
+    window with no row_done in the same window; damaged records skipped."""
+    now = 10000
+    events = [
+        {"t": now - 60, "agent": "a", "kind": "start"},
+        {"t": now - 60, "agent": "b", "kind": "end"},
+        {"t": now - 60, "agent": "b", "kind": "row_done", "row": "r1"},
+        {"t": now - 3 * 3600, "agent": "c", "kind": "start"},
+        "junk-not-a-dict",
+        {"t": "soon", "agent": "d", "kind": "start"},
+    ]
+    assert fleet_data._busy_no_gain(events, now, 2) == ["a"]
+    data = fleet_data.collect([], events, now=now)
+    assert data["busy_agents"] == ["a"]
+    assert data["busy_no_gain"] == ["a"]
 
 
 def test_json_serializable_and_stable():

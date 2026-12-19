@@ -1339,8 +1339,11 @@ def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     must still exist. ``superleader/landing_verify.py`` was retired
     (C-landing-verify-retire, 2026-12-19), so its dead FILES entry was
     removed from the snapshot; every remaining entry must still exist.
+    ``superleader/loop.py`` and ``superleader/meter.py`` were retired
+    (D-loop-meter-retire, 2026-12-19), so their dead FILES entries are
+    pinned as absent.
     """
-    retired = {"superleader/pace.py"}
+    retired = {"superleader/pace.py", "superleader/loop.py", "superleader/meter.py"}
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
     assert len(entries) == 98

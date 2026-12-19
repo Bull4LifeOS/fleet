@@ -4,8 +4,9 @@ A fleet report has several renderers (markdown, html, files, command). They all
 need the same derived facts: who is assigned to what, which rows wait on the
 lead, how many minutes each agent sat idle, which agents were busy without
 landing a row, and how many rows were landed per hour. This module computes all
-of them once, from plain rows and events, using :mod:`meter` and :mod:`status`,
-with no network and no I/O beyond reading an optional events file.
+of them once, from plain rows and events, using :mod:`status` and its own
+event-log scans, with no network and no I/O beyond reading an optional events
+file.
 
 The result is a plain dict of JSON-serializable, deterministically ordered values
 so equal inputs always yield equal reports.
@@ -24,14 +25,6 @@ except ImportError:  # pragma: no cover
         import events as _events_mod
     except ImportError:
         _events_mod = None
-
-try:
-    from . import meter as _meter_mod
-except ImportError:  # pragma: no cover
-    try:
-        import meter as _meter_mod
-    except ImportError:
-        _meter_mod = None
 
 try:
     from . import status as _status_mod
@@ -382,19 +375,14 @@ def _row_done_count(events):
     return count
 
 
-# Above this many events, idle time is computed by _idle_minutes_fast
-# instead of meter.idle_minutes, whose per-idle forward scan is quadratic
-# on a long log (a large real event log would hang the report).
-_IDLE_FAST_THRESHOLD = 1000
-
-
 def _idle_minutes_fast(events, now):
-    """Linear-time equivalent of ``meter.idle_minutes`` for a long log.
+    """Linear-time idle minutes over an event log.
 
     One reverse pass remembers each agent's next ``start`` time, so every
-    ``idle`` event resolves in O(1) instead of scanning forward. Failure
-    behaviour mirrors the meter's: a non-dict event or a non-numeric ``t``
-    raises, and the caller falls back to ``{}``.
+    ``idle`` event resolves in O(1) instead of scanning forward (a long
+    all-idle log stays linear in ``fleet_data.collect``). Failure behaviour:
+    a non-dict event or a non-numeric ``t`` raises, and the caller falls
+    back to ``{}``.
     """
     totals = {}
     next_start = {}
@@ -416,6 +404,46 @@ def _idle_minutes_fast(events, now):
                 duration = 0
             totals[agent] += duration / 60.0
     return totals
+
+
+def _busy_no_gain(events, now, hours):
+    """Agents with ``start``/``end`` activity in the window but no ``row_done``.
+
+    The window is ``[now - hours * 3600, now]``; an agent counts as busy with
+    no gain when it has ``start``/``end`` activity inside the window and no
+    ``row_done`` in that same window. Records with an unusable timestamp or
+    agent are skipped, never raised; ``now`` and ``hours`` arrive already
+    coerced by :func:`collect`. Returns a list sorted by agent name.
+    """
+    cutoff = now - hours * 3600.0
+    activity = set()
+    done = set()
+    for e in events:
+        if not isinstance(e, dict):
+            continue
+        t = e.get("t")
+        if isinstance(t, bool) or not isinstance(t, (int, float)):
+            continue
+        try:
+            if not math.isfinite(float(t)) or t < cutoff or t > now:
+                continue
+        except (OverflowError, TypeError, ValueError):
+            continue  # a huge int past float range is not a usable stamp
+        agent = e.get("agent")
+        if agent is None:
+            continue
+        try:
+            hash(agent)
+        except TypeError:
+            continue  # an unhashable agent can never be a result entry
+        kind = e.get("kind")
+        if kind in ("start", "end"):
+            activity.add(agent)
+        elif kind == "row_done":
+            done.add(agent)
+    out = [agent for agent in activity if agent not in done]
+    out.sort(key=str)
+    return out
 
 
 def collect(*args, **kwargs):
@@ -531,16 +559,10 @@ def collect(*args, **kwargs):
         counts = {}
     no_work = list(rep.get("no_work") or [])
 
-    # Idle minutes from meter (linear-time twin on long logs; see above).
-    if _meter_mod is not None:
-        try:
-            if len(events) > _IDLE_FAST_THRESHOLD:
-                idle = _idle_minutes_fast(events, now)
-            else:
-                idle = _meter_mod.idle_minutes(events, now)
-        except Exception:  # noqa: BLE001
-            idle = {}
-    else:
+    # Idle minutes from the module's own linear-time scan, at every log size.
+    try:
+        idle = _idle_minutes_fast(events, now)
+    except Exception:  # noqa: BLE001 - a damaged log means no idle numbers
         idle = {}
     idle_minutes = {}
     for key, value in (idle or {}).items():
@@ -549,23 +571,11 @@ def collect(*args, **kwargs):
         except (TypeError, ValueError):
             idle_minutes[key] = value
 
-    # Busy agents from meter.
-    if _meter_mod is not None:
-        try:
-            busy = _meter_mod.busy_no_gain(events, now, hours=hours)
-        except TypeError:
-            try:
-                busy = _meter_mod.busy_no_gain(events, now)
-            except Exception:  # noqa: BLE001
-                busy = []
-        except Exception:  # noqa: BLE001
-            busy = []
-    else:
-        busy = []
+    # Busy agents from the module's own window scan (see _busy_no_gain).
     try:
-        busy_agents = [x for x in busy]
-    except Exception:  # noqa: BLE001
-        busy_agents = list(busy or [])
+        busy_agents = _busy_no_gain(events, now, hours)
+    except Exception:  # noqa: BLE001 - a damaged log means no busy list
+        busy_agents = []
 
     landed_total = _row_done_count(events)
 

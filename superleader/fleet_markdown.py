@@ -9,10 +9,6 @@ same input always yields the same string.
 
 import math as _math
 
-try:
-    from . import meter as _meter  # noqa: F401
-except Exception:  # pragma: no cover - optional helper
-    _meter = None
 
 # Nesting deeper than this is treated as absent: real reports are shallow,
 # and the bound keeps cyclic or absurdly deep input from recursing forever.
@@ -394,35 +390,6 @@ def _collect_idle(rep):
                     out[_safe_str(agent)] = num if num is not None else item
             elif isinstance(item, (list, tuple)) and len(item) >= 2:
                 out[_safe_str(item[0])] = item[1]
-    # Fallback: compute from an event log using meter.idle_minutes.
-    if not out:
-        events = _find(rep, ("events", "event_log", "log"))
-        if isinstance(events, (list, tuple)):
-            now = rep.get("now") if isinstance(rep, dict) else None
-            if now is None and isinstance(rep, dict):
-                for key in ("now", "current_time", "timestamp"):
-                    if key in rep:
-                        now = rep.get(key)
-                        break
-            if isinstance(now, float) and not _math.isfinite(now):
-                now = None
-            if now is None and events:
-                ts = []
-                for event in events:
-                    if isinstance(event, dict):
-                        stamp = _finite_number(event.get("t"))
-                        if stamp is not None:
-                            ts.append(stamp)
-                if ts:
-                    now = max(ts)
-            if now is not None:
-                try:
-                    import superleader.meter as _m
-                    idle = _m.idle_minutes(list(events), now)
-                    for agent, mins in (idle or {}).items():
-                        out[_safe_str(agent)] = mins
-                except Exception:  # noqa: BLE001 - best effort only
-                    pass
     cleaned = {}
     for agent, val in out.items():
         cleaned[agent] = _to_number(val)

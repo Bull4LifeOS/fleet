@@ -98,20 +98,20 @@ def test_anchor_empty_report_has_no_idle_minutes():
 
 
 def test_anchor_numeric_idle_value_becomes_float(monkeypatch):
-    monkeypatch.setattr(fleet_data._meter_mod, "idle_minutes", lambda *a, **k: {"a": 5})
+    monkeypatch.setattr(fleet_data, "_idle_minutes_fast", lambda *a, **k: {"a": 5})
     out = fleet_data.collect([], [], now=0)
     assert out["idle_minutes"] == {"a": 5.0}
 
 
 def test_anchor_non_numeric_idle_value_is_kept(monkeypatch):
-    monkeypatch.setattr(fleet_data._meter_mod, "idle_minutes", lambda *a, **k: {"a": "x"})
+    monkeypatch.setattr(fleet_data, "_idle_minutes_fast", lambda *a, **k: {"a": "x"})
     out = fleet_data.collect([], [], now=0)
     assert out["idle_minutes"] == {"a": "x"}
 
 
 def test_anchor_mixed_idle_values(monkeypatch):
     monkeypatch.setattr(
-        fleet_data._meter_mod, "idle_minutes", lambda *a, **k: {"a": 5, "b": "y"}
+        fleet_data, "_idle_minutes_fast", lambda *a, **k: {"a": 5, "b": "y"}
     )
     out = fleet_data.collect([], [], now=0)
     assert out["idle_minutes"] == {"a": 5.0, "b": "y"}
@@ -121,7 +121,7 @@ def test_anchor_mixed_idle_values(monkeypatch):
 @pytest.mark.xfail(strict=True, reason="READY-PATCH not applied: OverflowError")
 def test_pin_huge_int_idle_value_does_not_crash(monkeypatch):
     monkeypatch.setattr(
-        fleet_data._meter_mod, "idle_minutes", lambda *a, **k: {"a": 10 ** 400}
+        fleet_data, "_idle_minutes_fast", lambda *a, **k: {"a": 10 ** 400}
     )
     out = fleet_data.collect([], [], now=0)
     assert out["idle_minutes"] == {"a": 10 ** 400}
@@ -130,7 +130,7 @@ def test_pin_huge_int_idle_value_does_not_crash(monkeypatch):
 @pytest.mark.xfail(strict=True, reason="READY-PATCH not applied: OverflowError")
 def test_pin_huge_int_idle_value_mixed_with_numeric(monkeypatch):
     monkeypatch.setattr(
-        fleet_data._meter_mod, "idle_minutes",
+        fleet_data, "_idle_minutes_fast",
         lambda *a, **k: {"a": 10 ** 400, "b": 5},
     )
     out = fleet_data.collect([], [], now=0)
@@ -140,7 +140,7 @@ def test_pin_huge_int_idle_value_mixed_with_numeric(monkeypatch):
 @pytest.mark.xfail(strict=True, reason="READY-PATCH not applied: OverflowError")
 def test_pin_huge_int_idle_value_does_not_poison_other_keys(monkeypatch):
     monkeypatch.setattr(
-        fleet_data._meter_mod, "idle_minutes",
+        fleet_data, "_idle_minutes_fast",
         lambda *a, **k: {"a": 10 ** 400, "b": 7},
     )
     # collect must still return the rest of the report intact

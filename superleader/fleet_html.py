@@ -10,11 +10,6 @@ input always yields the same string. All dynamic values are HTML-escaped.
 
 import html as _html
 
-try:
-    from . import meter as _meter  # noqa: F401
-except Exception:  # pragma: no cover - optional helper
-    _meter = None
-
 
 def _int_to_decimal(value):
     """Return the decimal string of ``value`` without int-to-str conversion.
@@ -363,28 +358,6 @@ def _collect_idle(rep):
                     out[_safe_str(agent)] = num if num is not None else item
             elif isinstance(item, (list, tuple)) and len(item) >= 2:
                 out[_safe_str(item[0])] = item[1]
-    if not out:
-        events = _find(rep, ("events", "event_log", "log"))
-        if isinstance(events, (list, tuple)):
-            now = rep.get("now") if isinstance(rep, dict) else None
-            if now is None and isinstance(rep, dict):
-                for key in ("now", "current_time", "timestamp"):
-                    if key in rep:
-                        now = rep.get(key)
-                        break
-            if now is None and events:
-                ts = [e.get("t") for e in events
-                      if isinstance(e, dict) and isinstance(e.get("t"), (int, float))]
-                if ts:
-                    now = max(ts)
-            if now is not None:
-                try:
-                    import superleader.meter as _m
-                    idle = _m.idle_minutes(list(events), now)
-                    for agent, mins in (idle or {}).items():
-                        out[_safe_str(agent)] = mins
-                except Exception:  # noqa: BLE001 - best effort only
-                    pass
     cleaned = {}
     for agent, val in out.items():
         cleaned[agent] = _to_number(val)

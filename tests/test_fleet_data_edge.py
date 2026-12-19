@@ -266,20 +266,19 @@ def test_injected_io_failures_are_swallowed(tmp_path, monkeypatch):
     assert data["events_count"] == 0
 
 
-def test_injected_meter_and_status_failures_are_swallowed(monkeypatch):
-    """The module makes no subprocess/network calls; its meter/status
-    collaborators failing must still yield a usable (degraded) report."""
+def test_injected_status_failure_is_swallowed(monkeypatch):
+    """The module makes no subprocess/network calls; its status
+    collaborator failing must still yield a usable (degraded) report, and
+    idle/busy - computed in-module - survive the degraded report."""
     def boom(*args, **kwargs):
         raise RuntimeError("injected collaborator failure")
 
     rows = [{"id": "r1", "status": "open", "assignee": "a"}]
     events = [{"t": 0, "agent": "a", "kind": "row_done", "row": "r1"}]
-    monkeypatch.setattr(fleet_data._meter_mod, "idle_minutes", boom)
-    monkeypatch.setattr(fleet_data._meter_mod, "busy_no_gain", boom)
     data = fleet_data.collect(rows, events, now=10)
     assert data["idle_minutes"] == {}
     assert data["busy_agents"] == []
-    assert data["rows_landed_per_hour"] == 1  # counted without the meter
+    assert data["rows_landed_per_hour"] == 1  # counted from the events
 
     monkeypatch.setattr(fleet_data._status_mod, "report", boom)
     data = fleet_data.collect(rows, events, now=10)
