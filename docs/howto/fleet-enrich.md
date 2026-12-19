@@ -20,16 +20,13 @@ this order and stores the result on the report under the key named:
 | --- | --- | --- |
 | `## Landed per hour` | windowed landed rate (overall) | `superleader/fleet_rate.py` - `landed_per_hour` |
 | `## Landed per hour per agent` | landed rate per agent | `superleader/fleet_rate.py` - `per_agent` |
-| `## Waiting on the lead` | waiting rows with branch, sha and age | `superleader/fleet_waiting.py` - `waiting` (rendered via `text`) |
 | `## Overdue rows` | rows past the age limit | `superleader/fleet_aging.py` - `overdue` |
 | `## Orphan rows` | rows no live agent can own | `superleader/fleet_orphans.py` - `orphans` |
 | `## Busy without landing` | agents busy without a landed row | `superleader/fleet_data.py` - `collect` (`busy_agents`) |
 
 `superleader/fleet_rate.landed_per_hour` counts `row_done` events inside
 `[now - hours, now]` and divides by `hours`; `per_agent` does the same per
-agent. `superleader/fleet_waiting.waiting` finds rows whose newest note is
-a `READY` line older than the wait threshold and pulls the branch and sha
-from it. `superleader/fleet_aging.overdue` ages every unfinished row and
+agent. `superleader/fleet_aging.overdue` ages every unfinished row and
 keeps those past the limit (a day by default). `superleader/fleet_orphans.orphans`
 compares each claimed or open row against the live agent roster. The
 collector already derives `busy_agents`, so `enrich` only carries it
