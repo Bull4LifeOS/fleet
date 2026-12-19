@@ -443,6 +443,18 @@ HEADER_MS = {'nvidia': 120000}
 # row hold that key STREAK_COOL_S, never the model or the provider) and the walk takes the next door; any HTTP answer, a 429
 # included, is a door that answers, and the turn runs as before.
 PREFLIGHT_S = {'nvidia': 45}
+# STATUS-PREFLIGHT (engine 12-19, row t_261219120258087f1b): REVERSES the line above that any HTTP answer, a 429 included, starts
+# the turn - why: RUNNER-STRONG asks a busy door again only when the TURN refuses within QUICK_S, but OpenCode retries a 429 inside
+# the turn with its own backoff, so these turns refused for 10-15 min and were never asked again. Six runner job logs 12-18 22:12Z
+# ..12-19 09:44Z: 63.0 seat-h of refused doors, 28.2 h of them turns that printed only refusals (kimi-k3.1-pro 36 of 36 tries,
+# 8.81 h; step-5-preview 6.90 h; minimax-m3.1-flash 6.05 h; glm-5.3:free 200 of 242, 5.20 h). Now the preflight's own 429 is the
+# door's answer: door_gate asks the same door again after busy_wait (RETRY_TRIES), and a door that refuses each time is refused in
+# seconds with no turn started. NO-ONE-HIT is unchanged: cool() counts it as one failure, and only a per-day word rests the key.
+# OpenRouter gets the status read only (STATUS_S): silence there still starts the turn.
+STATUS_S = {'openrouter': 20}
+PF_STATUS = (429,)          # measured on 429 only: any other status starts the turn as before
+PF_WORDS = (('rate_limit', ('rate limit', 'rate_limit', 'ratelimit', 'too many requests')), ('overloaded', ('overloaded',)),
+            ('quota', ('quota',)))
 # RUNNER-STRONG (engine 12-17, t_261217183752ecfdbe): a door that answers "busy" (429 rate limit, 503) in seconds is not gone.
 # Run 50046054123 runner 3: Orca's DeepSeek (AA 41) refused '429,rate_limit' in 2 s on all 3 keys at every row start because 10
 # agents started 5 s apart; each refusal cooled that key 900 s, so the agents sat a full hour on step-5 (29) or lower, while
@@ -792,10 +804,14 @@ def oc_config(prov, model):
 
 
 def preflight(prov, model, key, timeout=None, base=None):
-    """DOOR-PREFLIGHT: False only when the door gave no response headers to a 1-token request within PREFLIGHT_S (or
-    `timeout`); a door with no preflight, any HTTP answer and a refused connection are True: only silence skips a turn.
-    The key goes in the request header only, never in a log."""
-    timeout = PREFLIGHT_S.get(prov) if timeout is None else timeout
+    """DOOR-PREFLIGHT: False only when a door in PREFLIGHT_S gave no response headers to a 1-token request within its
+    seconds (or `timeout`); STATUS-PREFLIGHT: a str when the door answered that request with a refusal (preflight_refusal:
+    'HTTP 429' and our fixed words found in its body); True for any other answer, a refused connection, silence on a
+    status-only door (STATUS_S) and a door with no preflight. The key goes in the request header only, never in a log; the
+    body is read for our fixed words only, never kept or printed."""
+    silence_skips = prov in PREFLIGHT_S
+    if timeout is None:
+        timeout = PREFLIGHT_S.get(prov) or STATUS_S.get(prov)
     if not timeout:
         return True
     body = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': 'Reply OK.'}], 'max_tokens': 1,
@@ -804,15 +820,55 @@ def preflight(prov, model, key, timeout=None, base=None):
                                  headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
     try:
         urllib.request.urlopen(req, timeout=timeout).close()
-    except urllib.error.HTTPError:
-        return True
+    except urllib.error.HTTPError as e:
+        try:
+            text = e.read(4096).decode('utf-8', 'replace')
+        except Exception:
+            text = ''
+        return preflight_refusal(e.code, text) or True
     except urllib.error.URLError as e:
-        return not isinstance(e.reason, (socket.timeout, TimeoutError))
+        return not (silence_skips and isinstance(e.reason, (socket.timeout, TimeoutError)))
     except (socket.timeout, TimeoutError):
-        return False
+        return not silence_skips
     except OSError:
         return True
     return True
+
+
+def preflight_refusal(code, text):
+    """STATUS-PREFLIGHT: the plain line a refused 1-token request stands for ('HTTP 429 rate_limit per-day'), built from our
+    own fixed words only (error bodies can carry account details: never a word of theirs is kept), or '' when the status is
+    no refusal we act on"""
+    if code not in PF_STATUS:
+        return ''
+    low = (text or '').lower()
+    words = [w for w, needles in PF_WORDS if any(n in low for n in needles)]
+    flat = low.replace(' ', '').replace('_', '').replace('-', '')
+    if any(w in flat for w in ('perday', 'daily', 'requestsperday')):
+        words.append('per-day')
+    return ' '.join(['HTTP %d' % code] + words)
+
+
+def door_gate(prov, model, key, say=None, wait=None, timeout=None, base=None):
+    """STATUS-PREFLIGHT: (answer, seconds of its last ask) of the preflight before an agent turn, asked again on a quick busy
+    refusal the way RUNNER-STRONG asks a busy turn again (the same door after busy_wait, RETRY_TRIES times). True: start the
+    turn; False: silent; a str: the door refused the 1-token request each time, so no turn starts on it. `say(why, wait_s,
+    took_s)` hears each re-ask."""
+    wait = busy_wait if wait is None else wait
+    t0 = time.time()
+    ask = (lambda: preflight(prov, model, key)) if timeout is None and base is None else (
+        lambda: preflight(prov, model, key, timeout=timeout, base=base))
+    pf = ask()
+    n = 0
+    while isinstance(pf, str) and n < RETRY_TRIES and transient(1, pf, 1):
+        w = wait(n)
+        if say:
+            say(pf, w, int(time.time() - t0))
+        time.sleep(w)
+        n += 1
+        t0 = time.time()
+        pf = ask()
+    return pf, max(1, int(time.time() - t0))
 
 
 RETRY_LINE = re.compile(r'\b(?:429|402|rate[ _-]?limit(?:ed)?|too many requests|retry(?:ing)?|overloaded|503|quota|payment required|'
@@ -1106,7 +1162,18 @@ def run_row(name, hub, row, entries, offset, until):
             log(name, rid, "the job's time is up: no door starts with %d s left; the row's work so far goes to its branch" %
                 max(0, int(until - time.time())))
             break
-        if not preflight(prov, mname, key):
+        pf, pf_took = door_gate(prov, mname, key, say=lambda why, w, took: log(
+            name, rid, 'door busy:', full, 'key', i + 1, '(%s in %d s): the same door again in %d s' % (refusal_words(why), took, w)))
+        if isinstance(pf, str):
+            # STATUS-PREFLIGHT: the door refused the 1-token request and its re-asks: no turn, so no session, carry or note changes
+            tried.append('%s#%d %s at the door' % (full, i + 1, refusal_words(pf)))
+            nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
+            with LOCK:
+                cool(full, i, 1, nkeys, busy=transient(1, pf, 1), out=pf)     # NO-ONE-HIT: one failure, as a refused turn
+            log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', 1, 'in', pf_took, 's: the next door (%d bytes out, %d lines, '
+                '%d retry lines, why: %s)' % ((len(pf),) + out_shape(pf) + (refusal_words(pf),)))
+            continue
+        if pf is False:
             # DOOR-PREFLIGHT: a silent door costs PREFLIGHT_S here, not an agent turn of four header waits
             tried.append('%s#%d no headers in %d s' % (full, i + 1, PREFLIGHT_S[prov]))
             with LOCK:
@@ -1698,7 +1765,9 @@ def _selftest_turn_notes():
 
 def _selftest_preflight():
     import http.server
+    import inspect
     stop = threading.Event()
+    FLIPPED = []
 
     class H(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -1709,7 +1778,16 @@ def _selftest_preflight():
             if self.path.startswith('/silent/'):
                 stop.wait(5)
                 return
-            self.send_response(429 if self.path.startswith('/busy/') else 200)
+            if self.path.startswith('/day/'):
+                body = b'{"error": {"message": "Rate limit exceeded: free-models-per-day. Account org-secret-1", "code": 429}}'
+                self.send_response(429)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            FLIPPED.append(self.path) if self.path.startswith('/flip/') else None
+            flip = self.path.startswith('/flip/') and len(FLIPPED) == 1
+            self.send_response(429 if self.path.startswith('/busy/') or flip else 200)
             self.send_header('Content-Type', 'text/event-stream')
             self.end_headers()
             self.wfile.write(b'data: {}\n\n')
@@ -1722,7 +1800,23 @@ def _selftest_preflight():
         t0 = time.time()
         assert preflight('nvidia', 'm', 'k', timeout=1, base=base + '/silent') is False and time.time() - t0 < 4
         assert preflight('nvidia', 'm', 'k', timeout=1, base=base + '/ok') is True
-        assert preflight('nvidia', 'm', 'k', timeout=1, base=base + '/busy') is True      # a 429 answers: RUNNER-STRONG retries it
+        # STATUS-PREFLIGHT: a 429 is the door's answer, a busy one: asked again like a quick busy turn, then refused with no turn
+        pf = preflight('nvidia', 'm', 'k', timeout=1, base=base + '/busy')
+        assert pf == 'HTTP 429' and transient(1, pf, 1) and refusal_words(pf) == '429', pf
+        heard = []
+        got, took = door_gate('nvidia', 'm', 'k', say=lambda why, w, t: heard.append(w), wait=lambda n: 0, timeout=1,
+                              base=base + '/busy')
+        assert got == 'HTTP 429' and len(heard) == RETRY_TRIES and took >= 1, (got, heard)
+        day = preflight('openrouter', 'm', 'k', timeout=1, base=base + '/day')
+        assert day == 'HTTP 429 rate_limit per-day' and day_spent(day) and not transient(1, day, 1), day
+        assert 'org' not in day and 'secret' not in day                                # our fixed words only
+        got, _ = door_gate('nvidia', 'm', 'k', wait=lambda n: 0, timeout=1, base=base + '/flip')
+        assert got is True and len(FLIPPED) == 2, (got, FLIPPED)                         # busy once, then the turn starts
+        assert preflight('openrouter', 'm', 'k', timeout=1, base=base + '/silent') is True  # status only: silence runs the turn
+        assert preflight_refusal(503, 'overloaded') == '' and preflight_refusal(401, 'unauthorized') == ''
+        src = inspect.getsource(run_row)
+        g, r, s = src.find('door_gate('), src.find('run_agent(cmd'), src.find('isinstance(pf, str)')
+        assert 0 <= g < s < src.find('continue', s) < r, 'STATUS-PREFLIGHT: run_row must refuse a door the gate refused before any turn'
         assert preflight('google', 'm', 'k', base=base + '/silent') is True               # no preflight on this door: no request
         assert 'nvidia' in PREFLIGHT_S and 0 < PREFLIGHT_S['nvidia'] * 1000 < HEADER_MS['nvidia']
     finally:
