@@ -13,3 +13,6 @@ superleader/model_score.py
 superleader/models_dev.py
 superleader/opencode_adapter.py
 superleader/routing.py
+superleader/shell_adapter.py
+superleader/effort_scale.py
+superleader/branch_prune.py
