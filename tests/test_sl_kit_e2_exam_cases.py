@@ -169,7 +169,7 @@ def test_shipped_exam_scores_every_gate_case_pass():
     """Nothing drops: the shipped exam is exit 0 with every gate PASS and
     the five new cards UNSCORED without a sender."""
     cases = run_evals.discover_cases(CASES)
-    assert len(cases) == 17
+    assert len(cases) == 16
     results = run_evals.score_cases(cases, cwd=ROOT)
     by_id = {r.id: r for r in results}
     for case_id, cls, _right, _wrong in CASES_SPEC:
@@ -180,15 +180,15 @@ def test_shipped_exam_scores_every_gate_case_pass():
         if result.kind == "gate":
             assert result.status == run_evals.PASS, (case_id, result.evidence)
     summary = run_evals.format_case_summary(results)
-    assert "10 PASS, 0 FAIL, 7 UNSCORED" in summary, summary
-    assert "10 gate PASS" in summary, summary
+    assert "9 PASS, 0 FAIL, 7 UNSCORED" in summary, summary
+    assert "9 gate PASS" in summary, summary
 
 
-def test_command_line_scores_the_17_shipped_cases():
+def test_command_line_scores_the_16_shipped_cases():
     """The exam command runs the whole catalogue and exits 0."""
     result = _run("--cases", "evals/cases")
     assert result.returncode == 0, result.stderr
-    assert "10 PASS, 0 FAIL, 7 UNSCORED" in result.stdout, result.stdout
+    assert "9 PASS, 0 FAIL, 7 UNSCORED" in result.stdout, result.stdout
     for case_id, _cls, _right, _wrong in CASES_SPEC:
         assert "UNSCORED %s" % case_id in result.stdout, case_id
 
@@ -197,11 +197,11 @@ def test_command_line_json_prints_one_object_per_case():
     result = _run("--cases", "evals/cases", "--json")
     assert result.returncode == 0, result.stderr
     records = [json.loads(line) for line in result.stdout.splitlines()]
-    assert len(records) == 17
+    assert len(records) == 16
     kinds = {}
     for record in records:
         kinds[record["kind"]] = kinds.get(record["kind"], 0) + 1
-    assert kinds == {"gate": 10, "card": 7}
+    assert kinds == {"gate": 9, "card": 7}
     for record in records:
         if record["kind"] == "card":
             assert record["status"] == "UNSCORED", record["id"]

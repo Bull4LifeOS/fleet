@@ -8,3 +8,4 @@ superleader/leaderboard.py
 superleader/memory_pages.py
 superleader/rule_ledger.py
 superleader/shards.py
+superleader/review.py
