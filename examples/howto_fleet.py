@@ -1,13 +1,12 @@
-"""examples.howto_fleet - see the fleet in markdown and HTML, offline.
+"""examples.howto_fleet - see the fleet in markdown, offline.
 
 A new user runs ``python -m examples.howto_fleet`` and sees a fleet report
 without setting up a board or an event log. A small in-memory set of rows
 and events is collected with ``superleader.fleet_data.collect`` (which takes
-plain lists, so no board needed), then the same report is printed twice:
-once as markdown through ``superleader.fleet_markdown`` and once as one
-self-contained HTML document through ``superleader.fleet_html``. Both
-formats answer the lead's two questions -- who works on what, and what
-waits on the lead -- plus idle minutes and rows landed per hour.
+plain lists, so no board needed), then the report is printed as markdown
+through ``superleader.fleet_markdown``. The report answers the lead's two
+questions -- who works on what, and what waits on the lead -- plus idle
+minutes and rows landed per hour.
 
 Only the standard library and the landed kit modules are used. No network,
 no files, and the clock is fixed, so the output is the same on every run.
@@ -21,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from superleader import fleet_data, fleet_html, fleet_markdown
+from superleader import fleet_data, fleet_markdown
 
 # Fixed "now" (epoch seconds) so the example is deterministic: ages and
 # idle minutes come out the same every time it runs.
@@ -92,17 +91,13 @@ def build_report():
 
 
 def main():
-    """Collect the sample data and print the markdown and HTML reports.
+    """Collect the sample data and print the markdown report.
 
-    Returns 0 on success. The markdown is printed first because it reads
-    well in a terminal; the HTML document follows so a user can save the
-    second half of the output as a self-contained page (inline CSS, no
-    external scripts).
+    Returns 0 on success. Markdown reads well in a terminal and in a diff,
+    so one print is the whole demo.
     """
     report = build_report()
     print(fleet_markdown.render(report))
-    print("HTML version of the same report:")
-    print(fleet_html.render(report))
     return 0
 
 

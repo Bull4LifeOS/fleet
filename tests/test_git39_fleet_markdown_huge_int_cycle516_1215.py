@@ -144,7 +144,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
 
-from superleader import fleet_html, fleet_markdown
+from superleader import fleet_markdown
 
 HUGE = 10 ** 400
 DECIMAL_TEXT = str(HUGE)
@@ -185,13 +185,6 @@ def test_anchor_fmt_num_in_range_formats_with_g():
     assert fleet_markdown._fmt_num("soon") == "soon"
 
 
-def test_anchor_html_sibling_reference():
-    """Anchor: the guarded sibling keeps huge ints as exact decimal text."""
-    assert fleet_html._fmt_num(HUGE) == DECIMAL_TEXT
-    md = fleet_html.render({"idle_minutes": {"agent-a": HUGE}})
-    assert "<li>agent-a: %s minutes</li>" % DECIMAL_TEXT in md
-
-
 # --------------------------------------------------------------------------- #
 # Defects -- RED on the unmodified module, GREEN after its named fix
 # --------------------------------------------------------------------------- #
@@ -200,7 +193,7 @@ def test_anchor_html_sibling_reference():
 @pytest.mark.xfail(strict=True, reason="fleet_markdown._fmt_num unguarded format() on huge int")
 def test_fmt_num_huge_int_returns_decimal_text():
     """Defect: 10**400 must format as exact text, not raise OverflowError."""
-    assert fleet_markdown._fmt_num(HUGE) == fleet_html._fmt_num(HUGE) == DECIMAL_TEXT
+    assert fleet_markdown._fmt_num(HUGE) == DECIMAL_TEXT
 
 
 @pytest.mark.xfail(strict=True, reason="idle_minutes huge int crashes render")

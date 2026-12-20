@@ -267,7 +267,7 @@ import re
 
 import pytest
 
-from superleader import fleet_html, fleet_markdown
+from superleader import fleet_markdown
 from superleader.files_disjoint import files_of
 
 STUDY_TEXT = __doc__
@@ -328,16 +328,6 @@ def test_anchor_bytes_branch_non_utf8_stays_text():
     assert fleet_markdown._to_number(b"\xff1_0") == "\ufffd1_0"
     out = fleet_markdown.render({"idle": {"git49": b"\xff1_0"}})
     assert "- git49: \ufffd1_0 minutes" in out
-
-
-def test_anchor_html_twin_shares_the_ascii_grammar():
-    """What/why: the siblings are one family - fleet_html._to_number
-    accepts the identical ASCII grammar today (measured 2026-12-15), so
-    the markdown fix ships the same spellings the html twin's READY-PATCH
-    (named follow-up, this batch's git41 row) covers; not re-pinned here."""
-    assert fleet_html._to_number("90") == 90
-    assert fleet_html._to_number("90%") == "90%"
-    assert fleet_html._to_number("-0") == 0
 
 
 # ------------------------------------------------------------------ defect pins (xfail until the READY-PATCH lands)
