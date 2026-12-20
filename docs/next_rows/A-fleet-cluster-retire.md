@@ -1,0 +1,5 @@
+- INTENT: Retire unused fleet reporting modules (finding_ledger.py, fleet_command.py, fleet_diff.py, fleet_enrich.py, fleet_files.py, fleet_rate.py) which are already largely superseded or unused.
+- OPEN ROWS: none
+- DONE WHEN: Files removed and imports cleaned; full suite passes.
+- FILES: superleader/finding_ledger.py, superleader/fleet_command.py, superleader/fleet_diff.py, superleader/fleet_enrich.py, superleader/fleet_files.py, superleader/fleet_rate.py, tests/retired_modules.txt
+- CHECK: python3 -m pytest -q tests/
