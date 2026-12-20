@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import math
 
+# model_score retired (E-model-score-cluster-retire): local scoring only
+_model_score_mod = None
+
 _TASK_KEYS = ("task_kind", "task", "task_name", "task_id", "kind", "category", "type", "use_case", "usecase")
 _NAME_KEYS = ("name", "model_name", "title", "display_name", "id", "model_id", "canonical_id", "slug", "model")
 _ID_KEYS = ("id", "model_id", "canonical_id", "slug", "name", "model_name", "model")

@@ -420,6 +420,39 @@ def test_dict_subclass_that_raises_on_access_does_not_crash():
 
 
 
+def test_injected_scoring_failures_fall_back_to_local_fields():
+    """The module does no I/O itself; scoring is local now (model_score
+    retired), and the local fields carry the decision."""
+
+    cheap = _candidate("cheap", cost={"input": 1, "output": 1}, score=9)
+    pricey = _candidate("pricey", cost={"input": 3, "output": 3}, score=1)
+    free = _candidate("free", cost={"input": 0, "output": 0}, score=9)
+
+    kept, rejected = filter_candidates([cheap, pricey], max_cost=3)
+    assert kept == [cheap]
+    assert rejected[0]["constraint"] == "cost"
+
+    kept, rejected = filter_candidates([cheap, free], free_only=True)
+    assert kept == [free]
+    assert rejected[0]["constraint"] == "free_only"
+
+    kept, rejected = filter_candidates([cheap, pricey], min_score=5)
+    assert kept == [cheap]
+    assert rejected[0]["constraint"] == "min_score"
+
+    kept, rejected = filter_candidates(
+        [cheap, free],
+        require_modality="image",
+        min_context=1000,
+        max_cost=3,
+        free_only=True,
+        min_score=5,
+    )
+    assert kept == [free]
+    assert [r["candidate"]["id"] for r in rejected] == ["cheap"]
+    assert rejected[0]["constraint"] == "free_only"
+
+
 def test_raising_iterables_and_bool_are_truncated_not_fatal():
     """Bug found: a candidates iterable raising mid-iteration (and a
     free_only object whose __bool__ raises) aborted the whole filter."""
