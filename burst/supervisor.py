@@ -2153,7 +2153,10 @@ def selftest():
     assert COOL.get(('p/m0', 0), 0) > time.time() and COOL.get(('p/m0', 1), 0) == 0   # a streak skips that one key only
     COOL.clear()
     FAILS.clear()
-    assert effective_chain([])[0] == 'google/gemini-4-hydrogen' and effective_chain(['x/y']) == ['x/y']   # RUNNER-STRONG order
+    # CHAIN-TESTS-PROPERTY (engine 12-20, row t_261220033133a7866f): no model name pinned as the head - seat_model_sync rewrites
+    # FALLBACK_CHAIN strongest first each hour (12-20 04:21Z its Helium-first chain failed this line, run 50580323328, and fleet main
+    # stayed on Hydrogen); the rule is the copy of the chain in its own order
+    assert effective_chain([]) == FALLBACK_CHAIN and effective_chain([]) is not FALLBACK_CHAIN and effective_chain(['x/y']) == ['x/y']   # RUNNER-STRONG order
     assert keyless(['google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'],
                    chain_for(['google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'], {'GEMINI_1': 'k'},
                              {'google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'}),
