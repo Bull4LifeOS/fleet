@@ -37,4 +37,6 @@ def test_the_working_cut_still_ends_a_real_hang(monkeypatch):
 
 
 def test_the_cuts_are_the_measured_ones():
-    assert S.STALL_S == 420 and S.STALL_WORK_S == 900 and S.STALL_WORK_BYTES == 16 * 1024
+    # STALL-WORK-TAIL (engine 12-20, row t_26122017565100ff30): 565 silences that recovered 09-13Z 12-20, max 415 s, none in
+    # 420-900 s: the working-turn cut is the stall cut until the gap log shows a recovering tail past it.
+    assert S.STALL_S == 420 and S.STALL_WORK_S == S.STALL_S and S.STALL_WORK_BYTES == 16 * 1024

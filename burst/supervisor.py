@@ -315,7 +315,11 @@ NEXT_RETRY = re.compile(r'"nextRetryAt"\s*:\s*"?([^",}\s]+)')
 # never answered), and working turns cut at 2424-2458 s with 109-185 KB out. A turn that has written STALL_WORK_BYTES or more gets
 # STALL_WORK_S of silence; a turn under it keeps STALL_S. STALL-GAP keeps logging each silence that recovers, so the next 24 h read
 # shows the tail between 420 and 900 s and sets STALL_WORK_S from it (Dean and Barroso, "The Tail at Scale"); C10: no cap of ours.
-STALL_WORK_S = 15 * 60
+# STALL-WORK-TAIL (engine 12-20, row t_26122017565100ff30): that read, runner_goodput hours 09-13Z 12-20: 565 silences that ended in
+# more output, max 415 s (inkling-2-small 324, p50 125 s), none between 420 and 900 s; inkling-2-small's refused tries cost 1279 s
+# each (38, 13.5 h) against 123 s 01-08Z. The longer wait saved no turn and held each hung seat 480 s more, so the working cut is the
+# stall cut again; the gap log stays, and a recovering tail past STALL_S raises it from data.
+STALL_WORK_S = STALL_S
 STALL_WORK_BYTES = 16 * 1024
 
 
