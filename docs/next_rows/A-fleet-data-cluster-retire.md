@@ -1,0 +1,29 @@
+# A-fleet-data-cluster-retire.md: retire the fleet-report trio nothing runs
+
+## INTENT
+Retire the last three of the eleven letter-A fleet-report modules as ONE dead cluster (r7): superleader/fleet_data.py (collect: normalizes board rows and event-log events into one report - assignments, lead waits, idle minutes, rows landed per hour), superleader/fleet_html.py (render: that report as one self-contained HTML page) and superleader/fleet_markdown.py (render: the same report as markdown). Nothing in the live harness calls any of them, read on origin/main 5d7e5e8e: the bare-word grep over burst/, study/ and .github/ prints nothing for all three, superleader/cli.py holds no dispatch line for any "fleet" name, no evals/cases/*.json names one, and no surviving superleader/ module imports them: a grep of the three words over superleader/ returns five hits, the three modules' own line-1 docstrings plus two docstring cross-references to fleet_data (fleet_html.py:3 and fleet_markdown.py:3), and not one import. The live harness already meters its own work without a report generator: burst/supervisor.py run_agent (:339) counts retries (:368) and stall gaps (:362) per turn, run_row (:1185) logs each door's goodput and first-write seconds (:1354), agent_loop (:1507) tallies per-row verdicts and main (:1628) writes the job's JSON summary at :1669, while study/worker.py push_outbox (:184) posts each result straight out. Those burst/ numbers are read on origin/main 5d7e5e8e and drift under the two open rows on that file: the names are the anchor. None of the measured gaps - 47 % of seat time left a commit, 41 % went to doors that ended with no change, a good turn's first write at a median 1560 s - is a missing static report, so this retires, not wires. The family's other eight letter-A members are already off main.
+
+## OPEN ROWS
+- docs/next_rows on main holds only README.md (read 12-20 here): no filed brief file names the trio, and the board is not readable from this worktree (no board config, no board database in this clone - the situation rounds 86 to 119 recorded), so a filed row cannot be checked from here.
+- Feed e32cf926 ("1 planned briefs filed as board rows, 1 dropped", 12-20 05:46Z) consumed two briefs - this cluster's A-fleet-data-cluster-retire.md (round 119, 23bb9c32) and C-landing-queue-retire.md (round 116, d3280152) - and its message does not say which was filed. No branch anywhere touches the trio since that feed, so no row is being worked on them. DECIDED: re-plan the cluster, which is on main and dead by every caller test named above; S02 forbids only an unchanged re-file, and this brief differs from round 119's in three measured ways - current origin/main line numbers (round 119 cited run_agent :329 and agent_loop :1493, both moved by STATUS-PREFLIGHT), a dry run of the retire measured end to end, and the landing-events assertion at tests/test_docs_landing_events.py:111 that round 119 did not cite.
+- STATUS-PREFLIGHT and RUNNER-HOUR-CUT are open on burst/supervisor.py's run_row and run_agent; this row edits no live file, so neither is touched and no WIRE row competes for one. SL-PLAN rounds 74-82 (brief r6) are open on every letter and name no file here.
+- docs/howto/landing-events.md also covers live modules (events, loop, meter), so it stays byte-unchanged; only tests/test_docs_landing_events.py's RETIRED_BUT_STILL_NAMED set gains fleet_data.
+
+## DONE WHEN
+- superleader/fleet_data.py, superleader/fleet_html.py and superleader/fleet_markdown.py are deleted, and `git grep -n -wE "fleet_data|fleet_html|fleet_markdown" -- superleader burst study .github examples evals` prints nothing.
+- The twelve test files under FILES are deleted with them - 143 collected tests: 8+18+8+7 = 41 for fleet_data and its two carriers, 10+15+18 = 43 for fleet_html, 7+16+7+24 = 54 for fleet_markdown, and 5 in tests/test_howto_fleet.py, which subprocess-runs examples/howto_fleet.py - and examples/howto_fleet.py is deleted with them (RETIRE-SCOPE 12-20).
+- docs/howto/fleet.md and docs/howto/fleet-enrich.md are deleted: every section of the first documents the dead report (its only live-module mention is the one-line cross-reference to superleader/status.py's READY threshold at :31, and no test pins the page), and the second names only dead modules.
+- tests/test_docs_landing_events.py adds "fleet_data" to RETIRED_BUT_STILL_NAMED (:62) while :111 still asserts the page names superleader/fleet_data.py, because that page is not this row's file; its commit message carries 'TEST-CHANGE-OK: retires fleet_data' for that one edited test file.
+- tests/retired_modules.txt gains one line each for the three module paths (union-merged, so a concurrent retire never conflicts).
+- Measured by running this retire end to end in a scratch copy of main on 12-20: `python -m pytest -q tests/` goes from 4828 passed, 4 skipped, 611 xfailed to 4721 passed, 4 skipped, 575 xfailed - the 143 fewer are exactly the deleted tests (107 passed, 36 xfailed), no other file changed and no test newly skips.
+
+## FILES
+- superleader/fleet_data.py, superleader/fleet_html.py, superleader/fleet_markdown.py (deleted)
+- tests/test_fleet_data.py, tests/test_fleet_data_edge.py, tests/test_git5_fleet_data_idle_fast_path_1215.py, tests/test_git22_fleet_data_idle_minutes_huge_int_cycle495.py, tests/test_fleet_html.py, tests/test_fleet_html_edge.py, tests/test_git41_fleet_html_number_grammar_cycle534_1215.py, tests/test_fleet_markdown.py, tests/test_fleet_markdown_edge.py, tests/test_git39_fleet_markdown_huge_int_cycle516_1215.py, tests/test_git49_fleet_markdown_number_grammar_cycle534_1215.py, tests/test_howto_fleet.py (deleted)
+- examples/howto_fleet.py (deleted)
+- docs/howto/fleet.md, docs/howto/fleet-enrich.md (deleted)
+- tests/test_docs_landing_events.py (edited: fleet_data joins RETIRED_BUT_STILL_NAMED)
+- tests/retired_modules.txt (edited)
+
+## CHECK
+python -m pytest -q tests/
