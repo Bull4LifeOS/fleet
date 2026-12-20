@@ -14,7 +14,6 @@ DOC = ROOT / "docs" / "howto" / "landing.md"
 # was correct for the main it was built on. Update the list deliberately,
 # together with the page, when a new landing module lands.
 LANDING_MODULES = (
-    "landing_queue",
     "landing_runner",
     "land_gate",
     "ready_note",

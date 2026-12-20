@@ -11,8 +11,6 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("superleader.landing_queue")
-
 from superleader import landing_runner
 
 

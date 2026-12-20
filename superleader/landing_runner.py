@@ -13,9 +13,8 @@ The primary entry point is :func:`run_tests`::
     result.failing_test  # first failing test nodeid, e.g. "test_x.py::test_y"
     result.timed_out     # True when the timeout was hit and the run killed
 
-``worktree`` may be a path, or a branch record as stored by
-``superleader.landing_queue`` (a dict / object with a ``worktree`` field),
-so a queued row can be handed straight to the runner.
+``worktree`` may be a path, or a branch record (a dict / object with a
+``worktree`` field).
 """
 
 import math
@@ -30,13 +29,7 @@ from pathlib import Path
 
 # Optional dependency: branch records come from the landing queue, but the
 # runner must still import and work on a plain path when it is absent.
-try:
-    from . import landing_queue  # noqa: F401
-except Exception:  # pragma: no cover - exercised only without the package
-    try:
-        import landing_queue  # noqa: F401
-    except Exception:
-        landing_queue = None
+# Note: landing_queue is retired.
 
 
 _DEFAULT_TIMEOUT = 300.0
@@ -589,7 +582,7 @@ def run_tests(worktree=None, *args, timeout=None, command=None, cwd=None,
               env=None, **kwargs):
     """Run the test suite in *worktree* and return a :class:`TestResult`.
 
-    ``worktree`` is a path or a landing-queue branch record (see the module
+    ``worktree`` is a path or a branch record (see the module
     docstring); ``timeout`` is in seconds (default 300); ``command`` is an
     argv list or command string (default ``python -m pytest -q``). The
     result names the first failing test and reports ``timed_out`` instead
@@ -755,5 +748,5 @@ __all__ = [
     "run_record_tests", "check", "execute", "test",
     "extract_failing_test", "first_failing_test", "parse_failing_test",
     "rerun_alone", "counters", "reset_counters",
-    "TestResult", "Result", "RunResult", "LandingResult", "landing_queue",
+    "TestResult", "Result", "RunResult", "LandingResult",
 ]
