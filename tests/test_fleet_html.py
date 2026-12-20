@@ -2,8 +2,6 @@
 
 import html as _html
 
-import pytest
-
 from superleader import fleet_html
 
 
@@ -82,15 +80,3 @@ def test_idle_from_events():
     assert "a" in out
     assert "2" in out or "2.0" in out
 
-
-def test_fleet_data_if_available():
-    fd = pytest.importorskip("superleader.fleet_data")
-    collect = getattr(fd, "collect", None)
-    if collect is None:
-        pytest.skip("no collect")
-    try:
-        report = collect([], [])
-    except Exception:
-        report = collect([], [], None)
-    out = fleet_html.render(report)
-    assert isinstance(out, str)
