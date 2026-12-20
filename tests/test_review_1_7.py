@@ -1,6 +1,6 @@
 import pytest
 
-from superleader import board, land_gate, brief_lint, wake, retro, dm_rules, handoff
+from superleader import board, land_gate, brief_lint, wake, retro, handoff
 
 
 TOKEN = "super-secret-token-do-not-leak"
@@ -157,20 +157,6 @@ def test_retro_top_with_none_n_returns_all():
         {"rule": "b", "minutes_lost": 2, "ignored": False, "check": ""},
     ]
     assert len(retro.top(records, None)) == 2
-
-
-# --- dm_rules --------------------------------------------------------------
-
-def test_dm_rules_none_text():
-    r = dm_rules.classify(None)
-    assert r["ok"] is False
-    assert r["kind"] is None
-
-
-def test_dm_rules_unicode_long_text():
-    r = dm_rules.classify("HELP " + ("é" * 100))
-    assert r["ok"] is True
-    assert r["kind"] == "HELP"
 
 
 # --- handoff ---------------------------------------------------------------

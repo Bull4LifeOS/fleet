@@ -58,25 +58,6 @@ def test_retro_top_three(tmp_path, capsys):
     assert out.out == "check 3.0 a\ncheck 2.0 b\ncheck 1.0 c\n"
 
 
-def test_dm_ok_and_not_ok(capsys):
-    rc = cli.main(["dm", "HELP need a hand"])
-    out = capsys.readouterr()
-    assert rc == 0
-    obj = json.loads(out.out.strip())
-    assert obj["ok"] is True
-    rc2 = cli.main(["dm", "hello there"])
-    out2 = capsys.readouterr()
-    assert rc2 == 1
-    obj2 = json.loads(out2.out.strip())
-    assert obj2["ok"] is False
-
-
-def test_dm_json_one_line(capsys):
-    cli.main(["dm", "FIX the bug"])
-    out = capsys.readouterr()
-    assert out.out.count("\n") == 1
-
-
 def test_version(capsys):
     rc = cli.main(["--version"])
     out = capsys.readouterr()

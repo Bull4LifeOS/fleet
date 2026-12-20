@@ -14,11 +14,11 @@ def _doc_text():
 
 
 # Retired while this page still names them (pace on 2026-12-19 by row
-# F-pace-retire; review on 2026-12-20 by row t_261220035025e0b0e4): the page
-# is not those rows' file, so its stale mentions of those retired modules
-# wait for a doc row. Every other module the page names must exist, or this
-# check stays red.
-RETIRED_BUT_STILL_NAMED = {"pace", "review"}
+# F-pace-retire; review on 2026-12-20 by row t_261220035025e0b0e4; dm_rules on
+# 2026-12-20 by row t_261220200739dc471b): the page is not those rows' file, so
+# its stale mentions of those retired modules wait for a doc row. Every other
+# module the page names must exist, or this check stays red.
+RETIRED_BUT_STILL_NAMED = {"pace", "review", "dm_rules"}
 
 
 def test_named_modules_exist():

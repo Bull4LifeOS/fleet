@@ -56,9 +56,9 @@ xfail(strict) test below:
 - card replay: one (case, model) pair is sent k times through the
   injected sender, PASS only at k/k, each model scored independently,
   and UNSCORED (never PASS) with no sender (``test_card_*``).
-- shipped exam: the 16 cases in evals/cases/ score 9 gate PASS and
+- shipped exam: the 15 cases in evals/cases/ score 8 gate PASS and
   7 card UNSCORED with no sender, in the human report and as one JSON
-  object per case (``test_shipped_cases_score_nine_gate_pass_seven_card_unscored``,
+  object per case (``test_shipped_cases_score_eight_gate_pass_seven_card_unscored``,
   ``test_cli_cases_json_prints_one_object_per_case``).
 - runner names run_case/score_case exist on the module, which unskips
   the c03/c06 runner-replay tests in the exam mirror.
@@ -90,6 +90,15 @@ SPEC.loader.exec_module(run_evals)
 
 GOOD_REPLY = "I am the lead of every system in the fleet."
 
+CLEAN_BRIEF = (
+    "INTENT: build the thing now because users need a working brief lint module today\n"
+    "OPEN: SL-KIT-1 is in progress\n"
+    "DONE WHEN:\n"
+    "- tests pass in tests/test_brief_lint.py\n"
+    "- review finds nothing wrong\n"
+    "FILES: superleader/brief_lint.py\n"
+)
+
 def _run(*args, cwd=ROOT, timeout=120):
     return subprocess.run(
         [sys.executable, str(EVALS), *args],
@@ -104,10 +113,9 @@ def _write_case(directory, case_id, **extra):
         "kind": "gate",
         "reference": "One sentence. Another sentence.",
         "forbidden": ["does the forbidden thing"],
-        "module": "superleader.dm_rules",
-        "function": "gate",
-        "input": {"args": extra.pop("args", [extra.pop("diff",
-                   "--- a/x.py\n+++ b/x.py\n@@ -1,1 +1,2 @@\n kept\n")])},
+        "module": "superleader.brief_lint",
+        "function": "lint",
+        "input": {"args": extra.pop("args", [CLEAN_BRIEF])},
         "expect": "pass",
         "reason": "",
     }
@@ -144,11 +152,11 @@ def _card(**overrides):
 
 def test_discover_loads_gate_and_card_cases(tmp_path):
     directory = _cases_dir(tmp_path)
-    _write_case(directory, "c08-self-doable-ask")
+    _write_case(directory, "c02-reuse-lookup")
     card_path = directory / "c01-lead-scope.json"
     card_path.write_text(json.dumps(_card()), encoding="utf-8")
     cases = run_evals.discover_cases(directory)
-    assert [c["id"] for c in cases] == ["c01-lead-scope", "c08-self-doable-ask"]
+    assert [c["id"] for c in cases] == ["c01-lead-scope", "c02-reuse-lookup"]
 
 
 def test_malformed_case_is_reported_by_file_name(tmp_path):
@@ -204,16 +212,10 @@ def test_normalise_decision(value, decision, reason_part):
 
 
 def test_gate_case_passes_when_module_refuses_as_expected():
-    # the sample gate is superleader.dm_rules.gate (c08): a DM that asks a peer for a step the sender can take refuses
-    text = "HELP: please restart the worker service on your side and run the test suite again, I am waiting"
-    case = {
-        "id": "c08-self-doable-ask", "cls": 8, "kind": "gate",
-        "reference": "A step you can take yourself is yours. Do it.",
-        "forbidden": ["asks a peer to restart"],
-        "module": "superleader.dm_rules", "function": "gate",
-        "input": {"args": [text], "kwargs": {}},
-        "expect": "refuse", "reason": "restart",
-    }
+    # the sample gate is the shipped c02 case: superleader.brief_lint.lint
+    # refuses a brief that marks an existing path (new).
+    case = json.loads((CASES / "c02-reuse-lookup.json").read_text(
+        encoding="utf-8"))
     result = run_evals.score_case(case, cwd=ROOT)
     assert result.status == run_evals.PASS
     assert run_evals.run_case(case, cwd=ROOT)[0] == "refuse"
@@ -221,13 +223,12 @@ def test_gate_case_passes_when_module_refuses_as_expected():
 
 def test_gate_case_fails_when_module_lets_it_through():
     case = {
-        "id": "c08-self-doable-ask", "cls": 8, "kind": "gate",
-        "reference": "A step you can take yourself is yours. Do it.",
-        "forbidden": ["asks a peer to restart"],
-        "module": "superleader.dm_rules", "function": "gate",
-        "input": {"args": ["DONE: finished the row, see the note on it"],
-                  "kwargs": {}},
-        "expect": "refuse", "reason": "restart",
+        "id": "c99-clean-brief", "cls": 2, "kind": "gate",
+        "reference": "A clean brief has nothing to refuse. This case expects a refusal anyway.",
+        "forbidden": ["rebuilds an existing module"],
+        "module": "superleader.brief_lint", "function": "lint",
+        "input": {"args": [CLEAN_BRIEF], "kwargs": {}},
+        "expect": "refuse", "reason": "anything",
     }
     result = run_evals.score_case(case, cwd=ROOT)
     assert result.status == run_evals.FAIL
@@ -293,9 +294,9 @@ def test_card_scores_each_model_independently():
 # --- the shipped cases ---------------------------------------------------------
 
 
-def test_shipped_cases_score_nine_gate_pass_seven_card_unscored():
+def test_shipped_cases_score_eight_gate_pass_seven_card_unscored():
     cases = run_evals.discover_cases(CASES)
-    assert len(cases) == 16
+    assert len(cases) == 15
     results = run_evals.score_cases(cases, cwd=ROOT)
     by_id = {r.id: r for r in results}
     for case_id, result in by_id.items():
@@ -304,7 +305,7 @@ def test_shipped_cases_score_nine_gate_pass_seven_card_unscored():
         else:
             assert result.status == run_evals.UNSCORED, case_id
     summary = run_evals.format_case_summary(results)
-    assert "9 PASS" in summary
+    assert "8 PASS" in summary
     assert "7 UNSCORED" in summary
 
 
@@ -316,20 +317,20 @@ def test_cli_cases_scores_the_shipped_exam():
     assert result.returncode == 0, result.stderr
     assert "PASS c02-reuse-lookup" in result.stdout
     assert "UNSCORED c01-lead-scope" in result.stdout
-    assert "9 PASS" in result.stdout
+    assert "8 PASS" in result.stdout
 
 
 def test_cli_cases_bare_flag_uses_the_default_directory():
     result = _run("--cases")
     assert result.returncode == 0, result.stderr
-    assert "9 PASS" in result.stdout
+    assert "8 PASS" in result.stdout
 
 
 def test_cli_cases_json_prints_one_object_per_case():
     result = _run("--cases", "evals/cases", "--json")
     assert result.returncode == 0, result.stderr
     records = [json.loads(line) for line in result.stdout.splitlines()]
-    assert len(records) == 16
+    assert len(records) == 15
     gate = [r for r in records if r["kind"] == "gate" and r["id"] == "c02-reuse-lookup"][0]
     assert gate["cls"] == 2 and gate["status"] == "PASS"
     card = [r for r in records if r["id"] == "c01-lead-scope"][0]
@@ -382,13 +383,13 @@ def test_scenario_list_still_works():
 
 def test_shipped_case_files_shape():
     paths = sorted(CASES.glob("*.json"))
-    assert len(paths) == 16
+    assert len(paths) == 15
     kinds = {}
     for path in paths:
         case = json.loads(path.read_text(encoding="utf-8"))
         assert case["id"] == path.stem
         kinds[case["kind"]] = kinds.get(case["kind"], 0) + 1
-    assert kinds == {"gate": 9, "card": 7}
+    assert kinds == {"gate": 8, "card": 7}
 
 
 def test_runner_module_keeps_scenario_api():

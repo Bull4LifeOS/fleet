@@ -18,7 +18,7 @@ def run(*args):
 def test_help_lists_exactly_the_commands(tmp_path):
     result = run("--help")
     assert result.returncode == 0
-    assert result.stdout == "rank\nlint\nretro\ndm\nstatus\n"
+    assert result.stdout == "rank\nlint\nretro\nstatus\n"
     assert result.stderr == ""
 
 
@@ -67,14 +67,6 @@ def test_retro_valid_input(tmp_path):
     result = run("retro", str(path))
     assert result.returncode == 0
     assert result.stdout == "check 3.0 a\ncheck 2.0 b\n"
-    assert result.stderr == ""
-
-
-def test_dm_valid_input():
-    result = run("dm", "HELP need a hand")
-    assert result.returncode == 0
-    assert json.loads(result.stdout.strip())["ok"] is True
-    assert result.stdout.count("\n") == 1
     assert result.stderr == ""
 
 

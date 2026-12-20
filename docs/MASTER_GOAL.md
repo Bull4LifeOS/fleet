@@ -30,8 +30,8 @@ E. **See the fleet.** A static report (markdown and one self-contained HTML file
    and the event log: who works on what, what waits on the lead, idle minutes, rows landed per hour.
 F. **Pick models by public data.** Read a models file in the models.dev api.json shape plus a leaderboard numbers file, and
    pick a model per task kind by score per cost, free models first. Never a task set of our own to score a model.
-G. **Tell people.** Outbound notices (Slack- or Discord-compatible webhook JSON, or a file) for what dm_rules allows, with a
-   dry-run mode.
+G. **Tell people.** Outbound notices (Slack- or Discord-compatible webhook JSON, or a file) for the messages the fleet
+   allows to go out, with a dry-run mode.
 H. **Docs and examples** for each area as it lands; **hardening** rows for any module (edge cases, bad input, Windows paths).
 
 ## How a planner writes rows

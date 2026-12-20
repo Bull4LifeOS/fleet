@@ -176,7 +176,7 @@ def test_quickstart_names_only_cli_commands():
                 parts = s.split()
                 if len(parts) > 1 and not parts[1].startswith("-"):
                     cmds.add(parts[1])
-    allowed = {"rank", "lint", "retro", "dm", "status"}
+    allowed = {"rank", "lint", "retro", "status"}
     assert cmds <= allowed
-    # all five commands are shown
+    # all four commands are shown
     assert cmds == allowed

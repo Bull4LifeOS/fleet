@@ -2,7 +2,7 @@
 
 A lead or an agent runs any kit tool the same way: ``python3 -m superleader <command> ...``.
 This module only parses arguments, reads files and prints results; the real work lives in
-the sibling modules (queue, brief_lint, retro, dm_rules), which it imports and never changes.
+the sibling modules (queue, brief_lint, retro), which it imports and never changes.
 """
 
 
@@ -16,7 +16,6 @@ from pathlib import Path
 from superleader import __version__
 from superleader import brief_lint
 from superleader import config as _config
-from superleader import dm_rules
 from superleader import events
 from superleader import loop
 from superleader import meter
@@ -99,16 +98,6 @@ def _cmd_retro(argv):
     for c in chosen:
         print("%s %s %s" % (c["action"], c["minutes"], c["rule"]))
     return 0
-
-
-def _cmd_dm(argv):
-    if not argv:
-        _err("usage: superleader dm TEXT")
-        return 2
-    text = " ".join(argv)
-    result = dm_rules.classify(text)
-    print(json.dumps(result))
-    return 0 if result.get("ok") else 1
 
 
 def _cmd_status(argv):
@@ -569,7 +558,7 @@ def main(argv=None):
         argv = sys.argv[1:]
     argv = list(argv)
     if not argv:
-        _err("usage: superleader COMMAND [ARGS]: rank, lint, retro, dm, status")
+        _err("usage: superleader COMMAND [ARGS]: rank, lint, retro, status")
         return 2
     cmd = argv[0]
     rest = argv[1:]
@@ -577,7 +566,7 @@ def main(argv=None):
         print(__version__)
         return 0
     if cmd in ("--help", "-h"):
-        for name in ("rank", "lint", "retro", "dm", "status"):
+        for name in ("rank", "lint", "retro", "status"):
             print(name)
         return 0
     if cmd == "rank":
@@ -586,8 +575,6 @@ def main(argv=None):
         return _cmd_lint(rest)
     if cmd == "retro":
         return _cmd_retro(rest)
-    if cmd == "dm":
-        return _cmd_dm(rest)
     if cmd == "status":
         return _cmd_status(rest)
     if cmd == "meter":

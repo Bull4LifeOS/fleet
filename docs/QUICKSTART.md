@@ -95,19 +95,6 @@ check 1.0 c
 The top three repeated faults come back, worst first, so you can turn them
 into checks.
 
-## Classify a direct message
-
-```bash
-superleader dm HELP need a hand
-```
-
-```json
-{"ok": true, "kind": "HELP", "why": ""}
-```
-
-Only ask words (HELP, ANSWER, FIX, MERGE, ALARM, STOP) are allowed; status
-and acknowledgements are rejected, and anything key-like is blocked.
-
 ## Read the board status
 
 ```bash
