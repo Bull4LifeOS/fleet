@@ -17,7 +17,7 @@ that pins the count goes stale the day that lands:
 from superleader import agent_registry
 
 agent_registry.list_names()
-# ['claude', 'codex', 'aider', 'shell']
+# ['claude', 'codex', 'aider']
 ```
 
 `get_adapter(name)` turns a name into the adapter module behind it, and it
@@ -25,7 +25,7 @@ is the resolver every other entry point goes through. An unknown name
 raises `ValueError`:
 
 ```
-unknown agent 'codeex': known agents are claude, codex, aider, shell
+unknown agent 'codeex': known agents are claude, codex, aider
 ```
 
 The message quotes the name that was tried and lists every known one, so

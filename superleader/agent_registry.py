@@ -2,9 +2,9 @@
 
 A lead selects an agent by a config or command-line name instead of
 importing an adapter module directly. This registry maps the landed
-adapter names (``claude``, ``codex``, ``aider`` and ``shell``) to their adapter modules and passes ``build_command`` and
-``run`` calls through to the selected adapter, so naming an agent in
-one place is enough to build its command line or run it.
+adapter names (``claude``, ``codex`` and ``aider``) to their adapter modules and
+passes ``build_command`` and ``run`` calls through to the selected adapter, so
+naming an agent in one place is enough to build its command line or run it.
 """
 
 import math
@@ -15,12 +15,11 @@ from . import (
     aider_adapter,
     claude_adapter,
     codex_adapter,
-    shell_adapter,
 )
 
 __all__ = ["ADAPTERS", "build_command", "get_adapter", "list_names", "run"]
 
-_NAMES = ("claude", "codex", "aider", "shell")
+_NAMES = ("claude", "codex", "aider")
 
 #: The canonical name of each landed adapter, in registry order, mapped
 #: to that adapter's module.
@@ -28,20 +27,16 @@ ADAPTERS = {
     "claude": claude_adapter,
     "codex": codex_adapter,
     "aider": aider_adapter,
-    "shell": shell_adapter,
 }
 
 # Lookup keys have hyphens treated as underscores (see ``_lookup_key``)
 # and then separators removed, so ``claude-code``/``claude_code`` key as
-# ``claudecode``, alongside the plain canonical names. ``shell-command``/``shell_command``
-# key as ``shellcommand``, the shell adapter's alias.
+# ``claudecode``, alongside the plain canonical names.
 _LOOKUP = {
     "claude": claude_adapter,
     "claudecode": claude_adapter,
     "codex": codex_adapter,
     "aider": aider_adapter,
-    "shell": shell_adapter,
-    "shellcommand": shell_adapter,
 }
 
 
@@ -80,9 +75,7 @@ def get_adapter(name):
     """Return the adapter module named ``name``.
 
     Matching is stripped and case-insensitive, with hyphens treated as
-    underscores, so ``claude-code`` is an alias for ``claude``
-    and ``shell-command`` is an alias for
-    ``shell``. An unknown name raises ``ValueError`` naming the bad name
+    underscores, so ``claude-code`` is an alias for ``claude``. An unknown name raises ``ValueError`` naming the bad name
     and every known name.
     """
     if isinstance(name, str):

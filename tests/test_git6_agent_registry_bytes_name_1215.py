@@ -9,10 +9,10 @@ STUDY (FIRST-GO):
   sibling modules decode bytes first (worktree._fs_text, precompact._clean,
   notice_config._text, read 2026-12-15). Fix: decode bytes before lookup.
 - DATA: measured 2026-12-15 (stdlib, direct calls): get_adapter(b"codex"),
-  get_adapter(bytearray(b"claude")) and build_command(b"shell", "") all raise
+  get_adapter(bytearray(b"claude")) and build_command(b"aider", "") all raise
   ValueError on the unmodified module; get_adapter("codex"),
   get_adapter("  Codex  ") resolve; get_adapter(123) raises ValueError.
-  Baseline 2026-12-15: tests/test_agent_registry.py + test_agent_registry_shell.py
+  Baseline 2026-12-15: tests/test_agent_registry.py + test_agent_registry_shell.py (the shell adapter row retired the latter)
   = 44 passed, no bytes case (grep, 2026-12-15).
 - PLAN: (1) this file; (2) red under --runxfail; (3) temp-apply READY-PATCH;
   (4) revert module; (5) checker runs full suite.
@@ -73,8 +73,8 @@ def test_anchor_unknown_name_raises():
 
 
 def test_anchor_build_command_text_works():
-    argv = agent_registry.build_command("shell", "")
-    assert argv and argv[0] == "sh"
+    argv = agent_registry.build_command("aider", "")
+    assert argv and argv[0] == "aider"
 
 
 @xfail_patch
@@ -89,8 +89,8 @@ def test_bytearray_name_resolves_claude():
 
 @xfail_patch
 def test_bytes_build_command_resolves_executable():
-    argv = agent_registry.build_command(b"shell", "")
-    assert argv and argv[0] == "sh"
+    argv = agent_registry.build_command(b"aider", "")
+    assert argv and argv[0] == "aider"
 
 
 def test_study_note_five_parts_present():

@@ -18,7 +18,6 @@ from superleader import (
     aider_adapter,
     claude_adapter,
     codex_adapter,
-    shell_adapter,
 )
 
 
@@ -26,7 +25,6 @@ EXPECTED = [
     ("claude", claude_adapter),
     ("codex", codex_adapter),
     ("aider", aider_adapter),
-    ("shell", shell_adapter),
 ]
 
 # The argv tail each adapter builds after the executable, for ``"do work"``.
@@ -34,7 +32,6 @@ EXPECTED_TAILS = {
     "claude": ["-p", "do work"],
     "codex": ["exec", "do work"],
     "aider": ["--message", "do work", "--yes"],
-    "shell": ["-c", "do work"],
 }
 
 # The default executable each adapter uses when none is supplied.
@@ -42,18 +39,17 @@ DEFAULT_EXECUTABLES = {
     "claude": "claude",
     "codex": "codex",
     "aider": "aider",
-    "shell": "sh",
 }
 
 
 def test_list_names_order():
-    assert reg.list_names() == ["claude", "codex", "aider", "shell"]
+    assert reg.list_names() == ["claude", "codex", "aider"]
 
 
 def test_list_names_returns_a_fresh_list():
     names = reg.list_names()
     names.append("bogus")
-    assert reg.list_names() == ["claude", "codex", "aider", "shell"]
+    assert reg.list_names() == ["claude", "codex", "aider"]
 
 
 @pytest.mark.parametrize("name,module", EXPECTED)
@@ -77,12 +73,6 @@ def test_get_adapter_returns_landed_module(name, module):
         ("aider", aider_adapter),
         ("AIDER", aider_adapter),
         ("  Aider ", aider_adapter),
-        ("shell", shell_adapter),
-        ("SHELL", shell_adapter),
-        ("  Shell ", shell_adapter),
-        ("shell-command", shell_adapter),
-        ("shell_command", shell_adapter),
-        ("Shell-Command", shell_adapter),
     ],
 )
 def test_get_adapter_alias_case_and_whitespace(alias, module):
@@ -138,7 +128,7 @@ def test_unknown_name_get_adapter_raises_value_error(bad):
         reg.get_adapter(bad)
     message = str(excinfo.value)
     assert bad in message or repr(bad) in message
-    for known in ("claude", "codex", "aider", "shell"):
+    for known in ("claude", "codex", "aider"):
         assert known in message
 
 
@@ -147,7 +137,7 @@ def test_unknown_name_build_command_raises_value_error():
         reg.build_command("bogus", "do work")
     message = str(excinfo.value)
     assert "bogus" in message
-    for known in ("claude", "codex", "aider", "shell"):
+    for known in ("claude", "codex", "aider"):
         assert known in message
 
 
@@ -156,7 +146,7 @@ def test_unknown_name_run_raises_value_error():
         reg.run("bogus", "do work")
     message = str(excinfo.value)
     assert "bogus" in message
-    for known in ("claude", "codex", "aider", "shell"):
+    for known in ("claude", "codex", "aider"):
         assert known in message
 
 
