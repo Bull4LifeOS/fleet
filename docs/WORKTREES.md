@@ -202,7 +202,7 @@ def cleanup_one(root, worktree_dir, tmp_files=None, max_age_days=3):
         text=True,
         check=True,
     )
-    result = clean.verdict(status.stdout, tmp_files or [], time.time())
+    result = clean.verdict(status.stdout, tmp_files or [], time.time(), max_age_days)
     if not result["ok"]:
         return False, result
     subprocess.run(["git", "worktree", "remove", worktree_dir], cwd=root, check=True)

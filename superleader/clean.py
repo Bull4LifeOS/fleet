@@ -235,7 +235,9 @@ def _mtime_of(item):
                 candidate = item.get(key)
             except Exception:
                 candidate = None
-            if candidate is not None and candidate != "":
+            # A key that is present but cannot be a path (a number, a raising
+            # object) must not hide a valid later key.
+            if _coerce_path(candidate):
                 path = candidate
                 break
         epoch = None
@@ -244,7 +246,8 @@ def _mtime_of(item):
                 candidate = item.get(key)
             except Exception:
                 candidate = None
-            if candidate is not None:
+            # Likewise, an unparseable epoch falls through to the next key.
+            if _to_float(candidate) is not None:
                 epoch = candidate
                 break
         if epoch is None:
@@ -314,15 +317,17 @@ def stale(paths_with_mtime, now, max_age_days=3):
     return sorted(out)
 
 
-def verdict(porcelain_text, tmp_files, now):
+def verdict(porcelain_text, tmp_files, now, max_age_days=3):
     """Combine the untracked and stale checks into one answer.
 
-    Returns ``{"ok": bool, "untracked": [...], "stale": [...], "why": str}``.
+    ``max_age_days`` is forwarded to :func:`stale`, so the single verdict every
+    caller reads honours the same age limit instead of silently using the
+    default. Returns ``{"ok": bool, "untracked": [...], "stale": [...], "why": str}``.
     ``ok`` is true only when both lists are empty; ``why`` names the counts or
     says ``"clean"``.
     """
     untracked_paths = untracked(porcelain_text)
-    stale_paths = stale(tmp_files, now)
+    stale_paths = stale(tmp_files, now, max_age_days)
     ok = not untracked_paths and not stale_paths
     if ok:
         why = "clean"

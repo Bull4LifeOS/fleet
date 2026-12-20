@@ -122,6 +122,34 @@ def test_stale_dict_prefers_a_usable_key():
     assert clean.stale([item], now) == ["via-file.txt"]
 
 
+def test_stale_dict_skips_unusable_keys_not_only_missing_ones():
+    """Bug found: a present-but-unusable ``path``/``mtime`` hid a valid later key.
+
+    The earlier fix only moved past ``None`` and "". A number cannot be a path
+    and "junk" cannot be an epoch, so both must fall through to the next key
+    instead of dropping the entry.
+    """
+    now = 1000 * DAY
+    item = {"path": 0, "name": "real.txt", "mtime": "junk", "epoch": now - 5 * DAY}
+    assert clean.stale([item], now) == ["real.txt"]
+    item = {"path": object(), "file": "via-file.txt", "mtime": None, "modified": now - 5 * DAY}
+    assert clean.stale([item], now) == ["via-file.txt"]
+
+
+def test_verdict_forwards_max_age_days():
+    """The verdict is the single source of truth, so it honours the same age limit as ``stale``."""
+    now = 1000 * DAY
+    files = [("old.txt", now - 5 * DAY)]
+    assert clean.verdict("", files, now)["stale"] == ["old.txt"]
+    assert clean.verdict("", files, now, max_age_days=10) == {
+        "ok": True,
+        "untracked": [],
+        "stale": [],
+        "why": "clean",
+    }
+    assert clean.verdict("", files, now, max_age_days=1)["stale"] == ["old.txt"]
+
+
 def test_stale_huge_numbers_do_not_overflow():
     """Huge ints become signed infinities instead of raising OverflowError."""
     now = 1000 * DAY
