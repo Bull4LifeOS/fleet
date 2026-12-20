@@ -36,9 +36,10 @@ if ROOT not in sys.path:
 
 from superleader import agent_registry, agent_run, sqlite_board
 
-#: Agent name the kit recognises. Any of the four landed adapters validates;
-#: the loop only needs a valid name; the real process runner is substituted
-#: here by :func:`_fake_run`, which calls the temporary executable directly.
+#: Agent name passed to the loop. The registry is empty after the retire rows
+#: landed, so this name is never validated against an adapter; the real
+#: process runner is substituted here by :func:`_fake_run`, which calls the
+#: temporary executable directly, and ``agent_registry.run`` is monkeypatched.
 AGENT_NAME = "claude"
 
 #: Stable id of the single row this walkthrough runs, so the printed claim

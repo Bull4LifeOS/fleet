@@ -99,6 +99,29 @@ def _note_for(status, branch, sha):
     return "failed"
 
 
+
+import re as _re
+
+_SURROGATE_RE = _re.compile(r"[\ud800-\udfff]")
+
+
+def _clean_text(text):
+    """Scrub text so it is safe to carry in an argv element.
+
+    NUL characters are removed (they would truncate argv) and lone
+    surrogates are replaced with U+FFFD (UTF-8 cannot encode them).
+    Retained from the retired ``agent_prompt`` module so the inline
+    prompt stays safe to pass to a child process.
+    """
+    if "\x00" in text:
+        text = text.replace("\x00", "")
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = _SURROGATE_RE.sub("\ufffd", text)
+    return text
+
+
 def run_row(
     board,
     row_id,
@@ -115,9 +138,8 @@ def run_row(
 ):
     """Claim ``row_id``, run ``agent`` on it, post its status, and return the result.
 
-    The prompt comes from the shared
-    the row (row id, title, body and optional
-    ``brief``, ending in the RESULT-line instruction), and the adapter is
+    The prompt is built from the row (row id, title, body and optional
+    ``brief``), ending in the RESULT-line instruction, and the adapter is
     selected and run through :func:`agent_registry.run` with ``timeout``
     passed explicitly.
 
@@ -143,11 +165,13 @@ def run_row(
     # agent_prompt retired (SL-X I-agent-prompt-cluster-retire); build a
     # minimal prompt from the row so the adapter still receives text.
     if isinstance(row, Mapping):
-        prompt = "%s %s\n%s" % (row.get("id", row_id), row.get("title", ""), row.get("body", ""))
+        prompt = "%s %s\n%s" % (_clean_text(str(row.get("id", row_id))),
+                                 _clean_text(str(row.get("title", ""))),
+                                 _clean_text(str(row.get("body", ""))))
     else:
-        prompt = str(row)
+        prompt = _clean_text(str(row))
     if brief is not None:
-        prompt = "%s\n%s" % (prompt, brief)
+        prompt = "%s\n%s" % (prompt, _clean_text(str(brief)))
     prompt = "%s\nPrint exactly one final RESULT line in the form RESULT: done, RESULT: blocked, or RESULT: failed." % prompt
     try:
         result = agent_registry.run(
