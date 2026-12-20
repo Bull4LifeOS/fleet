@@ -195,6 +195,14 @@ studies/git48-bench-seat-git1-prep-1214.md (new, this file only)
 '''
 
 
+def _in_order(chain, seq):
+    """CHAIN-TESTS-PROPERTY (engine 12-20): seq appears in chain in this order (a subsequence). The one chooser
+    (seat_model_sync --chains, its own tests order by public rating) may put a newer, stronger free model ahead of these:
+    12-20 03:21Z gemini-helium (AA 55) led hydrogen (54) and five literal-head pins here kept the runners on the weaker chain."""
+    it = iter(chain)
+    return all(m in it for m in seq)
+
+
 def _dated_lines(text):
     return [ln for ln in text.splitlines()
             if re.search(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", ln)]
@@ -250,8 +258,8 @@ def test_chain_and_free_counts_recounted():
         chain = json.load(fh)["chain"]
     # 12-16 19:5xZ CHAIN-FALLBACK-ALL (t_2612161959388eea18): the floor pair first, then every listed free model as a fallback
     # 12-17 RUNNER-STRONG (t_261217183752ecfdbe): strongest public index first; kimi, glm-5.3 and minimax joined (12 models)
-    assert chain[:4] == ["google/gemini-4-hydrogen", "nvidia/moonshotai/kimi-k3.1-pro",
-                         "orca/deepseek/deepseek-v4.1-flash-1214-free", "openrouter/z-ai/glm-5.3:free"]
+    assert _in_order(chain, ["google/gemini-4-hydrogen", "nvidia/moonshotai/kimi-k3.1-pro",
+                             "orca/deepseek/deepseek-v4.1-flash-1214-free", "openrouter/z-ai/glm-5.3:free"]), chain
     assert len(chain) >= 5 and len(chain) == len(set(chain))
     free = []
     with open("burst/free_models.txt", encoding="utf-8") as fh:

@@ -5,10 +5,11 @@ notice payload into JSON, posts it through an injectable transport (so tests and
 callers never need the network), and supports a dry-run mode that returns the
 rendered payload without touching the transport. ``superleader.dm_rules`` stays
 the gate for what may be sent: a payload whose text is not an allowed ask is
-refused before any network call. The resolved URL is checked against
-:mod:`superleader.notice_config`'s ``webhook_url`` rules before the send starts
--- on a dry run as on a real send -- so an unusable sink fails as one clear
-``WebhookError`` instead of deep inside the default transport.
+refused before any network call. The resolved URL is checked against the
+local ``webhook_url`` rules -- the same reasons and wording the retired
+offline settings check reported -- before the send starts, on a dry run as on
+a real send, so an unusable sink fails as one clear ``WebhookError`` instead
+of deep inside the default transport.
 """
 
 
@@ -16,6 +17,7 @@ import inspect
 import json
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 
 try:
     from . import dm_rules
@@ -25,13 +27,10 @@ except Exception:  # pragma: no cover - import fallback
     except Exception:  # pragma: no cover
         dm_rules = None
 
-try:
-    from . import notice_config
-except Exception:  # pragma: no cover - import fallback
-    try:
-        import notice_config
-    except Exception:  # pragma: no cover
-        notice_config = None
+# Retired: the offline notice-settings checker is gone, and its webhook_url
+# rules live in _webhook_url_rule below. This None tombstone keeps any stray
+# reader of the old attribute importable instead of ImportError-ing.
+notice_config = None
 
 
 class WebhookError(Exception):
@@ -48,35 +47,77 @@ class WebhookURLError(WebhookError, ValueError):
     """
 
 
-def _webhook_url_problem(url):
-    """Return notice_config's ``webhook_url`` problem for ``url``, or None.
+_WEBHOOK_URL_PREFIX = "webhook_url (SUPERLEADER_WEBHOOK_URL)"
+_WEBHOOK_URL_MISSING = (
+    "%s is missing or empty; set webhook_url or SUPERLEADER_WEBHOOK_URL to "
+    "an http:// or https:// webhook URL" % _WEBHOOK_URL_PREFIX)
 
-    notice_config owns the webhook URL checks and their wording, so the sender
-    reports the problem the offline settings check reports and never echoes
-    the URL value, whose path may carry a secret. ``problems`` strips the value
-    before it parses, which hides the whitespace reason of a padded URL, so the
-    raw text is asked directly; the wording is the one ``problems`` reports.
-    The sender resolves its URL from an argument or a payload key and never
-    from the environment, so the question is always asked with an empty
-    environment.
+
+def _webhook_url_rule(text):
+    """Return one problem for an unusable webhook URL, or ``None``.
+
+    The rules the retired offline settings check applied, kept verbatim so
+    the sender reports exactly the reasons callers saw before. The URL value
+    itself is never included: problem strings name only the ``webhook_url``
+    setting and the ``SUPERLEADER_WEBHOOK_URL`` variable.
     """
-    if notice_config is None:
-        return None
-    if isinstance(url, str) and url.strip():
-        checker = getattr(notice_config, "_webhook_problem", None)
-        if callable(checker):
-            try:
-                return checker(url) or None
-            except Exception:  # noqa: BLE001 - a hostile URL still fails below
-                return None
+    if any(
+        char.isspace() or ord(char) < 0x20 or ord(char) == 0x7F for char in text
+    ):
+        return (
+            "%s contains whitespace or control characters; set webhook_url "
+            "to an http:// or https:// webhook URL without spaces"
+            % _WEBHOOK_URL_PREFIX
+        )
     try:
-        found = notice_config.problems(environ={}, webhook_url=url)
-    except Exception:  # noqa: BLE001 - a broken check must not hide the guard
-        return None
-    for problem in found:
-        if isinstance(problem, str) and "webhook_url" in problem:
-            return problem
+        parsed = urlparse(text)
+    except Exception:  # noqa: BLE001 - any parse failure is an invalid URL
+        return "%s is not a valid URL; set webhook_url to an http:// or https:// webhook URL" % _WEBHOOK_URL_PREFIX
+    scheme = parsed.scheme.lower()
+    if not scheme:
+        return (
+            "%s has no scheme; set webhook_url to an http:// or https:// "
+            "webhook URL" % _WEBHOOK_URL_PREFIX
+        )
+    if scheme not in ("http", "https"):
+        return (
+            "%s uses an unsupported scheme; only http:// and https:// "
+            "webhook URLs are supported" % _WEBHOOK_URL_PREFIX
+        )
+    try:
+        host = parsed.hostname
+        # Accessing .port raises ValueError for an out-of-range or
+        # non-numeric port, which urlparse otherwise accepts silently.
+        parsed.port
+    except ValueError:
+        return (
+            "%s has an invalid host or port; set webhook_url to an http:// "
+            "or https:// webhook URL with a valid host and port"
+            % _WEBHOOK_URL_PREFIX
+        )
+    if not host:
+        return (
+            "%s has no host; set webhook_url to an http:// or https:// "
+            "webhook URL with a host" % _WEBHOOK_URL_PREFIX
+        )
     return None
+
+
+def _webhook_url_problem(url):
+    """Return the ``webhook_url`` problem for ``url``, or None for a good one.
+
+    The rules live in :func:`_webhook_url_rule` since the offline settings
+    check retired; the missing/empty text is fixed here because the sender
+    resolves its URL from an argument or a payload key and never from the
+    environment. Problem strings never echo the URL value, whose path may
+    carry a secret.
+    """
+    if isinstance(url, str) and url.strip():
+        try:
+            return _webhook_url_rule(url) or None
+        except Exception:  # noqa: BLE001 - a hostile URL still fails below
+            return None
+    return _WEBHOOK_URL_MISSING
 
 
 def _check_webhook_url(url):
@@ -84,7 +125,7 @@ def _check_webhook_url(url):
 
     A URL that is missing or empty, carries whitespace, names a scheme other
     than http or https, has no host or a bad port raises ``WebhookError``
-    carrying notice_config's ``webhook_url`` problem, so the send fails on the
+    carrying the ``webhook_url`` problem, so the send fails on the
     sink with one clear line instead of deep inside the default transport. A
     value that is not a string at all keeps raising ``TypeError``, as before.
     """

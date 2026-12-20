@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory() as tmp:
         encoding="utf-8",
     )
     fake_agent.chmod(0o755)
-    result = agent_run.run_row(board, "r1", "opencode", executable=str(fake_agent), timeout=30)
+    result = agent_run.run_row(board, "r1", "claude", executable=str(fake_agent), timeout=30)
 
 print("claimed:", board.claimed)
 print("notes:", board.notes)

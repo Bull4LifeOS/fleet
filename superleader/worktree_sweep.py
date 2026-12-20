@@ -22,43 +22,16 @@ from pathlib import Path
 
 try:
     from . import worktree as _worktree
-except ImportError:  # pragma: no cover - flat layout fallback
-    try:
-        import worktree as _worktree
-    except ImportError:
-        _worktree = None
-
-try:
     from . import worktree_changes as _changes
-except ImportError:  # pragma: no cover - flat layout fallback
-    try:
-        import worktree_changes as _changes
-    except ImportError:
-        _changes = None
-
-try:
     from . import worktree_prune as _prune
-except ImportError:  # pragma: no cover - flat layout fallback
-    try:
-        import worktree_prune as _prune
-    except ImportError:
-        _prune = None
-
-try:
     from . import worktree_repair as _repair
-except ImportError:  # pragma: no cover - flat layout fallback
-    try:
-        import worktree_repair as _repair
-    except ImportError:
-        _repair = None
-
-try:
     from . import worktree_stale as _stale
 except ImportError:  # pragma: no cover - flat layout fallback
-    try:
-        import worktree_stale as _stale
-    except ImportError:
-        _stale = None
+    import worktree as _worktree
+    import worktree_changes as _changes
+    import worktree_prune as _prune
+    import worktree_repair as _repair
+    import worktree_stale as _stale
 
 __all__ = ["sweep", "SweepResult", "Result"]
 

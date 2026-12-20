@@ -108,7 +108,6 @@ def test_page_explains_the_alias_rules():
     """The page names the aliases and how a name is matched."""
     text = _doc_text()
     assert "claude-code" in text
-    assert "open-code" in text
     assert "case-insensitive" in text.lower()
     assert re.search(r"whitespace|strip", text.lower())
 

@@ -1,7 +1,5 @@
 """K9: diffs may strengthen checks, but may not silently weaken them."""
 
-from superleader import review
-
 
 def _diff(path, body, *, deleted=False):
     new_header = "+++ /dev/null\n" if deleted else "+++ b/" + path + "\n"
@@ -11,25 +9,6 @@ def _diff(path, body, *, deleted=False):
         + "@@ -1,20 +1,20 @@\n"
         + body
     )
-
-
-def _rules(diff, message=""):
-    findings = review.review(diff, message) if message else review.review(diff)
-    return [item["rule"] for item in findings]
-
-
-def test_review_refuses_removed_assert():
-    """Main returns [] here; the K9 integration must return assert-removed."""
-    diff = _diff("tests/test_example.py", "-    assert result == 4\n")
-    assert "assert-removed" in _rules(diff)
-
-
-def test_review_allows_added_test():
-    diff = _diff(
-        "tests/test_example.py",
-        "+def test_new_behavior():\n+    assert result == 4\n",
-    )
-    assert review.review(diff) == []
 
 
 def test_removed_unittest_assert_is_refused():
@@ -169,20 +148,6 @@ def test_check_rules_are_scoped_to_check_files():
     assert test_edit_check.check(diff) == []
 
 
-def test_commit_message_reason_waives_only_k9_findings():
-    reason = "replaced by a stronger table-driven oracle"
-    diff = _diff(
-        "tests/test_example.py",
-        "-    assert result == 4\n+except:\n",
-    )
-    findings = review.review(diff, commit_message="TEST-CHANGE-OK: " + reason)
-    assert [f["rule"] for f in findings] == ["bare-except"]
-    assert review.ok(
-        _diff("tests/test_example.py", "-    assert x\n"),
-        "TEST-CHANGE-OK: " + reason,
-    ) is True
-
-
 def test_reason_is_read_from_a_git_show_style_preamble_not_diff_lines():
     from superleader import test_edit_check
 
@@ -197,8 +162,11 @@ def test_reason_is_read_from_a_git_show_style_preamble_not_diff_lines():
 
 
 def test_empty_reason_does_not_waive_a_weakening():
+    from superleader import test_edit_check
+
     diff = _diff("tests/test_example.py", "-    assert result == 4\n")
-    assert "assert-removed" in _rules(diff, "TEST-CHANGE-OK:  \n")
+    rules = [f["rule"] for f in test_edit_check.check(diff, "TEST-CHANGE-OK:  \n")]
+    assert "assert-removed" in rules
 
 
 def test_counters_record_refusal_kinds_and_exact_pass_reasons():

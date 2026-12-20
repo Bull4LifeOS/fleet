@@ -3,5 +3,16 @@
 superleader/pace.py
 superleader/setup_check.py
 superleader/landing_recover.py
+superleader/notice_redact.py
 superleader/leaderboard.py
 superleader/worktree.py
+superleader/memory_pages.py
+superleader/rule_ledger.py
+superleader/shards.py
+superleader/review.py
+superleader/model_score.py
+superleader/models_dev.py
+superleader/opencode_adapter.py
+superleader/shell_adapter.py
+superleader/effort_scale.py
+superleader/branch_prune.py

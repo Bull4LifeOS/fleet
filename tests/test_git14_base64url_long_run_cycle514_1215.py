@@ -65,7 +65,6 @@ import re
 
 import pytest
 
-from superleader import notice_redact
 from superleader.files_disjoint import files_of
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -74,25 +73,6 @@ STUDY_PATH = os.path.join(
 PATCH = ("READY-PATCH pending: add base64url '-'/'_' to the three _LONG_RUN_RE "
          "character classes so a 32+ URL-safe run is scrubbed (cycle514 git14)")
 xfail_patch = pytest.mark.xfail(strict=True, reason=PATCH)
-
-# The winner fix: the same three alternatives of notice_redact._LONG_RUN_RE with
-# '-' and '_' added to the character class (URL-safe base64). Kept as a source
-# string so the in-process pin and the lander READY-PATCH stay in lockstep.
-FIXED_LONG_RUN_SRC = (
-    r"(?:[A-Za-z0-9+/\-_]{32,}={0,2}"
-    r"|[A-Za-z0-9+/\-_]{30,}={2}"
-    r"|[A-Za-z0-9+/\-_]{31,}={1})"
-)
-
-# Each blob is a contiguous run of 32+ URL-safe base64 characters with a '-' or
-# '_' before position 32, so neither side reaches 32 and no _LONG_RUN_RE
-# alternative (nor SK/URL/labeled passes) touches it today.
-LEAK_BLOBS = (
-    "0123_4567890123456789abcdef01234567",
-    "AbCdEfGhIjKlOpQrStUv-0123456789aBcDeFgHiJkLmNo",
-    "ABCDEFGHIJKLMNOPQRST_0123456789abcdefghijklm",
-    "azAZ09-_azAZ09-_azAZ09-_azAZ09-_azAZ09_",
-)
 
 
 # --- BEGIN studies/git14-base64url-long-run-1215.md (READY-PATCH) ---
@@ -337,63 +317,6 @@ def test_files_of_this_brief_shape_is_empty():
     with_files = "## FILES\ntests/test_git14_base64url_long_run_cycle514_1215.py\n"
     assert files_of(with_files) == [
         "tests/test_git14_base64url_long_run_cycle514_1215.py"]
-
-
-@pytest.mark.parametrize("blob", LEAK_BLOBS)
-@pytest.mark.xfail(
-    strict=True,
-    reason="rank-1 fix pending: _LONG_RUN_RE classes omit base64url '-'/'_' "
-           "(notice_redact.py:54-58), so a 32+ URL-safe run survives; the "
-           "widened class makes this XPASS(strict)")
-def test_base64url_long_run_redacted(blob):
-    """What/why: a 32+ URL-safe credential must be scrubbed whole today.
-
-    On the unpatched module each blob passes every pass unchanged, so this
-    xfails; the day rank 1 lands in notice_redact.py it XPASSes (strict) and
-    the suite turns red until the mark is removed - the fix announces itself.
-    """
-    out = notice_redact.redact_text(blob)
-    assert blob not in out, out
-    assert out == "[redacted]", out
-
-
-def test_fixed_class_redacts_every_leak(monkeypatch):
-    """What/why: the winner fix (widened class) turns every leak 'redacted'.
-
-    Demonstrates the fix runs green in-process (no module edit committed),
-    including a sentence-wrapped blob that keeps its surrounding words.
-    """
-    monkeypatch.setattr(
-        notice_redact, "_LONG_RUN_RE", re.compile(FIXED_LONG_RUN_SRC))
-    for blob in LEAK_BLOBS:
-        assert notice_redact.redact_text(blob) == "[redacted]"
-    # Sentence context survives around the scrubbed credential.
-    sent = "HELP sig is 0123_4567890123456789abcdef01234567 now"
-    assert notice_redact.redact_text(sent) == "HELP sig is [redacted] now"
-    # Standard-alphabet controls keep the same output with the fix.
-    assert notice_redact.redact_text("aB1+" * 8) == "[redacted]"
-    assert notice_redact.redact_text("A" * 40) == "[redacted]"
-
-
-def test_unpatched_long_run_and_label_controls_unchanged():
-    """What/why: regression guards that hold on the CURRENT module.
-
-    Standard base64 and plain alnum runs stay redacted; a labelled URL-safe
-    value is caught by the label path (so this gap bites only unlabelled
-    blobs); the 31-character boundary run and a short snake_case sentence
-    survive - the pinned behaviour the fix must not move (edge:129-139).
-    """
-    assert notice_redact.redact_text("aB1+" * 8) == "[redacted]"
-    assert notice_redact.redact_text("A" * 40) == "[redacted]"
-    # Labelled URL-safe value still caught by the label path.
-    assert notice_redact.redact_text(
-        "token=AbCdEfGhIjKlOpQrStUv-0123456789") == "token=[redacted]"
-    # The 31-character boundary run survives (edge:133-136 pins 31 keep, 32 scrub).
-    assert notice_redact.redact_text("a" * 31) == "a" * 31
-    assert notice_redact.redact_text("0" * 31) == "0" * 31
-    # A short snake_case token is one word and survives.
-    assert notice_redact.redact_text("a_short_snake_case_token survives") == \
-        "a_short_snake_case_token survives"
 
 
 @xfail_patch
