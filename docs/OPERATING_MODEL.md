@@ -109,13 +109,11 @@ and `superleader/cli.py` runs these tools from one command line.
 
 ## DMs: ask words, no acks
 
-A lead's inbox should hold only asks. `superleader/dm_rules.py` is the gate
-every DM passes: it reads the first word (after an optional
-`<agent> -> <agent>:` prefix) and rejects acknowledgements, status reports and
-anything that looks like a secret. The ask words are HELP, ANSWER, FIX, MERGE,
-ALARM and STOP. DONE, READY and LANDED are status words that belong on the row,
-not in a DM. Bare acknowledgements (thanks, ok, noted, done, landed, ready) go
-on the row too. A DM that looks like a key is never sent. This keeps the inbox
+A lead's inbox should hold only asks. A DM starts with an ask word - HELP,
+ANSWER, FIX, MERGE, ALARM or STOP - after an optional `<agent> -> <agent>:`
+prefix. DONE, READY and LANDED are status words that belong on the row, not
+in a DM. Bare acknowledgements (thanks, ok, noted, done, landed, ready) go on
+the row too. A DM that looks like a key is never sent. This keeps the inbox
 short and actionable.
 
 ## Retro: faults become checks
