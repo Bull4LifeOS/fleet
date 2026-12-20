@@ -1,0 +1,5 @@
+- INTENT: Retire models_dev.py. It has no callers in the live harness (burst/supervisor.py or study/worker.py), and nothing else in superleader/ needs it.
+- OPEN ROWS: none
+- DONE WHEN: models_dev.py is deleted, tests/test_models_dev.py is deleted, the import is removed if any, and the full test suite passes. The module path is added to tests/retired_modules.txt.
+- FILES: superleader/models_dev.py, tests/test_models_dev.py, tests/retired_modules.txt
+- CHECK: python3 -m pytest -q tests/

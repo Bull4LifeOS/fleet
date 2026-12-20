@@ -1,0 +1,5 @@
+- INTENT: Retire model_score.py. It has no callers in the live harness (burst/supervisor.py or study/worker.py), and nothing else in superleader/ needs it.
+- OPEN ROWS: none
+- DONE WHEN: model_score.py is deleted, tests/test_model_score.py is deleted, the import is removed if any, and the full test suite passes. The module path is added to tests/retired_modules.txt.
+- FILES: superleader/model_score.py, tests/test_model_score.py, tests/retired_modules.txt
+- CHECK: python3 -m pytest -q tests/

@@ -1,0 +1,5 @@
+- INTENT: Retire notice_cluster. This includes notice.py, notice_batch.py, notice_config.py, notice_file.py, notice_log.py, notice_redact.py. None of these have callers in the live harness (burst/supervisor.py, study/worker.py), and they are not used by any active modules.
+- OPEN ROWS: none
+- DONE WHEN: All modules in the cluster are deleted, their corresponding tests are deleted, imports are removed, and the full test suite passes. The module paths are added to tests/retired_modules.txt.
+- FILES: superleader/notice.py, superleader/notice_batch.py, superleader/notice_config.py, superleader/notice_file.py, superleader/notice_log.py, superleader/notice_redact.py, tests/test_notice.py, tests/test_notice_batch.py, tests/test_notice_config.py, tests/test_notice_file.py, tests/test_notice_log.py, tests/test_notice_redact.py, tests/retired_modules.txt
+- CHECK: python3 -m pytest -q tests/
