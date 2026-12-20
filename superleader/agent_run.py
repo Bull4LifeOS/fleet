@@ -10,8 +10,12 @@ lead reading the row never mistakes a failed run for finished work.
 
 from collections.abc import Mapping
 
+<<<<<<< HEAD
 from . import agent_registry, ready_note
 from .journal import Journal
+=======
+from . import agent_prompt, agent_registry, ready_note
+>>>>>>> origin/main
 
 __all__ = ["DEFAULT_TIMEOUT", "run", "run_row"]
 
@@ -134,7 +138,6 @@ def run_row(
     brief=None,
     branch=None,
     sha=None,
-    journal=None,
 ):
     """Claim ``row_id``, run ``agent`` on it, post its status, and return the result.
 
@@ -149,18 +152,10 @@ def run_row(
     not finish. ``timeout=None`` falls back to :data:`DEFAULT_TIMEOUT`:
     every run reaches the adapter with an explicit timeout, so a caller
     cannot accidentally start an unbounded run.
-
-    When ``journal`` is set to a path or :class:`superleader.journal.Journal`,
-    the successful board claim is recorded with the next lease generation for
-    this agent, so later state writes can refuse a superseded holder. With no
-    journal (the default), no journal file is touched and behavior is unchanged.
     """
     if timeout is None:
         timeout = DEFAULT_TIMEOUT
     board.claim(row_id)
-    if journal is not None:
-        row_journal = journal if isinstance(journal, Journal) else Journal(journal)
-        row_journal.claim(row_id, agent, branch=branch, head_sha=sha)
     row = board.row(row_id)
     # agent_prompt retired (SL-X I-agent-prompt-cluster-retire); build a
     # minimal prompt from the row so the adapter still receives text.
