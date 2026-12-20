@@ -10,7 +10,7 @@ lead reading the row never mistakes a failed run for finished work.
 
 from collections.abc import Mapping
 
-from . import agent_prompt, agent_registry
+from . import agent_prompt, agent_registry, ready_note
 
 __all__ = ["DEFAULT_TIMEOUT", "run", "run_row"]
 
@@ -91,10 +91,7 @@ def _note_for(status, branch, sha):
     canonical = _normalize_status(status)
     if canonical == "done":
         if branch is not None and sha is not None:
-            # The note spelling the live harness itself uses
-            # (burst/supervisor.py:1536): READY <branch> <sha12>.
-            return "READY %s %s" % ("_".join(str(branch).split()),
-                                   str(sha).strip()[:12])
+            return ready_note.ready(branch, sha)
         return "READY"
     if canonical in ("blocked", "failed"):
         return canonical
