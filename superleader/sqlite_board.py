@@ -14,11 +14,6 @@ import time
 from pathlib import Path
 
 try:
-    from .board_backend import BoardBackend
-except Exception:  # noqa: BLE001 - base module may not have landed yet
-    BoardBackend = object
-
-try:
     from . import board as _board_mod
 except Exception:  # noqa: BLE001
     _board_mod = None
@@ -81,7 +76,7 @@ def _openable_path(path):
     return path
 
 
-class SqliteBoard(BoardBackend):
+class SqliteBoard:
     """A board backend backed by a single SQLite database file.
 
     The file is created (along with its parent folder) on first use. Rows are
@@ -382,5 +377,4 @@ __all__ = [
     "SqliteBackend",
     "SqliteBoardBackend",
     "BoardError",
-    "BoardBackend",
 ]

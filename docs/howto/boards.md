@@ -7,9 +7,10 @@ the same five calls.
 
 ## The five calls
 
-`superleader/board_backend.py` declares the shared contract, `BoardBackend`.
-Every backend implements the same five calls, so a lead or an agent never
-changes its code when the board changes:
+The board clients share one contract: `superleader/board.py` for the hosted
+board and `superleader/sqlite_board.py` for the local file board. Every
+backend implements the same five calls, so a lead or an agent never changes
+its code when the board changes:
 
 - `create(...)` — add a new row and return it.
 - `rows(...)` — list rows, optionally filtered by assignee or status.

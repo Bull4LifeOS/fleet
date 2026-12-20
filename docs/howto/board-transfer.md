@@ -16,10 +16,9 @@ move work without reading either backend's source. Read
   call without its source id, so the target backend generates fresh ids, and
   then its note texts are replayed through `board.note`.
 
-Only `rows`, `create` and `note` from the shared contract in
-`superleader/board_backend.py` are used, so any backend offering the five
-calls is a valid source and a valid target. A backend with no `create` call
-cannot receive an import.
+Only `rows`, `create` and `note` from the shared board contract are used, so
+any backend offering the five calls is a valid source and a valid target. A
+backend with no `create` call cannot receive an import.
 
 ## The file shape
 

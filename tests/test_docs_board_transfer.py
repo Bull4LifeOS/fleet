@@ -78,7 +78,7 @@ def test_page_names_the_transfer_module_and_both_calls():
 def test_page_names_the_five_calls_a_transfer_uses():
     """The page names the board calls a transfer rides on, from the contract."""
     text = _doc_text()
-    assert "superleader/board_backend.py" in text
+    assert "contract" in text
     for call in ("rows", "create", "note"):
         assert re.search(r"\b%s\b" % call, text), call
 

@@ -63,6 +63,7 @@ def test_memory_db():
         b.close()
 
 
-def test_import_board_backend_fallback():
-    # BoardError available
-    assert issubclass(sqlite_board.BoardError, Exception)
+def test_board_error_is_the_shared_board_error():
+    """The SQLite board raises the same ``BoardError`` the hosted board defines."""
+    from superleader import board
+    assert sqlite_board.BoardError is board.BoardError

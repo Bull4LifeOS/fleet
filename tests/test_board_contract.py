@@ -1,7 +1,7 @@
 """Contract tests for the owned board backend.
 
 Why this file exists: the SQLite board on a temp file must honour the five-call
-``BoardBackend`` contract (create, rows, row, claim, note), so any drift in
+board contract (create, rows, row, claim, note), so any drift in
 return shape, filtering, or error handling fails a single clearly named test
 here instead of failing a user's fleet at runtime. The GitHub board that used
 to run beside it was retired (row t_26122004400040480d); the fixture stays a
@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from superleader.board_backend import BoardBackend, BoardError
+from superleader.board import BoardError
 from superleader.sqlite_board import SqliteBoard
 
 NOTE_TEXT = "contract note text"
@@ -63,7 +63,6 @@ def contract_board(request, tmp_path):
 def test_create_returns_id_title_and_open_status(contract_board):
     """Create returns a row id with the given title and status ``open``."""
     board = contract_board.board
-    assert isinstance(board, BoardBackend)
 
     created = _create_row(board, "contract alpha", assignee="agent-a")
 
