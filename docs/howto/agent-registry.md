@@ -17,7 +17,7 @@ that pins the count goes stale the day that lands:
 from superleader import agent_registry
 
 agent_registry.list_names()
-# ['opencode', 'claude', 'codex', 'aider']
+# ['claude', 'codex', 'aider', 'shell']
 ```
 
 `get_adapter(name)` turns a name into the adapter module behind it, and it
@@ -25,7 +25,7 @@ is the resolver every other entry point goes through. An unknown name
 raises `ValueError`:
 
 ```
-unknown agent 'codeex': known agents are opencode, claude, codex, aider
+unknown agent 'codeex': known agents are claude, codex, aider, shell
 ```
 
 The message quotes the name that was tried and lists every known one, so
@@ -39,7 +39,6 @@ Hyphens and underscores count as the same separator and are then dropped,
 so the hyphenated spellings people actually type are aliases:
 
 - `claude-code`, `claude_code` and `Claude-Code` all resolve to `claude`.
-- `open-code`, `open_code` and `Open-Code` all resolve to `opencode`.
 - `codex` and `aider` are canonical; each is also its own alias.
 
 ## What a name buys you

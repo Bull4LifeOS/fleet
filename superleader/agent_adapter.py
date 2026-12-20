@@ -1,6 +1,6 @@
 """superleader.agent_adapter - shared runner for headless agent commands.
 
-Every headless adapter (codex, claude, opencode, aider, shell) turns a row
+Every headless adapter (codex, claude, aider, shell) turns a row
 into an argv list and then hands it to this module, which is the single
 place that actually spawns a process. Centralising the process handling
 here means timeouts, output capture and status derivation are identical for

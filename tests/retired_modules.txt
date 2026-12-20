@@ -11,3 +11,4 @@ superleader/shards.py
 superleader/review.py
 superleader/model_score.py
 superleader/models_dev.py
+superleader/opencode_adapter.py

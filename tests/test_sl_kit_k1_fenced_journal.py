@@ -417,14 +417,14 @@ def test_journal_path_wires_generations_into_the_agent_claim_path(monkeypatch, t
     path = tmp_path / "journal.jsonl"
 
     agent_run.run_row(
-        board, "r1", "opencode", timeout=5, journal=path,
+        board, "r1", "claude", timeout=5, journal=path,
         branch="burst/r1", sha="abcdef123456",
     )
-    agent_run.run_row(board, "r1", "opencode", timeout=5, journal=path)
+    agent_run.run_row(board, "r1", "claude", timeout=5, journal=path)
 
     entries = _module().entries(path, "r1")
     assert [entry["generation"] for entry in entries] == [1, 2]
-    assert [entry["holder"] for entry in entries] == ["opencode", "opencode"]
+    assert [entry["holder"] for entry in entries] == ["claude", "claude"]
     assert entries[0]["branch"] == "burst/r1"
     assert entries[0]["head_sha"] == "abcdef123456"
     assert board.claimed == ["r1", "r1"]
@@ -434,7 +434,7 @@ def test_no_journal_path_preserves_the_existing_agent_run_behavior(monkeypatch, 
     board = FakeBoard({"r1": _row()})
     _fake_run(monkeypatch, status="done")
 
-    agent_run.run_row(board, "r1", "opencode", timeout=5)
+    agent_run.run_row(board, "r1", "claude", timeout=5)
 
     assert board.claimed == ["r1"]
     assert board.notes == [("r1", "READY")]
@@ -446,7 +446,7 @@ def test_a_journal_instance_is_accepted_as_well_as_a_path(monkeypatch, tmp_path)
     _fake_run(monkeypatch, status="done")
     j = _journal(tmp_path / "journal.jsonl")
 
-    agent_run.run_row(board, "r1", "opencode", timeout=5, journal=j)
+    agent_run.run_row(board, "r1", "claude", timeout=5, journal=j)
 
     assert j.entries("r1")[0]["generation"] == 1
 
@@ -462,6 +462,6 @@ def test_a_refused_board_claim_writes_no_journal_entry(monkeypatch, tmp_path):
     path = tmp_path / "journal.jsonl"
 
     with pytest.raises(RuntimeError):
-        agent_run.run_row(board, "r1", "opencode", timeout=5, journal=path)
+        agent_run.run_row(board, "r1", "claude", timeout=5, journal=path)
 
     assert not path.exists()

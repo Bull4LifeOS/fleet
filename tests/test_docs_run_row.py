@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from superleader import opencode_adapter
+from superleader import claude_adapter
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "howto" / "run-row.md"
@@ -174,9 +174,9 @@ def _use_the_shared_runner(monkeypatch):
     unchanged; until then the fake stands in, the way the kit's own
     adapter tests stand in for it.
     """
-    if getattr(opencode_adapter, "_aa", None) is not None:
+    if getattr(claude_adapter, "_aa", None) is not None:
         return
-    monkeypatch.setattr(opencode_adapter, "_aa", _FakeSharedRunner())
+    monkeypatch.setattr(claude_adapter, "_aa", _FakeSharedRunner())
 
 
 def test_worked_example_runs_the_whole_loop(monkeypatch, capsys):

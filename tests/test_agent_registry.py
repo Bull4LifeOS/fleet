@@ -18,13 +18,11 @@ from superleader import (
     aider_adapter,
     claude_adapter,
     codex_adapter,
-    opencode_adapter,
     shell_adapter,
 )
 
 
 EXPECTED = [
-    ("opencode", opencode_adapter),
     ("claude", claude_adapter),
     ("codex", codex_adapter),
     ("aider", aider_adapter),
@@ -33,7 +31,6 @@ EXPECTED = [
 
 # The argv tail each adapter builds after the executable, for ``"do work"``.
 EXPECTED_TAILS = {
-    "opencode": ["run", "do work"],
     "claude": ["-p", "do work"],
     "codex": ["exec", "do work"],
     "aider": ["--message", "do work", "--yes"],
@@ -42,7 +39,6 @@ EXPECTED_TAILS = {
 
 # The default executable each adapter uses when none is supplied.
 DEFAULT_EXECUTABLES = {
-    "opencode": "opencode",
     "claude": "claude",
     "codex": "codex",
     "aider": "aider",
@@ -51,13 +47,13 @@ DEFAULT_EXECUTABLES = {
 
 
 def test_list_names_order():
-    assert reg.list_names() == ["opencode", "claude", "codex", "aider", "shell"]
+    assert reg.list_names() == ["claude", "codex", "aider", "shell"]
 
 
 def test_list_names_returns_a_fresh_list():
     names = reg.list_names()
     names.append("bogus")
-    assert reg.list_names() == ["opencode", "claude", "codex", "aider", "shell"]
+    assert reg.list_names() == ["claude", "codex", "aider", "shell"]
 
 
 @pytest.mark.parametrize("name,module", EXPECTED)
@@ -68,13 +64,6 @@ def test_get_adapter_returns_landed_module(name, module):
 @pytest.mark.parametrize(
     "alias,module",
     [
-        ("opencode", opencode_adapter),
-        ("OPENCODE", opencode_adapter),
-        ("  opencode  ", opencode_adapter),
-        ("open-code", opencode_adapter),
-        ("open_code", opencode_adapter),
-        ("Open-Code", opencode_adapter),
-        (" OPEN_CODE ", opencode_adapter),
         ("claude", claude_adapter),
         ("CLAUDE", claude_adapter),
         ("  Claude  ", claude_adapter),
@@ -126,8 +115,8 @@ def test_build_command_passes_through_to_adapter(name, module):
 def test_build_command_extra_args_passthrough():
     fake = "/bin/fake-agent"
     assert reg.build_command(
-        "opencode", "do work", executable=fake, extra_args=("--verbose",)
-    ) == [fake, "run", "do work", "--verbose"]
+        "claude", "do work", executable=fake, extra_args=("--verbose",)
+    ) == [fake, "-p", "do work", "--verbose"]
     assert reg.build_command("claude-code", "do work", executable=None, extra_args=()) == [
         "claude",
         "-p",
@@ -136,9 +125,9 @@ def test_build_command_extra_args_passthrough():
 
 
 def test_build_command_alias_name():
-    assert reg.build_command(" Open-Code ", "do work", executable="/bin/fake") == [
+    assert reg.build_command(" Claude-Code ", "do work", executable="/bin/fake") == [
         "/bin/fake",
-        "run",
+        "-p",
         "do work",
     ]
 
@@ -149,7 +138,7 @@ def test_unknown_name_get_adapter_raises_value_error(bad):
         reg.get_adapter(bad)
     message = str(excinfo.value)
     assert bad in message or repr(bad) in message
-    for known in ("opencode", "claude", "codex", "aider"):
+    for known in ("claude", "codex", "aider", "shell"):
         assert known in message
 
 
@@ -158,7 +147,7 @@ def test_unknown_name_build_command_raises_value_error():
         reg.build_command("bogus", "do work")
     message = str(excinfo.value)
     assert "bogus" in message
-    for known in ("opencode", "claude", "codex", "aider"):
+    for known in ("claude", "codex", "aider", "shell"):
         assert known in message
 
 
@@ -167,7 +156,7 @@ def test_unknown_name_run_raises_value_error():
         reg.run("bogus", "do work")
     message = str(excinfo.value)
     assert "bogus" in message
-    for known in ("opencode", "claude", "codex", "aider"):
+    for known in ("claude", "codex", "aider", "shell"):
         assert known in message
 
 
@@ -186,10 +175,10 @@ def test_run_through_fake_executable(tmp_path):
         encoding="utf-8",
     )
     fake.chmod(0o755)
-    result = reg.run("opencode", "do work", executable=str(fake), timeout=10)
+    result = reg.run("claude", "do work", executable=str(fake), timeout=10)
     assert result.status == "done"
     assert result.returncode == 0
     assert "registry ran" in result.stdout
     assert result.command == reg.build_command(
-        "opencode", "do work", executable=str(fake)
+        "claude", "do work", executable=str(fake)
     )
