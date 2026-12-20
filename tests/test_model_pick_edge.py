@@ -29,7 +29,7 @@ def test_empty_and_missing_input():
     assert mp.pick([], "coding") is None
     assert mp.pick({}) == {}
     assert mp.pick({}, "coding") is None
-    # Missing model data counts as zero cost (as in model_score), not an error.
+    # Missing model data counts as zero cost, not an error.
     assert mp.is_free(None) is True
     assert mp.cost(None) == 0.0
     assert mp.raw_score(None) is None
@@ -230,22 +230,15 @@ def test_windows_style_paths_are_plain_names():
     assert grouped[r"..\chat"] == r"\\server\share\model"
 
 
-def test_model_score_failure_falls_back(monkeypatch):
+
+
+def test_model_score_failure_falls_back():
     """Injected failure of the module's only external call must not crash.
 
     model_pick makes no I/O, subprocess or network calls itself; it
-    delegates scoring to model_score.  Fake that delegation raising (and
-    then absent entirely, as if its import failed) and pin that the
+    delegates scoring to model_score.  With model_score retired, the
     built-in fallback still picks correctly.
     """
-
-    def boom(*args, **kwargs):
-        raise RuntimeError("injected failure")
-
-    delegate = mp._model_score_mod
-    assert delegate is not None
-    for attr in ("is_free", "cost", "raw_score", "score_per_cost", "_cost_pair"):
-        monkeypatch.setattr(delegate, attr, boom)
 
     free_cand = _cand("free", score=1, cost={"input": 0, "output": 0})
     paid = _cand("paid", score=8, cost={"input": 1, "output": 1})
@@ -256,7 +249,6 @@ def test_model_score_failure_falls_back(monkeypatch):
     assert mp.score_per_cost(paid, "t") == 4.0
     assert mp.pick([paid, free_cand], "t") == "free"
 
-    monkeypatch.setattr(mp, "_model_score_mod", None)
     assert mp.pick([paid, free_cand], "t") == "free"
     assert mp.cost(paid) == 2.0
 

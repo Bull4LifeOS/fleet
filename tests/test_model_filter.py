@@ -214,34 +214,22 @@ def test_raw_record_shapes_are_accepted():
 
 
 def test_filter_accepts_models_dev_records():
-    # The shape models_dev.read returns: modalities dict, context_limit,
-    # cost dict and a free flag, before any leaderboard scores are attached.
-    from superleader import models_dev
-
-    records = models_dev.parse(
+    # A flat model record as a models.dev listing flattens it: modalities dict,
+    # context_limit and a cost dict, before any leaderboard scores are attached.
+    records = [
         {
-            "provider-a": {
-                "id": "provider-a",
-                "models": {
-                    "free-text": {
-                        "id": "free-text",
-                        "cost": {"input": 0, "output": 0},
-                        "modalities": {"input": ["text"], "output": ["text"]},
-                        "limit": {"context": 8192},
-                    },
-                    "paid-vision": {
-                        "id": "paid-vision",
-                        "cost": {"input": 1, "output": 1},
-                        "modalities": {
-                            "input": ["text", "image"],
-                            "output": ["text"],
-                        },
-                        "limit": {"context": 128000},
-                    },
-                },
-            }
-        }
-    )
+            "id": "free-text",
+            "cost": {"input": 0, "output": 0},
+            "modalities": {"input": ["text"], "output": ["text"]},
+            "context_limit": 8192,
+        },
+        {
+            "id": "paid-vision",
+            "cost": {"input": 1, "output": 1},
+            "modalities": {"input": ["text", "image"], "output": ["text"]},
+            "context_limit": 128000,
+        },
+    ]
 
     kept, rejected = filter_candidates(
         records, require_modality="image", min_context=32768

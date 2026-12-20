@@ -1,5 +1,6 @@
 # THE MONEY GUARD of the burst: the only models an agent may run - written by seat_model_sync --chains from
 # free-model-census (free classes with tool-use on the providers supervisor KEY_PREFIX reaches). A paid model never goes here.
+google/gemini-helium
 google/gemini-4-hydrogen
 nvidia/moonshotai/kimi-k3.1-pro
 orca/deepseek/deepseek-v4.1-flash-1214-free

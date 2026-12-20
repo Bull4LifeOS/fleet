@@ -201,7 +201,7 @@ def test_missing_fields_under_each_constraint():
     # Missing cost counts as zero, so budget and free-only both pass it.
     assert filter_candidates([empty], max_cost=0) == ([empty], [])
     assert filter_candidates([empty], free_only=True) == ([empty], [])
-    # Missing score counts as zero for model_score, so only a positive
+    # A missing score counts as zero, so only a positive
     # minimum rejects it.
     assert filter_candidates([empty], min_score=0) == ([empty], [])
     for kwargs, constraint in (
@@ -418,39 +418,28 @@ def test_dict_subclass_that_raises_on_access_does_not_crash():
     assert kept == [evil]
 
 
-def test_injected_scoring_failures_fall_back_to_local_fields(monkeypatch):
-    """The module does no I/O itself; the calls it delegates to
-    model_score are faked to raise (as an I/O/subprocess/network failure
-    there would surface), and the local fallback must carry the decision."""
 
-    def boom(*args, **kwargs):
-        raise OSError("simulated scoring failure")
+
+def test_injected_scoring_failures_fall_back_to_local_fields():
+    """The module does no I/O itself; scoring is local now (model_score
+    retired), and the local fields carry the decision."""
 
     cheap = _candidate("cheap", cost={"input": 1, "output": 1}, score=9)
     pricey = _candidate("pricey", cost={"input": 3, "output": 3}, score=1)
     free = _candidate("free", cost={"input": 0, "output": 0}, score=9)
 
-    monkeypatch.setattr(model_filter._model_score, "cost", boom)
     kept, rejected = filter_candidates([cheap, pricey], max_cost=3)
     assert kept == [cheap]
     assert rejected[0]["constraint"] == "cost"
 
-    monkeypatch.setattr(model_filter._model_score, "is_free", boom)
     kept, rejected = filter_candidates([cheap, free], free_only=True)
     assert kept == [free]
     assert rejected[0]["constraint"] == "free_only"
 
-    monkeypatch.setattr(model_filter._model_score, "raw_score", boom)
     kept, rejected = filter_candidates([cheap, pricey], min_score=5)
     assert kept == [cheap]
     assert rejected[0]["constraint"] == "min_score"
 
-    class FailingScore:
-        cost = staticmethod(boom)
-        is_free = staticmethod(boom)
-        raw_score = staticmethod(boom)
-
-    monkeypatch.setattr(model_filter, "_model_score", FailingScore())
     kept, rejected = filter_candidates(
         [cheap, free],
         require_modality="image",

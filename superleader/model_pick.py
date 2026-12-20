@@ -3,13 +3,8 @@ from __future__ import annotations
 
 import math
 
-try:
-    from . import model_score as _model_score_mod
-except Exception:
-    try:
-        import model_score as _model_score_mod
-    except Exception:
-        _model_score_mod = None
+# model_score retired (E-model-score-cluster-retire): local scoring only
+_model_score_mod = None
 
 _TASK_KEYS = ("task_kind", "task", "task_name", "task_id", "kind", "category", "type", "use_case", "usecase")
 _NAME_KEYS = ("name", "model_name", "title", "display_name", "id", "model_id", "canonical_id", "slug", "model")
@@ -166,11 +161,6 @@ def _cost_pair_fallback(model):
 
 
 def is_free(model):
-    if _model_score_mod is not None and hasattr(_model_score_mod, "is_free"):
-        try:
-            return bool(_model_score_mod.is_free(model))
-        except Exception:
-            pass
     in_cost, out_cost = _cost_pair_fallback(model)
     return in_cost == 0.0 and out_cost == 0.0
 
@@ -184,11 +174,6 @@ def is_free_model(model):
 
 
 def cost(model):
-    if _model_score_mod is not None and hasattr(_model_score_mod, "cost"):
-        try:
-            return float(_model_score_mod.cost(model))
-        except Exception:
-            pass
     in_cost, out_cost = _cost_pair_fallback(model)
     return in_cost + out_cost
 
@@ -198,11 +183,6 @@ def total_cost(model):
 
 
 def _cost_pair(model):
-    if _model_score_mod is not None and hasattr(_model_score_mod, "_cost_pair"):
-        try:
-            return _model_score_mod._cost_pair(model)
-        except Exception:
-            pass
     return _cost_pair_fallback(model)
 
 
@@ -255,11 +235,6 @@ def _raw_score_fallback(model, task_kind=None):
 
 
 def raw_score(model, task_kind=None):
-    if _model_score_mod is not None and hasattr(_model_score_mod, "raw_score"):
-        try:
-            return _model_score_mod.raw_score(model, task_kind)
-        except Exception:
-            pass
     return _raw_score_fallback(model, task_kind)
 
 
@@ -268,11 +243,6 @@ score_value = raw_score
 
 
 def score_per_cost(model, task_kind=None):
-    if _model_score_mod is not None and hasattr(_model_score_mod, "score_per_cost"):
-        try:
-            return _model_score_mod.score_per_cost(model, task_kind)
-        except Exception:
-            pass
     raw = raw_score(model, task_kind)
     score = 0.0 if raw is None else float(raw)
     if is_free(model):

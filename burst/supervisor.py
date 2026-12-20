@@ -298,7 +298,25 @@ RUN_STATS = threading.local()    # run_agent leaves its turn's stats here (.last
 # write counts as life, as in the cut), and run_row logs them: the cut is set from the gaps that recover, never guessed
 # (Dean and Barroso, "The Tail at Scale": a cut point from the measured distribution).
 GAP_MIN_S = 60
+
+# ASKED-CUT (engine 12-20, row t_2612200126117f7f6f, RETRY-RUNS-DECIDE): 24 h of retry runs to 12-19 23:36Z (runner_goodput --report):
+# opencode-go/beam-contributor 92 retry runs, 0 recovered, every one asked by the provider to wait 900 s (nextRetryAt, p50 and max);
+# the door held its seat until our own cut (the stall rule at STALL_S, or RETRY_LOOP_S) and changed nothing: 11.1 h refused in 115
+# tries. Every run that DID recover took 373 s at most (38 runs on inkling-2-small, qwen4, step-5-preview, glm-5.3-flash) and was
+# asked 12 s at most. A retry event whose own wait ends later than either cut can never end in work in this turn: run_agent cuts
+# it at once (rc 125, the next door takes the row; transient() never re-asks an rc 125 door). The provider's rule decides, never a
+# cap of ours (C10): RETRY_LOOP_S and STALL_S are unchanged, a wait under them is waited out, and the door is asked again next row.
 NEXT_RETRY = re.compile(r'"nextRetryAt"\s*:\s*"?([^",}\s]+)')
+
+# STALL-WORK (engine 12-20, row t_261220081029c5d9ca; runner_goodput --report 08:07Z over 24 h): inkling-2-small had 122 turns cut
+# by STALL_S (rc 125) and 85.0 of 267.4 runner seat-h read refused. The silences that DID end in more output ran to 418 s (p50 117 s,
+# p90 260 s, 12 of 162 past 300 s) under a 420 s cut: the cut sits inside the recovering tail, and the tail past it was never seen.
+# The cut turns were of two kinds (five job logs, 01:48-02:34Z): dead doors cut at 427-454 s with about 300 bytes out (the request
+# never answered), and working turns cut at 2424-2458 s with 109-185 KB out. A turn that has written STALL_WORK_BYTES or more gets
+# STALL_WORK_S of silence; a turn under it keeps STALL_S. STALL-GAP keeps logging each silence that recovers, so the next 24 h read
+# shows the tail between 420 and 900 s and sets STALL_WORK_S from it (Dean and Barroso, "The Tail at Scale"); C10: no cap of ours.
+STALL_WORK_S = 15 * 60
+STALL_WORK_BYTES = 16 * 1024
 
 
 def retry_wait(line, now):
@@ -329,13 +347,16 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
                          encoding='utf-8', errors='replace')
     buf, last = [], [time.time()]
     work, refused = [time.time()], [0]      # RETRY-LOOP-CUT: the newest other line, and the refusal lines printed since it
+    ask_until = [0.0]                       # ASKED-CUT: when the newest retry event since the last work line says it retries
     st = stats if stats is not None else {}
     st.update(retries=0, recovered=[], asked=0, gaps=[])   # RETRY-RUN-METER + STALL-GAP: retries, and silences that ended
     RUN_STATS.last = st
+    nbytes = [0]                            # STALL-WORK: what the turn has written so far
 
     def _read():
         for line in p.stdout:
             buf.append(line)
+            nbytes[0] += len(line)
             now = time.time()
             if now - last[0] >= GAP_MIN_S:          # STALL-GAP: a silence the stall rule saw, ended by this line
                 st['gaps'].append(int(now - last[0]))
@@ -345,8 +366,11 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
             if refusal_line(line):                  # DOOR-LINES: a work event (a tool read that quotes '429') is never one
                 refused[0] += 1
                 st['retries'] += 1
-                st['asked'] = max(st['asked'], retry_wait(line, last[0]))
+                wait = retry_wait(line, last[0])
+                st['asked'] = max(st['asked'], wait)
+                ask_until[0] = last[0] + wait if wait else ask_until[0]
             else:
+                ask_until[0] = 0.0
                 if refused[0]:                      # RETRY-RUN-METER: the door recovered after this many s and retries
                     st['recovered'].append((int(last[0] - work[0]), refused[0]))
                 work[0], refused[0] = last[0], 0
@@ -359,7 +383,8 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
         if rc is not None:
             break
         now = time.time()
-        if alive is not None and now - last[0] > stall / 2.0 and now - asked[0] >= every:
+        cut = stall if nbytes[0] < STALL_WORK_BYTES else max(stall, STALL_WORK_S)    # STALL-WORK: a working turn waits longer
+        if alive is not None and now - last[0] > cut / 2.0 and now - asked[0] >= every:
             asked[0] = now
             try:
                 seen = float(alive() or 0)
@@ -368,7 +393,11 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
             if seen > last[0]:
                 last[0] = min(seen, now)
         looping = refused[0] >= RETRY_LOOP_LINES and now - work[0] > RETRY_LOOP_S
-        if now - t0 > budget or now - last[0] > stall or looping:
+        asked_past = ask_until[0] - now > min(cut, RETRY_LOOP_S)      # ASKED-CUT: the provider retries after any cut of ours
+        if asked_past:
+            st['asked_cut'] = int(ask_until[0] - now)
+        if now - t0 > budget or now - last[0] > cut or looping or asked_past:
+            st['work_cut'] = cut != stall
             rc = 124 if now - t0 > budget else 125
             p.kill()
             try:
@@ -532,7 +561,8 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
 # STRONGEST-LISTED (t_261216161801adb1a0): the muse free id left the Go list (12-16); the listed free Orca DeepSeek leads
 # CHAIN-FALLBACK-ALL (engine 12-16 19:5xZ, t_2612161959388eea18): the floor-passing pair first, then every listed free model as a
 # fallback, so two cooling doors never idle 40 of 50 runners (gitlead 19:07Z: 0/40/10); model_chain.json's why has the order.
-FALLBACK_CHAIN = ['google/gemini-4-hydrogen',
+FALLBACK_CHAIN = ['google/gemini-helium',
+                 'google/gemini-4-hydrogen',
                  'nvidia/moonshotai/kimi-k3.1-pro',
                  'orca/deepseek/deepseek-v4.1-flash-1214-free',
                  'openrouter/z-ai/glm-5.3:free',
@@ -1262,7 +1292,7 @@ def run_row(name, hub, row, entries, offset, until):
                     rstats['asked'], 's')
             if rstats.get('gaps'):                      # STALL-GAP: the silences of GAP_MIN_S+ that ended in more output
                 log(name, rid, 'silent gaps:', full, 'key', i + 1, 'rc', rc, 'in', took, 's, ended',
-                    ','.join('%ds' % g for g in rstats['gaps']), 'stall cut', STALL_S, 's')
+                    ','.join('%ds' % g for g in rstats['gaps']), 'stall cut', STALL_S, 's (a turn past', STALL_WORK_BYTES, 'bytes:', STALL_WORK_S, 's)')
             if attempt >= RETRY_TRIES or not transient(rc, out, took):
                 break
             # BUSY-SESSIONS (engine 12-18, row t_2612181231314a10a7): a busy attempt did no work either, so its session is no
@@ -1782,23 +1812,24 @@ def _selftest_runner_strong():
     FAILS.clear()
     assert STAGGER_S >= 15 and RETRY_TRIES >= 1 and STREAK_COOL_S <= 600
     aa = {
+        'google/gemini-helium': 55.0,
         'google/gemini-4-hydrogen': 50.0,
         'nvidia/moonshotai/kimi-k3.1-pro': 43.0,
         'orca/deepseek/deepseek-v4.1-flash-1214-free': 38.0,
-        'openrouter/z-ai/glm-5.3:free': 32.8,
+        'openrouter/z-ai/glm-5.3:free': 33.2,
         'nvidia/thinkingmachines/inkling-2-small': 28.0,
-        'nvidia/minimaxai/minimax-m3.1-flash': 27.3,
+        'nvidia/minimaxai/minimax-m3.1-flash': 27.6,
         'nvidia/z-ai/glm-5.3-flash': 26.0,
         'orca/z-ai/glm-5.3-flash-free': 26.0,
-        'nvidia/stepfun-ai/step-5-preview': 24.7,
+        'nvidia/stepfun-ai/step-5-preview': 25.0,
         'nvidia/qwen/qwen4-35b-a3b': 24.0,
         'nvidia/thinkingmachines/inkling-2-mini': 19.0,
         'opencode-go/beam-contributor': 15.0,
         'vercel/reflection/beam-contributor': 15.0,
         'openrouter/nvidia/nemotron-3.5-super-vl:free': 13.0,
-        'google/gemma-4-26b-a4b-it': 3.6,
-        'openrouter/google/gemma-4-26b-a4b-it:free': 3.6,
-        'vercel/stealth/glyph-cluster': 2.0,
+        'google/gemma-4-26b-a4b-it': 3.9,
+        'openrouter/google/gemma-4-26b-a4b-it:free': 3.9,
+        'vercel/stealth/glyph-cluster': 2.3,
         'nvidia/nvidia/nemotron-3-ultra-550b-a55b': 0.0,
         'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free': 0.0,
     }
@@ -2138,7 +2169,10 @@ def selftest():
     assert COOL.get(('p/m0', 0), 0) > time.time() and COOL.get(('p/m0', 1), 0) == 0   # a streak skips that one key only
     COOL.clear()
     FAILS.clear()
-    assert effective_chain([])[0] == 'google/gemini-4-hydrogen' and effective_chain(['x/y']) == ['x/y']   # RUNNER-STRONG order
+    # CHAIN-TESTS-PROPERTY (engine 12-20, row t_261220033133a7866f): no model name pinned as the head - seat_model_sync rewrites
+    # FALLBACK_CHAIN strongest first each hour (12-20 04:21Z its Helium-first chain failed this line, run 50580323328, and fleet main
+    # stayed on Hydrogen); the rule is the copy of the chain in its own order
+    assert effective_chain([]) == FALLBACK_CHAIN and effective_chain([]) is not FALLBACK_CHAIN and effective_chain(['x/y']) == ['x/y']   # RUNNER-STRONG order
     assert keyless(['google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'],
                    chain_for(['google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'], {'GEMINI_1': 'k'},
                              {'google/gemini-4-hydrogen', 'nvidia/stepfun-ai/step-5-preview'}),

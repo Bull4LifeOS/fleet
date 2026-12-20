@@ -12,6 +12,14 @@ FLOOR = ['google/gemini-4-hydrogen', 'nvidia/moonshotai/kimi-k3.1-pro', 'orca/de
 NO_TOOL_CALL = ('google/gemini-3.8-flash', 'google/gemma-4-31b-it', 'openrouter/google/gemma-4-31b-it:free')
 
 
+def _in_order(chain, seq):
+    """CHAIN-TESTS-PROPERTY (engine 12-20): seq appears in chain in this order (a subsequence). The one chooser
+    (seat_model_sync --chains, its own tests order by public rating) may put a newer, stronger free model ahead of these:
+    12-20 03:21Z gemini-helium (AA 55) led hydrogen (54) and five literal-head pins here kept the runners on the weaker chain."""
+    it = iter(chain)
+    return all(m in it for m in seq)
+
+
 def supervisor():
     spec = importlib.util.spec_from_file_location('supervisor', BURST / 'supervisor.py')
     mod = importlib.util.module_from_spec(spec)
@@ -25,7 +33,7 @@ def chain():
 
 def test_the_floor_pair_leads_and_fallbacks_follow():
     c = chain()
-    assert c[:4] == FLOOR
+    assert _in_order(c, FLOOR), c                       # their public ratings never invert; a stronger model may lead
     assert len(c) >= 5, c
 
 
@@ -44,4 +52,5 @@ def test_every_fallback_is_on_the_money_guard_and_none_is_a_measured_no_tool_mod
 def test_a_runner_with_only_gemini_keys_still_gets_a_model():
     s = supervisor()
     got = s.chain_for(s.FALLBACK_CHAIN, {'GEMINI_1': 'k'}, s.free_models())
-    assert got and got[0][0] == 'google/gemini-4-hydrogen', got
+    first_google = [m for m in s.FALLBACK_CHAIN if m.startswith('google/')][0]
+    assert got and got[0][0] == first_google and _in_order([g[0] for g in got], ['google/gemini-4-hydrogen']), got

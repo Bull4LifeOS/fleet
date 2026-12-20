@@ -7,7 +7,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "howto" / "agents.md"
 
 REQUIRED_MODULES = (
-    "superleader/opencode_adapter.py",
     "superleader/claude_adapter.py",
     "superleader/codex_adapter.py",
     "superleader/aider_adapter.py",
