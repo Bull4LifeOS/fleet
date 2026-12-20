@@ -34,3 +34,4 @@ superleader/worktree_prune.py
 superleader/worktree_repair.py
 superleader/worktree_stale.py
 superleader/worktree_status.py
+superleader/state_admission.py
