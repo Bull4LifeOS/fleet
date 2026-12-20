@@ -22,12 +22,18 @@ from pathlib import Path
 
 try:
     from . import worktree as _worktree
+except ImportError:  # pragma: no cover - flat layout fallback
+    try:
+        import worktree as _worktree
+    except ImportError:
+        _worktree = None
+
+try:
     from . import worktree_changes as _changes
     from . import worktree_prune as _prune
     from . import worktree_repair as _repair
     from . import worktree_stale as _stale
 except ImportError:  # pragma: no cover - flat layout fallback
-    import worktree as _worktree
     import worktree_changes as _changes
     import worktree_prune as _prune
     import worktree_repair as _repair
