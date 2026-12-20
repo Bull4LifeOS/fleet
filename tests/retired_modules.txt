@@ -14,3 +14,4 @@ superleader/models_dev.py
 superleader/opencode_adapter.py
 superleader/shell_adapter.py
 superleader/effort_scale.py
+superleader/branch_prune.py
