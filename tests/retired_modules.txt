@@ -36,3 +36,4 @@ superleader/worktree_stale.py
 superleader/worktree_status.py
 superleader/state_admission.py
 superleader/worktree.py
+superleader/board_factory.py

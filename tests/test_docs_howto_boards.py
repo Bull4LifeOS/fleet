@@ -8,7 +8,6 @@ DOC = ROOT / "docs" / "howto" / "boards.md"
 
 REQUIRED_MODULES = (
     "superleader/sqlite_board.py",
-    "superleader/board_factory.py",
     "superleader/board_backend.py",
     "superleader/config.py",
 )
@@ -33,8 +32,8 @@ def test_named_modules_exist():
         assert (ROOT / "superleader" / (name + ".py")).is_file(), name
 
 
-def test_page_names_backends_factory_and_base():
-    """The page names the owned backend, the factory, and the base."""
+def test_page_names_backends_config_switch_and_base():
+    """The page names the owned board, the config switch and the base."""
     text = _doc_text()
     for path in REQUIRED_MODULES:
         assert path in text, path

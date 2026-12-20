@@ -27,7 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from superleader import board_config_check, board_factory, board_transfer, config
+from superleader import board_config_check, board_transfer, config
 
 
 # A generic agent handle, as the kit itself uses; not a person or account.
@@ -75,7 +75,7 @@ def main():
             print("   settings look usable; building the board they name")
 
         # The config switch: settings become a backend, no caller changed.
-        with board_factory.build(settings, environ={}) as source:
+        with config.board_from(settings, environ={}) as source:
             print("   config switch built a %s" % type(source).__name__)
 
             # --- 1. create -----------------------------------------------
@@ -119,7 +119,7 @@ def main():
         # A second board you own: export is read back through the same calls,
         # so the target backend generates its own fresh ids.
         target_settings = config.Settings(backend="sqlite", agent=AGENT, db_path=target_db)
-        with board_factory.build(target_settings, environ={}) as target:
+        with config.board_from(target_settings, environ={}) as target:
             new_ids = board_transfer.import_rows(target, export_path)
             print("   imported %d rows into the owned board (%s)"
                   % (len(new_ids), type(target).__name__))

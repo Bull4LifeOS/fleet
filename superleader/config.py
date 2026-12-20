@@ -18,6 +18,13 @@ class ConfigError(Exception):
     """Raised when kit settings cannot be loaded or a required value is missing."""
 
 
+# Backend-name spellings accepted by load() and board_from(). board_config_check
+# keeps its own copy and must stay in sync with these.
+_HOSTED_ALIASES = {"", "hosted", "host", "http", "https", "remote", "board", "default", "api"}
+_SQLITE_ALIASES = {"sqlite", "sqlite3", "local", "file", "db", "database"}
+_GITHUB_ALIASES = {"github", "gh", "issues", "github_issues", "github-issues"}
+
+
 _MISSING = object()
 
 
@@ -332,11 +339,7 @@ def load(environ=None, path=None):
         backend = "hosted"
     backend = backend.strip().lower()
 
-    _hosted_aliases = {"", "hosted", "host", "http", "https", "remote", "board", "default", "api"}
-    _sqlite_aliases = {"sqlite", "sqlite3", "local", "file", "db", "database"}
-    _github_aliases = {"github", "gh", "issues", "github_issues", "github-issues"}
-
-    if backend in _sqlite_aliases or backend in _github_aliases:
+    if backend in _SQLITE_ALIASES or backend in _GITHUB_ALIASES:
         # Backend-specific settings do not need a hosted board_url/agent.
         if not token_env:
             token_env = "SUPERLEADER_TOKEN"
@@ -403,15 +406,109 @@ def token(settings, environ=None):
     return value
 
 
-def board_from(settings, environ=None, transport=None):
-    """Build a board backend from settings.
+def _try_import(name):
+    """Import ``name`` if available, else return None (never raise)."""
+    try:
+        import importlib
 
-    Delegates to :mod:`superleader.board_factory` so the ``backend`` setting selects
-    hosted, SQLite or GitHub. Falls back to the hosted board when an optional
-    backend module is unavailable.
+        return importlib.import_module(name)
+    except Exception:  # noqa: BLE001 - optional backend module
+        return None
+
+
+def _backend_name(settings):
+    raw = getattr(settings, "backend", None)
+    if raw is None:
+        # Some settings may store the backend under a different attribute.
+        for attr in ("board_backend", "boardBackend", "backend_name"):
+            val = getattr(settings, attr, None)
+            if val is not None:
+                raw = val
+                break
+    if raw is None:
+        raw = "hosted"
+    return str(raw).strip().lower()
+
+
+def _sqlite_path(settings):
+    for attr in ("db_path", "sqlite_path", "database", "db", "path", "board_path", "board_url"):
+        val = getattr(settings, attr, None)
+        if not val:
+            continue
+        # A URL is never a database file, whatever case its scheme is written
+        # in.
+        if attr == "board_url" and str(val).lower().startswith("http"):
+            continue
+        return val
+    return ".superleader/board.db"
+
+
+def _hosted_board(settings, environ, transport):
+    try:
+        board_token = token(settings, environ=environ)
+    except Exception:  # noqa: BLE001 - fall back to the env lookup below
+        board_token = None
+    if board_token is None:
+        name = getattr(settings, "token_env", None) or "SUPERLEADER_TOKEN"
+        try:
+            board_token = environ.get(name) if hasattr(environ, "get") else None
+        except Exception:  # noqa: BLE001
+            board_token = None
+    board_url = getattr(settings, "board_url", None)
+    if board_url is not None and not isinstance(board_url, str):
+        # A settings file can hand us a number or a list; the board client
+        # only ever wants text, and str() never raises where .rstrip() would.
+        board_url = str(board_url)
+    return _board.Board(board_url, getattr(settings, "agent", None), board_token, transport=transport)
+
+
+def _sqlite_board(settings, environ, transport):
+    mod = _try_import("superleader.sqlite_board") or _try_import("sqlite_board")
+    if mod is None:
+        return _hosted_board(settings, environ, transport)
+    cls = getattr(mod, "SqliteBoard", None)
+    if cls is None:
+        return _hosted_board(settings, environ, transport)
+    path = _sqlite_path(settings)
+    agent = getattr(settings, "agent", None)
+    if agent is None:
+        return cls(path)
+    return cls(path, agent)
+
+
+def board_from(settings, environ=None, transport=None):
+    """Build a board backend from ``settings``.
+
+    The ``backend`` setting selects hosted (the default, any hosted spelling),
+    SQLite (the ``sqlite``/``sqlite3`` spellings) or the retired GitHub backend
+    (every GitHub spelling builds the hosted board). Unavailable optional
+    backends and unknown backend names both fall back to the hosted board. The
+    build logic lives here because this is its only caller; it used to live in
+    :mod:`superleader.board_factory`, retired 2026-12-20 (see
+    tests/retired_modules.txt).
     """
     if environ is None:
         environ = os.environ
-    from . import board_factory
-
-    return board_factory.build(settings, environ=environ, transport=transport)
+    name = _backend_name(settings)
+    if name in _SQLITE_ALIASES:
+        return _sqlite_board(settings, environ, transport)
+    if name in _GITHUB_ALIASES:
+        # GitHub is retired (SL-B, row t_26122004400040480d): every github alias
+        # builds the hosted board, the same fallback board_factory always took.
+        return _hosted_board(settings, environ, transport)
+    if name in _HOSTED_ALIASES:
+        return _hosted_board(settings, environ, transport)
+    # Unknown backend: try a module named after it, else hosted.
+    mod = _try_import("superleader.%s_board" % name) or _try_import("%s_board" % name)
+    if mod is not None:
+        cls = None
+        for value in vars(mod).values():
+            if isinstance(value, type):
+                cls = value
+                break
+        if cls is not None:
+            try:
+                return cls()
+            except Exception:  # noqa: BLE001 - fall back to hosted below
+                pass
+    return _hosted_board(settings, environ, transport)

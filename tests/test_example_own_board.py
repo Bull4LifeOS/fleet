@@ -107,5 +107,5 @@ def test_offline_no_network():
 def test_calls_real_modules():
     """The example calls the real modules the check/transfer doc pages name."""
     source = EXAMPLE.read_text(encoding="utf-8")
-    for module in ("board_config_check", "board_transfer", "board_factory", "config"):
+    for module in ("board_config_check", "board_transfer", "config"):
         assert module in source, "example must call %s" % module

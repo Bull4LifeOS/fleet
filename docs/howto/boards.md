@@ -17,7 +17,7 @@ changes its code when the board changes:
 - `claim(id)` — claim a row for the current agent.
 - `note(id, text)` — add a note to a row.
 
-## The switch: config and factory
+## The switch: config
 
 `superleader/config.py` loads settings from a JSON file (the file named by
 `SUPERLEADER_CONFIG`, or the path you pass to `config.load`). Environment
@@ -26,10 +26,12 @@ variables then override the file, including `SUPERLEADER_BACKEND`,
 itself is never stored in the file: `token_env` only names the variable that
 holds it (default `SUPERLEADER_TOKEN`), and `config.token(settings)` reads it.
 
-`superleader/board_factory.py` turns the chosen `backend` setting into a board
-instance (`config.board_from` delegates to it). The values written by
-`board init` are `sqlite` and `hosted` (the retired `github` value builds the hosted
-board). To switch backends, change the setting — in the config file or with `SUPERLEADER_BACKEND` — not the callers.
+`config.board_from` turns the chosen `backend` setting into a board instance,
+keeping the kit with the same five calls regardless of the board. The values
+written by `board init` are `sqlite` and `hosted` (the retired `github` value builds
+the hosted board). Unavailable optional backends and unknown backend names both
+fall back to the hosted board. To switch backends, change the setting — in the
+config file or with `SUPERLEADER_BACKEND` — not the callers.
 
 ## The local file board
 
@@ -70,10 +72,10 @@ switching back reuses `.superleader/board.db`. Build the configured board and
 list its rows to check the choice took effect:
 
 ```python
-from superleader import board_factory, config
+from superleader import config
 
 settings = config.load(path=".superleader/config.json")
-board = board_factory.build(settings)
+board = config.board_from(settings)
 print(type(board).__name__)
 print(board.rows())
 ```
