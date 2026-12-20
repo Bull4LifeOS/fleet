@@ -6,3 +6,4 @@ superleader/landing_recover.py
 superleader/notice_redact.py
 superleader/leaderboard.py
 superleader/memory_pages.py
+superleader/rule_ledger.py
