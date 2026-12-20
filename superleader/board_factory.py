@@ -102,7 +102,7 @@ def _sqlite_path(settings):
         if not val:
             continue
         # A URL is never a database file, whatever case its scheme is written
-        # in.
+        # in; the offline check in board_config_check spells it the same way.
         if attr == "board_url" and str(val).lower().startswith("http"):
             continue
         return val
@@ -269,7 +269,7 @@ def _build_sqlite(settings, environ, transport):
 def _build_github(settings, environ, transport):
     """The github backend is retired (SL-B, row t_26122004400040480d): GitHub is not a board for this kit any more, so
     every github alias builds the hosted board, the same fallback this function always took when the github modules
-    could not be imported. _parse_github stays for owner/repo reading."""
+    could not be imported. _parse_github stays for board_config_check's owner/repo reading."""
     return _hosted(settings, environ, transport)
 
 
