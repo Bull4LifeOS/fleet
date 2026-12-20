@@ -87,11 +87,10 @@ def test_named_modules_exist():
 
 
 def test_page_names_the_modules_the_loop_touches():
-    """The page names the run-row module, the registry and the prompt builder."""
+    """The page names the run-run module and the registry."""
     text = _doc_text()
     assert "superleader/agent_run.py" in text
     assert "agent_registry" in text
-    assert "agent_prompt" in text
 
 
 def test_page_shows_the_timeout_and_one_row_per_run():

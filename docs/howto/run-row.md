@@ -16,7 +16,7 @@ back on that same row. One run, one row, one status note.
    the right one is the registry's job, not this call's.
 2. `board.claim(row_id)` claims the row, so no other run picks up the
    same work while this one is in flight.
-3. The prompt is built by `superleader/agent_prompt.py` from the row's id,
+3. The prompt is built by the runner from the row's id,
    title, body and the optional `brief` you pass, and it ends with one
    instruction: print exactly one `RESULT:` line.
 4. The named adapter runs headless with your `timeout` passed explicitly,
