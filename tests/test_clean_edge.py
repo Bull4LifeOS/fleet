@@ -134,6 +134,9 @@ def test_stale_dict_skips_unusable_keys_not_only_missing_ones():
     assert clean.stale([item], now) == ["real.txt"]
     item = {"path": object(), "file": "via-file.txt", "mtime": None, "modified": now - 5 * DAY}
     assert clean.stale([item], now) == ["via-file.txt"]
+    # NaN parses as a float but can never compare, so it must not win either.
+    item = {"path": "nan.txt", "mtime": float("nan"), "epoch": now - 5 * DAY}
+    assert clean.stale([item], now) == ["nan.txt"]
 
 
 def test_verdict_forwards_max_age_days():

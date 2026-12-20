@@ -246,8 +246,10 @@ def _mtime_of(item):
                 candidate = item.get(key)
             except Exception:
                 candidate = None
-            # Likewise, an unparseable epoch falls through to the next key.
-            if _to_float(candidate) is not None:
+            # Likewise, an unparseable (or NaN) epoch falls through to the
+            # next key: NaN is a float but can never compare.
+            epoch_f = _to_float(candidate)
+            if epoch_f is not None and epoch_f == epoch_f:
                 epoch = candidate
                 break
         if epoch is None:
