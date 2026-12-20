@@ -22,6 +22,7 @@ superleader/shell_adapter.py
 superleader/effort_scale.py
 superleader/branch_prune.py
 superleader/journal.py
+superleader/stall.py
 superleader/github_board.py
 superleader/github_paged_board.py
 superleader/harness_profile.py

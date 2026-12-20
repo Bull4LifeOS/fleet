@@ -1,20 +1,14 @@
 """superleader.wake - one wake of a lead: what to answer, take, hand on, idle.
 
-One wake also routes the rows this lead holds by their stall verdict
-(:func:`superleader.stall.verdict`, the STALL-VERDICT of docs/research/sl-q2.md
-"Take first", line 85, and its sources 2/3/4/6): a decided class routes to one
-wake action - answer, unblock, stop - and a wake with no trigger evidence is
-refused instead of sent (source 2: a scheduled nudge measures zero; sl-q2.md:81:
-a wake with no logged trigger is a refused wake). The measure this module exposes
-is :func:`refusals`: the wakes refused for want of evidence.
+One wake answers the DMs that need it, takes the biggest row this lead holds
+(or the biggest unassigned row whose fits name it), hands the rest on, and
+reports when it is idle.
 """
 
 try:
     from . import queue
-    from . import stall
 except ImportError:  # pragma: no cover
     import queue
-    import stall
 
 _ANSWER_PRIORITY = {
     'STOP': 0,
@@ -23,20 +17,6 @@ _ANSWER_PRIORITY = {
     'HELP': 3,
     'MERGE': 4,
 }
-
-#: The wake action each decided stall class routes to. ``stop`` never nudges a
-#: dead seat or a repeating action; ``unblock`` clears the named blocker; ``answer``
-#: asks the live holder why the row is silent.
-_VERDICT_ACTION = {
-    'seat_gone': 'stop',
-    'no_progress': 'answer',
-    'waiting': 'unblock',
-    'looping': 'stop',
-}
-
-#: Wakes refused because their row carried no trigger evidence: the module's
-#: measure that the rule held, and the number that must never be positive.
-_REFUSALS = 0
 
 
 def _kind(dm):
@@ -139,84 +119,17 @@ def _ranked(rows):
             for item in queue.rank([item for _row, item in pairs])]
 
 
-def _evidence_for(row_id, evidence):
-    """Return the evidence read for the row ``row_id``, or None.
-
-    ``evidence`` maps a row id to the reads taken for that row. One evidence dict
-    that names its own read fields is used for every row. A row id absent from
-    the mapping has no evidence at all, which is a refused wake rather than a
-    guessed one (source 4: the seat is read, never assumed).
-    """
-    if not isinstance(evidence, dict):
-        return None
-    per_row = evidence.get(row_id)
-    if isinstance(per_row, dict):
-        return per_row
-    if stall.evidence_seen(evidence):
-        return evidence
-    return None
-
-
-def _claimed_route(rows, me, evidence, now):
-    """Route every row this lead holds by its stall verdict.
-
-    Returns ``({'verdicts'}, {'route'}, {'refused'})``. ``verdicts`` maps each held
-    row id to its verdict; ``route`` holds one entry ``{'row', 'class', 'action',
-    'why', 'evidence'}`` per row whose verdict decided a class - answer for a live
-    row silent past its pace, unblock for a named blocker, stop for a gone seat or
-    a repeated action; ``refused`` holds ``{'row', 'why'}`` per row woken with no
-    trigger evidence, which is never routed and never woken.
-
-    Only the rows this lead holds are routed: another seat's claim belongs to that
-    seat's wake. A row id that cannot be keyed is neither routed nor refused, so a
-    broken id cannot crash the wake that found it. A held row with no trigger
-    evidence - the evidence mapping never named it, or is empty - is refused here
-    rather than woken, so a read that found nothing cannot pass for a wake.
-    """
-    global _REFUSALS
-    verdicts = {}
-    route = []
-    refused = []
-    for row in rows:
-        if not isinstance(row, dict) or not isinstance(me, str) or me == '':
-            continue
-        if row.get('assignee') != me:
-            continue
-        row_id = row.get('id')
-        try:
-            hash(row_id)
-        except TypeError:
-            continue
-        verdict = stall.verdict(row, _evidence_for(row_id, evidence), now)
-        verdicts[row_id] = verdict
-        action = _VERDICT_ACTION.get(verdict['class'])
-        if action is not None:
-            route.append({'row': row_id, 'class': verdict['class'], 'action': action,
-                          'why': verdict['why'], 'evidence': verdict['evidence']})
-        elif not verdict['evidence_seen']:
-            refused.append({'row': row_id, 'why': verdict['why']})
-            _REFUSALS = _REFUSALS + 1
-    return verdicts, route, refused
-
-
-def plan(inbox, rows, me, evidence=None, now=None):
+def plan(inbox, rows, me):
     """Plan one wake of the lead ``me``.
 
     ``inbox`` is a list of DMs ``{'seq', 'sender', 'text'}``; ``rows`` are queue items carrying
-    ``assignee`` and ``fits``; ``evidence`` maps a row id to the reads taken for it (or one
-    such dict for every row); ``now`` is the clock the verdicts measure at. Returns
-    ``{'answer', 'take', 'hand', 'idle', 'verdicts', 'route', 'refused'}``.
+    ``assignee`` and ``fits``. Returns ``{'answer', 'take', 'hand', 'idle'}``.
 
     ``answer`` lists DMs needing a reply, STOP then ALARM, FIX, HELP, MERGE, each group in
     ``seq`` order; ANSWER DMs need no answer. ``take`` is the single biggest row assigned to
     ``me``, or, if none, the biggest unassigned row whose ``fits`` holds ``me``. ``hand`` is the
     other unassigned rows whose ``fits`` names someone else, ranked by ``queue.rank``. ``idle``
-    is true only when there is nothing to take, nothing to answer and no stall to route.
-
-    ``verdicts`` classes every row ``me`` holds, ``route`` routes each decided class to its
-    wake action and ``refused`` lists the rows woken with no trigger evidence. With no
-    ``evidence`` argument no read step ran, so the plan is exactly the four-key wake it was
-    before and nothing is classed, routed or refused.
+    is true only when there is nothing to take and nothing to answer.
     """
     inbox = _as_list(inbox)
     rows = _as_list(rows)
@@ -253,32 +166,6 @@ def plan(inbox, rows, me, evidence=None, now=None):
         hand_candidates = [r for r in hand_candidates if r is not take]
     hand = _ranked(hand_candidates)
 
-    verdicts, route, refused = _claimed_route(rows, me, evidence, now)
+    idle = (take is None) and (not answer)
 
-    idle = (take is None) and (not answer) and (not route)
-
-    result = {'answer': answer, 'take': take, 'hand': hand, 'idle': idle}
-    if evidence is None:
-        # No read step ran, so the wake is exactly the four-key wake it was before:
-        # existing callers see no change at all (KEEP).
-        return result
-    result['verdicts'] = verdicts
-    result['route'] = route
-    result['refused'] = refused
-    return result
-
-
-def refusals():
-    """Return the number of wakes refused for want of trigger evidence.
-
-    Why: the measure of the rule is that a no-evidence wake is visible and
-    refusable (source 2, sl-q2.md:29-31/81), so the count must be readable, not
-    assumed. A rising count is the fleet planning wakes without reading seats.
-    """
-    return _REFUSALS
-
-
-def reset_refusals():
-    """Zero the refusal counter, for a new wake cycle or a test."""
-    global _REFUSALS
-    _REFUSALS = 0
+    return {'answer': answer, 'take': take, 'hand': hand, 'idle': idle}
