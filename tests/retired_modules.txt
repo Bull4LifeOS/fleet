@@ -5,4 +5,3 @@ superleader/setup_check.py
 superleader/landing_recover.py
 superleader/leaderboard.py
 superleader/worktree.py
-superleader/worktree_sweep.py
