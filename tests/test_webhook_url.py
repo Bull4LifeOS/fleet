@@ -3,9 +3,10 @@
 An unusable sink must fail as one ``WebhookError`` that names the notice
 setting, before the injected transport is called, on a dry run as well as on
 a real send -- so a rehearsal catches the bad sink instead of the real send.
-The wording is :mod:`superleader.notice_config`'s ``webhook_url`` problem, so
-the sender reports what the offline settings check reports and never echoes
-the URL value (its path may carry a secret).
+The wording is pinned literally: the reasons and texts are the ones the
+retired offline settings check reported, so callers that report send errors
+verbatim keep exactly the texts they saw before, and the sender still never
+echoes the URL value (its path may carry a secret).
 
 Every transport here is a recording fake and no URL is fetched, so nothing in
 this file touches the network.
@@ -15,7 +16,7 @@ import json
 
 import pytest
 
-from superleader import notice_config, webhook
+from superleader import webhook
 
 VALID_HTTP = "http://127.0.0.1:8765/hook"
 VALID_HTTPS = "https://example.com/hook"
@@ -23,7 +24,7 @@ PAYLOAD = {"text": "HELP please advise"}
 DISALLOWED = {"text": "DONE finished"}
 SECRET = "sentinel-userinfo-and-query-must-not-leak"
 
-# Every shape notice_config reports as an unusable webhook URL.
+# Every shape the sender refuses as an unusable webhook URL.
 BAD_URLS = [
     None,
     "",
@@ -39,6 +40,35 @@ BAD_URLS = [
     "http://example.com/hook ",
 ]
 
+# The problem texts, pinned literally: the wording callers report verbatim
+# (webhook_retry reports str(exc) or repr(exc) exactly), preserved from the
+# retired offline settings check this behaviour came from.
+_PREFIX = "webhook_url (SUPERLEADER_WEBHOOK_URL)"
+NO_SCHEME_TEXT = _PREFIX + (
+    " has no scheme; set webhook_url to an http:// or https:// webhook URL")
+UNSUPPORTED_SCHEME_TEXT = _PREFIX + (
+    " uses an unsupported scheme; only http:// and https:// webhook URLs are"
+    " supported")
+NO_HOST_TEXT = _PREFIX + (
+    " has no host; set webhook_url to an http:// or https:// webhook URL with"
+    " a host")
+BAD_HOST_PORT_TEXT = _PREFIX + (
+    " has an invalid host or port; set webhook_url to an http:// or https://"
+    " webhook URL with a valid host and port")
+MISSING_TEXT = _PREFIX + (
+    " is missing or empty; set webhook_url or SUPERLEADER_WEBHOOK_URL to an"
+    " http:// or https:// webhook URL")
+
+# The exact text each non-empty bad URL shape reports.
+_BAD_URL_TEXTS = {
+    "hooks.example.com/hook": NO_SCHEME_TEXT,
+    "ftp://example.com/hook": UNSUPPORTED_SCHEME_TEXT,
+    "http:///hook": NO_HOST_TEXT,
+    "https://": NO_HOST_TEXT,
+    "http://example.com:99999/hook": BAD_HOST_PORT_TEXT,
+    "http://example.com:abc/hook": BAD_HOST_PORT_TEXT,
+}
+
 
 def _recording_transport(calls):
     """Return a transport that records one call and answers success."""
@@ -48,15 +78,6 @@ def _recording_transport(calls):
         return 200, b"ok", {}
 
     return transport
-
-
-def _webhook_problems(url):
-    """notice_config's webhook_url problems for ``url`` (no environ read)."""
-    return [
-        problem
-        for problem in notice_config.problems(environ={}, webhook_url=url)
-        if "webhook_url" in problem
-    ]
 
 
 def _send(calls, url, payload=PAYLOAD, **kwargs):
@@ -195,21 +216,29 @@ def test_payload_url_key_is_used_when_no_url_argument():
     ],
 )
 def test_error_text_is_the_notice_config_problem_text(bad_url):
-    """The error text is notice_config's own webhook_url problem, so the
-    sender and the offline settings check name the same reason."""
+    """The error text is the pinned problem text for that URL shape, so the
+    sender names the same reason the notice-config settings check named
+    before that offline check retired; the texts are pinned here because
+    the module that owned them is gone."""
     calls = []
     with pytest.raises(webhook.WebhookError) as excinfo:
         _send(calls, bad_url, dry_run=True)
-    assert str(excinfo.value) == _webhook_problems(bad_url)[0]
+    assert str(excinfo.value) == _BAD_URL_TEXTS[bad_url]
     assert calls == []
 
 
 def test_missing_url_error_text_is_the_notice_config_problem_text():
-    """A URL that was never set reads as notice_config's missing setting."""
-    calls = []
-    with pytest.raises(webhook.WebhookError) as excinfo:
-        _send(calls, None, dry_run=True)
-    assert str(excinfo.value) == _webhook_problems(None)[0]
+    """A URL that was never set, is empty, or is padding-only reads as the
+    pinned missing-setting text, the one the notice-config settings check
+    reported before it retired. Every shape runs inside this one test so
+    the test keeps the name and shape it carried before the retirement,
+    and each shape's send still reaches no transport."""
+    for missing_url in (None, "", "   "):
+        calls = []
+        with pytest.raises(webhook.WebhookError) as excinfo:
+            _send(calls, missing_url, dry_run=True)
+        assert str(excinfo.value) == MISSING_TEXT
+        assert calls == []
 
 
 @pytest.mark.parametrize(
@@ -222,8 +251,8 @@ def test_missing_url_error_text_is_the_notice_config_problem_text():
     ],
 )
 def test_whitespace_url_error_text_names_whitespace(bad_url):
-    """A URL with whitespace anywhere in it -- including padding, which
-    notice_config strips before it parses -- reports that reason."""
+    """A URL with whitespace anywhere in it -- including padding, which the
+    sender checks before any strip -- reports that reason."""
     calls = []
     with pytest.raises(webhook.WebhookError) as excinfo:
         _send(calls, bad_url, dry_run=True)
