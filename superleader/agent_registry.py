@@ -2,10 +2,10 @@
 
 A lead selects an agent by a config or command-line name instead of
 importing an adapter module directly. This registry maps the landed
-adapter names (``opencode``, ``claude``, ``codex``, ``aider`` and
-``shell``) to their adapter modules and passes ``build_command`` and
-``run`` calls through to the selected adapter, so naming an agent in
-one place is enough to build its command line or run it.
+adapter names (``opencode`` and ``shell``) to their adapter modules
+and passes ``build_command`` and ``run`` calls through to the selected
+adapter, so naming an agent in one place is enough to build its
+command line or run it.
 """
 
 import math
@@ -13,24 +13,18 @@ import os
 import unicodedata
 
 from . import (
-    aider_adapter,
-    claude_adapter,
-    codex_adapter,
     opencode_adapter,
     shell_adapter,
 )
 
 __all__ = ["ADAPTERS", "build_command", "get_adapter", "list_names", "run"]
 
-_NAMES = ("opencode", "claude", "codex", "aider", "shell")
+_NAMES = ("opencode", "shell")
 
 #: The canonical name of each landed adapter, in registry order, mapped
 #: to that adapter's module.
 ADAPTERS = {
     "opencode": opencode_adapter,
-    "claude": claude_adapter,
-    "codex": codex_adapter,
-    "aider": aider_adapter,
     "shell": shell_adapter,
 }
 
@@ -41,10 +35,6 @@ ADAPTERS = {
 # key as ``shellcommand``, the shell adapter's alias.
 _LOOKUP = {
     "opencode": opencode_adapter,
-    "claude": claude_adapter,
-    "claudecode": claude_adapter,
-    "codex": codex_adapter,
-    "aider": aider_adapter,
     "shell": shell_adapter,
     "shellcommand": shell_adapter,
 }

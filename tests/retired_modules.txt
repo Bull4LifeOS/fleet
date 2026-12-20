@@ -7,3 +7,7 @@ superleader/notice_redact.py
 superleader/leaderboard.py
 superleader/memory_pages.py
 superleader/rule_ledger.py
+superleader/agent_prompt.py
+superleader/aider_adapter.py
+superleader/claude_adapter.py
+superleader/codex_adapter.py

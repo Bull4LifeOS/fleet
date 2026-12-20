@@ -10,7 +10,7 @@ lead reading the row never mistakes a failed run for finished work.
 
 from collections.abc import Mapping
 
-from . import agent_prompt, agent_registry, ready_note
+from . import agent_registry, ready_note
 from .journal import Journal
 
 __all__ = ["DEFAULT_TIMEOUT", "run", "run_row"]
@@ -143,7 +143,14 @@ def run_row(
         row_journal = journal if isinstance(journal, Journal) else Journal(journal)
         row_journal.claim(row_id, agent, branch=branch, head_sha=sha)
     row = board.row(row_id)
-    prompt = agent_prompt.build_prompt(row, brief)
+    # agent_prompt retired (SL-X I-agent-prompt-cluster-retire); build a
+    # minimal prompt from the row so the adapter still receives text.
+    if isinstance(row, Mapping):
+        prompt = "%s %s\n%s" % (row.get("id", row_id), row.get("title", ""), row.get("body", ""))
+    else:
+        prompt = str(row)
+    if brief is not None:
+        prompt = "%s\n%s" % (prompt, brief)
     try:
         result = agent_registry.run(
             agent,
