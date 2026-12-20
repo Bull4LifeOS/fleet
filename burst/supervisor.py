@@ -599,6 +599,31 @@ FALLBACK_CHAIN = ['google/gemini-helium',
                  'vercel/subquadratic/subq-savant-1.4']
 
 
+# MODEL-TRIALS-REVIVE (engine 12-20, row t_26122019521485ab10): every agent thread walks the same chain, so a model the census lists
+# but no public board rates (stealth/glyph-cluster at 20 of 32, nemotron-3-ultra-550b at 21-22) was reached only when all before it
+# refused, and got no record of ours (no new model got real work for 36 days). burst/trials.json, written by engine's ONE chooser
+# (seat_model_sync --chains), names a few seats that walk one untried model FIRST, then the shared chain. A trial never adds a model:
+# only an entry chain_for already kept (free-listed and keyed here) can lead.
+def load_trials(path=os.path.join(HERE, 'trials.json')):
+    """{'gitN': 'provider/model'} from burst/trials.json ({'seats': {...}}); a missing or bad file: {}"""
+    try:
+        with open(path, encoding='utf-8') as f:
+            seats = json.load(f).get('seats') or {}
+        return {str(k): str(v) for k, v in seats.items() if isinstance(v, str) and v}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def trial_first(entries, full):
+    """entries with the trial model's entry first; the same list object when full is empty or not among entries"""
+    if not full:
+        return entries
+    head = [e for e in entries if e[0] == full]
+    if not head:
+        return entries
+    return head + [e for e in entries if e[0] != full]
+
+
 def effective_chain(chain):
     """the chain to walk: the file's order verbatim, or FALLBACK_CHAIN when the file is missing/empty (never one weak door)"""
     return [str(x) for x in chain] if chain else list(FALLBACK_CHAIN)
@@ -1753,12 +1778,18 @@ def main(argv=None):
     log('chain: %s' % ' > '.join('%s (%d keys)' % (e[0], len(e[3])) for e in entries))
     until = time.time() + a.hours * 3600
     stats, threads, ends = {}, [], {}
+    trials = load_trials()                          # MODEL-TRIALS-REVIVE: seats that walk an untried model first
     for i, n in enumerate(agent_numbers(a.runner, a.agents)):
         tok = secrets.get('HUB_GIT_%d' % n)
         if not tok:
             log('git%d has no HUB_GIT_%d secret: skipped' % (n, n))
             continue
-        t = threading.Thread(target=lambda n=n, tok=tok: ends.__setitem__('git%d' % n, agent_loop(n, entries, tok, until, stats)),
+        mine = trial_first(entries, trials.get('git%d' % n))
+        if mine is not entries:
+            log('git%d trial: %s first (burst/trials.json), then the chain' % (n, mine[0][0]))
+        elif trials.get('git%d' % n):
+            log('git%d trial %s not walked: not free-listed or no key on this runner' % (n, trials['git%d' % n]))
+        t = threading.Thread(target=lambda n=n, tok=tok, mine=mine: ends.__setitem__('git%d' % n, agent_loop(n, mine, tok, until, stats)),
                              daemon=True)
         t.start()
         threads.append(t)
