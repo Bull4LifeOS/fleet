@@ -290,6 +290,14 @@ RETRY_LOOP_S, RETRY_LOOP_LINES = 10 * 60, 3
 # each backoff as a retry event {attempt, nextRetryAt, error}. run_agent(stats=) now keeps, per turn: the retry lines, each
 # refusal run that ended in a work event (its seconds since the last work event, its retries) and the longest wait asked.
 RUN_STATS = threading.local()    # run_agent leaves its turn's stats here (.last), per seat thread; a stand-in leaves None
+
+# STALL-GAP (engine 12-19, row t_261219120258087f1b): 24 h to 20:47Z 12-19, inkling-2-small spent 59.2 of 225.2 runner seat-h on
+# doors that changed nothing, 87 of its turns cut by the STALL_S rule (rc 125, 'in 685-1066 s'); opencode-go beam-contributor 89
+# more. Nothing recorded whether a silence that long ever ends in more output, so STALL_S (7 min since 12-09) was never set from
+# data. run_agent now keeps each silence of GAP_MIN_S or more that DID end in a new line, as the stall rule saw it (a session-store
+# write counts as life, as in the cut), and run_row logs them: the cut is set from the gaps that recover, never guessed
+# (Dean and Barroso, "The Tail at Scale": a cut point from the measured distribution).
+GAP_MIN_S = 60
 NEXT_RETRY = re.compile(r'"nextRetryAt"\s*:\s*"?([^",}\s]+)')
 
 
@@ -322,13 +330,16 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
     buf, last = [], [time.time()]
     work, refused = [time.time()], [0]      # RETRY-LOOP-CUT: the newest other line, and the refusal lines printed since it
     st = stats if stats is not None else {}
-    st.update(retries=0, recovered=[], asked=0)     # RETRY-RUN-METER: what this turn's retries cost and how they ended
+    st.update(retries=0, recovered=[], asked=0, gaps=[])   # RETRY-RUN-METER + STALL-GAP: retries, and silences that ended
     RUN_STATS.last = st
 
     def _read():
         for line in p.stdout:
             buf.append(line)
-            last[0] = time.time()
+            now = time.time()
+            if now - last[0] >= GAP_MIN_S:          # STALL-GAP: a silence the stall rule saw, ended by this line
+                st['gaps'].append(int(now - last[0]))
+            last[0] = now
             if not line.strip():
                 continue
             if refusal_line(line):                  # DOOR-LINES: a work event (a tool read that quotes '429') is never one
@@ -535,17 +546,17 @@ FALLBACK_CHAIN = ['google/gemini-4-hydrogen',
                  'opencode-go/beam-contributor',
                  'vercel/reflection/beam-contributor',
                  'openrouter/nvidia/nemotron-3.5-super-vl:free',
-                 'google/gemini-3.5-flash-lite',
-                 'openrouter/nvidia/nemotron-3.5-lightning:free',
-                 'vercel/nvidia/nemotron-3.5-lightning-free',
                  'google/gemma-4-26b-a4b-it',
                  'openrouter/google/gemma-4-26b-a4b-it:free',
                  'vercel/stealth/glyph-cluster',
                  'nvidia/nvidia/nemotron-3-ultra-550b-a55b',
                  'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free',
                  'google/gemini-3.6-flash',
+                 'openrouter/nvidia/nemotron-3.5-lightning:free',
+                 'vercel/nvidia/nemotron-3.5-lightning-free',
                  'google/gemini-2.5-flash-lite',
                  'google/gemini-3.1-flash-lite',
+                 'google/gemini-3.5-flash-lite',
                  'opencode-go/subq-savant-1.4-free',
                  'openrouter/recursive/flint-v1.1:free',
                  'openrouter/scaledown/toolcall:free',
@@ -1249,6 +1260,9 @@ def run_row(name, hub, row, entries, offset, until):
                 log(name, rid, 'retry runs:', full, 'key', i + 1, 'rc', rc, 'in', took, 's, retries', rstats['retries'],
                     'recovered', ','.join('%ds/%d' % r for r in rstats['recovered']) or '-', 'longest wait asked',
                     rstats['asked'], 's')
+            if rstats.get('gaps'):                      # STALL-GAP: the silences of GAP_MIN_S+ that ended in more output
+                log(name, rid, 'silent gaps:', full, 'key', i + 1, 'rc', rc, 'in', took, 's, ended',
+                    ','.join('%ds' % g for g in rstats['gaps']), 'stall cut', STALL_S, 's')
             if attempt >= RETRY_TRIES or not transient(rc, out, took):
                 break
             # BUSY-SESSIONS (engine 12-18, row t_2612181231314a10a7): a busy attempt did no work either, so its session is no
@@ -1782,9 +1796,6 @@ def _selftest_runner_strong():
         'opencode-go/beam-contributor': 15.0,
         'vercel/reflection/beam-contributor': 15.0,
         'openrouter/nvidia/nemotron-3.5-super-vl:free': 13.0,
-        'google/gemini-3.5-flash-lite': 12.0,
-        'openrouter/nvidia/nemotron-3.5-lightning:free': 6.0,
-        'vercel/nvidia/nemotron-3.5-lightning-free': 6.0,
         'google/gemma-4-26b-a4b-it': 3.6,
         'openrouter/google/gemma-4-26b-a4b-it:free': 3.6,
         'vercel/stealth/glyph-cluster': 2.0,

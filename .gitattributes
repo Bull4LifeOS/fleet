@@ -1,0 +1,2 @@
+# RETIRED-UNION (engine 12-19): every retire branch appends its line; a union merge keeps both sides, never a conflict
+tests/retired_modules.txt merge=union

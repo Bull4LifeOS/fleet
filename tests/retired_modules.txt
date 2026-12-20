@@ -1,0 +1,4 @@
+# Modules a KIT-LIVE retire row removed, one path a line. A retire branch adds its own line here and never edits
+# tests/test_validate_next_rows.py. Union-merged (.gitattributes): concurrent retire branches never conflict on this file.
+superleader/pace.py
+superleader/setup_check.py
