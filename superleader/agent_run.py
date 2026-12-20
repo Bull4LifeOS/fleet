@@ -118,7 +118,7 @@ def run_row(
     The agent name is validated through :func:`agent_registry.get_adapter`
     before the row is claimed, so a typo in a config name cannot leave a row
     claimed with no run behind it. The prompt comes from the shared
-    :func:`agent_prompt.build_prompt` (row id, title, body and optional
+    the row (row id, title, body and optional
     ``brief``, ending in the RESULT-line instruction), and the adapter is
     selected and run through :func:`agent_registry.run` with ``timeout``
     passed explicitly.
@@ -151,6 +151,7 @@ def run_row(
         prompt = str(row)
     if brief is not None:
         prompt = "%s\n%s" % (prompt, brief)
+    prompt = "%s\nPrint exactly one final RESULT line in the form RESULT: done, RESULT: blocked, or RESULT: failed." % prompt
     try:
         result = agent_registry.run(
             agent,
