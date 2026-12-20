@@ -33,10 +33,14 @@ def test_named_modules_exist():
 
 
 def test_page_names_backends_factory_and_base():
-    """The page names the owned backend, the factory, and the base."""
+    """The page names the owned board, the config switch and the base."""
     text = _doc_text()
     for path in REQUIRED_MODULES:
         assert path in text, path
+    # The factory retired into config.board_from: the page must name the
+    # switch that replaced it, or the module list above would pass a page
+    # that mentions no build path at all.
+    assert "config.board_from" in text
 
 
 def test_page_names_five_calls():

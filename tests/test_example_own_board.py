@@ -109,3 +109,6 @@ def test_calls_real_modules():
     source = EXAMPLE.read_text(encoding="utf-8")
     for module in ("board_config_check", "board_transfer", "config"):
         assert module in source, "example must call %s" % module
+    # "config" alone is satisfied by config.load/Settings; pin the build path
+    # the retired factory's callers now go through.
+    assert "config.board_from" in source, "example must build through the config switch"
