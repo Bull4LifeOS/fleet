@@ -7,7 +7,6 @@ this repository:
 
 - `superleader/landing_queue.py` - JSON queue of waiting rows (branch, worktree, sha, status).
 - `superleader/landing_runner.py` - runs the tests in the worktree; names the first failing test.
-- `superleader/ready_note.py` - writes `SEEN:` and `READY` notes from the builder's fresh evidence.
 - `superleader/land_gate.py` - turns `SEEN:`/`READY`/`FIX` notes into a `land` or `hold` verdict.
 
 ## 1. Queue the row
@@ -59,16 +58,15 @@ After any change to the head, append fresh evidence (oldest first) for the
 current head from `git -C <worktree> rev-parse HEAD`:
 
 ```python
-from superleader import ready_note
-
 notes = [
-    {"note": ready_note.seen("tests pass on the current head")},
-    {"note": ready_note.ready(branch, head)},
+    {"note": "SEEN: tests pass on the current head"},
+    {"note": "READY %s %s" % (branch, head[:12])},
 ]
 ```
 
-`superleader/ready_note.py` writes `SEEN: <evidence>` and
-`READY <branch> <sha>`; the sha is cut to its first twelve hex characters.
+The notes use the kit's spelling, `SEEN: <evidence>` and
+`READY <branch> <sha>`, with the sha cut to its first twelve hex characters
+(the live harness writes them itself).
 `superleader/land_gate.py` then lands only when all of these hold for the
 newest `READY`:
 

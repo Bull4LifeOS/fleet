@@ -37,10 +37,10 @@ ROWS = [
 ]
 
 GOOD_BRIEF = (
-    "INTENT: add a READY note parser so every tool agrees on spelling\n"
+    "INTENT: tighten READY note parsing so every tool agrees on spelling\n"
     "OPEN: SL-KIT-99 is in progress; land_gate.py already reads READY lines\n"
-    "DONE WHEN: tests/test_ready_note.py passes and review finds nothing\n"
-    "FILES: superleader/ready_note.py, tests/test_ready_note.py\n"
+    "DONE WHEN: tests/test_land_gate.py passes and review finds nothing\n"
+    "FILES: superleader/land_gate.py, tests/test_land_gate.py\n"
 )
 
 BAD_BRIEF = (

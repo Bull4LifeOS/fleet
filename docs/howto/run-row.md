@@ -29,8 +29,8 @@ back on that same row. One run, one row, one status note.
 The note is the status of this run, in the kit's spelling:
 
 - `done` becomes a READY note. Pass `branch=` and `sha=` when the agent
-  pushed a branch, and the note is the `READY <branch> <sha>` line that
-  `superleader/ready_note.py` writes and the landing tools read back.
+  pushed a branch, and the note is the `READY <branch> <sha>` line the
+  landing tools read back.
 - `blocked` is posted as-is: the agent needs something, and the row says
   so.
 - `failed` is posted as-is too, including when the runner itself could

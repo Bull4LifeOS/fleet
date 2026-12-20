@@ -1,6 +1,6 @@
-"""Edge-case review tests for SL-KIT-8 to 14 modules (routing, ledger, clean, ready_note; the review module is retired)."""
+"""Edge-case review tests for SL-KIT-8 to 14 modules (routing, ledger, clean; the review and ready_note modules are retired)."""
 
-from superleader import routing, ledger, clean, ready_note
+from superleader import routing, ledger, clean
 
 
 # --- routing ---
@@ -70,25 +70,3 @@ def test_clean_stale_zero_max_age_boundary():
     now = 1000 * 86400
     files = [("edge.txt", now)]
     assert clean.stale(files, now, max_age_days=0) == []
-
-
-# --- ready_note ---
-
-def test_ready_note_latest_ready_none_variants():
-    assert ready_note.latest_ready([]) is None
-    assert ready_note.latest_ready(None) is None
-
-
-def test_ready_note_seen_unicode_truncation():
-    ev = "é" * 301
-    out = ready_note.seen(ev)
-    assert out.endswith("...")
-    assert len(out) == len("SEEN: ") + 297 + 3
-
-
-def test_ready_note_parse_none():
-    r = ready_note.parse(None)
-    assert r["kind"] is None
-    assert r["branch"] is None
-    assert r["sha"] is None
-    assert r["text"] == ""

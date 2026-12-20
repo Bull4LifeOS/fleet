@@ -17,7 +17,6 @@ LANDING_MODULES = (
     "landing_queue",
     "landing_runner",
     "land_gate",
-    "ready_note",
 )
 
 
@@ -58,8 +57,6 @@ def test_flow_steps_are_named():
     assert "landing_runner.run_tests" in text
     assert "failing_test" in text
     # notes are written, then the gate decides
-    assert "ready_note.seen" in text
-    assert "ready_note.ready" in text
     assert "land_gate" in text
     assert "SEEN:" in text
     assert "READY" in text
