@@ -15,6 +15,9 @@ from __future__ import annotations
 
 import math
 
+# model_score retired (E-model-score-cluster-retire): local scoring only
+_model_score = None
+
 _SCORE_MAPPING_FIELDS = ("scores", "score_by_task", "task_scores", "scores_by_task")
 _WRAPPER_KEYS = ("model", "data", "record", "entry", "candidate", "info", "meta", "matched")
 _CONTEXT_KEYS = (

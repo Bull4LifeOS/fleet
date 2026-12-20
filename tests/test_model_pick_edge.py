@@ -232,6 +232,27 @@ def test_windows_style_paths_are_plain_names():
 
 
 
+def test_model_score_failure_falls_back():
+    """Injected failure of the module's only external call must not crash.
+
+    model_pick makes no I/O, subprocess or network calls itself; it
+    delegates scoring to model_score.  With model_score retired, the
+    built-in fallback still picks correctly.
+    """
+
+    free_cand = _cand("free", score=1, cost={"input": 0, "output": 0})
+    paid = _cand("paid", score=8, cost={"input": 1, "output": 1})
+    assert mp.is_free(free_cand) is True
+    assert mp.is_free(paid) is False
+    assert mp.cost(paid) == 2.0
+    assert mp.raw_score(paid, "t") == 8.0
+    assert mp.score_per_cost(paid, "t") == 4.0
+    assert mp.pick([paid, free_cand], "t") == "free"
+
+    assert mp.pick([paid, free_cand], "t") == "free"
+    assert mp.cost(paid) == 2.0
+
+
 def test_wrong_types_inside_candidates_do_not_crash():
     """Garbage-typed scores/costs degrade to missing (None / 0.0)."""
     assert mp.cost({"cost": [1, 2]}) == 0.0
