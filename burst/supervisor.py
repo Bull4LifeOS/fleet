@@ -308,6 +308,16 @@ GAP_MIN_S = 60
 # cap of ours (C10): RETRY_LOOP_S and STALL_S are unchanged, a wait under them is waited out, and the door is asked again next row.
 NEXT_RETRY = re.compile(r'"nextRetryAt"\s*:\s*"?([^",}\s]+)')
 
+# STALL-WORK (engine 12-20, row t_261220081029c5d9ca; runner_goodput --report 08:07Z over 24 h): inkling-2-small had 122 turns cut
+# by STALL_S (rc 125) and 85.0 of 267.4 runner seat-h read refused. The silences that DID end in more output ran to 418 s (p50 117 s,
+# p90 260 s, 12 of 162 past 300 s) under a 420 s cut: the cut sits inside the recovering tail, and the tail past it was never seen.
+# The cut turns were of two kinds (five job logs, 01:48-02:34Z): dead doors cut at 427-454 s with about 300 bytes out (the request
+# never answered), and working turns cut at 2424-2458 s with 109-185 KB out. A turn that has written STALL_WORK_BYTES or more gets
+# STALL_WORK_S of silence; a turn under it keeps STALL_S. STALL-GAP keeps logging each silence that recovers, so the next 24 h read
+# shows the tail between 420 and 900 s and sets STALL_WORK_S from it (Dean and Barroso, "The Tail at Scale"); C10: no cap of ours.
+STALL_WORK_S = 15 * 60
+STALL_WORK_BYTES = 16 * 1024
+
 
 def retry_wait(line, now):
     """RETRY-RUN-METER: seconds from `now` to a retry event's nextRetryAt (epoch ms or s, or an ISO time), 0 when it names none"""
@@ -341,10 +351,12 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
     st = stats if stats is not None else {}
     st.update(retries=0, recovered=[], asked=0, gaps=[])   # RETRY-RUN-METER + STALL-GAP: retries, and silences that ended
     RUN_STATS.last = st
+    nbytes = [0]                            # STALL-WORK: what the turn has written so far
 
     def _read():
         for line in p.stdout:
             buf.append(line)
+            nbytes[0] += len(line)
             now = time.time()
             if now - last[0] >= GAP_MIN_S:          # STALL-GAP: a silence the stall rule saw, ended by this line
                 st['gaps'].append(int(now - last[0]))
@@ -371,7 +383,8 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
         if rc is not None:
             break
         now = time.time()
-        if alive is not None and now - last[0] > stall / 2.0 and now - asked[0] >= every:
+        cut = stall if nbytes[0] < STALL_WORK_BYTES else max(stall, STALL_WORK_S)    # STALL-WORK: a working turn waits longer
+        if alive is not None and now - last[0] > cut / 2.0 and now - asked[0] >= every:
             asked[0] = now
             try:
                 seen = float(alive() or 0)
@@ -380,10 +393,11 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
             if seen > last[0]:
                 last[0] = min(seen, now)
         looping = refused[0] >= RETRY_LOOP_LINES and now - work[0] > RETRY_LOOP_S
-        asked_past = ask_until[0] - now > min(stall, RETRY_LOOP_S)    # ASKED-CUT: the provider retries after any cut of ours
+        asked_past = ask_until[0] - now > min(cut, RETRY_LOOP_S)      # ASKED-CUT: the provider retries after any cut of ours
         if asked_past:
             st['asked_cut'] = int(ask_until[0] - now)
-        if now - t0 > budget or now - last[0] > stall or looping or asked_past:
+        if now - t0 > budget or now - last[0] > cut or looping or asked_past:
+            st['work_cut'] = cut != stall
             rc = 124 if now - t0 > budget else 125
             p.kill()
             try:
@@ -1278,7 +1292,7 @@ def run_row(name, hub, row, entries, offset, until):
                     rstats['asked'], 's')
             if rstats.get('gaps'):                      # STALL-GAP: the silences of GAP_MIN_S+ that ended in more output
                 log(name, rid, 'silent gaps:', full, 'key', i + 1, 'rc', rc, 'in', took, 's, ended',
-                    ','.join('%ds' % g for g in rstats['gaps']), 'stall cut', STALL_S, 's')
+                    ','.join('%ds' % g for g in rstats['gaps']), 'stall cut', STALL_S, 's (a turn past', STALL_WORK_BYTES, 'bytes:', STALL_WORK_S, 's)')
             if attempt >= RETRY_TRIES or not transient(rc, out, took):
                 break
             # BUSY-SESSIONS (engine 12-18, row t_2612181231314a10a7): a busy attempt did no work either, so its session is no

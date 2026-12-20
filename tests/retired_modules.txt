@@ -3,6 +3,12 @@
 superleader/pace.py
 superleader/setup_check.py
 superleader/landing_recover.py
+superleader/landing_apply.py
+superleader/landing_branch.py
+superleader/landing_decide.py
+superleader/landing_events.py
+superleader/landing_merge.py
+superleader/landing_process.py
 superleader/notice_redact.py
 superleader/leaderboard.py
 superleader/worktree.py
@@ -16,3 +22,4 @@ superleader/opencode_adapter.py
 superleader/shell_adapter.py
 superleader/effort_scale.py
 superleader/branch_prune.py
+superleader/journal.py
