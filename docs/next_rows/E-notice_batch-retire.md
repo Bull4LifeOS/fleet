@@ -1,5 +1,0 @@
-- INTENT: Retire notice_batch.py. It has no callers in the live harness (burst/supervisor.py or study/worker.py), and nothing else in superleader/ needs it.
-- OPEN ROWS: none
-- DONE WHEN: notice_batch.py is deleted, tests/test_notice_batch.py is deleted, the import is removed if any, and the full test suite passes. The module path is added to tests/retired_modules.txt.
-- FILES: superleader/notice_batch.py, tests/test_notice_batch.py, tests/retired_modules.txt
-- CHECK: python3 -m pytest -q tests/
