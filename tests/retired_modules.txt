@@ -11,3 +11,11 @@ superleader/agent_prompt.py
 superleader/aider_adapter.py
 superleader/claude_adapter.py
 superleader/codex_adapter.py
+superleader/shards.py
+superleader/review.py
+superleader/model_score.py
+superleader/models_dev.py
+superleader/opencode_adapter.py
+superleader/shell_adapter.py
+superleader/effort_scale.py
+superleader/branch_prune.py

@@ -5,25 +5,17 @@ a free model with too little context (or without the modality the task needs)
 would otherwise win outright and only fail once the work starts. Filtering
 first keeps the kept list directly usable by ``model_pick.pick`` unchanged.
 
-Constraints are read from the landed record shapes: ``modalities`` and
-``context_limit`` (or ``limit.context``) from ``superleader.models_dev``, and
-combined input-plus-output cost, the free flag and the raw score from
-``superleader.model_score``. A missing context or modality field fails only
-when that constraint is set; unconstrained candidates are always kept.
+Constraints are read from the candidate record's own fields: ``modalities`` and
+``context_limit`` (or ``limit.context``), the combined input-plus-output
+cost, the free flag and the raw score. A missing context or modality field
+fails only when that constraint is set; unconstrained candidates are always kept.
 """
 
 from __future__ import annotations
 
 import math
 
-try:
-    from . import model_score as _model_score
-except Exception:  # noqa: BLE001 - allow running as a top-level module too
-    try:
-        import model_score as _model_score  # type: ignore[no-redef]
-    except Exception:  # noqa: BLE001
-        _model_score = None
-
+_SCORE_MAPPING_FIELDS = ("scores", "score_by_task", "task_scores", "scores_by_task")
 _WRAPPER_KEYS = ("model", "data", "record", "entry", "candidate", "info", "meta", "matched")
 _CONTEXT_KEYS = (
     "context_limit", "context_window", "max_context", "context",
@@ -277,19 +269,11 @@ def _context_of(candidate):
 
 
 def _total_cost(candidate):
-    """Combined input-plus-output cost (model_score, with a small fallback).
+    """Combined input-plus-output cost read from the candidate's own cost fields.
 
-    The delegated result goes through ``_as_number``: a cost source that
-    returns NaN, a non-number or an unconvertible value falls through to the
-    local fallback instead of poisoning the max-cost comparison.
+    Every number goes through ``_as_number``: a NaN, a non-number or an
+    unconvertible value is skipped instead of poisoning the max-cost comparison.
     """
-    if _model_score is not None:
-        try:
-            parsed = _as_number(_model_score.cost(candidate))
-        except Exception:  # noqa: BLE001
-            parsed = None
-        if parsed is not None:
-            return parsed
     for record in _candidate_dicts(candidate):
         cost = _safe_get(record, "cost")
         if isinstance(cost, dict):
@@ -310,8 +294,8 @@ def _total_cost(candidate):
 def _is_free(candidate):
     """True when both input and output cost are zero.
 
-    Defers to ``model_score.is_free``; an explicit free flag is honoured only
-    when the candidate carries no cost information at all.
+    An explicit free flag is honoured only when the candidate carries no cost
+    information at all.
     """
     dicts = _candidate_dicts(candidate)
     has_cost = any(
@@ -327,24 +311,22 @@ def _is_free(candidate):
                     return value
                 if isinstance(value, int) and value in (0, 1):
                     return bool(value)
-    if _model_score is not None:
-        try:
-            return bool(_model_score.is_free(candidate))
-        except Exception:  # noqa: BLE001
-            pass
     return _total_cost(candidate) == 0.0
 
 
 def _raw_score(candidate, task_kind):
-    """Raw score for ``task_kind`` via model_score, or None when unrecorded."""
-    if _model_score is not None:
-        try:
-            raw = _model_score.raw_score(candidate, task_kind)
-        except Exception:  # noqa: BLE001
-            raw = None
-        parsed = _as_number(raw)
-        if parsed is not None:
-            return parsed
+    """Raw score for ``task_kind``, or None when unrecorded.
+
+    A per-task mapping (``scores`` and its aliases) answers first for a task kind it names;
+    otherwise the record's single ``score`` stands.
+    """
+    for record in _candidate_dicts(candidate):
+        for field in _SCORE_MAPPING_FIELDS:
+            mapping = _safe_get(record, field)
+            if isinstance(mapping, dict) and isinstance(task_kind, str) and task_kind in mapping:
+                parsed = _as_number(mapping[task_kind])
+                if parsed is not None:
+                    return parsed
     for record in _candidate_dicts(candidate):
         parsed = _as_number(_safe_get(record, "score"))
         if parsed is not None:
@@ -442,7 +424,7 @@ def _first_failure(candidate, task_kind, required_modalities, min_context,
     if min_score is not None:
         raw = _raw_score(candidate, task_kind)
         if raw is None:
-            # model_score treats a missing raw score as 0, so only a
+            # a missing raw score counts as 0, so only a
             # positive minimum rejects a scoreless candidate.
             if min_score > 0:
                 return "min_score", (

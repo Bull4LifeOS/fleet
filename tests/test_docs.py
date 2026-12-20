@@ -13,11 +13,12 @@ def _doc_text():
     return DOC.read_text(encoding="utf-8")
 
 
-# Retired on 2026-12-19 by row F-pace-retire while this page still names
-# it: the page is not that row's file, so its stale mention of that one
-# retired module waits for a doc row. Every other module the page names must
-# exist, or this check stays red.
-RETIRED_BUT_STILL_NAMED = {"pace"}
+# Retired while this page still names them (pace on 2026-12-19 by row
+# F-pace-retire; review on 2026-12-20 by row t_261220035025e0b0e4): the page
+# is not those rows' file, so its stale mentions of those retired modules
+# wait for a doc row. Every other module the page names must exist, or this
+# check stays red.
+RETIRED_BUT_STILL_NAMED = {"pace", "review"}
 
 
 def test_named_modules_exist():

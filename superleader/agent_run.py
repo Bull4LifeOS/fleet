@@ -115,9 +115,7 @@ def run_row(
 ):
     """Claim ``row_id``, run ``agent`` on it, post its status, and return the result.
 
-    The agent name is validated through :func:`agent_registry.get_adapter`
-    before the row is claimed, so a typo in a config name cannot leave a row
-    claimed with no run behind it. The prompt comes from the shared
+    The prompt comes from the shared
     the row (row id, title, body and optional
     ``brief``, ending in the RESULT-line instruction), and the adapter is
     selected and run through :func:`agent_registry.run` with ``timeout``
@@ -135,7 +133,6 @@ def run_row(
     this agent, so later state writes can refuse a superseded holder. With no
     journal (the default), no journal file is touched and behavior is unchanged.
     """
-    agent_registry.get_adapter(agent)
     if timeout is None:
         timeout = DEFAULT_TIMEOUT
     board.claim(row_id)

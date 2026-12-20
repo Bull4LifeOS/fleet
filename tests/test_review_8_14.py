@@ -1,6 +1,6 @@
-"""Edge-case review tests for SL-KIT-8 to 14 modules."""
+"""Edge-case review tests for SL-KIT-8 to 14 modules (routing, ledger, clean, ready_note; the review module is retired)."""
 
-from superleader import routing, ledger, clean, ready_note, review
+from superleader import routing, ledger, clean, ready_note
 
 
 # --- routing ---
@@ -92,38 +92,3 @@ def test_ready_note_parse_none():
     assert r["branch"] is None
     assert r["sha"] is None
     assert r["text"] == ""
-
-
-# --- review ---
-
-def test_review_none_diff_returns_empty():
-    assert review.review(None) == []
-    assert review.ok(None) is True
-
-
-def test_review_quoted_path_with_spaces():
-    diff = (
-        'diff --git "a/my file.py" "b/my file.py"\n'
-        "--- a/my file.py\n"
-        "+++ b/my file.py\n"
-        "@@ -1,1 +1,2 @@\n"
-        " kept\n"
-        "+print(token)\n"
-    )
-    res = review.review(diff)
-    assert len(res) == 1
-    assert res[0]["file"] == "my file.py"
-    assert res[0]["rule"] == "print-token"
-
-
-def test_review_empty_diff_and_bare_except_spaces():
-    assert review.review("") == []
-    diff = (
-        "--- a/sample.py\n"
-        "+++ b/sample.py\n"
-        "@@ -1,1 +1,2 @@\n"
-        " kept\n"
-        "+except   :  \n"
-    )
-    res = review.review(diff)
-    assert any(r["rule"] == "bare-except" for r in res)
