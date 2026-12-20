@@ -1,21 +1,17 @@
 """superleader.agent_run - run one agent on one claimed board row.
 
 A lead hands one piece of work to one agent without a person in the loop:
-this module claims the row, builds the shared prompt from it, runs the
+this module claims the row, builds the prompt from it, runs the
 named adapter through :mod:`superleader.agent_registry` with an explicit
 timeout, and posts the result back on the same row. A ``done`` run posts a
 READY note; a ``blocked`` or ``failed`` run posts that status instead, so a
 lead reading the row never mistakes a failed run for finished work.
 """
 
+import re as _re
 from collections.abc import Mapping
 
-<<<<<<< HEAD
 from . import agent_registry, ready_note
-from .journal import Journal
-=======
-from . import agent_prompt, agent_registry, ready_note
->>>>>>> origin/main
 
 __all__ = ["DEFAULT_TIMEOUT", "run", "run_row"]
 
@@ -102,9 +98,6 @@ def _note_for(status, branch, sha):
         return canonical
     return "failed"
 
-
-
-import re as _re
 
 _SURROGATE_RE = _re.compile(r"[\ud800-\udfff]")
 
