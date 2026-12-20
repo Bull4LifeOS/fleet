@@ -25,6 +25,14 @@ sup = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sup)
 
 
+def _in_order(chain, seq):
+    """CHAIN-TESTS-PROPERTY (engine 12-20): seq appears in chain in this order (a subsequence). The one chooser
+    (seat_model_sync --chains, its own tests order by public rating) may put a newer, stronger free model ahead of these:
+    12-20 03:21Z gemini-helium (AA 55) led hydrogen (54) and five literal-head pins here kept the runners on the weaker chain."""
+    it = iter(chain)
+    return all(m in it for m in seq)
+
+
 @pytest.fixture(autouse=True)
 def _cool_clean():
     sup.COOL.clear()
@@ -79,11 +87,11 @@ def test_one_hang_or_refusal_cools_nothing_and_a_streak_cools_one_key():
 def test_missing_chain_uses_public_score_fallback_not_beam_alone():
     assert sup.load_chain(os.path.join(ROOT, 'burst', 'no_such_chain_file.json')) == []
     eff = sup.effective_chain([])
-    assert eff[0] == 'google/gemini-4-hydrogen', eff        # RUNNER-STRONG 12-17: strongest public index first
+    assert _in_order(eff, ['google/gemini-4-hydrogen']), eff  # RUNNER-STRONG 12-17: strongest public index first
     # 12-16 BURST-STRONGEST (t_261216161801adb1a0): muse left the Go list; the strongest listed free model leads, step-5 after it
     # 12-16 19:5xZ CHAIN-FALLBACK-ALL (t_2612161959388eea18): the floor pair, then every listed free model as a fallback
-    assert eff[:4] == ['google/gemini-4-hydrogen', 'nvidia/moonshotai/kimi-k3.1-pro',
-                       'orca/deepseek/deepseek-v4.1-flash-1214-free', 'openrouter/z-ai/glm-5.3:free'], eff
+    assert _in_order(eff, ['google/gemini-4-hydrogen', 'nvidia/moonshotai/kimi-k3.1-pro',
+                           'orca/deepseek/deepseek-v4.1-flash-1214-free', 'openrouter/z-ai/glm-5.3:free']), eff
     assert eff == sup.load_chain()                           # FALLBACK_CHAIN mirrors the file
     assert sup.effective_chain(['x/y']) == ['x/y']           # a real chain is walked verbatim
 
@@ -100,8 +108,8 @@ def test_chain_holds_only_burn_qualifying_models():
     (gitlead 19:07Z), so the under-0.5 models walk again AFTER the floor pair; gemini-3.8 (0/28 spawns) stays out."""
     chain = sup.load_chain()
     # RUNNER-STRONG (engine 12-17): strongest public index first; kimi (47) and glm-5.3 (32) were missing between Orca and beam
-    assert chain[:4] == ['google/gemini-4-hydrogen', 'nvidia/moonshotai/kimi-k3.1-pro',
-                         'orca/deepseek/deepseek-v4.1-flash-1214-free', 'openrouter/z-ai/glm-5.3:free'], chain
+    assert _in_order(chain, ['google/gemini-4-hydrogen', 'nvidia/moonshotai/kimi-k3.1-pro',
+                             'orca/deepseek/deepseek-v4.1-flash-1214-free', 'openrouter/z-ai/glm-5.3:free']), chain
     assert 'google/gemini-3.8-flash' not in chain
     assert set(chain) <= sup.free_models()          # money guard intact
     assert sup.effective_chain([]) == chain          # a missing file walks the same chain

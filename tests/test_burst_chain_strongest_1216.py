@@ -8,6 +8,14 @@ NEW = 'google/gemini-4-hydrogen'   # RUNNER-STRONG (engine 12-17, t_261217183752
 GONE = ('opencode-go/muse-ember-1.1-free', 'orca/deepseek/deepseek-v4.1-flash-free')
 
 
+def _in_order(chain, seq):
+    """CHAIN-TESTS-PROPERTY (engine 12-20): seq appears in chain in this order (a subsequence). The one chooser
+    (seat_model_sync --chains, its own tests order by public rating) may put a newer, stronger free model ahead of these:
+    12-20 03:21Z gemini-helium (AA 55) led hydrogen (54) and five literal-head pins here kept the runners on the weaker chain."""
+    it = iter(chain)
+    return all(m in it for m in seq)
+
+
 def supervisor():
     spec = importlib.util.spec_from_file_location('supervisor', BURST / 'supervisor.py')
     mod = importlib.util.module_from_spec(spec)
@@ -17,7 +25,7 @@ def supervisor():
 
 def test_the_chain_leads_with_the_strongest_listed_model_and_holds_no_gone_id():
     chain = json.loads((BURST / 'model_chain.json').read_text(encoding='utf-8'))['chain']
-    assert chain[0] == NEW and not [m for m in chain if m in GONE]
+    assert _in_order(chain, [NEW, 'nvidia/moonshotai/kimi-k3.1-pro']) and not [m for m in chain if m in GONE], chain
     assert supervisor().FALLBACK_CHAIN == chain
 
 

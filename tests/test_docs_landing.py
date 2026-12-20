@@ -15,12 +15,9 @@ DOC = ROOT / "docs" / "howto" / "landing.md"
 # together with the page, when a new landing module lands.
 LANDING_MODULES = (
     "landing_queue",
-    "landing_branch",
-    "landing_merge",
     "landing_runner",
-    "landing_decide",
-    "landing_apply",
     "land_gate",
+    "ready_note",
 )
 
 
@@ -55,21 +52,18 @@ def test_word_count_in_range():
 
 def test_flow_steps_are_named():
     text = _doc_text()
-    # queue a row and create its branch in its own worktree
+    # queue the row, then run its tests in its worktree
     assert "landing_queue.enqueue" in text or "enqueue" in text
     assert "worktree" in text
-    # merge the newest main, then run the row's tests
-    assert "landing_merge.merge" in text
     assert "landing_runner.run_tests" in text
     assert "failing_test" in text
-    # gate decides, then landing_decide lands or sends back
+    # notes are written, then the gate decides
+    assert "ready_note.seen" in text
+    assert "ready_note.ready" in text
     assert "land_gate" in text
-    assert "send_back" in text
+    assert "SEEN:" in text
+    assert "READY" in text
+    assert "FIX" in text
     assert "hold" in text
-    assert "FIX:" in text
-    # a decided-land branch is applied to main by landing_apply
-    assert "landing_apply.apply_land" in text
-    assert "landed_sha" in text
-    # recovering a stuck merge
-    assert "merge --abort" in text
-    assert "conflict" in text
+    # the gate's verdict vocabulary
+    assert "land" in text

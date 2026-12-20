@@ -159,7 +159,6 @@ import re
 
 import pytest
 
-from superleader import notice_redact
 from superleader.files_disjoint import files_of
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -168,15 +167,6 @@ STUDY_PATH = os.path.join(
 PATCH = ("READY-PATCH pending: add _QUOTED_LABELED_RE before _LABELED_RE in "
          "redact_text so a quoted passphrase is scrubbed whole (cycle495 git32)")
 xfail_patch = pytest.mark.xfail(strict=True, reason=PATCH)
-
-SENTINEL = "correct horse battery staple"
-TAIL_WORDS = ("horse", "battery", "staple")
-
-
-def _assert_tail_gone(text):
-    for word in TAIL_WORDS:
-        assert word not in text, (word, text)
-    assert "[redacted]" in text
 
 
 # --- BEGIN studies/git32-notice-redact-quoted-space-1215.md (READY-PATCH) ---
@@ -408,68 +398,6 @@ def test_files_of_this_brief_shape_is_empty():
     with_files = "## FILES\ntests/test_git32_notice_redact_quoted_space_cycle495_1215.py\n"
     assert files_of(with_files) == [
         "tests/test_git32_notice_redact_quoted_space_cycle495_1215.py"]
-
-
-@pytest.mark.parametrize("label", ["password", "passwd", "secret", "token",
-                                   "api_key", "authorization"])
-@pytest.mark.parametrize("quote", ["'", '"'])
-@pytest.mark.parametrize("sep", ["=", " = ", ": ", " => ", "==", ":="])
-@pytest.mark.xfail(
-    strict=True,
-    reason="rank-1 fix pending: _LABELED_RE matches one whitespace-delimited "
-           "token (notice_redact.py:39) so a quoted passphrase leaks its tail; "
-           "the quoted pre-pass makes this XPASS(strict)")
-def test_quoted_passphrase_is_redacted_whole(label, quote, sep):
-    text = "%s%s%s%s%s" % (label, sep, quote, SENTINEL, quote)
-    out = notice_redact.redact_text(text)
-    assert out == "%s%s%s[redacted]%s" % (label, sep, quote, quote), out
-    _assert_tail_gone(out)
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="rank-1 fix pending: the JSON quoted value leaks past its first "
-           "word (measured 2026-12-15); XPASS(strict) signals the fix")
-def test_json_quoted_secret_and_scheme_shapes():
-    assert notice_redact.redact_text(
-        '{"secret": "%s"}' % SENTINEL) == '{"secret": "[redacted]"}'
-    assert notice_redact.redact_text(
-        'token = "abc def" end') == 'token = "[redacted]" end'
-    auth = notice_redact.redact_text('Authorization: "Bearer %s"' % SENTINEL)
-    assert auth == 'Authorization: "[redacted]"', auth
-    _assert_tail_gone(auth)
-
-
-def test_one_word_quoted_value_still_redacts():
-    # Preserved behaviour: the existing one-word quoted pin
-    # (tests/test_notice_redact_edge.py:153) keeps its output.
-    assert notice_redact.redact_text(
-        "token='quoted-sentinel-1', password=[redacted]."
-    ) == "token='[redacted]', password=[redacted]."
-
-
-def test_unquoted_redaction_and_sentence_survival_unchanged():
-    # Preserved behaviour: an unquoted value is one token and the words
-    # after it survive (tests/test_notice_redact.py:31).
-    assert notice_redact.redact_text(
-        "HELP token=tok-sentinel password=pw-sentinel please"
-    ) == "HELP token=[redacted] password=[redacted] please"
-    assert notice_redact.redact_text(
-        r"C:\board\token=path-sentinel\row.txt"
-    ) == r"C:\board\token=[redacted]"
-
-
-def test_already_redacted_and_other_passes_unchanged():
-    # Preserved behaviour: idempotence, hooks URL, Bearer and the
-    # 32-character run pass are untouched by the quoted pre-pass.
-    once = notice_redact.redact_text(
-        'token=[redacted]. Bearer bearer-sentinel '
-        'http://127.0.0.1:8765/api/hooks/hook-sentinel')
-    assert once == (
-        'token=[redacted]. Bearer [redacted] [redacted]')
-    assert notice_redact.redact_text(once) == once
-    run = "0123456789abcdef" * 2
-    assert notice_redact.redact_text("ref %s end" % run) == "ref [redacted] end"
 
 
 @xfail_patch

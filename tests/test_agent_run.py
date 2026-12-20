@@ -56,12 +56,12 @@ def test_done_run_claims_runs_and_posts_ready(monkeypatch):
     board = FakeBoard({"r1": _row()})
     calls = _fake_run(monkeypatch, status="done")
 
-    result = agent_run.run_row(board, "r1", "opencode", timeout=30)
+    result = agent_run.run_row(board, "r1", "claude", timeout=30)
 
     assert result.status == "done"
     assert board.claimed == ["r1"]
     assert len(calls) == 1
-    assert calls[0]["name"] == "opencode"
+    assert calls[0]["name"] == "claude"
     assert "Fix the failing test" in calls[0]["target"]
     assert "Run the tests first." in calls[0]["target"]
     assert calls[0]["kwargs"]["timeout"] == 30
@@ -72,7 +72,7 @@ def test_done_run_uses_the_default_timeout_when_none_is_named(monkeypatch):
     board = FakeBoard({"r1": _row()})
     calls = _fake_run(monkeypatch, status="done")
 
-    agent_run.run_row(board, "r1", "opencode")
+    agent_run.run_row(board, "r1", "claude")
 
     assert calls[0]["kwargs"]["timeout"] == agent_run.DEFAULT_TIMEOUT
 
@@ -81,7 +81,7 @@ def test_timeout_none_falls_back_to_the_default(monkeypatch):
     board = FakeBoard({"r1": _row()})
     calls = _fake_run(monkeypatch, status="done")
 
-    agent_run.run_row(board, "r1", "opencode", timeout=None)
+    agent_run.run_row(board, "r1", "claude", timeout=None)
 
     assert calls[0]["kwargs"]["timeout"] == agent_run.DEFAULT_TIMEOUT
 
@@ -90,7 +90,7 @@ def test_brief_is_included_in_the_prompt(monkeypatch):
     board = FakeBoard({"r1": _row()})
     calls = _fake_run(monkeypatch, status="done")
 
-    agent_run.run_row(board, "r1", "opencode", timeout=30, brief="FILE: only this note")
+    agent_run.run_row(board, "r1", "claude", timeout=30, brief="FILE: only this note")
 
     assert "FILE: only this note" in calls[0]["target"]
 
@@ -100,7 +100,7 @@ def test_blocked_or_failed_run_posts_that_status_not_ready(monkeypatch, status):
     board = FakeBoard({"r1": _row()})
     _fake_run(monkeypatch, status=status)
 
-    result = agent_run.run_row(board, "r1", "opencode", timeout=30)
+    result = agent_run.run_row(board, "r1", "claude", timeout=30)
 
     assert result.status == status
     assert board.notes == [("r1", status)]
@@ -111,12 +111,12 @@ def test_status_is_case_folded_and_unknown_means_failed(monkeypatch):
     board = FakeBoard({"r1": _row()})
     _fake_run(monkeypatch, status=" BLOCKED ")
 
-    agent_run.run_row(board, "r1", "opencode", timeout=5)
+    agent_run.run_row(board, "r1", "claude", timeout=5)
     assert board.notes == [("r1", "blocked")]
 
     board = FakeBoard({"r1": _row()})
     _fake_run(monkeypatch, status="nonsense")
-    agent_run.run_row(board, "r1", "opencode", timeout=5)
+    agent_run.run_row(board, "r1", "claude", timeout=5)
     assert board.notes == [("r1", "failed")]
 
 
@@ -126,7 +126,7 @@ def test_dict_result_status_is_read(monkeypatch):
         agent_registry, "run", lambda *a, **k: {"status": "done"}
     )
 
-    agent_run.run_row(board, "r1", "opencode", timeout=5)
+    agent_run.run_row(board, "r1", "claude", timeout=5)
     assert board.notes == [("r1", "READY")]
 
 
@@ -137,7 +137,7 @@ def test_done_with_branch_and_sha_posts_a_parsable_ready_note(monkeypatch):
     agent_run.run_row(
         board,
         "r1",
-        "opencode",
+        "claude",
         timeout=5,
         branch="burst/r1",
         sha="abcdef1234567890",
@@ -165,7 +165,7 @@ def test_runner_failure_posts_failed_and_reraises(monkeypatch):
     monkeypatch.setattr(agent_registry, "run", explode)
 
     with pytest.raises(RuntimeError, match="runner broke"):
-        agent_run.run_row(board, "r1", "opencode", timeout=5)
+        agent_run.run_row(board, "r1", "claude", timeout=5)
 
     assert board.notes == [("r1", "failed")]
 
@@ -177,7 +177,7 @@ def test_sqlite_board_end_to_end(monkeypatch, tmp_path):
         row_id = created.get("task", created)["id"]
         _fake_run(monkeypatch, status="done")
 
-        result = agent_run.run_row(board, row_id, "opencode", timeout=30)
+        result = agent_run.run_row(board, row_id, "claude", timeout=30)
 
         assert result.status == "done"
         fetched = board.row(row_id)
@@ -202,7 +202,7 @@ def test_claim_happens_before_the_agent_runs(monkeypatch):
     board.claim = claim
     monkeypatch.setattr(agent_registry, "run", run)
 
-    agent_run.run_row(board, "r1", "opencode", timeout=5)
+    agent_run.run_row(board, "r1", "claude", timeout=5)
 
     assert order == ["claim", "run"]
 
@@ -211,7 +211,7 @@ def test_default_timeout_is_passed_explicitly_and_is_positive(monkeypatch):
     board = FakeBoard({"r1": _row()})
     calls = _fake_run(monkeypatch, status="done")
 
-    agent_run.run_row(board, "r1", "opencode")
+    agent_run.run_row(board, "r1", "claude")
 
     assert calls[0]["kwargs"]["timeout"] == agent_run.DEFAULT_TIMEOUT
     assert calls[0]["kwargs"]["timeout"] > 0
@@ -222,7 +222,7 @@ def test_prompt_carries_the_brief_and_the_result_instruction(monkeypatch):
     calls = _fake_run(monkeypatch, status="done")
 
     agent_run.run_row(
-        board, "r1", "opencode", timeout=5, brief="CHECK: python3 -m pytest -q"
+        board, "r1", "claude", timeout=5, brief="CHECK: python3 -m pytest -q"
     )
 
     prompt = calls[0]["target"]
