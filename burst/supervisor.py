@@ -731,6 +731,7 @@ def store_activity(wt, db=OC_DB):
 # (Checker.kt; the 12-13 study: beam-contributor alone 7 of 13, with the checker 12 of 14): a turn that changed the branch and
 # started no sub-agent gets ONE more turn in the same session, told to send the checker and the reader now and fix what they find.
 CHECK_S = 15 * 60
+CHECK_FALLBACKS = 3        # BURST-QUOTA-CHECKPASS: bounded healthy fallback doors if the CHECK-PASS door refuses
 CHECK_PROMPT = ('CHECK PASS (the supervisor, before your branch is pushed): your turn changed this branch and started no sub-agent. '
                 'Now, in ONE message, call the task tool twice: (1) the checker sub-agent runs `python3 -m pytest -q` and every '
                 'check the brief names, and reports each pass or fail with its numbers; (2) the reader sub-agent re-reads '
@@ -851,6 +852,87 @@ def check_cmd(model, sid, prompt, ask=None):
     if sid:
         return cmd + ['--session', sid, ask]
     return cmd + [ask + '\n\nThe row you just worked on:\n' + prompt]
+
+
+def run_check_pass(name, rid, wt, env, genv, prompt, ask, sid, model, key, full, i, entries, offset, until):
+    """BURST-QUOTA-CHECKPASS (row t_261220103734f76d05): run CHECK-PASS on the winning door first; if it
+    refuses (door_failed with 0 children), cool its key and walk up to CHECK_FALLBACKS healthy fallback
+    doors via walk_doors + door_gate. If every CHECK-PASS door refuses with 0 children, mark `sid` in
+    REFUSED_SIDS so a door outage does not poison session_counts(). -> (cout_all, active_model, active_key)."""
+    tried_doors = set()
+    candidates = [(full, i, key, model)]
+    cout_all = ''
+    active_model, active_key = model, key
+    refused_all = True
+    fallbacks = 0
+
+    def _next_door():
+        for cfull, cprov, cmname, ci, ckey in walk_doors(entries, offset, [0]):
+            if (cfull, ci) in tried_doors:
+                continue
+            if until - time.time() <= 360:
+                return None
+            pf, _ = door_gate(cprov, cmname, ckey)
+            if isinstance(pf, str):
+                nkeys = next((len(e[3]) for e in entries if e[0] == cfull), 1)
+                with LOCK:
+                    cool(cfull, ci, 1, nkeys, busy=transient(1, pf, 1), out=pf)
+                tried_doors.add((cfull, ci))
+                continue
+            if pf is False:
+                with LOCK:
+                    cool(cfull, ci, 125)
+                tried_doors.add((cfull, ci))
+                continue
+            cfg, cmodel = oc_config(cprov, cmname)
+            with open(os.path.join(wt, 'opencode.json'), 'w', encoding='utf-8') as f:
+                json.dump(cfg, f)
+            return (cfull, ci, ckey, cmodel)
+        return None
+
+    while candidates:
+        cfull, ci, ckey, cmodel = candidates.pop(0)
+        tried_doors.add((cfull, ci))
+        t1 = time.time()
+        crc, cout = run_agent(check_cmd(cmodel, sid, prompt, ask), cwd=wt, env=dict(env, OC_KEY=ckey),
+                              budget=max(60, min(CHECK_S, until - time.time() - 300)), alive=lambda: store_activity(wt))
+        ctook = int(time.time() - t1)
+        kids = children_of(sid or session_of(cout))
+        log(name, rid, 'check pass rc', crc, 'in', ctook, 's,', kids, 'sub-agent(s), session', sid or 'new',
+            'door', cfull or 'none')
+        cout_all += cout
+        if kids > 0 or not door_failed(crc, cout, ctook):
+            with LOCK:
+                if cfull:
+                    answered(cfull, ci)
+            active_model, active_key = cmodel, ckey
+            refused_all = False
+            break
+        nkeys = next((len(e[3]) for e in entries if e[0] == cfull), 1)
+        with LOCK:
+            if cfull:
+                cool(cfull, ci, crc, nkeys, busy=transient(crc, cout, ctook), out=cout)
+            csid = session_of(cout)
+            if csid and csid != sid:
+                REFUSED_SIDS.add(csid)
+        if fallbacks >= CHECK_FALLBACKS or until - time.time() <= 360:
+            break
+        nxt = _next_door()
+        if nxt is None:
+            break
+        fallbacks += 1
+        candidates.append(nxt)
+
+    if refused_all and sid:
+        with LOCK:
+            REFUSED_SIDS.add(sid)
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, '%s_%s.jsonl' % (name, rid)), 'a', encoding='utf-8') as f:
+        f.write(cout_all)
+    sh(['git', 'add', '-A', '--', '.', ':!opencode.json'], cwd=wt, env=dict(os.environ, **genv))
+    sh(['git', 'commit', '-q', '-m', '%s: the check pass left these changes uncommitted' % rid], cwd=wt,
+       env=dict(os.environ, **genv))
+    return cout_all, active_model, active_key
 
 
 def http_why(e):
@@ -1038,6 +1120,16 @@ def door_failed(rc, out, took):
     if rc in (124, 125):        # HANG-COOL: a turn cut at its budget or its stall, with no change, is the door's fault
         return True
     return rc != 0 and (took < DOOR_S or any(w in low for w in REFUSED))
+
+
+def door_refused(rc, out):
+    """BURST-QUOTA-CHECKPASS (row t_261220103734f76d05): True when a non-zero, non-cut turn was aborted by a door
+    refusal (REFUSED word in door_text, never tool reads). False for rc == 0 (finished, even after a recovered
+    retry) and rc in (124, 125) (budget or stall cut that keeps its changes)."""
+    if rc in (0, 124, 125):
+        return False
+    low = door_text(out).lower()
+    return any(w in low for w in REFUSED)
 
 
 def transient(rc, out, took):
@@ -1236,6 +1328,8 @@ def run_row(name, hub, row, entries, offset, until):
             carry = None
     resume_sid = None
     late = False
+    door_ok = False
+    refused_dirty = False
     for full, prov, mname, i, key in walk_doors(entries, offset, slow):
         if until - time.time() - ROW_MARGIN_S < DOOR_MIN_S:
             # JOB-END: 12-19 08:57-09:30Z (until 09:02Z) six agents made 46 attempts on 60 s doors past the job's end, which ran
@@ -1308,7 +1402,8 @@ def run_row(name, hub, row, entries, offset, until):
         _, n_ahead = sh(['git', 'rev-list', '--count', start + '..HEAD'], cwd=wt)
         _, dirty = sh(['git', 'status', '--porcelain', '--', '.', ':!opencode.json'], cwd=wt)
         changed = n_ahead.strip() not in ('', '0') or bool(dirty.strip())
-        if changed or not door_failed(rc, out, took):
+        if (changed and not door_refused(rc, out)) or not door_failed(rc, out, took):
+            door_ok = True
             with LOCK:
                 answered(full, i)
                 if resume_sid:
@@ -1321,6 +1416,12 @@ def run_row(name, hub, row, entries, offset, until):
         if not cut_sid and refused_sid != prior_sid:
             cut_sid = refused_sid
         carry = carry_after(rc, out, took, resume_sid, cut_sid)
+        if changed:
+            refused_dirty = True
+            if not carry:
+                # BURST-QUOTA-CHECKPASS: a fresh next door must not inherit broken partial stubs from a 429-aborted turn
+                sh(['git', 'reset', '-q', '--hard', start], cwd=wt)
+                sh(['git', 'clean', '-q', '-fd', '-e', 'opencode.json', '-e', '.opencode/'], cwd=wt)
         nkeys = next((len(e[3]) for e in entries if e[0] == full), 1)
         with LOCK:
             cool(full, i, rc, nkeys, busy=transient(rc, out, took), out=out)   # NO-ONE-HIT: quota or a streak cools this key
@@ -1328,13 +1429,19 @@ def run_row(name, hub, row, entries, offset, until):
             ((len(out or ''),) + out_shape(out) + (refusal_words(out),)))
         # DOOR-PULSE (engine 12-18): each door gets a fresh budget of up to AGENT_S, so a row that walks doors was silent past
         # 100 min (git1 Q1 12-18 01:22:32Z -> 03:03:52Z) and its lease ran out; the board hears each door change as it happens
-        pulse(hub, rid, 'BURST %s: door %s ended (rc %s in %d s, no change: %s; %d lines, %d refusal lines); the next door of the '
-                        'chain takes the row now, up to %d min' % ((name, full, rc, took, refusal_words(out) or 'no output') + out_shape(out)
+        what = ('partial edits carried' if carry else 'partial edits discarded') if changed else 'no change'
+        pulse(hub, rid, 'BURST %s: door %s ended (rc %s in %d s, %s: %s; %d lines, %d refusal lines); the next door of the '
+                        'chain takes the row now, up to %d min' % ((name, full, rc, took, what, refusal_words(out) or 'no output') + out_shape(out)
                                                                    + (AGENT_S // 60,)))
     else:
         if not tried:
             hub.note(rid, 'BURST %s: every door of the chain is cooling on this runner; the row waits' % name)
             return 'cut' if carry else 'cooling'
+    if not door_ok and refused_dirty:
+        # BURST-QUOTA-CHECKPASS: every door refused after a quota-aborted turn left partial edits - never commit/push broken stubs
+        sh(['git', 'reset', '-q', '--hard', start], cwd=wt)
+        sh(['git', 'clean', '-q', '-fd', '-e', 'opencode.json', '-e', '.opencode/'], cwd=wt)
+        carry = None
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, '%s_%s.jsonl' % (name, rid)), 'w', encoding='utf-8') as f:
         f.write(out)
@@ -1366,18 +1473,9 @@ def run_row(name, hub, row, entries, offset, until):
     sid = resume_sid or session_of(out) or root_session(wt)
     ask = check_ask(sid)
     if CHECK_S and model and ask and until - time.time() > 360:   # CHECK-PASS: no checker ran on a changed branch
-        t1 = time.time()
-        crc, cout = run_agent(check_cmd(model, sid, prompt, ask), cwd=wt, env=dict(env, OC_KEY=key),
-                              budget=max(60, min(CHECK_S, until - time.time() - 300)), alive=lambda: store_activity(wt))
-        kids = children_of(sid or session_of(cout))
-        log(name, rid, 'check pass rc', crc, 'in', int(time.time() - t1), 's,', kids, 'sub-agent(s), session', sid or 'new',
-            'door', full or 'none')
+        cout, model, key = run_check_pass(name, rid, wt, env, genv, prompt, ask, sid, model, key, full, i,
+                                          entries, offset, until)
         out += cout
-        with open(os.path.join(OUT, '%s_%s.jsonl' % (name, rid)), 'a', encoding='utf-8') as f:
-            f.write(cout)
-        sh(['git', 'add', '-A', '--', '.', ':!opencode.json'], cwd=wt, env=dict(os.environ, **genv))
-        sh(['git', 'commit', '-q', '-m', '%s: the check pass left these changes uncommitted' % rid], cwd=wt,
-           env=dict(os.environ, **genv))
     study = study_file(brief)
     why = stub_why(wt, study)
     if why and model and until - time.time() > 360:
@@ -2076,6 +2174,7 @@ def selftest():
     assert door_failed(1, 'Error: 429 Too Many Requests', 400) and door_failed(1, '', 20) and not door_failed(0, '', 20)
     assert not door_failed(1, 'the tests failed', 900)
     assert door_failed(124, '', 3600) and door_failed(125, '', 420)            # HANG-COOL: a cut turn is the door's fault
+    assert door_refused(1, 'Error: 429 quota exceeded') and not door_refused(0, '429') and not door_refused(124, '429')
     rc, out = run_agent([sys.executable, '-c', 'import time; print("a", flush=True); time.sleep(30)'], None, None, 60, stall=2)
     assert rc == 125 and 'a' in out, (rc, out)                                      # silent 2 s: cut as hung, output kept
     rc, out = run_agent([sys.executable, '-c', 'print("done")'], None, None, 60, stall=5)
