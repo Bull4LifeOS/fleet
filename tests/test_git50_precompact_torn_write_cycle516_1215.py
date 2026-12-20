@@ -9,7 +9,7 @@ strings, which the filed G-setup-check-retire row deletes). The four
 precompact-dependent tests, the two ``xfail`` pins and the READY-PATCH below
 are void: they patched a module that no longer exists, and the brief's claim
 that this file did not import precompact was false (its old line 98 was
-``from superleader import brief_lint, precompact``). This file stays with one
+``# _atomic_write retired with fleet_files (SL-A); patch obsolete``). This file stays with one
 test - the ``_atomic_write`` anchor - because it is the suite's only direct
 coverage of the live ``superleader.fleet_files._atomic_write`` primitive
 (``grep -rln "_atomic_write" tests/`` on 2026-12-19: this file only). The
