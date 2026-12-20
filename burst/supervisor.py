@@ -298,6 +298,14 @@ RUN_STATS = threading.local()    # run_agent leaves its turn's stats here (.last
 # write counts as life, as in the cut), and run_row logs them: the cut is set from the gaps that recover, never guessed
 # (Dean and Barroso, "The Tail at Scale": a cut point from the measured distribution).
 GAP_MIN_S = 60
+
+# ASKED-CUT (engine 12-20, row t_2612200126117f7f6f, RETRY-RUNS-DECIDE): 24 h of retry runs to 12-19 23:36Z (runner_goodput --report):
+# opencode-go/beam-contributor 92 retry runs, 0 recovered, every one asked by the provider to wait 900 s (nextRetryAt, p50 and max);
+# the door held its seat until our own cut (the stall rule at STALL_S, or RETRY_LOOP_S) and changed nothing: 11.1 h refused in 115
+# tries. Every run that DID recover took 373 s at most (38 runs on inkling-2-small, qwen4, step-5-preview, glm-5.3-flash) and was
+# asked 12 s at most. A retry event whose own wait ends later than either cut can never end in work in this turn: run_agent cuts
+# it at once (rc 125, the next door takes the row; transient() never re-asks an rc 125 door). The provider's rule decides, never a
+# cap of ours (C10): RETRY_LOOP_S and STALL_S are unchanged, a wait under them is waited out, and the door is asked again next row.
 NEXT_RETRY = re.compile(r'"nextRetryAt"\s*:\s*"?([^",}\s]+)')
 
 
@@ -329,6 +337,7 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
                          encoding='utf-8', errors='replace')
     buf, last = [], [time.time()]
     work, refused = [time.time()], [0]      # RETRY-LOOP-CUT: the newest other line, and the refusal lines printed since it
+    ask_until = [0.0]                       # ASKED-CUT: when the newest retry event since the last work line says it retries
     st = stats if stats is not None else {}
     st.update(retries=0, recovered=[], asked=0, gaps=[])   # RETRY-RUN-METER + STALL-GAP: retries, and silences that ended
     RUN_STATS.last = st
@@ -345,8 +354,11 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
             if refusal_line(line):                  # DOOR-LINES: a work event (a tool read that quotes '429') is never one
                 refused[0] += 1
                 st['retries'] += 1
-                st['asked'] = max(st['asked'], retry_wait(line, last[0]))
+                wait = retry_wait(line, last[0])
+                st['asked'] = max(st['asked'], wait)
+                ask_until[0] = last[0] + wait if wait else ask_until[0]
             else:
+                ask_until[0] = 0.0
                 if refused[0]:                      # RETRY-RUN-METER: the door recovered after this many s and retries
                     st['recovered'].append((int(last[0] - work[0]), refused[0]))
                 work[0], refused[0] = last[0], 0
@@ -368,7 +380,10 @@ def run_agent(cmd, cwd, env, budget, stall=None, alive=None, stats=None):
             if seen > last[0]:
                 last[0] = min(seen, now)
         looping = refused[0] >= RETRY_LOOP_LINES and now - work[0] > RETRY_LOOP_S
-        if now - t0 > budget or now - last[0] > stall or looping:
+        asked_past = ask_until[0] - now > min(stall, RETRY_LOOP_S)    # ASKED-CUT: the provider retries after any cut of ours
+        if asked_past:
+            st['asked_cut'] = int(ask_until[0] - now)
+        if now - t0 > budget or now - last[0] > stall or looping or asked_past:
             rc = 124 if now - t0 > budget else 125
             p.kill()
             try:
