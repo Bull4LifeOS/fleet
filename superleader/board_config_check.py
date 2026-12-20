@@ -13,9 +13,7 @@ from pathlib import Path
 
 
 # Backend names already accepted by superleader.config.load and
-# superleader.config.board_from; keep these spellings in sync with them.
-# (superleader.board_factory retired 2026-12-20; the spelling sets now
-# live in superleader/config.py.)
+# superleader.board_factory; keep these spellings in sync with them.
 _HOSTED_ALIASES = {"", "hosted", "host", "http", "https", "remote", "board", "default", "api"}
 _SQLITE_ALIASES = {"sqlite", "sqlite3", "local", "file", "db", "database"}
 _GITHUB_ALIASES = {"github", "gh", "issues", "github_issues", "github-issues"}
