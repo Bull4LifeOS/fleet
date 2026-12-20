@@ -1,5 +1,0 @@
-- INTENT: Retire handoff_gate.py, an unused module.
-- OPEN ROWS: none
-- DONE WHEN: module deleted, tests deleted, and full suite passes.
-- FILES: superleader/handoff_gate.py, tests/test_handoff_gate.py, tests/retired_modules.txt
-- CHECK: python3 -m pytest -q tests/

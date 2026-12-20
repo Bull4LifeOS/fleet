@@ -1,5 +1,0 @@
-- INTENT: Retire fleet_waiting.py, an unused module.
-- OPEN ROWS: none
-- DONE WHEN: module deleted, tests deleted, and full suite passes.
-- FILES: superleader/fleet_waiting.py, tests/test_fleet_waiting.py, tests/retired_modules.txt
-- CHECK: python3 -m pytest -q tests/

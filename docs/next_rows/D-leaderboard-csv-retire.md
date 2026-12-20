@@ -1,5 +1,0 @@
-- INTENT: Retire leaderboard_csv.py, an unused module.
-- OPEN ROWS: none
-- DONE WHEN: module deleted, tests deleted, and full suite passes.
-- FILES: superleader/leaderboard_csv.py, tests/test_leaderboard_csv.py, tests/retired_modules.txt
-- CHECK: python3 -m pytest -q tests/

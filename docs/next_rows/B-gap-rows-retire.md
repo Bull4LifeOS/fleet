@@ -1,5 +1,0 @@
-- INTENT: Retire gap_rows.py, an unused module.
-- OPEN ROWS: none
-- DONE WHEN: module deleted, tests deleted, and full suite passes.
-- FILES: superleader/gap_rows.py, tests/test_gap_rows.py, tests/retired_modules.txt
-- CHECK: python3 -m pytest -q tests/

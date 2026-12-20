@@ -1,5 +1,0 @@
-- INTENT: Retire goal_contract.py, an unused module.
-- OPEN ROWS: none
-- DONE WHEN: module deleted, tests deleted, and full suite passes.
-- FILES: superleader/goal_contract.py, tests/test_goal_contract.py, tests/retired_modules.txt
-- CHECK: python3 -m pytest -q tests/

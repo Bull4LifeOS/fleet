@@ -1,5 +1,0 @@
-- INTENT: Retire unused agent/board support modules (agent_adapter, agent_preflight, board_backend, board_backup, board_config_check, board_doctor, board_transfer, branch_prune, brief, claude_adapter, clean, codex_adapter, config, dm_rules, effort_scale, events) which are not used by the live harness.
-- OPEN ROWS: none
-- DONE WHEN: Files removed and imports cleaned; full suite passes.
-- FILES: superleader/agent_adapter.py, superleader/agent_preflight.py, superleader/board_backend.py, superleader/board_backup.py, superleader/board_config_check.py, superleader/board_doctor.py, superleader/board_transfer.py, superleader/branch_prune.py, superleader/brief.py, superleader/claude_adapter.py, superleader/clean.py, superleader/codex_adapter.py, superleader/config.py, superleader/dm_rules.py, superleader/effort_scale.py, superleader/events.py, tests/retired_modules.txt
-- CHECK: python3 -m pytest -q tests/

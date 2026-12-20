@@ -1,5 +1,0 @@
-- INTENT: Retire landing_branch.py, an unused module.
-- OPEN ROWS: none
-- DONE WHEN: module deleted, tests deleted, and full suite passes.
-- FILES: superleader/landing_branch.py, tests/test_landing_branch.py, tests/retired_modules.txt
-- CHECK: python3 -m pytest -q tests/
