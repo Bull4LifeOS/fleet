@@ -1,10 +1,8 @@
 {
-  "why": "MODEL-TRIALS-REVIVE (engine 12-20, row t_26122019521485ab10): written by seat_model_sync --chains at 2026-12-20T19:55:52Z - each seat named walks its untried model (unrated, under 20 cards of ours) first, then the shared chain (burst/supervisor.py trial_first)",
+  "why": "MODEL-TRIALS-REVIVE (engine 12-20, row t_26122019521485ab10): written by seat_model_sync --chains at 2026-12-20T20:26:35Z - each seat named walks its untried model (unrated, under 20 cards of ours) first, then the shared chain (burst/supervisor.py trial_first)",
   "seats": {
-    "git1": "vercel/stealth/glyph-cluster",
-    "git11": "nvidia/stepfun-ai/step-5-preview",
-    "git21": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
-    "git31": "opencode-go/subq-savant-1.4-free",
-    "git41": "google/gemini-2.5-flash-lite"
+    "git1": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "git11": "opencode-go/subq-savant-1.4-free",
+    "git21": "google/gemini-2.5-flash-lite"
   }
 }
