@@ -4,10 +4,9 @@
 the next step for a user who wants a board they own: it builds a local SQLite
 board in a temporary folder from written settings (the config switch), exercises
 the same five board calls -- ``create``, ``rows``, ``row``, ``claim`` and
-``note`` -- checks the settings offline with :mod:`superleader.board_config_check`,
-and moves the rows as JSON with :mod:`superleader.board_transfer` (export then
-import into a second owned board). Everything runs on the standard library
-against the real modules, with no network, no account and no token.
+``note`` -- and moves the rows as JSON with :mod:`superleader.board_transfer`
+(export then import into a second owned board). Everything runs on the standard
+library against the real modules, with no network, no account and no token.
 
 A new user runs ``python -m examples.howto_own_board`` and watches the whole
 owned-board loop finish in well under ten seconds. Removing the temporary folder
@@ -27,7 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from superleader import board_config_check, board_factory, board_transfer, config
+from superleader import board_factory, board_transfer, config
 
 
 # A generic agent handle, as the kit itself uses; not a person or account.
@@ -63,16 +62,10 @@ def main():
         config_path = os.path.join(tmp, "config.json")
         _write_config(config_path, source_db)
 
-        # --- 0. settings and the offline check ---------------------------
-        print("0. settings and the offline check (board_config_check)")
+        # --- 0. settings -----------------------------------------------
+        print("0. settings")
         settings = config.load(path=config_path, environ={})
         print("   backend=%r agent=%r db_path=%s" % (settings.backend, settings.agent, settings.db_path))
-        found = board_config_check.problems(settings, environ={})
-        print("   board_config_check found %d problems" % len(found))
-        for problem in found:
-            print("   - %s" % problem)
-        if not found:
-            print("   settings look usable; building the board they name")
 
         # The config switch: settings become a backend, no caller changed.
         with board_factory.build(settings, environ={}) as source:

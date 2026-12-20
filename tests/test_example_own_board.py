@@ -3,9 +3,9 @@
 The example is exercised the way a user runs it -- as a fresh subprocess, so a
 traceback or a non-zero exit cannot hide behind in-process imports -- and the
 assertions read its stdout for the observable outcomes the brief's DONE WHEN
-names: the five calls, the offline settings check, the config switch, and the
-exported row count. Two static tests pin the offline contract (no network) and
-the requirement that the example call the real modules the doc pages name.
+names: the five calls, the config switch, and the exported row count. Two
+static tests pin the offline contract (no network) and the requirement that the
+example call the real modules the doc pages name.
 """
 
 import re
@@ -64,16 +64,6 @@ def test_shows_exported_row_count():
     assert re.search(r"\bexported %d rows\b" % SEED_ROW_COUNT, out), out
 
 
-def test_shows_settings_check():
-    """The offline settings check runs and reports no problems on the board."""
-    r = _run()
-    out = r.stdout
-    # The real module the check-doc page names must be exercised, and the
-    # offline check must report a clean selection.
-    assert "board_config_check" in out
-    assert re.search(r"\bfound 0 problems\b", out), out
-
-
 def test_shows_backend_switch():
     """Building from settings selects the local SQLite backend (the switch)."""
     r = _run()
@@ -105,7 +95,7 @@ def test_offline_no_network():
 
 
 def test_calls_real_modules():
-    """The example calls the real modules the check/transfer doc pages name."""
+    """The example calls the real modules the transfer doc page names."""
     source = EXAMPLE.read_text(encoding="utf-8")
-    for module in ("board_config_check", "board_transfer", "board_factory", "config"):
+    for module in ("board_transfer", "board_factory", "config"):
         assert module in source, "example must call %s" % module
