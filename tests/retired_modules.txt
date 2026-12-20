@@ -5,3 +5,4 @@ superleader/setup_check.py
 superleader/landing_recover.py
 superleader/notice_redact.py
 superleader/leaderboard.py
+superleader/memory_pages.py
