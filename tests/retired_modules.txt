@@ -2,3 +2,5 @@
 # tests/test_validate_next_rows.py. Union-merged (.gitattributes): concurrent retire branches never conflict on this file.
 superleader/pace.py
 superleader/setup_check.py
+superleader/loop.py
+superleader/meter.py

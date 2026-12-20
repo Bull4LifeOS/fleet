@@ -1354,24 +1354,11 @@ def test_retired_modules_are_really_gone():
 def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     """Every FILES entry: fleet root, no engine/bot part, disjoint, real.
 
-<<<<<<< HEAD
-    ``superleader/pace.py`` was retired (F-pace-retire, 2026-12-19), so the
-    snapshot's one reference to it is pinned as absent; every other entry
-    must still exist. ``superleader/landing_verify.py`` was retired
-    (C-landing-verify-retire, 2026-12-19), so its dead FILES entry was
-    removed from the snapshot; every remaining entry must still exist.
-    ``superleader/loop.py`` and ``superleader/meter.py`` were retired
-    (D-loop-meter-retire, 2026-12-19), so their dead FILES entries are
-    pinned as absent.
-    """
-    retired = {"superleader/pace.py", "superleader/loop.py", "superleader/meter.py"}
-=======
     A module a retire row removed is listed in tests/retired_modules.txt and pinned as absent here; every other entry
     must still exist. The snapshot stays frozen: a retire adds its one line to that file and never edits this test
     (12-19: three retires edited this docstring and its set the same day, and one landed with conflict markers in it).
     """
     retired = _retired_modules()
->>>>>>> origin/main
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
     assert len(entries) == 97
