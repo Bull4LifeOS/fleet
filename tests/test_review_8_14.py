@@ -1,6 +1,6 @@
-"""Edge-case review tests for SL-KIT-8 to 14 modules (routing, ledger, clean, ready_note; the review module is retired)."""
+"""Edge-case review tests for SL-KIT-8 to 14 modules (routing, ledger, ready_note; the review and clean modules are retired)."""
 
-from superleader import routing, ledger, clean, ready_note
+from superleader import routing, ledger, ready_note
 
 
 # --- routing ---
@@ -51,25 +51,6 @@ def test_ledger_bad_utf8_file_does_not_crash(tmp_path):
     path.write_bytes(b"\xff\xfe\x00not json\n")
     L = ledger.Ledger(path)
     assert L.entries() == []
-
-
-# --- clean ---
-
-def test_clean_stale_short_tuple_and_none_path():
-    now = 1000 * 86400
-    files = [("only",), {"path": None, "mtime": now - 10 * 86400}]
-    assert clean.stale(files, now) == ["only"]
-
-
-def test_clean_untracked_unicode_path():
-    text = "?? café.txt\n"
-    assert clean.untracked(text) == ["café.txt"]
-
-
-def test_clean_stale_zero_max_age_boundary():
-    now = 1000 * 86400
-    files = [("edge.txt", now)]
-    assert clean.stale(files, now, max_age_days=0) == []
 
 
 # --- ready_note ---
