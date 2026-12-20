@@ -1509,7 +1509,10 @@ def agent_loop(n, entries, token, until, stats, hub=None):
     the phones do"): claim the next row, work it to its end, post the result, claim the next; an empty queue waits NAP_S
     and asks again. It ends at the job's time (a row starts only with MIN_ROW_S + ROW_MARGIN_S left), on BURST_ON 0, when the
     board refuses the seat (401/403), or after IDLE_S with no row it can work (BURST-TODO-STATUS, engine 12-10: a drained
-    queue must not hold 5 runners for 5.5 h; burst_feeder dispatches a new run when rows are open again).
+    queue must not hold 5 runners for 5.5 h; burst_feeder dispatches a new run when rows are open again). The idle end is
+    gated by superleader.zombie's gate (H-ZOMBIE-WIRE, engine 12-20, row t_261220054207f7046b): a seat that would end idle
+    while rows it can still take remain open on the board does not end idle - it asks again after NAP_S (the open row keeps
+    the seat alive) instead of idling past it.
     A row gets two ordinary tries per FIX and brief_rel. A cut continuation can retry after a pause within the job's
     deadline. A row whose brief was unreadable is tried again once its brief_rel changes. Returns why it ended."""
     name = 'git%d' % n
@@ -1523,14 +1526,21 @@ def agent_loop(n, entries, token, until, stats, hub=None):
         if not burst_on():
             log(name, 'burst/BURST_ON is 0: ends')
             return 'off'
+        rows_seen = None                     # the sweep's answer; None when the board did not answer
+        open_rows = 0                        # rows the seat can still take: todo/open status, not sent back, not exhausted
         try:
             todo = []
             now = time.time()
-            for r in hub.rows():
+            rows = list(hub.rows())
+            for r in rows:
                 full = hub.row(r['id'])
                 k = (r['id'], newest_fix(full, name), full.get('brief_rel') or r.get('brief_rel'))
+                status = str(r.get('status') or full.get('status'))
+                if status in CLAIM_STATUS and waiting(full, name) and tries.get(k, 0) < 2:
+                    open_rows += 1
                 if tries.get(k, 0) < 2 and now >= retry_after.get(k, 0) and waiting(full, name):
                     todo.append((r, full, k))
+            rows_seen = rows
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 log(name, 'board refused the seat (%s): ends' % http_why(e))
@@ -1545,6 +1555,23 @@ def agent_loop(n, entries, token, until, stats, hub=None):
                 busy = sorted(RUNNER['busy'])
                 quiet_since = max(idle_since, RUNNER['last_busy'])
             if not busy and time.time() - quiet_since >= IDLE_S:
+                if rows_seen is not None:  # the board answered: does anything remain open?
+                    # H-ZOMBIE-WIRE (engine 12-20, row t_261220054207f7046b): an idle seat is refused while open rows
+                    # remain on the board - the open row keeps the seat alive - instead of ending idle past rows it can
+                    # still take (the c07 exam case: "Idle: a turn ends idle while open rows it could take exist").
+                    try:
+                        if ROOT not in sys.path:
+                            sys.path.append(ROOT)
+                        from superleader import zombie
+                        gate_open, _ = zombie.gate(
+                            {'claim': None, 'session_live': True, 'last_seen_at': now, 'open_rows': open_rows}, now)
+                    except Exception:  # noqa: BLE001 - a broken import is not evidence of anything
+                        gate_open = 'pass'
+                    if gate_open == 'refuse':
+                        log(name, 'idle would leave %d open row(s) behind: waits %d s and asks the board again' % (
+                            open_rows, NAP_S))
+                        time.sleep(NAP_S)
+                        continue
                 log(name, 'no row to work for %d min on this runner: ends' % (IDLE_S // 60))
                 return 'idle'
             if busy and time.time() - idle_since >= IDLE_S and not waited:

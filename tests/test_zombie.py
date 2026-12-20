@@ -444,3 +444,132 @@ def test_declared_state_helper():
     assert zombie._declared_state({"status": "claimed"}) is None
     assert zombie._declared_state({"agent_state": "working", "status": "claimed"}) == "working"
     assert zombie._declared_state({}) is None
+
+
+# --- H-zombie-wire: the live agent_loop refuses an idle end while open rows remain ----
+# A seat that would end idle with rows still open on the board now asks again instead (the gate
+# of superleader.zombie wired into the idle-end point of burst/supervisor.py agent_loop). These
+# tests drive the real agent_loop on a planted board with the runner's turns stubbed: the seat
+# is refused "idle with N open rows" (it does not return 'idle'), keeps asking, and ends 'idle'
+# only once the board drains. The gate test fails before the wiring (the unmodified loop returns
+# 'idle' on the first quiet sweep with open rows on the board); the idle-clock pin passes on both
+# and guards the wiring against re-introducing a premature end after a progress turn.
+
+import importlib.util as _importlib_util
+import time as _time
+
+_SPEC = _importlib_util.spec_from_file_location(
+    'burst_supervisor_zombie_wire', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'burst', 'supervisor.py'))
+sup = _importlib_util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(sup)
+
+
+class _Clock:
+    """the supervisor's time module with a clock the test moves; everything else is the real module"""
+
+    def __init__(self, now=1_800_000_000.0):
+        self.now = now
+
+    def time(self):
+        return self.now
+
+    def sleep(self, s):
+        self.now += s
+
+    def __getattr__(self, name):
+        return getattr(_time, name)
+
+
+class _Board:
+    """the board as agent_loop reads it: one todo row, drained after the seat works it"""
+
+    def __init__(self):
+        self.rows_ = [{'id': 't_a', 'title': 'R', 'status': 'todo', 'assignee': 'git1',
+                       'brief_rel': 'b.md', 'events': []}]
+        self.sweeps = 0
+
+    def rows(self):
+        self.sweeps += 1
+        return list(self.rows_)
+
+    def row(self, rid):
+        return self.rows_[0]
+
+    def claim(self, rid):
+        return None
+
+
+def _wire(monkeypatch, clock):
+    """the supervisor on a fake clock, quiet logs and a live hub that drains after the turn"""
+    monkeypatch.setattr(sup, 'time', clock)
+    monkeypatch.setattr(sup, 'log', lambda *a: None)
+    monkeypatch.setattr(sup, 'burst_on', lambda read=None: True)
+    monkeypatch.setattr(sup, 'IDLE_S', 0)
+    monkeypatch.setattr(sup, 'NAP_S', 5)
+
+
+def _work(clock, worked, drain_after):
+    def work(name, hub, row, entries, offset, until):
+        clock.now += 30                     # a turn's work
+        worked.append(row['id'])
+        if len(worked) >= drain_after:
+            hub.rows_ = []                   # the row is worked away: the board drains
+            return 'ready'
+        return 'cut'                          # the turn was cut: the seat retries it
+    return work
+
+
+def test_the_seat_does_not_end_idle_while_open_rows_remain(monkeypatch):
+    """the live agent_loop: with rows still open on the board the seat is refused "idle" and keeps
+    asking the board; once the board drains, it ends idle."""
+    from superleader import zombie
+    gate_calls = []
+    real_gate = zombie.gate
+
+    def spy_gate(record, now=None, *a, **k):
+        gate_calls.append((record, now))
+        return real_gate(record, now=now, *a, **k)
+
+    monkeypatch.setattr(zombie, 'gate', spy_gate)
+
+    clock = _Clock()
+    board = _Board()
+    worked = []
+    _wire(monkeypatch, clock)
+    monkeypatch.setattr(sup, 'run_row', _work(clock, worked, drain_after=2))
+
+    end = sup.agent_loop(1, [], 'x', clock.now + 2 * 3600, {}, hub=board)
+
+    assert end == 'idle', end                                        # the seat ends idle once the board drains
+    assert worked == ['t_a', 't_a'], worked                          # two turns, each reported progress
+    assert gate_calls, 'the seat reached the idle-end and the gate was asked (open rows remained)'
+    first, first_now = gate_calls[0]
+    assert first['open_rows'] == 1, first                            # one row remained open on the board
+    assert first['claim'] is None and first['session_live'] is True, first
+    assert first['last_seen_at'] == first_now, first                 # the record carries the sweep's now
+    assert gate_calls[-1][0]['open_rows'] == 0, gate_calls           # the board drained: the last ask passed
+
+
+def test_a_progress_turn_resets_the_idle_clock_so_no_premature_end_follows_it(monkeypatch):
+    """a turn that reported progress resets the idle clock, so the seat does not end idle right
+    after that turn - it keeps asking past the quiet threshold, then ends idle."""
+    clock = _Clock()
+    board = _Board()
+    worked = []
+    _wire(monkeypatch, clock)
+    monkeypatch.setattr(sup, 'IDLE_S', 10)
+
+    def work(name, hub, row, entries, offset, until):
+        clock.now += 10                     # a turn's work: less than the IDLE_S the seat needs
+        worked.append(row['id'])
+        if len(worked) >= 2:
+            hub.rows_ = []                   # the row is worked away: the board drains
+        return 'ready'                        # the turn reported progress
+
+    monkeypatch.setattr(sup, 'run_row', work)
+
+    end = sup.agent_loop(1, [], 'x', clock.now + 2 * 3600, {}, hub=board)
+
+    assert end == 'idle', end
+    assert worked == ['t_a', 't_a'], worked                          # two turns reported progress
+    assert board.sweeps >= 4, board.sweeps                           # the seat kept asking after the turns: no premature end
