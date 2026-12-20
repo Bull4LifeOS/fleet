@@ -40,3 +40,4 @@ superleader/worktree.py
 superleader/finding_ledger.py
 superleader/fleet_diff.py
 superleader/fleet_command.py
+superleader/model_filter.py
