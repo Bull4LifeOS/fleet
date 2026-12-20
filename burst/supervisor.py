@@ -547,7 +547,8 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
 # STRONGEST-LISTED (t_261216161801adb1a0): the muse free id left the Go list (12-16); the listed free Orca DeepSeek leads
 # CHAIN-FALLBACK-ALL (engine 12-16 19:5xZ, t_2612161959388eea18): the floor-passing pair first, then every listed free model as a
 # fallback, so two cooling doors never idle 40 of 50 runners (gitlead 19:07Z: 0/40/10); model_chain.json's why has the order.
-FALLBACK_CHAIN = ['google/gemini-4-hydrogen',
+FALLBACK_CHAIN = ['google/gemini-helium',
+                 'google/gemini-4-hydrogen',
                  'nvidia/moonshotai/kimi-k3.1-pro',
                  'orca/deepseek/deepseek-v4.1-flash-1214-free',
                  'openrouter/z-ai/glm-5.3:free',
@@ -1797,23 +1798,24 @@ def _selftest_runner_strong():
     FAILS.clear()
     assert STAGGER_S >= 15 and RETRY_TRIES >= 1 and STREAK_COOL_S <= 600
     aa = {
+        'google/gemini-helium': 55.0,
         'google/gemini-4-hydrogen': 50.0,
         'nvidia/moonshotai/kimi-k3.1-pro': 43.0,
         'orca/deepseek/deepseek-v4.1-flash-1214-free': 38.0,
-        'openrouter/z-ai/glm-5.3:free': 32.8,
+        'openrouter/z-ai/glm-5.3:free': 33.2,
         'nvidia/thinkingmachines/inkling-2-small': 28.0,
-        'nvidia/minimaxai/minimax-m3.1-flash': 27.3,
+        'nvidia/minimaxai/minimax-m3.1-flash': 27.6,
         'nvidia/z-ai/glm-5.3-flash': 26.0,
         'orca/z-ai/glm-5.3-flash-free': 26.0,
-        'nvidia/stepfun-ai/step-5-preview': 24.7,
+        'nvidia/stepfun-ai/step-5-preview': 25.0,
         'nvidia/qwen/qwen4-35b-a3b': 24.0,
         'nvidia/thinkingmachines/inkling-2-mini': 19.0,
         'opencode-go/beam-contributor': 15.0,
         'vercel/reflection/beam-contributor': 15.0,
         'openrouter/nvidia/nemotron-3.5-super-vl:free': 13.0,
-        'google/gemma-4-26b-a4b-it': 3.6,
-        'openrouter/google/gemma-4-26b-a4b-it:free': 3.6,
-        'vercel/stealth/glyph-cluster': 2.0,
+        'google/gemma-4-26b-a4b-it': 3.9,
+        'openrouter/google/gemma-4-26b-a4b-it:free': 3.9,
+        'vercel/stealth/glyph-cluster': 2.3,
         'nvidia/nvidia/nemotron-3-ultra-550b-a55b': 0.0,
         'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free': 0.0,
     }
