@@ -1,0 +1,5 @@
+- INTENT: Retire fleet_files.py, an unused module.
+- OPEN ROWS: none
+- DONE WHEN: module deleted, tests deleted, and full suite passes.
+- FILES: superleader/fleet_files.py, tests/test_fleet_files.py, tests/retired_modules.txt
+- CHECK: python3 -m pytest -q tests/
