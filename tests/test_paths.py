@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from superleader import clean, config, events, handoff, ledger
+from superleader import clean, config, events, handoff
 
 
 def _dir(tmp_path):
@@ -48,26 +48,6 @@ def test_config_crlf_same_as_lf(tmp_path):
     lf.write_text(text, encoding="utf-8", newline="\n")
     crlf.write_text(text.replace("\n", "\r\n"), encoding="utf-8", newline="")
     assert config.load(path=lf).agent == config.load(path=crlf).agent
-
-
-def test_ledger_write_read_str_and_path(tmp_path):
-    d = _dir(tmp_path)
-    p_str = str(d / "ledger.jsonl")
-    p_path = d / "ledger.jsonl"
-    L = ledger.Ledger(p_str)
-    L.add("s", "approach", "refuted", "why")
-    L2 = ledger.Ledger(p_path)
-    assert [e["subject"] for e in L2.entries()] == ["s"]
-
-
-def test_ledger_crlf_same_as_lf(tmp_path):
-    d = _dir(tmp_path)
-    line = '{"t": 1, "subject": "a", "approach": "x", "verdict": "refuted", "why": "w"}\n'
-    lf = d / "lf.jsonl"
-    crlf = d / "crlf.jsonl"
-    lf.write_text(line, encoding="utf-8", newline="\n")
-    crlf.write_text(line.replace("\n", "\r\n"), encoding="utf-8", newline="")
-    assert ledger.Ledger(lf).entries() == ledger.Ledger(crlf).entries()
 
 
 def test_clean_untracked_crlf_and_spaces(tmp_path):
