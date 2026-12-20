@@ -25,3 +25,4 @@ superleader/journal.py
 superleader/github_board.py
 superleader/github_paged_board.py
 superleader/harness_profile.py
+superleader/webhook.py
