@@ -38,3 +38,4 @@ superleader/worktree_status.py
 superleader/state_admission.py
 superleader/worktree.py
 superleader/finding_ledger.py
+superleader/fleet_diff.py
