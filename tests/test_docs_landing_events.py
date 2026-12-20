@@ -53,7 +53,10 @@ def test_doc_exists():
 # ``fleet_rate`` joined the set on 2026-12-19 by row A-fleet-rate-retire for
 # the same reason: this page names it among the log's readers and is not that
 # row's file, so its stale mention waits for a doc row too.
-RETIRED_BUT_STILL_NAMED = {"notice_log", "fleet_rate"}
+# ``landing_recover`` joined the set on 2026-12-19 by row C-landing-recover-retire:
+# this page names it as the way back from a stuck merge and is not that row's
+# file, so its stale mention waits for a doc row too.
+RETIRED_BUT_STILL_NAMED = {"notice_log", "fleet_rate", "landing_recover"}
 
 
 def test_named_modules_exist():
