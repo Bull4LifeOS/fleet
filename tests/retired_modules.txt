@@ -28,6 +28,7 @@ superleader/github_board.py
 superleader/github_paged_board.py
 superleader/harness_profile.py
 superleader/webhook.py
+superleader/webhook_retry.py
 superleader/worktree_sweep.py
 superleader/worktree_changes.py
 superleader/worktree_clean.py
