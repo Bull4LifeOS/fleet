@@ -13,7 +13,7 @@ brief in current terms; do not paste a quoted block and call it intent.
   progress and modules that already exist. Saying a module does not exist when
   `superleader/<name>.py` is present is flagged.
 - **DONE WHEN** - the exact checks that make the row done. List at least two
-  checkable items (lines starting `- `, `* ` or `1.`), or name a command in
+  checkable items (lines starting `- `, `* `, or a number with `.` or `)` such as `1.` or `2)`), or name a command in
   backticks.
 - **FILES** - the files to touch. Mark a brand new file with `(new)`; a path
   marked `(new)` that already exists is flagged. End with a `CHECK:` line naming

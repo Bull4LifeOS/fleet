@@ -61,12 +61,8 @@ from superleader.files_disjoint import files_of
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUDY_PATH = os.path.join(
     HERE, "studies", "git4-brief-lint-numbered-donewhen-1215.md")
-PATCH = ("READY-PATCH pending: lead writes STUDY_TEXT to "
-         "studies/git4-brief-lint-numbered-donewhen-1215.md, applies "
-         "the ranked brief_lint patch, then removes these xfails "
-         "(burst_lander FIX round 1, cycle503 git4)")
-xfail_patch = pytest.mark.xfail(strict=True, reason=PATCH)
-xfail_fix = pytest.mark.xfail(strict=True, reason=PATCH)
+# READY-PATCH applied by engine 12-20 (row t_2612201930483e5e08): the study file is written, the winner patch is in
+# superleader/brief_lint.py, and the strict xfail pins below are plain tests now.
 
 _INTENT = "build the thing now because users need a working brief lint module today"
 
@@ -292,43 +288,36 @@ def test_ranked_recipe_winner_present():
     assert "Round-2 FIX answer" in STUDY_TEXT
 
 
-@xfail_patch
 def test_landed_study_file_matches_embedded_text():
     with open(STUDY_PATH, encoding="utf-8") as fh:
         assert fh.read() == STUDY_TEXT
 
 
-@xfail_fix
 def test_numbered_1_and_2_done_when_not_thin():
     text = _brief("1. tests pass in tests/test_brief_lint.py\n2. review finds nothing wrong")
     assert "done when is thin" not in brief_lint.lint(text)
 
 
-@xfail_fix
 def test_numbered_10_counts():
     text = _brief("9. first review point is done\n10. second review point is done")
     assert "done when is thin" not in brief_lint.lint(text)
 
 
-@xfail_fix
 def test_paren_numbered_counts():
     text = _brief("1) tests pass in tests/test_brief_lint.py\n2) review finds nothing wrong")
     assert "done when is thin" not in brief_lint.lint(text)
 
 
-@xfail_fix
 def test_indented_numbered_counts():
     text = _brief("  1. tests pass in tests/test_brief_lint.py\n  2. review finds nothing wrong")
     assert "done when is thin" not in brief_lint.lint(text)
 
 
-@xfail_fix
 def test_decimal_prose_not_an_item():
     items = brief_lint._checkable_items("1.5 hours of work\n2.5 hours of review")
     assert items == []
 
 
-@xfail_fix
 def test_checkable_items_numbered_and_bullets():
     items = brief_lint._checkable_items("1. a\n2. b\n10. c\n3) d\n1.5 hours\n- e\n* f\nplain")
     assert items == ["1. a", "2. b", "10. c", "3) d", "- e", "* f"]

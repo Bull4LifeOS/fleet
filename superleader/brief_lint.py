@@ -34,6 +34,9 @@ def _match_part(line):
             # The label must end at a word boundary: "INTENTION" is not INTENT.
             if rest == "" or not rest[0].isalnum():
                 rest = rest.strip()
+                # OPEN-NONE (engine 12-20): "OPEN ROWS" is the same label (the planner template's heading), not OPEN + the text "ROWS".
+                if part == "OPEN" and re.match(r"(?i)rows\b", rest):
+                    rest = rest[4:].strip()
                 # Drop a single leading separator so "INTENT: foo" yields "foo".
                 if rest and rest[0] in (":", "-", "\u2014"):
                     rest = rest[1:].strip()
@@ -67,7 +70,11 @@ def _checkable_items(body):
     items = []
     for line in body.splitlines():
         stripped = line.strip()
-        if stripped.startswith("- ") or stripped.startswith("* ") or stripped.startswith("1."):
+        if (
+            stripped.startswith("- ")
+            or stripped.startswith("* ")
+            or re.match(r"\d+[.)](\s|$)", stripped)
+        ):
             items.append(stripped)
     return items
 
@@ -159,7 +166,8 @@ def lint(text, repo_root=None):
     characters should be restated in current terms instead of pasted.
 
     Additional checks: INTENT must carry at least 12 words; DONE WHEN must hold
-    at least 2 checkable items (lines starting "- ", "* " or "1.") unless an
+    at least 2 checkable items (lines starting "- ", "* ", or a
+    number with "." or ")" such as "1." or "2)"; "1.5 hours" is prose) unless an
     item names a command in backticks. When ``repo_root`` is given, a FILES
     entry marked "(new)" that already exists, or an INTENT/OPEN line claiming
     "no <name> module exists" while superleader/<name>.py exists, is flagged.
@@ -185,7 +193,9 @@ def lint(text, repo_root=None):
             problems.append("missing: {}".format(part))
         else:
             body = "\n".join(content[part]).strip()
-            if len(body) < 20:
+            # OPEN-NONE (engine 12-20, row t_2612201930483e5e08): "none" is a whole answer for OPEN - the feeder checks the FILES
+            # overlap with open rows itself - so it passes the floor; 12-20 the planners' "OPEN ROWS: none" dropped 19 good rows.
+            if len(body) < 20 and not (part == "OPEN" and re.match(r"(?i)none\b", body)):
                 problems.append("empty: {}".format(part))
 
     # Intent thin check.
