@@ -442,9 +442,6 @@ def _extract(models, task_kind, args, kwargs):
 
 
 def pick(models=None, task_kind=None, *args, **kwargs):
-    # HARNESS-PROFILE (K13) is retired (row t_26122004400040480d): no caller passed harness=, the keyword is still
-    # accepted and ignored so an old call does not fail.
-    kwargs.pop("harness", None)
     models, task_kind = _extract(models, task_kind, args, kwargs)
     candidates = _normalize_candidates(models)
     if task_kind is not None:

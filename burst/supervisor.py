@@ -315,7 +315,11 @@ NEXT_RETRY = re.compile(r'"nextRetryAt"\s*:\s*"?([^",}\s]+)')
 # never answered), and working turns cut at 2424-2458 s with 109-185 KB out. A turn that has written STALL_WORK_BYTES or more gets
 # STALL_WORK_S of silence; a turn under it keeps STALL_S. STALL-GAP keeps logging each silence that recovers, so the next 24 h read
 # shows the tail between 420 and 900 s and sets STALL_WORK_S from it (Dean and Barroso, "The Tail at Scale"); C10: no cap of ours.
-STALL_WORK_S = 15 * 60
+# STALL-WORK-TAIL (engine 12-20, row t_26122017565100ff30): that read, runner_goodput hours 09-13Z 12-20: 565 silences that ended in
+# more output, max 415 s (inkling-2-small 324, p50 125 s), none between 420 and 900 s; inkling-2-small's refused tries cost 1279 s
+# each (38, 13.5 h) against 123 s 01-08Z. The longer wait saved no turn and held each hung seat 480 s more, so the working cut is the
+# stall cut again; the gap log stays, and a recovering tail past STALL_S raises it from data.
+STALL_WORK_S = STALL_S
 STALL_WORK_BYTES = 16 * 1024
 
 
@@ -567,6 +571,7 @@ FALLBACK_CHAIN = ['google/gemini-helium',
                  'orca/deepseek/deepseek-v4.1-flash-1214-free',
                  'openrouter/z-ai/glm-5.3:free',
                  'nvidia/thinkingmachines/inkling-2-small',
+                 'google/gemini-3.6-flash',
                  'nvidia/minimaxai/minimax-m3.1-flash',
                  'nvidia/z-ai/glm-5.3-flash',
                  'orca/z-ai/glm-5.3-flash-free',
@@ -576,17 +581,16 @@ FALLBACK_CHAIN = ['google/gemini-helium',
                  'opencode-go/beam-contributor',
                  'vercel/reflection/beam-contributor',
                  'openrouter/nvidia/nemotron-3.5-super-vl:free',
+                 'google/gemini-3.5-flash-lite',
                  'google/gemma-4-26b-a4b-it',
                  'openrouter/google/gemma-4-26b-a4b-it:free',
                  'vercel/stealth/glyph-cluster',
                  'nvidia/nvidia/nemotron-3-ultra-550b-a55b',
                  'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free',
-                 'google/gemini-3.6-flash',
                  'openrouter/nvidia/nemotron-3.5-lightning:free',
                  'vercel/nvidia/nemotron-3.5-lightning-free',
                  'google/gemini-2.5-flash-lite',
                  'google/gemini-3.1-flash-lite',
-                 'google/gemini-3.5-flash-lite',
                  'opencode-go/subq-savant-1.4-free',
                  'openrouter/recursive/flint-v1.1:free',
                  'openrouter/scaledown/toolcall:free',
@@ -1943,6 +1947,7 @@ def _selftest_runner_strong():
         'orca/deepseek/deepseek-v4.1-flash-1214-free': 38.0,
         'openrouter/z-ai/glm-5.3:free': 33.2,
         'nvidia/thinkingmachines/inkling-2-small': 28.0,
+        'google/gemini-3.6-flash': 27.8,
         'nvidia/minimaxai/minimax-m3.1-flash': 27.6,
         'nvidia/z-ai/glm-5.3-flash': 26.0,
         'orca/z-ai/glm-5.3-flash-free': 26.0,
@@ -1952,6 +1957,7 @@ def _selftest_runner_strong():
         'opencode-go/beam-contributor': 15.0,
         'vercel/reflection/beam-contributor': 15.0,
         'openrouter/nvidia/nemotron-3.5-super-vl:free': 13.0,
+        'google/gemini-3.5-flash-lite': 8.9,
         'google/gemma-4-26b-a4b-it': 3.9,
         'openrouter/google/gemma-4-26b-a4b-it:free': 3.9,
         'vercel/stealth/glyph-cluster': 2.3,
