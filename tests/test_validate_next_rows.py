@@ -1349,7 +1349,7 @@ def test_embedded_manifest_files_are_fleet_disjoint_and_real():
     every other entry must still exist.
 >>>>>>> f2cbf38a (t_2612191726522694bb: retire the seven-check setup meter nothing runs)
     """
-    retired = {"superleader/pace.py", "superleader/setup_check.py"}
+    retired = {"superleader/pace.py", "superleader/setup_check.py", "superleader/worktree.py"}
     entries = re.findall(r"^- ((?:superleader|tests)/\S+)( \(new\))?$",
                          MANIFEST_TEXT, re.M)
     assert len(entries) == 97

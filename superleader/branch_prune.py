@@ -29,13 +29,9 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-try:
-    from . import worktree as _worktree
-except ImportError:  # pragma: no cover - flat layout fallback
-    try:
-        import worktree as _worktree
-    except ImportError:
-        _worktree = None
+# superleader.worktree is retired; branch_prune keeps the documented
+# porcelain fallback in _checked_out_branches, so no import is needed.
+_worktree = None
 
 __all__ = ["prune", "PruneResult"]
 
