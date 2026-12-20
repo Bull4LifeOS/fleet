@@ -132,6 +132,12 @@ superleader/fleet_markdown.py``, tree verified byte-identical to HEAD
 ``85dc534``). Full suite (checker sub-agent re-run 2026-12-15): see the
 row's CHECK line; the landing commit carries the numbers.
 
+UPDATE 2026-12-20 (row t_261220200608baff10): ``superleader/fleet_html.py``
+was retired, so its sibling anchor and the twin comparison above were
+removed with it; the markdown anchors and the 4 xfail defect pins are
+unchanged (the counts in the dated RESULTS paragraph above describe that
+2026-12-15 run, one anchor more than today's file).
+
 CHECK (row): pytest on this file, the markdown edge suites, and the full
 suite, run 2026-12-15 - numbers pasted on the row and in the commit
 message.
