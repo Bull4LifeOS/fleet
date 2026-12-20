@@ -34,7 +34,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from superleader import agent_prompt, agent_registry, agent_run, sqlite_board
+from superleader import agent_registry, agent_run, sqlite_board
 
 #: Agent name the kit recognises. Any of the four landed adapters validates;
 #: the loop only needs a valid name; the real process runner is substituted
@@ -164,7 +164,7 @@ def run_example(workdir):
             "body": "Claim this row, run a fake agent on its prompt, post the note.",
         })
 
-        prompt = agent_prompt.build_prompt(
+        prompt = agent_run.build_prompt(
             board.row(ROW_ID), brief=BRIEF
         )
 

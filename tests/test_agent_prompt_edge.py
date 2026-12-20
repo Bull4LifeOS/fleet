@@ -1,4 +1,4 @@
-"""Edge-case tests for superleader.agent_prompt.build_prompt.
+"""Edge-case tests for superleader.agent_run.build_prompt.
 
 The prompt builder runs on whatever a user hands the kit -- empty boards,
 rows from another store, unicode titles, odd types -- so bad input must
@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from superleader.agent_prompt import build_prompt
+from superleader.agent_run import build_prompt
 
 
 class _BadStr:

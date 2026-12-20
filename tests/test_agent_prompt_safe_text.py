@@ -12,7 +12,7 @@ unicode must come out untouched and the whole prompt must encode as UTF-8.
 
 import pytest
 
-from superleader.agent_prompt import build_prompt
+from superleader.agent_run import build_prompt
 
 
 def _result_lines(prompt):
