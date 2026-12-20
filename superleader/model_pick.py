@@ -441,30 +441,12 @@ def _extract(models, task_kind, args, kwargs):
     return models, task_kind
 
 
-def _harness_filter(candidates, harness):
-    """HARNESS-PROFILE (K13): drop candidates stamped with another profile key.
-
-    An unstamped candidate is kept only when no stamped candidate for this key
-    exists. With no harness given, today's pick is completely unchanged.
-    """
-    try:
-        from . import harness_profile as _hp
-    except Exception:
-        try:
-            import harness_profile as _hp
-        except Exception:
-            return candidates
-    if isinstance(harness, dict):
-        harness = harness.get("key")
-    return _hp.filter_for_harness(candidates, harness)
-
-
 def pick(models=None, task_kind=None, *args, **kwargs):
-    harness = kwargs.pop("harness", None)
+    # HARNESS-PROFILE (K13) is retired (row t_26122004400040480d): no caller passed harness=, the keyword is still
+    # accepted and ignored so an old call does not fail.
+    kwargs.pop("harness", None)
     models, task_kind = _extract(models, task_kind, args, kwargs)
     candidates = _normalize_candidates(models)
-    if harness is not None:
-        candidates = _harness_filter(candidates, harness)
     if task_kind is not None:
         matching = [c for c in candidates
                     if _task_of(c) is not None and _is_hashable(_task_of(c))

@@ -1,15 +1,15 @@
 """Tests for superleader.board_transfer: moving rows between board backends.
 
 The SQLite tests seed a real temp board, export it to a nested path, and import
-it into a second temp board. The GitHub test uses a fake transport (never the
-network) and checks the create and comment POST bodies it receives.
+it into a second temp board. (The GitHub board and its fake-transport import test were
+retired with the board, row t_26122004400040480d.)
 """
 
 import json
 
 import pytest
 
-from superleader import board_transfer, github_board, sqlite_board
+from superleader import board_transfer, sqlite_board
 
 
 def _note_texts(row):
@@ -81,86 +81,6 @@ def test_sqlite_export_import_round_trip(tmp_path):
     assert [row["cost"] for row in imported] == [2, 3]
     assert _note_texts(imported[0]) == ["started exploring", "guide outline ready"]
     assert _note_texts(imported[1]) == ["claimed by worker-2"]
-
-
-def test_import_into_github_board_posts_creates_and_notes(tmp_path):
-    payload_path = tmp_path / "rows.json"
-    payload_path.write_text(
-        json.dumps(
-            [
-                {
-                    "title": "task one",
-                    "body": "body one",
-                    "status": "open",
-                    "notes": ["note one"],
-                },
-                {
-                    "title": "task two",
-                    "body": "body two",
-                    "status": "claimed",
-                    "notes": [{"text": "note two"}],
-                },
-            ]
-        ),
-        encoding="utf-8",
-    )
-
-    calls = []
-    next_number = [100]
-
-    def transport(method, url, headers, body_bytes):
-        calls.append((method, url, body_bytes))
-        body = json.loads(body_bytes) if body_bytes else {}
-        if method == "POST" and url.endswith("/issues"):
-            next_number[0] += 1
-            return 201, json.dumps(
-                {
-                    "number": next_number[0],
-                    "title": body.get("title"),
-                    "body": body.get("body"),
-                    "state": "open",
-                    "labels": [{"name": label} for label in body.get("labels") or []],
-                }
-            ).encode("utf-8")
-        if method == "POST" and url.endswith("/comments"):
-            return 201, json.dumps({"id": 999, "body": body.get("body")}).encode("utf-8")
-        return 404, b"{}"
-
-    board = github_board.GithubBoard(
-        "owner",
-        "repo",
-        "fake-token-for-test",
-        transport=transport,
-        base_url="https://api.github.com",
-    )
-    new_ids = board_transfer.import_rows(board, payload_path)
-
-    assert new_ids == [101, 102]
-
-    create_bodies = [
-        json.loads(body)
-        for method, url, body in calls
-        if method == "POST" and url.endswith("/issues")
-    ]
-    assert [body["title"] for body in create_bodies] == ["task one", "task two"]
-    assert [body["labels"] for body in create_bodies] == [["open"], ["claimed"]]
-    assert [body["body"] for body in create_bodies] == ["body one", "body two"]
-
-    comment_calls = [
-        (url, json.loads(body))
-        for method, url, body in calls
-        if method == "POST" and url.endswith("/comments")
-    ]
-    assert comment_calls == [
-        (
-            "https://api.github.com/repos/owner/repo/issues/101/comments",
-            {"body": "note one"},
-        ),
-        (
-            "https://api.github.com/repos/owner/repo/issues/102/comments",
-            {"body": "note two"},
-        ),
-    ]
 
 
 def test_import_rejects_top_level_object(tmp_path):

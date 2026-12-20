@@ -20,7 +20,7 @@ import urllib.request
 
 import pytest
 
-from superleader import board, board_factory, config, github_board, sqlite_board
+from superleader import board, board_factory, config, sqlite_board
 
 UNICODE = "\u00fcn\u00efc\u00f8d\u00e9-\u65e5\u672c\u8a9e-\U0001f680"
 LONG = "x" * 5000
@@ -392,120 +392,21 @@ def test_injected_import_failure_falls_back_to_the_hosted_board(monkeypatch):
 # -- github build ---------------------------------------------------------
 
 
-def test_github_build_passes_owner_repo_and_token():
-    """Found a bug: every github value the factory worked out was dropped.
-
-    The github backend class takes ``*args``/``**kwargs``, so the factory's
-    signature match found no named parameters and called it with nothing at
-    all, losing the owner, the repo, the token and the transport.
-    """
+@pytest.mark.parametrize("alias", ["github", "gh", "issues", "github_issues", "github-issues", "GitHub"])
+def test_every_github_alias_builds_the_hosted_board(alias):
+    """The GitHub board was retired (row t_26122004400040480d): the aliases fall back to the hosted board."""
     built = board_factory.build(
-        Settings(backend="github", owner="own", repo="rep", agent="a", token_env=TOKEN_ENV),
-        environ={TOKEN_ENV: TOKEN},
+        Settings(backend=alias, board_url="http://board.example/api", agent="a", owner="own", repo="rep"), environ={}
     )
-    assert isinstance(built, github_board.GithubBoard)
-    assert built.owner == "own"
-    assert built.repo == "rep"
-    assert built.token == TOKEN
-
-
-def test_github_build_reads_owner_and_repo_from_the_board_url():
-    """Found a bug: owner and repo parsed out of settings never reached the board.
-
-    A ``board_url`` naming a github repository, or a ``repo`` written as
-    ``owner/repo``, was parsed and then thrown away by the same empty call the
-    previous test describes.
-    """
-    built = board_factory.build(
-        Settings(backend="github", board_url="https://github.com/own/rep", token_env=TOKEN_ENV),
-        environ={TOKEN_ENV: TOKEN},
-    )
-    assert built.owner == "own"
-    assert built.repo == "rep"
-    assert built.token == TOKEN
-    # A repo given as owner/repo names both halves.
-    built = board_factory.build(
-        Settings(backend="github", repo="own/rep", token_env=TOKEN_ENV),
-        environ={TOKEN_ENV: TOKEN},
-    )
-    assert built.owner == "own"
-    assert built.repo == "rep"
-
-
-def test_github_build_keeps_the_injected_transport():
-    """Found a bug: the injected transport was dropped for github backends.
-
-    The github board fell back to its default urllib transport, so a caller
-    that injected one (tests, offline runs) silently went to the network.
-    """
-    seen = []
-
-    def transport(method, url, headers, body):
-        seen.append((method, url))
-        return 200, b"[]", {}
-
-    built = board_factory.build(
-        Settings(backend="github", owner="own", repo="rep"), environ={}, transport=transport
-    )
-    assert built.transport is transport
-    # The github board reaches the issues endpoint through the injected
-    # transport, which proves no real network was used.
-    assert built.rows() == []
-    # It is the paged board now, so the first call also asks for the first
-    # page explicitly while keeping the issues endpoint.
-    assert seen[0][1].split("?", 1)[0].endswith("/repos/own/rep/issues")
-    assert "per_page=" in seen[0][1] and "page=1" in seen[0][1]
-
-
-def test_github_build_never_stores_the_token_where_an_owner_belongs():
-    """Found a bug: with no owner and no repo the token was handed over as one.
-
-    The factory's positional guesses put the token where an owner belongs, so
-    a token would have travelled in a github API path.
-    """
-    built = board_factory.build(
-        Settings(backend="github", token_env=TOKEN_ENV), environ={TOKEN_ENV: TOKEN}
-    )
-    assert built.owner == ""
-    assert built.repo == ""
-    assert built.token == TOKEN
-
-
-def test_github_build_without_owner_and_repo_still_gets_its_token():
-    """Found a bug: a repo given as ``owner/repo`` kept only its last half.
-
-    The owner split out of the slug was dropped along with everything else,
-    so the board was built pointing at the wrong repository.
-    """
-    built = board_factory.build(
-        Settings(backend="github", repo="own/rep", token_env=TOKEN_ENV),
-        environ={TOKEN_ENV: TOKEN},
-    )
-    assert built.token == TOKEN
-    assert built.owner == "own"
-
-
-def test_github_build_keeps_unicode_owner_and_repo():
-    """Found a bug: unicode owner and repo names never reached the board."""
-    built = board_factory.build(
-        Settings(backend="github", owner=UNICODE, repo=UNICODE), environ={}
-    )
-    assert built.owner == UNICODE
-    assert built.repo == UNICODE
+    assert isinstance(built, board.Board)
+    assert built.base_url == "http://board.example/api"
 
 
 def test_github_build_calls_nothing_at_build_time():
-    """Found a bug: the values the factory parsed were simply not handed over."""
     built = board_factory.build(
-        Settings(backend="github", owner="own", repo="rep"), environ={}, transport=caught_transport
-    )
-    assert built.owner == "own"
-
-
-def test_github_build_falls_back_to_hosted_when_the_module_is_missing(monkeypatch):
-    monkeypatch.setattr(board_factory, "_try_import", lambda name: None)
-    built = board_factory.build(
-        Settings(backend="github", board_url="http://board.example/api", agent="a"), environ={}
+        Settings(backend="github", owner="own", repo="rep", board_url="http://board.example/api"),
+        environ={},
+        transport=caught_transport,
     )
     assert isinstance(built, board.Board)
 

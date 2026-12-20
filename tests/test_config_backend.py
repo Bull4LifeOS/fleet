@@ -36,8 +36,8 @@ def test_backend_sqlite_from_file(tmp_path):
     assert isinstance(b, sqlite_board.SqliteBoard)
 
 
-def test_backend_github_from_settings():
-    github_board = pytest.importorskip("superleader.github_board")
+def test_backend_github_is_retired_and_builds_the_hosted_board():
+    # The GitHub board was retired (row t_26122004400040480d): the github aliases build the hosted board.
     settings = config.Settings(
         board_url="http://example.com",
         agent="agent-a",
@@ -46,9 +46,8 @@ def test_backend_github_from_settings():
         token_env="TOK",
     )
     b = config.board_from(settings, environ={"TOK": "tok-value"})
-    assert isinstance(b, github_board.GithubBoard) or isinstance(
-        b, github_board.GitHubBoard
-    )
+    assert isinstance(b, board.Board)
+    assert b.base_url == "http://example.com"
 
 
 def test_unknown_backend_falls_back_to_hosted():
