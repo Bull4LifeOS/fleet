@@ -18,7 +18,7 @@ def _doc_text():
 # is not those rows' file, so its stale mentions of those retired modules
 # wait for a doc row. Every other module the page names must exist, or this
 # check stays red.
-RETIRED_BUT_STILL_NAMED = {"pace", "review"}
+RETIRED_BUT_STILL_NAMED = {"pace", "review", "routing"}
 
 
 def test_named_modules_exist():

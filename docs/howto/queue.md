@@ -75,8 +75,8 @@ own lead.
 ## Where the queue fits
 
 In a wake, `superleader/wake.py` uses this ranking for the rows a lead hands
-on, while `superleader/pace.py` watches the weekly allowance and
-`superleader/routing.py` decides which free seat can take a row. Keep the queue
+on, while `superleader/pace.py` watches the weekly allowance and the board
+assigns a free seat to the row. Keep the queue
 in its own module and pass it plain mappings; then the ranking stays testable
 without a board, a network or a token. Start by rerunning the example, then
 replace its rows with the rows your own board returns.
