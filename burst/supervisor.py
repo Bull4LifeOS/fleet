@@ -501,6 +501,13 @@ DOORS = {'openrouter': 'https://openrouter.ai/api/v1', 'google': 'https://genera
 KEY_PREFIX = {'openrouter': 'OPENROUTER_', 'google': 'GEMINI_', 'vercel': 'VERCEL_', 'nvidia': 'NVIDIA_', 'nous': 'NOUS_',
               'orca': 'ORCA_', 'ifm': 'IFM_', 'opencode-go': 'OC_KEY_A'}
 SECRET_PREFIXES = tuple(KEY_PREFIX.values()) + ('HUB_GIT_',)
+# RUNNER-ZEN (engine 12-21, row t_2612210215214090ab; the admin 12-20 23:40-23:46Z: "only stealth models or free models like ember muse are
+# unlimited ... study how you find and tag them correctly"): a CLI door is a provider the OpenCode CLI serves itself, with NO key -
+# OpenCode Zen's free models (https://opencode.ai/docs/zen/). Measured 12-21 02:10-02:14Z on Linux with an empty HOME (no auth.json, no
+# key): opencode/muse-ember-1.1-free answered PONG in 3 s on @opencode/cli 2.2.7 (this workflow's pin) and 2.6.4; the same ids by plain
+# HTTP answer 429 FreeUsageLimitError "Free models work in OpenCode", so a CLI door has no HTTP preflight. Zen's own refusal on a spent
+# free model ("Free usage limit reached", deepseek-v4.1-flash-free from the i5's address) is a door refusal like any other (REFUSED).
+CLI_DOORS = ('opencode',)
 DOOR_S, COOL_S, ATTEMPTS = 150, 900, 6
 # HEADER-CUT (engine 12-19, row t_261219022254209b2a): opencode waits up to 300 s for a door's response HEADERS and retries a
 # timed-out request three times (@opencode/cli 2.2.7: headerTimeout ?? 300000, chunkTimeout ?? 900000; opencode's providers
@@ -543,7 +550,7 @@ HARD = ('insufficient', 'payment required', '402', 'unauthorized', '401', '403',
 RETRY_TRIES, RETRY_S, STAGGER_S, QUICK_S = 2, (15, 45), 20, 60
 FAIL_STREAK, STREAK_COOL_S, QUOTA_RECHECK_S = 3, 300, 1800   # NO-ONE-HIT: 3 failures in a row skip one key 5 min; nothing else cools
 REFUSED = ('429', 'rate limit', 'rate_limit', 'quota', 'unauthorized', '401', '403', '404', 'not found', '502', '503',
-           'overloaded', 'insufficient', 'payment required', '402')
+           'overloaded', 'insufficient', 'payment required', '402', 'usage limit')   # RUNNER-ZEN: Zen's "Free usage limit reached"
 COOL = {}
 
 
@@ -627,9 +634,10 @@ def chain_for(chain, secrets, allowed):
     out = []
     for full in chain:
         prov, _, model = full.partition('/')
-        if full not in allowed or prov not in KEY_PREFIX or not model:
+        if full not in allowed or (prov not in KEY_PREFIX and prov not in CLI_DOORS) or not model:
             continue
-        keys = [secrets[k] for k in sorted(secrets) if k.startswith(KEY_PREFIX[prov]) and secrets[k]]
+        # RUNNER-ZEN: a CLI door has one key, the empty one (the CLI's own provider, no secret); OC_KEY is then '' for its turn
+        keys = [''] if prov in CLI_DOORS else [secrets[k] for k in sorted(secrets) if k.startswith(KEY_PREFIX[prov]) and secrets[k]]
         if keys:
             out.append((full, prov, model, keys))
     return out
@@ -969,6 +977,10 @@ def http_why(e):
 def oc_config(prov, model):
     """(opencode.json, the -m model id) for one door: the Go plan through its own provider, every other door as an
     OpenAI-compatible provider of its own name (x-<provider>), its key read from OC_KEY"""
+    if prov in CLI_DOORS:                      # RUNNER-ZEN: the CLI's built-in provider - no provider block, no baseURL, no key
+        full = prov + '/' + model
+        return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full, 'mcp': {'context7': CONTEXT7},
+                 **SUB_CONFIG}, full)
     if prov == 'opencode-go':
         full = 'opencode-go/' + model
         return ({'$schema': 'https://opencode.ai/config.json', 'model': full, 'small_model': full, 'mcp': {'context7': CONTEXT7},
@@ -1050,7 +1062,7 @@ def door_gate(prov, model, key, say=None, wait=None, timeout=None, base=None):
     return pf, max(1, int(time.time() - t0))
 
 
-RETRY_LINE = re.compile(r'\b(?:429|402|rate[ _-]?limit(?:ed)?|too many requests|retry(?:ing)?|overloaded|503|quota|payment required|'
+RETRY_LINE = re.compile(r'\b(?:429|402|rate[ _-]?limit(?:ed)?|usage[ _-]?limit|too many requests|retry(?:ing)?|overloaded|503|quota|payment required|'
                         r'(?:resource[ _-]?)?exhausted|insufficient[ _-]?(?:credits?|balance|funds))\b', re.I)
 
 
@@ -2126,6 +2138,18 @@ def selftest():
     assert ents[0][3] == ['a', 'b']
     cfg, mid = oc_config('openrouter', 'stealth/tinsel-alpha')
     assert mid == 'x-openrouter/stealth/tinsel-alpha' and cfg['provider']['x-openrouter']['options']['baseURL'] == DOORS['openrouter']
+    # RUNNER-ZEN: a CLI door needs no key - one empty key, the CLI's own provider (no provider block), no HTTP preflight - and
+    # Zen's own refusal words are a door refusal; the money guard still decides (a Zen id off free_models.txt never runs)
+    zen = 'opencode/muse-ember-1.1-free'
+    zents = chain_for([zen, 'openrouter/stealth/tinsel-alpha'], {}, {zen, 'openrouter/stealth/tinsel-alpha'})
+    assert zents == [(zen, 'opencode', 'muse-ember-1.1-free', [''])], zents      # no OpenRouter key here: the CLI door stays
+    assert chain_for(['opencode/glm-5.3'], {}, {zen}) == []
+    zcfg, zmid = oc_config('opencode', 'muse-ember-1.1-free')
+    assert zmid == zen and zcfg['model'] == zen and 'provider' not in zcfg and zcfg['permission']['question'] == 'deny', zcfg
+    assert preflight('opencode', 'muse-ember-1.1-free', '') is True
+    zen_out = json.dumps({'type': 'error', 'error': {'name': 'UnknownError', 'data': {'message': 'Free usage limit reached. '
+                                                      'Connect a provider or subscribe to OpenCode Go to keep going, or switch models.'}}})
+    assert door_refused(1, zen_out) and door_failed(1, zen_out, 2) and refusal_line(zen_out)
     assert 'stealth/tinsel-alpha' in cfg['provider']['x-openrouter']['models'] and '{env:OC_KEY}' in json.dumps(cfg)
     assert oc_config('opencode-go', 'beam-contributor')[1] == 'opencode-go/beam-contributor'
     # HEADER-CUT: a queued NVIDIA door stops waiting for headers after HEADER_MS; every other door keeps opencode's default,
