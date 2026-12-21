@@ -602,12 +602,12 @@ FALLBACK_CHAIN = ['google/gemini-helium',
                  'openrouter/recursive/flint-v1.1:free',
                  'nvidia/minimaxai/minimax-m3.1-flash',
                  'nvidia/stepfun-ai/step-5-preview',
-                 'nvidia/thinkingmachines/inkling-2-small',
                  'nvidia/nvidia/nemotron-3-ultra-550b-a55b',
                  'nvidia/moonshotai/kimi-k3.1-pro',
                  'orca/deepseek/deepseek-v4.1-flash-1214-free',
                  'opencode/muse-ember-1.1-free',
                  'openrouter/z-ai/glm-5.3:free',
+                 'nvidia/thinkingmachines/inkling-2-small',
                  'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free']
 
 
