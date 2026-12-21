@@ -46,4 +46,6 @@ S06: A claim with no real progress for hours is a zombie, heartbeat or not: rele
 S07: A fault corrected twice: a committed check that runs by itself, red on the unfixed code, green on the fix; notes or an unwired test do not count.
 S08: Playbook edits land as deltas on the current HEAD: only the changed lines, the untouched lines checked unchanged; never a rewrite of the whole file.
 S09: The strongest model plans, judges and builds big code; cheap models run bounded volume work (reads, lookups, tests) alone, escalating only on failure.
+SL-WHOLE: The SuperLeader is the whole self-improving loop (kit, door, retro, meters), never a short definition: each correction becomes a check that day. | check: tools/test_retro_age_own.py
 TESTS-TO-RUNNERS: On a loaded laptop only fleet tests with no trading import (direct, transitive, dynamic) go to GitHub runners; trading tests run here, must pass. | check: tools/test_runner_tests.py
+WAKE-FOR-GAIN: Wake or restart a paid seat only for work that waits on it: idle at its prompt is waiting, not dead; a restart names the row, not an old inbox. | check: tools/test_vitals_lead_wait.py
