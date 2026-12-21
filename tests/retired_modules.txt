@@ -62,3 +62,4 @@ superleader/ledger.py
 superleader/landing_queue.py
 superleader/zombie.py
 superleader/clean.py
+superleader/fleet_markdown.py
