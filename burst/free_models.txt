@@ -3,9 +3,9 @@
 google/gemini-helium
 google/gemini-4-hydrogen
 openrouter/z-ai/glm-5.3:free
-google/gemini-3.6-flash
 nvidia/z-ai/glm-5.3-flash
 orca/z-ai/glm-5.3-flash-free
+google/gemini-3.6-flash
 nvidia/qwen/qwen4-35b-a3b
 opencode-go/beam-contributor
 nvidia/thinkingmachines/inkling-2-mini
