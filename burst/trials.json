@@ -1,8 +1,10 @@
 {
-  "why": "MODEL-TRIALS-REVIVE (engine 12-20, row t_26122019521485ab10): written by seat_model_sync --chains at 2026-12-21T00:21:55Z - each seat named walks its untried model (unrated, under 20 cards of ours) first, then the shared chain (burst/supervisor.py trial_first)",
+  "why": "MODEL-TRIALS-REVIVE (engine 12-20, row t_26122019521485ab10): written by seat_model_sync --chains at 2026-12-21T09:01:33Z - each seat named walks its untried model (unrated, under 20 cards of ours) first, then the shared chain (burst/supervisor.py trial_first)",
   "seats": {
     "git1": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
-    "git11": "opencode-go/subq-savant-1.4-free",
-    "git21": "google/gemini-3.1-flash-lite"
+    "git11": "ifm/IFM/K2-Horizon-375B-A23B",
+    "git21": "opencode-go/subq-savant-1.4-free",
+    "git31": "google/gemini-3.1-flash-lite",
+    "git41": "nvidia/poolside/laguna-xs-2.1"
   }
 }
