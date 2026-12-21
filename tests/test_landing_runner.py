@@ -9,10 +9,6 @@ import os
 import subprocess
 from pathlib import Path
 
-import pytest
-
-pytest.importorskip("superleader.landing_queue")
-
 from superleader import landing_runner
 
 
@@ -104,8 +100,8 @@ def test_timeout_without_killpg(tmp_path, monkeypatch):
 
 
 def test_run_queue_record(tmp_path):
-    # A landing_queue branch record (a dict naming its worktree) is accepted
-    # directly, so a queued row needs no unpacking by the caller.
+    # A branch record (a dict naming its worktree) is accepted directly,
+    # so a queued row needs no unpacking by the caller.
     repo = tmp_path / "repo"
     repo.mkdir()
     _git_init(repo)
