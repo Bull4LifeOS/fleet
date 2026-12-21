@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from superleader import events, loop, meter
+from superleader import events
 
 
 TOKEN = 'super-secret-token-do-not-leak'
@@ -80,47 +80,3 @@ def test_creates_folder(tmp_path):
     events.append(p, 'note', 'a', row=None, t=5)
     assert p.exists()
     assert events.read(p)[0]['kind'] == 'note'
-
-
-def test_loop_events_path_writes_start_on_claim(tmp_path):
-    assigned = [{'id': 'a', 'score': 5, 'cost': 1, 'assignee': 'agent-a', 'fits': ['agent-a']}]
-    open_rows = [{'id': 'b', 'score': 1, 'cost': 1, 'assignee': None, 'fits': ['other']}]
-    b = make_board(_transport(assigned, open_rows))
-    p = tmp_path / 'events.jsonl'
-    res = loop.run_once(b, 'agent-a', inbox=(), events_path=p)
-    assert res['claimed'] == 'a'
-    ev = events.read(p)
-    assert len(ev) == 1
-    assert ev[0]['kind'] == 'start'
-    assert ev[0]['agent'] == 'agent-a'
-    assert ev[0]['row'] == 'a'
-
-
-def test_loop_events_path_writes_idle_when_idle(tmp_path):
-    assigned = []
-    open_rows = [{'id': 'b', 'score': 1, 'cost': 1, 'assignee': None, 'fits': ['other']}]
-    b = make_board(_transport(assigned, open_rows))
-    p = tmp_path / 'events.jsonl'
-    res = loop.run_once(b, 'agent-a', inbox=(), events_path=p)
-    assert res['idle'] is True
-    ev = events.read(p)
-    assert len(ev) == 1
-    assert ev[0]['kind'] == 'idle'
-    assert ev[0]['agent'] == 'agent-a'
-
-
-def test_loop_events_path_none_writes_nothing(tmp_path):
-    assigned = [{'id': 'a', 'score': 5, 'cost': 1, 'assignee': 'agent-a', 'fits': ['agent-a']}]
-    open_rows = []
-    b = make_board(_transport(assigned, open_rows))
-    p = tmp_path / 'events.jsonl'
-    loop.run_once(b, 'agent-a', inbox=(), events_path=None)
-    assert not p.exists()
-
-
-def test_meter_idle_minutes_reads_file_written_by_events(tmp_path):
-    p = tmp_path / 'events.jsonl'
-    events.append(p, 'idle', 'a', row=None, t=0)
-    events.append(p, 'start', 'a', row='r1', t=600)
-    ev = events.read(p)
-    assert meter.idle_minutes(ev, 1000) == {'a': 10.0}

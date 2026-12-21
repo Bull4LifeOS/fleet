@@ -140,22 +140,9 @@ def test_newlines_do_not_inject_fake_headings():
 def test_injected_failures_do_not_crash(monkeypatch):
     """Bug found: failures from helpers/objects escaped render().
 
-    The idle-from-events fallback must survive the meter raising, and a
-    report whose ``to_dict`` raises (including as a property) must fall
+    A report whose ``to_dict`` raises (including as a property) must fall
     back to its instance attributes.
     """
-    from superleader import meter
-
-    def _boom(events, now):
-        raise OSError("injected failure")
-
-    monkeypatch.setattr(meter, "idle_minutes", _boom)
-    md = fleet_markdown.render({
-        "events": [{"t": 0, "kind": "idle", "agent": "agent-a"}],
-        "now": 600,
-    })
-    assert _heading_lines(md) == list(fleet_markdown.SECTION_HEADINGS)
-
     class RaisingToDict:
         def __init__(self):
             self.rows = [{"id": "row-1", "assignee": "agent-a"}]
@@ -226,13 +213,6 @@ def test_nan_inf_and_bool_timestamps_do_not_poison_rate():
     assert "nan" not in md
     # Six row_done events over the one valid hour span (0..3600).
     assert _section(md, "## Rows landed per hour").strip() == "6"
-
-    md = fleet_markdown.render({
-        "events": [{"t": 0, "kind": "idle", "agent": "agent-a"}],
-        "now": float("nan"),
-    })
-    assert "nan" not in md
-    assert "- agent-a: 0 minutes" in md
 
 
 def test_bytes_and_control_characters_render_cleanly():

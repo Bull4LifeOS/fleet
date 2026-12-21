@@ -18,8 +18,6 @@ from superleader import brief_lint
 from superleader import config as _config
 from superleader import dm_rules
 from superleader import events
-from superleader import loop
-from superleader import meter
 from superleader import queue
 from superleader import retro
 from superleader import status
@@ -212,82 +210,6 @@ def _cmd_status(argv):
     return 0
 
 
-def _cmd_meter(argv):
-    events_path = None
-    now = None
-    hours = 2
-    hours_text = "2"
-    i = 0
-    n = len(argv)
-    while i < n:
-        arg = argv[i]
-        if arg == "--events":
-            if i + 1 >= n:
-                _err("usage: superleader meter [--events PATH] [--now EPOCH] [--hours H]")
-                return 2
-            events_path = argv[i + 1]
-            i += 2
-            continue
-        if arg == "--now":
-            if i + 1 >= n:
-                _err("usage: superleader meter [--events PATH] [--now EPOCH] [--hours H]")
-                return 2
-            try:
-                now = float(argv[i + 1])
-            except (TypeError, ValueError):
-                _err("error: bad now: %s" % argv[i + 1])
-                return 2
-            i += 2
-            continue
-        if arg == "--hours":
-            if i + 1 >= n:
-                _err("usage: superleader meter [--events PATH] [--now EPOCH] [--hours H]")
-                return 2
-            try:
-                hours = float(argv[i + 1])
-            except (TypeError, ValueError):
-                _err("error: bad hours: %s" % argv[i + 1])
-                return 2
-            hours_text = argv[i + 1]
-            i += 2
-            continue
-        _err("error: unknown option: %s" % arg)
-        return 2
-
-    if events_path is None:
-        settings = None
-        try:
-            settings = _config.load()
-        except _config.ConfigError:
-            settings = None
-        if settings is not None:
-            events_path = settings.events_path
-        if not events_path:
-            events_path = os.environ.get("SUPERLEADER_EVENTS")
-
-    if not events_path:
-        _err("usage: superleader meter [--events PATH] [--now EPOCH] [--hours H]")
-        return 2
-
-    if not os.path.exists(events_path):
-        print("no events yet at %s" % events_path)
-        return 0
-
-    if now is None:
-        now = time.time()
-
-    evs = events.read(events_path)
-    for line in meter.summary(evs, now):
-        print(line)
-
-    busy = meter.busy_no_gain(evs, now, hours=hours)
-    if busy:
-        print("busy with no landed row in the last %s h: %s" % (hours_text, ", ".join(str(x) for x in busy)))
-    else:
-        print("every busy agent landed a row in the last %s h" % hours_text)
-    return 0
-
-
 def _format_wake_time(value):
     """Render an epoch as a compact timestamp for one wake line."""
     try:
@@ -316,138 +238,6 @@ def _wake_error_text(message, settings=None):
         if secret:
             text = text.replace(str(secret), "[redacted]")
     return text or "unknown error"
-
-
-def _cmd_wake(argv):
-    """Run the lead wake loop: one wake, or wakes on a clock.
-
-    Settings come from ``config.load`` (``--config PATH`` or the
-    environment) and the board from ``config.board_from``. Each wake is
-    one ``loop.run_once`` call and prints one line: the time, what was
-    taken (or ``idle``), and the answer and hand-on counts. ``--once``
-    (the default when no interval is given) runs a single wake;
-    ``--every SECONDS`` sleeps between wakes and ``--max-wakes N`` stops
-    after N wakes. Ctrl-C prints ``stopped`` and exits 0; a
-    ``ConfigError`` or ``BoardError`` prints one token-free line naming
-    the cause and exits 2.
-    """
-    once = False
-    every = None
-    max_wakes = None
-    config_path = None
-    usage = "usage: superleader wake [--once | --every SECONDS] [--max-wakes N] [--config PATH]"
-    i = 0
-    n = len(argv)
-    while i < n:
-        arg = argv[i]
-        if arg == "--once":
-            once = True
-            i += 1
-            continue
-        if arg == "--every":
-            if i + 1 >= n:
-                _err(usage)
-                return 2
-            try:
-                every = float(argv[i + 1])
-            except (TypeError, ValueError):
-                _err("error: bad seconds: %s" % argv[i + 1])
-                return 2
-            if every < 0:
-                _err("error: bad seconds: %s" % argv[i + 1])
-                return 2
-            i += 2
-            continue
-        if arg == "--max-wakes":
-            if i + 1 >= n:
-                _err(usage)
-                return 2
-            try:
-                max_wakes = int(argv[i + 1])
-            except (TypeError, ValueError):
-                _err("error: bad max-wakes: %s" % argv[i + 1])
-                return 2
-            if max_wakes < 1:
-                _err("error: bad max-wakes: %s" % argv[i + 1])
-                return 2
-            i += 2
-            continue
-        if arg == "--config":
-            if i + 1 >= n:
-                _err(usage)
-                return 2
-            config_path = argv[i + 1]
-            i += 2
-            continue
-        _err("error: unknown option: %s" % arg)
-        return 2
-
-    try:
-        settings = _config.load(path=config_path)
-    except _config.ConfigError as exc:
-        _err("error: %s" % _wake_error_text(exc))
-        return 2
-    try:
-        board = _config.board_from(settings)
-    except _config.ConfigError as exc:
-        _err("error: %s" % _wake_error_text(exc, settings))
-        return 2
-    except Exception as exc:  # noqa: BLE001 - a BoardError here is a wake failure
-        if not isinstance(exc, loop.BoardError):
-            raise
-        _err("error: %s" % _wake_error_text(exc, settings))
-        return 2
-
-    count = 0
-    try:
-        while True:
-            try:
-                result = loop.run_once(
-                    board,
-                    getattr(settings, "agent", None),
-                    events_path=getattr(settings, "events_path", None),
-                )
-            except (loop.BoardError, _config.ConfigError) as exc:
-                _err("error: %s" % _wake_error_text(exc, settings))
-                return 2
-            # loop.run_once reports a board refusal as {"error": ...}
-            # instead of raising; surface it the same way, exit 2.
-            if isinstance(result, dict) and result.get("error"):
-                _err("error: %s" % _wake_error_text(result["error"], settings))
-                return 2
-
-            if not isinstance(result, dict):
-                result = {}
-            when = _format_wake_time(time.time())
-            answers = len(result.get("answer") or [])
-            handed = len(result.get("hand") or [])
-            claimed = result.get("claimed")
-            if claimed is None:
-                print(
-                    "%s idle answers %d hand-ons %d" % (when, answers, handed),
-                    flush=True,
-                )
-            else:
-                taken = str(claimed).replace("\r", " ").replace("\n", " ")
-                print(
-                    "%s took %s answers %d hand-ons %d"
-                    % (when, taken, answers, handed),
-                    flush=True,
-                )
-
-            count += 1
-            if once:
-                break
-            if max_wakes is not None and count >= max_wakes:
-                break
-            if every is None and max_wakes is None:
-                break
-            if every is not None:
-                time.sleep(every)
-    except KeyboardInterrupt:
-        print("stopped", flush=True)
-        return 0
-    return 0
 
 
 _SQLITE_BACKENDS = {"sqlite", "sqlite3", "local", "file", "db", "database"}
@@ -590,10 +380,6 @@ def main(argv=None):
         return _cmd_dm(rest)
     if cmd == "status":
         return _cmd_status(rest)
-    if cmd == "meter":
-        return _cmd_meter(rest)
-    if cmd == "wake":
-        return _cmd_wake(rest)
     if cmd == "board":
         return _cmd_board(rest)
     _err("usage: superleader COMMAND [ARGS]")

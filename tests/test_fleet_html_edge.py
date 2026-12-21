@@ -7,7 +7,6 @@ the kit on a new repository should always get a report back.
 
 import html as _html
 
-import superleader.meter
 from superleader import fleet_html
 
 HEADINGS = (
@@ -277,46 +276,6 @@ def test_huge_int_boundaries():
     assert digits in out
     out = fleet_html.render({"lead_waits": [huge]})
     assert digits in out
-
-
-def test_meter_failure_is_tolerated(monkeypatch):
-    """An injected meter failure (fake OSError, no real I/O) is tolerated.
-
-    The idle-from-events path imports the meter helper per render; its
-    failure must leave a renderable report, not an exception.
-    """
-
-    def boom(events, now):
-        raise OSError("meter unavailable")
-
-    monkeypatch.setattr(superleader.meter, "idle_minutes", boom)
-    report = {
-        "events": [
-            {"t": 0, "agent": "agent-a", "kind": "idle"},
-            {"t": 120, "agent": "agent-a", "kind": "start"},
-        ],
-        "now": 200,
-    }
-    _assert_report(fleet_html.render(report))
-
-
-def test_meter_bad_return_is_tolerated(monkeypatch):
-    """A meter helper returning junk (unprintable keys, a non-mapping,
-    or None) still leaves a renderable report."""
-    events = [{"t": 0, "agent": "agent-a", "kind": "idle"}]
-    monkeypatch.setattr(
-        superleader.meter, "idle_minutes",
-        lambda ev, now: {_BadStr(): _BadStr()},
-    )
-    _assert_report(fleet_html.render({"events": events, "now": 200}))
-    monkeypatch.setattr(
-        superleader.meter, "idle_minutes", lambda ev, now: 42,
-    )
-    _assert_report(fleet_html.render({"events": events, "now": 200}))
-    monkeypatch.setattr(
-        superleader.meter, "idle_minutes", lambda ev, now: None,
-    )
-    _assert_report(fleet_html.render({"events": events, "now": 200}))
 
 
 def test_unicode_and_long_strings():
