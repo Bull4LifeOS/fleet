@@ -4,17 +4,12 @@
 the next step for a user who wants a board they own: it builds a local SQLite
 board in a temporary folder from written settings (the config switch), exercises
 the same five board calls -- ``create``, ``rows``, ``row``, ``claim`` and
-``note`` -- and moves the rows as JSON with :mod:`superleader.board_transfer` (export then
-import into a second owned board). Everything runs on the standard library
+``note``. Everything runs on the standard library
 against the real modules, with no network, no account and no token.
 
 A new user runs ``python -m examples.howto_own_board`` and watches the whole
 owned-board loop finish in well under ten seconds. Removing the temporary folder
 leaves no trace.
-
-When the :mod:`superleader.board_doctor` row lands, this example -- which already
-opens and inspects a real SQLite file -- is the natural place to show its
-read-only report.
 """
 
 import json
@@ -26,7 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from superleader import board_factory, board_transfer, config
+from superleader import board_factory, config
 
 
 # A generic agent handle, as the kit itself uses; not a person or account.
@@ -53,12 +48,10 @@ def _write_config(path, db_path):
 
 
 def main():
-    # A throwaway folder holds the two board files and the JSON export, so the
-    # example never touches the repository or the user's real board.
+    # A throwaway folder holds the board file, so the example never touches
+    # the repository or the user's real board.
     with tempfile.TemporaryDirectory(prefix="own-board-") as tmp:
         source_db = os.path.join(tmp, "board.db")
-        target_db = os.path.join(tmp, "board-copy.db")
-        export_path = os.path.join(tmp, "board-export.json")
         config_path = os.path.join(tmp, "config.json")
         _write_config(config_path, source_db)
 
@@ -104,20 +97,6 @@ def main():
             source.note(first_id, "walkthrough: claimed and started")
             noted = source.row(first_id)
             print("   row %s now has %d note(s)" % (first_id, len(noted.get("notes", []))))
-
-            # --- move the rows as JSON -----------------------------------
-            print("transfer: export and import (board_transfer)")
-            exported_count = board_transfer.export_rows(source, export_path)
-            print("   exported %d rows to %s" % (exported_count, os.path.basename(export_path)))
-
-        # A second board you own: export is read back through the same calls,
-        # so the target backend generates its own fresh ids.
-        target_settings = config.Settings(backend="sqlite", agent=AGENT, db_path=target_db)
-        with board_factory.build(target_settings, environ={}) as target:
-            new_ids = board_transfer.import_rows(target, export_path)
-            print("   imported %d rows into the owned board (%s)"
-                  % (len(new_ids), type(target).__name__))
-            print("   new board has %d rows" % len(target.rows()))
 
         return 0
 
