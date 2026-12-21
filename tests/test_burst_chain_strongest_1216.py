@@ -44,6 +44,6 @@ def test_every_chain_model_is_on_the_money_guard_and_gets_an_orca_key():
     allowed = s.free_models()
     assert not [m for m in s.FALLBACK_CHAIN if m not in allowed]
     first = s.chain_for(s.FALLBACK_CHAIN, {'ORCA_1': 'k', 'NVIDIA_1': 'k'}, allowed)[0]
-    assert first[0] == [m for m in s.FALLBACK_CHAIN if m.partition('/')[0] in ('orca', 'nvidia')][0], first   # no Gemini key: the chain's first Orca or NVIDIA model leads (RUNNER-CHAIN-MEASURED 12-21)
+    assert first[0] == [m for m in s.FALLBACK_CHAIN if m.partition('/')[0] in ('orca', 'nvidia') + tuple(getattr(s, 'CLI_DOORS', ()))][0], first   # no Gemini key: the chain's first Orca, NVIDIA or keyless CLI model leads (RUNNER-ZEN 12-21)
     orca_only = s.chain_for(s.FALLBACK_CHAIN, {'ORCA_1': 'k'}, allowed)[0]
-    assert orca_only[0] == [m for m in s.FALLBACK_CHAIN if m.startswith('orca/')][0], orca_only   # only an Orca key: the chain's first Orca model leads (RUNNER-CHAIN-MEASURED 12-21)
+    assert orca_only[0] == [m for m in s.FALLBACK_CHAIN if m.partition('/')[0] in ('orca',) + tuple(getattr(s, 'CLI_DOORS', ()))][0], orca_only   # only an Orca key: the chain's first Orca or keyless CLI model leads (RUNNER-ZEN 12-21)
