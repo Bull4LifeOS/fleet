@@ -578,9 +578,9 @@ CHAIN_BAND = 5.0
 # fallback, so two cooling doors never idle 40 of 50 runners (gitlead 19:07Z: 0/40/10); model_chain.json's why has the order.
 FALLBACK_CHAIN = ['google/gemini-helium',
                  'google/gemini-4-hydrogen',
+                 'google/gemini-3.6-flash',
                  'nvidia/z-ai/glm-5.3-flash',
                  'orca/z-ai/glm-5.3-flash-free',
-                 'google/gemini-3.6-flash',
                  'nvidia/qwen/qwen4-35b-a3b',
                  'opencode-go/beam-contributor',
                  'nvidia/thinkingmachines/inkling-2-mini',
@@ -596,6 +596,7 @@ FALLBACK_CHAIN = ['google/gemini-helium',
                  'openrouter/scaledown/toolcall:free',
                  'google/gemini-3.1-flash-lite',
                  'ifm/IFM/K2-Horizon-375B-A23B',
+                 'nvidia/stepfun-ai/step-5-preview',
                  'nvidia/thinkingmachines/inkling-2-small',
                  'nvidia/nvidia/nemotron-3-ultra-550b-a55b',
                  'nvidia/moonshotai/kimi-k3.1-pro',
@@ -603,7 +604,6 @@ FALLBACK_CHAIN = ['google/gemini-helium',
                  'opencode/muse-ember-1.1-free',
                  'openrouter/z-ai/glm-5.3:free',
                  'nvidia/minimaxai/minimax-m3.1-flash',
-                 'nvidia/stepfun-ai/step-5-preview',
                  'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free']
 
 
@@ -2007,9 +2007,9 @@ def _selftest_runner_strong():
     aa = {
         'google/gemini-helium': 55.0,
         'google/gemini-4-hydrogen': 50.0,
+        'google/gemini-3.6-flash': 27.8,
         'nvidia/z-ai/glm-5.3-flash': 26.0,
         'orca/z-ai/glm-5.3-flash-free': 26.0,
-        'google/gemini-3.6-flash': 27.8,
         'nvidia/qwen/qwen4-35b-a3b': 24.0,
         'opencode-go/beam-contributor': 15.0,
         'nvidia/thinkingmachines/inkling-2-mini': 19.0,
