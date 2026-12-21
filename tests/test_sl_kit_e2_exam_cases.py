@@ -166,8 +166,10 @@ def test_the_five_new_cards_open_classes_13_to_17():
 
 
 def test_shipped_exam_scores_every_gate_case_pass():
-    """Nothing drops: the shipped exam is exit 0 with every gate PASS and
-    the five new cards UNSCORED without a sender."""
+    """The shipped exam: every gate case passes except c07-idle-open-rows,
+    whose module superleader.zombie is retired in row t_261220234200d93487
+    (tests/retired_modules.txt), so it replays to FAIL; the five new cards
+    are UNSCORED without a sender."""
     cases = run_evals.discover_cases(CASES)
     assert len(cases) == 16
     results = run_evals.score_cases(cases, cwd=ROOT)
@@ -178,24 +180,28 @@ def test_shipped_exam_scores_every_gate_case_pass():
         assert result.status == run_evals.UNSCORED, case_id
     for case_id, result in by_id.items():
         if result.kind == "gate":
-            assert result.status == run_evals.PASS, (case_id, result.evidence)
+            if case_id == "c07-idle-open-rows":
+                assert result.status == run_evals.FAIL, (case_id, result.evidence)
+            else:
+                assert result.status == run_evals.PASS, (case_id, result.evidence)
     summary = run_evals.format_case_summary(results)
-    assert "9 PASS, 0 FAIL, 7 UNSCORED" in summary, summary
-    assert "9 gate PASS" in summary, summary
+    assert "8 PASS, 1 FAIL, 7 UNSCORED" in summary, summary
+    assert "8 gate PASS" in summary, summary
 
 
 def test_command_line_scores_the_16_shipped_cases():
-    """The exam command runs the whole catalogue and exits 0."""
+    """The exam command runs the whole catalogue; it exits 1 now because
+    c07-idle-open-rows replays to FAIL (its module is retired)."""
     result = _run("--cases", "evals/cases")
-    assert result.returncode == 0, result.stderr
-    assert "9 PASS, 0 FAIL, 7 UNSCORED" in result.stdout, result.stdout
+    assert result.returncode == 1, result.stderr
+    assert "8 PASS, 1 FAIL, 7 UNSCORED" in result.stdout, result.stdout
     for case_id, _cls, _right, _wrong in CASES_SPEC:
         assert "UNSCORED %s" % case_id in result.stdout, case_id
 
 
 def test_command_line_json_prints_one_object_per_case():
     result = _run("--cases", "evals/cases", "--json")
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == 1, result.stderr
     records = [json.loads(line) for line in result.stdout.splitlines()]
     assert len(records) == 16
     kinds = {}

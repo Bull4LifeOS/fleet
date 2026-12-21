@@ -57,4 +57,5 @@ superleader/goal_contract.py
 superleader/fleet_aging.py
 superleader/fleet_waiting.py
 superleader/landing_queue.py
+superleader/zombie.py
 superleader/clean.py
