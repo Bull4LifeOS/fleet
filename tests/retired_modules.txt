@@ -42,6 +42,7 @@ superleader/fleet_rate.py
 superleader/fleet_data.py
 superleader/finding_ledger.py
 superleader/fleet_diff.py
+superleader/agent_preflight.py
 superleader/fleet_command.py
 superleader/model_filter.py
 superleader/board_doctor.py
