@@ -210,6 +210,36 @@ def _cmd_status(argv):
     return 0
 
 
+def _format_wake_time(value):
+    """Render an epoch as a compact timestamp for one wake line."""
+    try:
+        return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(value))
+    except (TypeError, ValueError, OSError):
+        return str(value)
+
+
+def _wake_error_text(message, settings=None):
+    """Return a one-line error message with any board token redacted.
+
+    A wake failure must name its cause without ever printing the token, so
+    the token named by the settings (and the usual environment variable)
+    is scrubbed here even if a board message happened to contain it.
+    """
+    text = str(message).replace("\r", " ").replace("\n", " ").strip()
+    secrets = []
+    if settings is not None:
+        try:
+            secrets.append(_config.token(settings))
+        except Exception:  # noqa: BLE001 - a missing token needs no redaction
+            name = getattr(settings, "token_env", None) or "SUPERLEADER_TOKEN"
+            secrets.append(os.environ.get(name))
+    secrets.append(os.environ.get("SUPERLEADER_TOKEN"))
+    for secret in secrets:
+        if secret:
+            text = text.replace(str(secret), "[redacted]")
+    return text or "unknown error"
+
+
 _SQLITE_BACKENDS = {"sqlite", "sqlite3", "local", "file", "db", "database"}
 _GITHUB_BACKENDS = {"github", "gh", "issues", "github_issues", "github-issues"}
 
