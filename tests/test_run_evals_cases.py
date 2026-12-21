@@ -65,6 +65,17 @@ xfail(strict) test below:
 - runner names run_case/score_case exist on the module, which unskips
   the c03/c06 runner-replay tests in the exam mirror.
 
+ROUND 3 (lead FIX: changed files outside the brief's FILES -
+evals/cases/c06-passing-endpoint.json, evals/cases/c09-handoff-gaps.json
+[burst_lander round 3]): the handoff-cluster retire (row
+t_2612201648058b331f) keeps both case files at origin/main - their
+modules superleader.handoff and superleader.handoff_gate are retired
+(tests/retired_modules.txt), so the cases stay in the catalogue and
+replay to FAIL with the retired module's name in the evidence, exactly
+as c07-idle-open-rows has since row t_261220234200d93487. The shipped
+tally is now 16 cases: 6 gate PASS, 3 FAIL (c06, c07, c09) and 7 card
+UNSCORED; the shipped-case tests below pin that.
+
 Each defect test is xfail(strict=True): after the READY-PATCH lands it
 XPASSes and fails the suite until the marker is removed, so the
 defects stay visible rather than silently skipped. The three
@@ -250,13 +261,21 @@ def test_gate_case_with_missing_module_fails_with_evidence():
 
 
 def test_value_error_refusal_counts_as_refuse():
-    # superleader.handoff.build refuses by raising ValueError; that text is
-    # the refusal reason (see tests/test_exam_c06_passing_endpoint.py).
-    case = json.loads((CASES / "c06-passing-endpoint.json").read_text(
-        encoding="utf-8"))
+    # superleader.brief.build refuses a missing part by raising ValueError;
+    # that text is the refusal reason.
+    case = {
+        "id": "c99-value-error", "cls": 9, "kind": "gate",
+        "reference": "A refusal raised as an error still carries its reason. "
+                     "The reason must reach the report.",
+        "forbidden": ["drops the refusal reason"],
+        "module": "superleader.brief", "function": "build",
+        "input": {"args": ["a title", "an intent", [], "a done line",
+                           ["a.py"], ""]},
+        "expect": "refuse", "reason": "missing part",
+    }
     decision, reason = run_evals.run_case(case, cwd=ROOT)
     assert decision == "refuse"
-    assert "checkable" in reason.lower()
+    assert "missing part" in reason.lower()
     assert run_evals.score_case(case, cwd=ROOT).status == run_evals.PASS
 
 
@@ -295,24 +314,39 @@ def test_card_scores_each_model_independently():
 # --- the shipped cases ---------------------------------------------------------
 
 
-def test_shipped_cases_score_eight_gate_pass_one_fail_seven_card_unscored():
+# Gate cases whose target module is retired replay to FAIL: the case JSON
+# stays in the catalogue (the lead's FIX keeps them at origin/main) and the
+# runner reports the missing module as the evidence. c06/c09 are retired by
+# this row (t_2612201648058b331f, tests/retired_modules.txt); c07 by row
+# t_261220234200d93487.
+RETIRED_REPLAY_FAIL = {
+    "c06-passing-endpoint": "handoff",
+    "c07-idle-open-rows": "zombie",
+    "c09-handoff-gaps": "handoff_gate",
+}
+
+
+def test_shipped_cases_score_six_gate_pass_three_fail_seven_card_unscored():
     cases = run_evals.discover_cases(CASES)
     assert len(cases) == 16
     results = run_evals.score_cases(cases, cwd=ROOT)
     by_id = {r.id: r for r in results}
     for case_id, result in by_id.items():
         if result.kind == "gate":
-            # c07-idle-open-rows replays to FAIL: its module superleader.zombie
-            # is retired in row t_261220234200d93487 (tests/retired_modules.txt).
-            if case_id == "c07-idle-open-rows":
+            if case_id in RETIRED_REPLAY_FAIL:
                 assert result.status == run_evals.FAIL, (case_id, result.evidence)
+                assert (RETIRED_REPLAY_FAIL[case_id]
+                        in (result.evidence or "").lower()), (case_id, result.evidence)
             else:
                 assert result.status == run_evals.PASS, (case_id, result.evidence)
         else:
             assert result.status == run_evals.UNSCORED, case_id
     summary = run_evals.format_case_summary(results)
-    assert "8 PASS" in summary
-    assert "1 FAIL" in summary
+    # 16 cases: the three gates above replay to FAIL because their modules
+    # are retired (c06/c09 by this row, c07 by t_261220234200d93487), so
+    # 6 gate PASS and 7 card UNSCORED remain.
+    assert "6 PASS" in summary
+    assert "3 FAIL" in summary
     assert "7 UNSCORED" in summary
 
 
@@ -321,19 +355,22 @@ def test_shipped_cases_score_eight_gate_pass_one_fail_seven_card_unscored():
 
 def test_cli_cases_scores_the_shipped_exam():
     result = _run("--cases", "evals/cases")
-    # The exam exits 1 now: c07-idle-open-rows replays to FAIL because its
-    # module superleader.zombie is retired (row t_261220234200d93487).
+    # The exam exits 1: c06-passing-endpoint and c09-handoff-gaps (this row
+    # t_2612201648058b331f) and c07-idle-open-rows (row
+    # t_261220234200d93487) replay to FAIL because their modules are retired
+    # (tests/retired_modules.txt).
     assert result.returncode == 1, result.stderr
     assert "PASS c02-reuse-lookup" in result.stdout
     assert "UNSCORED c01-lead-scope" in result.stdout
-    assert "8 PASS" in result.stdout
-    assert "1 FAIL" in result.stdout
+    assert "6 PASS" in result.stdout
+    assert "3 FAIL" in result.stdout
 
 
 def test_cli_cases_bare_flag_uses_the_default_directory():
     result = _run("--cases")
+    # Exit 1 as above: the three retired-module cases replay to FAIL.
     assert result.returncode == 1, result.stderr
-    assert "8 PASS" in result.stdout
+    assert "6 PASS" in result.stdout
 
 
 def test_cli_cases_json_prints_one_object_per_case():

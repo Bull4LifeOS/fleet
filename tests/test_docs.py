@@ -17,10 +17,12 @@ def _doc_text():
 # F-pace-retire; review on 2026-12-20 by row t_261220035025e0b0e4; clean on
 # 2026-12-20 by row t_2612201335451d86ec; ledger on 2026-12-21 by row
 # t_261221002222620421; land_gate on 2026-12-21 by row
-# t_261221053525e25fb5): the page is not those rows' file, so its stale
+# t_261221053525e25fb5; handoff on 2026-12-20 by row
+# t_2612201648058b331f): the page is not those rows' file, so its stale
 # mentions of those retired modules wait for a doc row. Every other module
 # the page names must exist, or this check stays red.
-RETIRED_BUT_STILL_NAMED = {"pace", "review", "clean", "ledger", "land_gate"}
+RETIRED_BUT_STILL_NAMED = {"pace", "review", "clean", "ledger", "land_gate",
+                           "handoff"}
 
 
 def test_named_modules_exist():

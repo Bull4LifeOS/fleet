@@ -42,6 +42,8 @@ superleader/worktree_stale.py
 superleader/worktree_status.py
 superleader/state_admission.py
 superleader/worktree.py
+superleader/handoff.py
+superleader/handoff_gate.py
 superleader/agent_registry.py
 superleader/agent_run.py
 superleader/fleet_rate.py

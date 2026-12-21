@@ -1,6 +1,4 @@
-import pytest
-
-from superleader import board, brief_lint, wake, retro, dm_rules, handoff
+from superleader import board, brief_lint, wake, retro, dm_rules
 
 
 TOKEN = "super-secret-token-do-not-leak"
@@ -140,34 +138,3 @@ def test_dm_rules_unicode_long_text():
     assert r["ok"] is True
     assert r["kind"] == "HELP"
 
-
-# --- handoff ---------------------------------------------------------------
-
-# The padding ends with a backtick command so the done-when it feeds names a
-# check: build refuses a done-when with no checkable item (class 6).
-LONG = "x" * 25 + " `cmd`"
-
-
-def test_handoff_none_open_rows_renders_none():
-    text = handoff.build("intent " + LONG, None, "done " + LONG, "files " + LONG, "check " + LONG)
-    assert "OPEN: none" in text
-
-
-def test_handoff_title_none_not_rendered():
-    text = handoff.build("intent " + LONG, "open " + LONG, "done " + LONG, "files " + LONG, "check " + LONG, title=None)
-    assert not text.startswith("#")
-
-
-def test_handoff_done_when_none_raises():
-    with pytest.raises(ValueError) as exc:
-        handoff.build("intent " + LONG, "open " + LONG, None, "files " + LONG, "check " + LONG)
-    assert "done_when" in str(exc.value)
-
-
-def test_handoff_parse_none_returns_empty_fields():
-    d = handoff.parse(None)
-    assert d["intent"] == ""
-    assert d["open_rows"] == ""
-    assert d["done_when"] == ""
-    assert d["files"] == ""
-    assert d["check"] == ""

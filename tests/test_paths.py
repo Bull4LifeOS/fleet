@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from superleader import config, events, handoff
+from superleader import config, events
 
 
 def _dir(tmp_path):
@@ -50,13 +50,4 @@ def test_config_crlf_same_as_lf(tmp_path):
     assert config.load(path=lf).agent == config.load(path=crlf).agent
 
 
-def test_handoff_round_trip_with_crlf(tmp_path):
-    from superleader import brief_lint
-    LONG = ("word " * 11 + "`cmd`").strip()
-    text = handoff.build("intent " + LONG, "open " + LONG, "done " + LONG, "files " + LONG, "check " + LONG)
-    # write/read CRLF
-    p = _dir(tmp_path) / "brief.md"
-    p.write_text(text.replace("\n", "\r\n"), encoding="utf-8", newline="")
-    read_text = p.read_text(encoding="utf-8")
-    assert handoff.parse(read_text)["intent"] == "intent " + LONG
-    assert brief_lint.lint(read_text) == []
+

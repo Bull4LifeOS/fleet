@@ -165,11 +165,25 @@ def test_the_five_new_cards_open_classes_13_to_17():
     assert "13 to 17" in readme or "1 to 17" in readme
 
 
+# Gate cases whose target module is retired replay to FAIL: the case JSON
+# stays in the catalogue (the lead's FIX keeps them at origin/main) and the
+# runner reports the missing module as the evidence. c06/c09 are retired by
+# this row (t_2612201648058b331f, tests/retired_modules.txt); c07 by row
+# t_261220234200d93487.
+RETIRED_REPLAY_FAIL = {
+    "c06-passing-endpoint": "handoff",
+    "c07-idle-open-rows": "zombie",
+    "c09-handoff-gaps": "handoff_gate",
+}
+
+
 def test_shipped_exam_scores_every_gate_case_pass():
-    """The shipped exam: every gate case passes except c07-idle-open-rows,
-    whose module superleader.zombie is retired in row t_261220234200d93487
-    (tests/retired_modules.txt), so it replays to FAIL; the five new cards
-    are UNSCORED without a sender."""
+    """The shipped exam: every gate case passes except the three whose target
+    module is retired - c06-passing-endpoint and c09-handoff-gaps (this row
+    t_2612201648058b331f: superleader.handoff and superleader.handoff_gate)
+    and c07-idle-open-rows (row t_261220234200d93487: superleader.zombie) -
+    so they replay to FAIL with the retired module's name in the evidence;
+    the five new cards are UNSCORED without a sender."""
     cases = run_evals.discover_cases(CASES)
     assert len(cases) == 16
     results = run_evals.score_cases(cases, cwd=ROOT)
@@ -180,21 +194,28 @@ def test_shipped_exam_scores_every_gate_case_pass():
         assert result.status == run_evals.UNSCORED, case_id
     for case_id, result in by_id.items():
         if result.kind == "gate":
-            if case_id == "c07-idle-open-rows":
+            if case_id in RETIRED_REPLAY_FAIL:
                 assert result.status == run_evals.FAIL, (case_id, result.evidence)
+                assert (RETIRED_REPLAY_FAIL[case_id]
+                        in (result.evidence or "").lower()), (case_id, result.evidence)
             else:
                 assert result.status == run_evals.PASS, (case_id, result.evidence)
     summary = run_evals.format_case_summary(results)
-    assert "8 PASS, 1 FAIL, 7 UNSCORED" in summary, summary
-    assert "8 gate PASS" in summary, summary
+    # 16 cases: the catalogue keeps c06-passing-endpoint and c09-handoff-gaps
+    # (the lead's FIX keeps the case JSONs at origin/main); of the 9 gates,
+    # c06/c07/c09 replay to FAIL because their modules are retired
+    # (tests/retired_modules.txt), so 6 gate PASS remain.
+    assert "6 PASS, 3 FAIL, 7 UNSCORED" in summary, summary
+    assert "6 gate PASS" in summary, summary
 
 
 def test_command_line_scores_the_16_shipped_cases():
-    """The exam command runs the whole catalogue; it exits 1 now because
-    c07-idle-open-rows replays to FAIL (its module is retired)."""
+    """The exam command runs the whole catalogue; it exits 1 because
+    c06-passing-endpoint, c07-idle-open-rows and c09-handoff-gaps replay to
+    FAIL (their modules are retired, tests/retired_modules.txt)."""
     result = _run("--cases", "evals/cases")
     assert result.returncode == 1, result.stderr
-    assert "8 PASS, 1 FAIL, 7 UNSCORED" in result.stdout, result.stdout
+    assert "6 PASS, 3 FAIL, 7 UNSCORED" in result.stdout, result.stdout
     for case_id, _cls, _right, _wrong in CASES_SPEC:
         assert "UNSCORED %s" % case_id in result.stdout, case_id
 

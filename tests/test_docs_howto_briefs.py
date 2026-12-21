@@ -17,11 +17,18 @@ def test_doc_exists():
     assert DOC.is_file()
 
 
+# Retired while this page still names it in its worked example (handoff, on
+# 2026-12-20 by row t_2612201648058b331f): the page is not that row's file,
+# so its stale mention waits for a doc row. Every other module the page names
+# must exist, or this check stays red.
+RETIRED_BUT_STILL_NAMED = {"handoff"}
+
+
 def test_named_modules_exist():
     text = _doc_text()
     names = set(re.findall(r"superleader/([A-Za-z_]+)\.py", text))
     assert names, "doc names no modules"
-    for name in names:
+    for name in names - RETIRED_BUT_STILL_NAMED:
         assert (ROOT / "superleader" / (name + ".py")).is_file(), name
 
 
