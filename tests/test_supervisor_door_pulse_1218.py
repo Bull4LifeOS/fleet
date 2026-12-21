@@ -124,8 +124,10 @@ def test_budget_cut_session_survives_busy_same_model_keys(world, monkeypatch, se
         key = env['OC_KEY']
         calls.append((key, cmd))
         if key == 'k1':
-            assert budget == 3600
-            clock += budget
+            # UNCAP-1221: a turn's budget is the job's time left (no AGENT_S cap); a door that hangs with no output is cut by
+            # the stall watch (STALL_S of silence), which is what ends it here
+            assert budget == 3 * 3600 - sv.ROW_MARGIN_S
+            clock += sv.STALL_S
             if session_source == 'stream':
                 return 124, '{"type":"step_start","sessionID":"ses_cut"}\n' + 'exploring\n' * 300_000
             if session_source == 'new store session':

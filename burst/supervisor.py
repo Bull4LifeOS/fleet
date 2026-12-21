@@ -319,7 +319,11 @@ NEXT_RETRY = re.compile(r'"nextRetryAt"\s*:\s*"?([^",}\s]+)')
 # more output, max 415 s (inkling-2-small 324, p50 125 s), none between 420 and 900 s; inkling-2-small's refused tries cost 1279 s
 # each (38, 13.5 h) against 123 s 01-08Z. The longer wait saved no turn and held each hung seat 480 s more, so the working cut is the
 # stall cut again; the gap log stays, and a recovering tail past STALL_S raises it from data.
-STALL_WORK_S = STALL_S
+# UNCAP-1221 (engine 12-21, row t_2612211653377e3167; the admin 12-21 ~16:5xZ: "you place timer on them ... non were able to
+# finsh"): the 24 h to 16:55Z 12-21 (runner_goodput_jobs.json) had 6 WORKING turns (16 KB+ written) cut at the 7 min stall while
+# 4 silences past 420 s (longest 569 s) ended in more output. A turn that has written STALL_WORK_BYTES waits 20 min of silence;
+# a dead door (under STALL_WORK_BYTES) is still cut at STALL_S.
+STALL_WORK_S = 20 * 60
 STALL_WORK_BYTES = 16 * 1024
 
 
@@ -933,7 +937,7 @@ def run_check_pass(name, rid, wt, env, genv, prompt, ask, sid, model, key, full,
         tried_doors.add((cfull, ci))
         t1 = time.time()
         crc, cout = run_agent(check_cmd(cmodel, sid, prompt, ask), cwd=wt, env=dict(env, OC_KEY=ckey),
-                              budget=max(60, min(CHECK_S, until - time.time() - 300)), alive=lambda: store_activity(wt))
+                              budget=max(60, until - time.time() - 300), alive=lambda: store_activity(wt))   # UNCAP-1221: the job's time left
         ctook = int(time.time() - t1)
         kids = children_of(sid or session_of(cout))
         log(name, rid, 'check pass rc', crc, 'in', ctook, 's,', kids, 'sub-agent(s), session', sid or 'new',
@@ -1425,7 +1429,7 @@ def run_row(name, hub, row, entries, offset, until):
             cmd.append(prompt)
         for attempt in range(RETRY_TRIES + 1):           # RUNNER-STRONG: a busy strong door is asked again, not left
             prior_sid = None if resume_sid else root_session(wt)
-            budget = max(DOOR_MIN_S, min(AGENT_S, until - time.time() - ROW_MARGIN_S))
+            budget = max(DOOR_MIN_S, until - time.time() - ROW_MARGIN_S)   # UNCAP-1221: the job's time left, never AGENT_S
             t0 = time.time()
             fw = FirstWrite(wt)                          # DOOR-YIELD: when this turn first changes its worktree
             RUN_STATS.last = None                        # RETRY-RUN-METER: run_agent leaves this turn's stats here
@@ -1536,7 +1540,7 @@ def run_row(name, hub, row, entries, offset, until):
     if why and model and until - time.time() > 360:
         src, sout = run_agent(check_cmd(model, sid, prompt, 'Before your branch is pushed: ' + why + '. Write it now, commit, '
                                         'and do not stop at a note or a plan.'), cwd=wt, env=dict(env, OC_KEY=key),
-                              budget=max(60, min(AGENT_S, until - time.time() - 300)), alive=lambda: store_activity(wt))
+                              budget=max(60, until - time.time() - 300), alive=lambda: store_activity(wt))   # UNCAP-1221
         with open(os.path.join(OUT, '%s_%s.jsonl' % (name, rid)), 'a', encoding='utf-8') as f:
             f.write(sout)
         sh(['git', 'add', '-A', '--', '.', ':!opencode.json'], cwd=wt, env=dict(os.environ, **genv))
