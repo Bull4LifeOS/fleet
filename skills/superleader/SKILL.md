@@ -64,7 +64,7 @@ Then audit the setup against the seven checks in references/setup-standard.md.
 ## The kit's command line
 
 The kit package (superleader/ at the root of the fleet kit repository) runs each step from the shell:
-`superleader wake` for one wake pass, `superleader rank queue.json` to rank the open rows by gain per cost,
+`superleader rank queue.json` to rank the open rows by gain per cost,
 `superleader lint brief.md` to check a brief before it goes out, `superleader dm "HELP ..."` to classify a message
-before it is sent, `superleader status` and `superleader meter` for the meters of the wake, `superleader retro retro.json`
+before it is sent, `superleader status` for the wake, `superleader retro retro.json`
 to turn repeated faults into checks, and `superleader board` for the board itself.
