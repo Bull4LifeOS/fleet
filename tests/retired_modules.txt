@@ -68,3 +68,4 @@ superleader/zombie.py
 superleader/clean.py
 superleader/fleet_markdown.py
 superleader/board_config_check.py
+superleader/land_gate.py

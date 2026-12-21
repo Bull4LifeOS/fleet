@@ -216,17 +216,24 @@ def test_injected_clock_failure_never_crashes_text(monkeypatch):
 
 
 def test_injected_note_text_failure_and_bytes_notes(monkeypatch):
-    """Bug found: a failing land_gate._note_text lookup crashed report(),
+    """Bug found: a failing note-text lookup crashed report(),
     and a bytes READY note was read as "b'READY ...'" so never matched."""
     ready_row = _row("r1", notes=[{"note": b"READY b s", "at": 0}])
     rep = status.report([ready_row], 100000)
     assert [r["id"] for r in rep["ready_waiting"]] == ["r1"]
     assert status._note_text(b"READY b s") == "READY b s"
 
-    def broken(_note):
-        raise RuntimeError("note lookup failed")
+    # Fail only the note-body lookup inside _note_text; time lookups
+    # (_safe_get with other keys) keep working, as they did when the
+    # failure was injected into the retired gate's text extraction.
+    real_safe_get = status._safe_get
 
-    monkeypatch.setattr(status.land_gate, "_note_text", broken)
+    def broken_lookup(obj, key):
+        if key in ("note", "text"):
+            raise RuntimeError("note lookup failed")
+        return real_safe_get(obj, key)
+
+    monkeypatch.setattr(status, "_safe_get", broken_lookup)
     stale_row = _row("s1", "claimed", notes=[{"note": "WIP", "at": 0}])
     rep = status.report([ready_row, stale_row], 100000)
     assert rep["counts"] == {"open": 1, "claimed": 1}

@@ -38,7 +38,7 @@ ROWS = [
 
 GOOD_BRIEF = (
     "INTENT: add a READY note parser so every tool agrees on spelling\n"
-    "OPEN: SL-KIT-99 is in progress; land_gate.py already reads READY lines\n"
+    "OPEN: SL-KIT-99 is in progress; ready_note.py already reads READY lines\n"
     "DONE WHEN: tests/test_ready_note.py passes and review finds nothing\n"
     "FILES: superleader/ready_note.py, tests/test_ready_note.py\n"
 )

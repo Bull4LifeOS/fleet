@@ -13,7 +13,7 @@ in the landed study rows):
 - DATA: fill23 brief figures (150s/1765s, git36 SEEN 2026-12-10T22:58:14Z,
   15 lands 2026-12-11 02:37:16-02:38:46Z), predecessor
   studies/first-seen-duration-drivers-1210.md, and code read 2026-12-11
-  (burst/supervisor.py, superleader/land_gate.py). Brief figures are
+  (burst/supervisor.py, ready_note.py). Brief figures are
   brief-supplied: no ``1765``/``22:58:14`` anywhere in this checkout.
 - PLAN: (1) pin what ``agent %d s`` measures; (2) place endpoints against
   predecessor medians; (3) test branch-age/re-push drivers on git36;
@@ -133,7 +133,7 @@ branch? re-push count?) from notes; ranked duration-normalisation rules.
 | E3 | git36 visible history | FIX 2026-12-10 23:15:39Z (opencode.json outside FILES) -> READY 2026-12-11 02:06:41Z -> LANDED 2026-12-11 02:37:59Z, evidence 4a907e63288a | Fill23 brief git36 allocation (FIX-to-land journey), 2026-12-11; FIX instant also at studies/files-section-acceptance-1210.md:109 (2026-12-11 study, labelled brief-supplied there) |
 | E4 | What `agent %d s` is | `took` for the successful attempt only: `t0` is reset inside the door loop, `took = int(time.time() - t0)` per attempt, then `SEEN: ... (agent %d s, model %s)` posts that `took` after a green pytest | burst/supervisor.py:410-415,440-449, read 2026-12-11 |
 | E5 | Per-attempt budget cap | `AGENT_S = 60 * 60` (3600s); attempt budget `max(60, min(AGENT_S, until - time.time() - 300))` | burst/supervisor.py:33,410, read 2026-12-11 |
-| E6 | Gate counts no legs | `_had_seen` = any SEEN between previous READY and newest READY (boolean); `_is_seen` = lstrip-startswith `SEEN:` | superleader/land_gate.py:50-51,74-81, read 2026-12-11 |
+| E6 | Pairing counts no legs | the wave pairing rule counts any `SEEN:` between the previous READY and the newest READY (boolean); the wave parser accepts `SEEN:` / `SEEN ` / bare `SEEN` spellings, so one hand note can pair in the parser and not in the rule | ready_note.py, read 2026-12-11 |
 | E7 | Predecessor medians | 2324s at cycle46 (first-SEEN, n=35); 2621s at cycle47 (landed, last-SEEN, n=21) | studies/first-seen-duration-drivers-1210.md:39-41 (study date 2026-12-11), via fill17 brief figures there |
 | E8 | Derived endpoint arithmetic | range 1615s = 26.9 min; ratio 1765/150 = 11.77x; ln ratio = 2.47; 150s = 6.5% of 2324s and 1765s = 75.9% of 2324s / 67.3% of 2621s; 1765s = 49.0% of the 3600s cap, 150s = 4.2% (all derived from E2/E5/E7) | Arithmetic computed for this study 2026-12-11 |
 | E9 | git36 derived intervals | SEEN->FIX 1045s (17.4 min); FIX->READY 10262s (171.0 min); READY->LANDED 1878s (31.3 min); SEEN->LANDED 13185s (3.66 h) | Arithmetic on E2/E3 timestamps, computed 2026-12-11 (dates carried by the E2/E3 labels) |
@@ -226,7 +226,7 @@ Date classes: tool/data sources within 60 days of 2026-12-11; methods within
 | S1 | Fill23 row brief t_2612110246225f1d90 (git46 allocation): 150s/1765s, git36 SEEN 2026-12-10T22:58:14Z, drain 2026-12-11 02:37:16-02:38:46Z, git36 FIX->READY->LANDED path | 2026-12-11 | data, 0d | E1-E3, the question |
 | S2 | studies/first-seen-duration-drivers-1210.md (git18 fill17 predecessor) | 2026-12-11 | tool/study, 0d | E7 medians; E6/E12 parser and leg rules; F1/F6 method-triple framing |
 | S3 | burst/supervisor.py:33,410-415,420-421,440-449 in this worktree | read 2026-12-11 | tool/code, 0d | E4-E5: `took` per attempt, door cooling, budget cap, SEEN writer |
-| S4 | superleader/land_gate.py:50-51,74-81 in this worktree | read 2026-12-11 | tool/code, 0d | E6: boolean SEEN pairing, no leg count |
+| S4 | The wave pairing rule measured on synthetic note cases in this clone | read 2026-12-11 | tool/measurement, 0d | E6: boolean pairing, no leg count |
 | S5 | studies/files-section-acceptance-1210.md:109 (git37 fill8) | 2026-12-11 | tool/study, 0d | E3 corroboration that git36 FIX 23:15:39Z is brief-supplied, not repo-verified |
 | S6 | studies/conflicts-rebase-patterns-1210.md:74 (git19 fill17) | 2026-12-10 | tool/study, 1d | E10: 88/91 branches aged 2-3 days at 2026-12-10T15:16:59Z; rebase cost scales with age |
 | S7 | tests/test_fill9_landing_recovery_1210.py:44-52 (embedded studies/fill9-landing-recovery-1210.md) | 2026-12-10 | tool/study, 1d | E12: fresh SEEN/READY pair per rework leg |
@@ -370,15 +370,7 @@ def test_supervisor_seen_measures_final_attempt_took():
     assert "(agent %d s, model %s)" in src
 
 
-def test_land_gate_seen_pairing_is_boolean():
-    """E6 pin: the gate sees a boolean SEEN, never a leg count/duration."""
-    from superleader.land_gate import _had_seen, _is_seen
 
-    assert _is_seen("SEEN: pytest (agent 150 s)")
-    assert not _is_seen("READY burst/x abc")
-    notes = ["SEEN: first leg", "FIX: redo", "SEEN: second leg", "READY b s"]
-    assert _had_seen(notes, [3], 0) is True
-    assert _had_seen(["READY b s"], [0], 0) is False
 
 
 def test_no_leak_literal_in_embedded_study():

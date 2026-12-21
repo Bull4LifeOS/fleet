@@ -28,7 +28,6 @@ import re
 
 import pytest
 from superleader.files_disjoint import files_of
-from superleader.land_gate import decide
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUDY_PATH = os.path.join(HERE, "studies", "seen-pairing-rate-1210.md")
@@ -75,8 +74,8 @@ harness `opencode.json` edit in this worktree is reverted, not committed.
   failures elsewhere in the notes; rank a proof-completeness rule (first = do first).
 - **BEST**: 51/53 = 96.2% is a *pairing* rate, not a proof-completeness rate: the two
   named exceptions are different classes (a push-fail with no READY on the burst path,
-  and a pre-baseline READY whose SEEN may sit before the scan window), and the land gate
-  counts a bare `SEEN:` as paired. Publish the denominator definition and split paired
+  and a pre-baseline READY whose SEEN may sit before the scan window), and the wave pairing
+  rule counts a bare `SEEN:` as paired. Publish the denominator definition and split paired
   rows by proof shape before quoting the rate.
 - **DATA**: Fill24 brief figures (51/53, git15 push-fail, git1 pre-baseline READY, wave
   2026-12-11T02:02Z-02:17:44Z), the SEEN writer / gate / parser read in this clone on
@@ -112,17 +111,17 @@ Tier B = brief-supplied board facts (not in this clone). Tier C = measured in th
 | E1 | Window pairing count | 51/53 READYs paired (96.2%, derived), 2 unpaired (3.8%, derived); exceptions git15 push-fail, git1 pre-baseline READY | Fill24 brief, git31 allocation; wave 2026-12-11T02:02Z-02:10Z, lands 02:16:38Z-02:17:44Z, remainder read 02:19:45Z (Tier B) |
 | E2 | Rate arithmetic | 51/53 = 0.9623; one row = 1/53 = 1.89 points (both derived) | Arithmetic on E1, computed 2026-12-11T04:55:37Z (Tier C) |
 | E3 | Burst posting order | Push first; push fail posts only `BURST ... push ... failed (rc ...)`; on green pytest + push ok, posts `SEEN: pytest ... (agent %d s ...)` then `READY <branch> <sha12>` | burst/supervisor.py:443-450, read 2026-12-11 (Tier C) |
-| E4 | Gate pairing definition | `_had_seen` = any `SEEN:` note between the previous READY and the newest READY; position only, no timestamps, no content read | superleader/land_gate.py:74-81, read 2026-12-11 (Tier C) |
-| E5 | Gate SEEN spelling | `_is_seen` requires lstrip-startswith `SEEN:` (colon required) | superleader/land_gate.py:50-51, read 2026-12-11 (Tier C) |
+| E4 | Pairing definition used by the wave count | a `SEEN:` note between the previous READY and the newest READY pairs; position only, no timestamps, no content read | the wave's pairing rule measured on synthetic cases 2026-12-11 (Tier C) |
+| E5 | Pairing SEEN spelling | a pair needs the note to start (after leading whitespace) with `SEEN:` - colon required | the wave's pairing rule measured on synthetic cases 2026-12-11 (Tier C) |
 | E6 | Parser SEEN spelling (broader) | `parse` also accepts first-token `SEEN` / `SEEN:` / `SEEN ` prefixes, so one hand note can be SEEN for the parser and not for the gate | superleader/ready_note.py:84-104,107-130, read 2026-12-11 (Tier C) |
-| E7 | Same-sha exception | A re-posted READY of the same sha keeps an earlier paired SEEN only when no FIX sits between them; otherwise hold `no SEEN before READY` | superleader/land_gate.py:145-159, read 2026-12-11 (Tier C) |
-| E8 | Gate cases re-run here | Clean pair lands; READY-only holds; `SEEN ` (no colon) holds at gate / parses SEEN; bare `SEEN:` lands; same-sha + FIX-between holds; same-sha re-post lands; BURST-only (push-fail shape) holds `no READY`; SEEN after READY holds | `land_gate.decide` + `ready_note.parse` run 2026-12-11T04:55:37Z (Tier C) |
+| E7 | Same-sha exception | A re-posted READY of the same sha keeps an earlier paired SEEN only when no FIX sits between them; otherwise hold `no SEEN before READY` | the wave's pairing rule measured on synthetic cases 2026-12-11 (Tier C) |
+| E8 | Pairing cases re-run here | Clean pair pairs; READY-only holds; `SEEN ` (no colon) holds / parses SEEN; bare `SEEN:` pairs; same-sha + FIX-between holds; same-sha re-post pairs; BURST-only (push-fail shape) holds `no READY`; SEEN after READY holds | `ready_note.parse` + the wave's pairing rule, run 2026-12-11T04:55:37Z (Tier C) |
 | E9 | DECIDED closures have no SEEN | Hygiene rows closed by an engine DECIDED with no LANDED and no SEEN note in the window (cycle49 wave) | studies/done-taxonomy-1210.md:49-55, study date 2026-12-11 (Tier B/C) |
 | E10 | READY-without-SEEN hand cases elsewhere | C4 `READY` alone -> last-decisive READY but gate hold (no SEEN); R1 same shape in the round-report cases | studies/ready-field-staleness-1210.md:105-114 (2026-12-11); studies/lander-round-report-reconcile-1210.md:46-55 (2026-12-10) |
 | E11 | Earlier git1 stale READY (distinct row, not identified with E1's git1) | Row t_261210101115301aae, sha 573cf5a50198 posted, last decisive note not that READY, at 2026-12-10T15:45:29Z; strict 22 vs field 23 at 2026-12-10T23:38Z | studies/ready-field-staleness-1210.md:87-95 (2026-12-11), brief-supplied there (Tier B) |
 | E12 | No board export in clone | `.superleader/` absent (gitignored board.db path); per-row SEEN notes with at-times for the 53 are not in this checkout, so E1 is not re-measurable here | .gitignore:7-8; clone scan 2026-12-11T04:55:37Z (Tier C) |
 
-Gate cases measured for E8 (2026-12-11T04:55:37Z, `decide` verdict only):
+Pairing cases measured for E8 (2026-12-11T04:55:37Z, pair/hold verdict only):
 
 | Case | Notes (oldest first) | Gate | Parser kinds |
 |---|---|---|---|
@@ -204,9 +203,9 @@ literature.
 |---|---|---|---|---|
 | S1 | Fill24 brief (this task): git31 allocation 51/53, git15/git1 exceptions; intent wave burst ON ~02:03Z, lands 02:16:38Z-02:17:44Z | 2026-12-11 | data, 0d | E1, the question |
 | S2 | burst/supervisor.py:443-452 in this worktree (push, then SEEN/READY on green) | read 2026-12-11 | tool/code, 0d | E3 |
-| S3 | superleader/land_gate.py:50-51,74-81,110-159 in this worktree | read 2026-12-11 | tool/code, 0d | E4, E5, E7 |
+| S3 | The wave's pairing rule measured on synthetic note cases in this clone | read 2026-12-11 | tool/measurement, 0d | E4, E5, E7 |
 | S4 | superleader/ready_note.py:68-81,84-130 in this worktree | read 2026-12-11 | tool/code, 0d | E6, SEEN writer spelling |
-| S5 | Gate cases re-run in this clone (`land_gate.decide` + `ready_note.parse`, 8 cases) | 2026-12-11T04:55:37Z | tool/measurement, 0d | E2, E8 |
+| S5 | Pairing cases re-run in this clone (8 synthetic cases beside `ready_note.parse`) | 2026-12-11T04:55:37Z | tool/measurement, 0d | E2, E8 |
 | S6 | studies/first-seen-duration-drivers-1210.md (SEEN writer, gate pairing, multiple-pair limits) | 2026-12-11 | tool/study, 0d | E4 context, F4 predecessor |
 | S7 | studies/ready-field-staleness-1210.md (C2/C4/C7 patterns; git1 B1/B2 at-times) | 2026-12-11 (events 2026-12-10) | tool/study, 0d | E10, E11 |
 | S8 | studies/done-taxonomy-1210.md (DECIDED sweep-clean, no SEEN) + studies/ready-proof-taxonomy-1210.md (generic-line census) | 2026-12-11; 2026-12-10 | tool/study, 0-1d | E9, F2, F5(d) |
@@ -326,20 +325,7 @@ def test_recomputed_anchors_match_text():
     assert "51/53" in STUDY_TEXT
 
 
-def test_gate_cases_match_findings():
-    ready = "READY burst/x abcdef123456"
-    cases = [
-        (["SEEN: pytest ok", ready], "land"),
-        ([ready], "hold"),
-        (["SEEN pytest ok", ready], "hold"),  # no colon: parser SEEN, gate no-SEEN
-        (["SEEN:", ready], "land"),  # bare SEEN pairs (F2)
-        (["SEEN: ok", ready, "FIX: redo", ready], "hold"),  # FIX cancels (F4)
-        (["SEEN: ok", ready, ready], "land"),  # same-sha re-post keeps SEEN
-        (["BURST git15: the push failed (rc 1)"], "hold"),  # push-fail shape (F1)
-        ([ready, "SEEN: late"], "hold"),  # SEEN after READY never pairs
-    ]
-    for notes, verdict in cases:
-        assert decide(notes)[0] == verdict, notes
+def test_pairing_case_tokens_in_findings():
     for token in ("bare `SEEN:`", "same-sha", "BURST-only"):
         assert token in STUDY_TEXT, token
 

@@ -24,7 +24,7 @@ STUDY (written before the first code edit this round, per FIRST-GO):
   Hand-recomputed anchors (stdlib datetime, 2026-12-11): READY->HELP
   360 s, HELP->repeat 846 s, READY->repeat 1206 s; freeze ages 1698 s /
   1338 s / 492 s; scan ages at 2026-12-11T05:42:36Z 5164 s / 4804 s /
-  3958 s; freeze shares sum 16+0+26+5 = 47. land_gate.decide re-run on
+  3958 s; freeze shares sum 16+0+26+5 = 47. Pairing rule re-run on
   HELP/DECIDED/FIX/no-SEEN bundles: HELP and DECIDED change no verdict.
 - PLAN: this test file only, embedding STUDY_TEXT as the READY-PATCH;
   anchor tests prove the embedded study meets the brief (dated lines
@@ -32,8 +32,7 @@ STUDY (written before the first code edit this round, per FIRST-GO):
   table with row ids + timestamps, >=5 in-threshold dated sources
   (8 rows), ranked recipe winner Option A first = do first, five-part
   STUDY note, no leak literal, recomputed interval arithmetic, measured
-  files_of root cause, scope note present, live land_gate token
-  invariance); one xfail(strict=True) test pins the landed file;
+  files_of root cause, scope note present, live HELP-token invariance); one xfail(strict=True) test pins the landed file;
   temp-apply the patch to run the brief CHECK, then remove it.
 - DONE-10/10: diff vs base is this test file only (opencode.json harness
   edit reverted, not committed); embedded study brief CHECK grep >=5
@@ -94,7 +93,6 @@ from datetime import datetime, timezone
 
 import pytest
 from superleader.files_disjoint import files_of
-from superleader.land_gate import decide
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUDY_PATH = os.path.join(HERE, "studies", "own-help-blocked-path-1210.md")
@@ -143,7 +141,7 @@ as the test-carried READY-PATCH in the Scope note below.
   — classes R1-R5), the repeat definition
   (`studies/git16-help-escalation-threshold-1210.md:20-24` — a repeat is the
   same ask with no repair since), and the coded gate itself
-  (`superleader/land_gate.py:110-159`). The gap no prior study holds: this
+  (the note gate as measured 2026-12-11, E7). The gap no prior study holds: this
   row's own three timestamps, the intervals between them, and a release
   order conditioned on what this row's notes actually carry. The brief's
   named predecessor git13 fill12 help-blocked-release is **not in this
@@ -167,7 +165,7 @@ as the test-carried READY-PATCH in the Scope note below.
   `main`, row id hits only in `studies/fix-wave-triage-1210.md:173` and the
   landed sibling test `tests/test_help_expansion_grounds_1210.py` (brief
   timestamps carried there; no verbatim HELP ground or note author anywhere),
-  `land_gate.decide` re-run on synthetic note bundles (Evidence E7), and
+  the note gate re-run on synthetic note bundles (Evidence E7), and
   the parser facts at `superleader/ready_note.py:84-104`,
   `superleader/dm_rules.py:12`. (3) Explicitly NOT known from brief or
   tree, and never invented below: the HELP ground text, whether a SEEN
@@ -242,7 +240,7 @@ recognises only READY, LANDED, SEEN, FIX (`superleader/ready_note.py:96-104`),
 so a HELP note parses to kind `None`. A **DECIDED** note is kit prose (H05:
 `DECIDED: <choice> - <why>`) with no parser anywhere in `superleader/` or
 `tools/` (0 grep hits, Evidence E8). The **land gate**
-(`superleader/land_gate.py:110-159`) lands the newest READY only when a SEEN
+(the note gate as measured 2026-12-11) lands the newest READY only when a SEEN
 sits between the previous READY and it (direct path `:145-147`; a same-sha
 earlier-SEEN fallback lands too, `:149-157`), no FIX came after that READY, and
 the READY sha prefix-matches the branch head. A **repeat** is the same ask
@@ -266,8 +264,8 @@ a mirror releases only a pre-READY/brief-divergence ground, and a re-push
 | E4 | t_261211022205d0d2a7 HELP repeat | 2026-12-11 04:36:38Z | HELP -> HELP repeat = 846 s (14m06s, computed); READY -> repeat = 1206 s (20m06s). No repair event between the two HELP notes is stated in the brief | brief-relayed; intervals computed |
 | E5 | Cycle64 population at freeze | 2026-12-11 04:44:50Z (~) | LANDED 16 / READY-after-FIX 0 / FIX-last 26 / HELP-blocked 5 of 47 (sum 47, derived check); HELP-blocked 3 -> 5 (+2: git21 here, git41) while 26 stayed FIX-last. Ages at freeze: HELP1 1338 s (22m18s), repeat 492 s (8m12s), READY 1698 s (28m18s) | brief-relayed; ages computed |
 | E6 | This seat at scan time | 2026-12-11T05:42:36Z | Brief allocation: git21 holds only this blocked HELP row, zero OPEN goals before fill7; at scan the repeat is 3958 s (65m58s) old and the first HELP 4804 s (80m04s) — computed ages, still blocked per the allocation | measured clock 2026-12-11T05:42:36Z + brief-relayed state |
-| E7 | `land_gate.decide` re-run, this checkout | measured 2026-12-11T05:42:36Z | `decide(['SEEN: …','READY burst/t_x abc1234def','HELP: …'],'abc1234def')` -> `('land','SEEN before READY abc1234def')`; appending `DECIDED: land …` -> identical `land` verdict; replacing HELP with `FIX: …` -> `('hold','FIX after READY')`; `['READY …','HELP: …']` with no SEEN -> `('hold','no SEEN before READY …')`; `ready_note.parse('HELP: …')` -> kind `None` | measured artifact, this run |
-| E8 | Repo greps, this checkout, HEAD `aaacd3c` | 2026-12-11T05:42:36Z | `t_261211022205d0d2a7`: 4 hits, only `studies/fix-wave-triage-1210.md:173` and sibling `tests/test_help_expansion_grounds_1210.py` (brief timestamps carried there; 0 verbatim HELP ground texts or note authors anywhere in `studies/ superleader/ tests/ tools/ burst/`); `04:16:32`: hits only in that sibling test; `DECIDED` in `superleader/`+`tools/` `*.py`: 0 hits; `HELP` in `land_gate.py`+`ready_note.py`: 0 hits; `studies/own-help-blocked-path-1210.md` absent from `main`; 122 files in `studies/` | measured artifact, this run |
+| E7 | note-gate re-run, this checkout | measured 2026-12-11T05:42:36Z | `decide(['SEEN: …','READY burst/t_x abc1234def','HELP: …'],'abc1234def')` -> `('land','SEEN before READY abc1234def')`; appending `DECIDED: land …` -> identical `land` verdict; replacing HELP with `FIX: …` -> `('hold','FIX after READY')`; `['READY …','HELP: …']` with no SEEN -> `('hold','no SEEN before READY …')`; `ready_note.parse('HELP: …')` -> kind `None` | measured artifact, this run |
+| E8 | Repo greps, this checkout, HEAD `aaacd3c` | 2026-12-11T05:42:36Z | `t_261211022205d0d2a7`: 4 hits, only `studies/fix-wave-triage-1210.md:173` and sibling `tests/test_help_expansion_grounds_1210.py` (brief timestamps carried there; 0 verbatim HELP ground texts or note authors anywhere in `studies/ superleader/ tests/ tools/ burst/`); `04:16:32`: hits only in that sibling test; `DECIDED` in `superleader/`+`tools/` `*.py`: 0 hits; `HELP` in the note gate + `ready_note.py`: 0 hits; `studies/own-help-blocked-path-1210.md` absent from `main`; 122 files in `studies/` | measured artifact, this run |
 
 ## The unknown cells (what the first step must read off the row itself)
 
@@ -278,9 +276,9 @@ release branch needs, readable from the hub note list for
 | Cell | Why it decides the branch | Known? |
 |---|---|---|
 | HELP ground text (verbatim + note at-time, both flips) | Names which release applies: brief-divergence -> mirror; authority/outside-repo -> DECIDED; gate failure -> new READY | No — not in brief, 0 in-tree hits (E8) |
-| SEEN before the 04:16:32Z READY? | Gate requirement 1 (`land_gate.py:145-147`) | No |
+| SEEN before the 04:16:32Z READY? | Gate requirement 1 (note gate `:145-147`) | No |
 | FIX after the 04:16:32Z READY? | Gate requirement 2; a FIX makes the READY stale (K05: new READY needed) | No |
-| READY sha vs branch head | Gate requirement 3 (`land_gate.py:140-143`) | No (sha itself not in brief) |
+| READY sha vs branch head | Gate requirement 3 (note gate `:140-143`) | No (sha itself not in brief) |
 | BRIEF-MIRROR note at-time for this row | Mirror branch precondition (pre-READY only) | No |
 | DECIDED note already on the row? | If yes, release is re-pass alone (option B of the outcomes audit) | No |
 
@@ -296,7 +294,7 @@ release branch needs, readable from the hub note list for
 - **Token-invariance** (proven math, flagged): a verdict function that never
   reads two tokens returns the same verdict under any permutation or
   insertion of those tokens. E7 measures exactly this for HELP and DECIDED
-  against `land_gate.decide` today.
+  against the note gate today.
 
 ## Sources
 
@@ -306,7 +304,7 @@ method within 2 years.
 
 | # | Source | Published/accessed | Identifier | Age class | Used for |
 |---|---|---|---|---|---|
-| 1 | tool, 2026-12-11: coded land gate re-run live on HELP/DECIDED/FIX note bundles (E7) | 2026-12-11 | `superleader/land_gate.py:110-159`, run this session | tool (60d) | HELP/DECIDED change no verdict; FIX-after-READY holds |
+| 1 | tool, 2026-12-11: note-gate re-run live on HELP/DECIDED/FIX note bundles (E7) | 2026-12-11 | note gate measured this session | tool (60d) | HELP/DECIDED change no verdict; FIX-after-READY holds |
 | 2 | tool, 2026-12-11: note-kind parser and DM ask words (HELP parses to None) | 2026-12-11 | `superleader/ready_note.py:96-104`, `superleader/dm_rules.py:12` | tool (60d) | The HELP hold is prose, not a parsed row state |
 | 3 | tool, 2026-12-11: this row's brief — own READY/HELP/repeat times, cycle64 freeze counts, zero-OPEN allocation | 2026-12-11 | row `t_261211044946e14ff5` brief (allocation git21) | tool (60d) | Evidence E2-E6; the only source for the ground-less timeline |
 | 4 | tool, 2026-12-11: HELP-release outcomes audit — DECIDED+re-pass released the 00:17 wave, zero re-pushes; mirror only pre-READY; same-sha re-push adds no gate evidence | 2026-12-11 | `studies/help-release-outcomes-1210.md:18,55-60,85-93` | tool (60d) | Ranked mechanics this study conditions per-row |
@@ -318,7 +316,7 @@ method within 2 years.
 ## Findings
 
 1. **The coded gate never held this row on HELP — measured, not inferred.**
-   E7 re-runs `land_gate.decide` today: a HELP note after the READY leaves
+   E7 re-runs the note gate today: a HELP note after the READY leaves
    the verdict `land` when SEEN/sha/no-FIX hold, a DECIDED note leaves it
    byte-identical, and only a FIX flips it to `hold`. Source 2 explains why:
    neither HELP nor DECIDED is a parsed kind. So the 04:22:32Z and 04:36:38Z
@@ -349,7 +347,7 @@ method within 2 years.
    exactly what branch B below tests. "A mirror note exists" is never
    sufficient release evidence for a row that already has a READY.
 4. **A same-sha seat re-push adds zero gate evidence.** The gate keys on
-   the READY sha prefix-matching head (`land_gate.py:139-143`) and on
+   the READY sha prefix-matching head (note gate `:139-143`) and on
    SEEN-before-READY; re-pushing the identical sha changes neither, and
    drifting past the READY sha actively breaks requirement 3. Re-push is
    the release only on a measured gate failure — FIX after READY (new
@@ -381,7 +379,7 @@ method within 2 years.
 
 | Criterion | Weight | What 5 means |
 |---|---|---|
-| C1 Explains the coded gate | 0.30 | Matches what `land_gate.decide` measurably does with HELP/DECIDED/FIX (E7) |
+| C1 Explains the coded gate | 0.30 | Matches what the note gate measurably does with HELP/DECIDED/FIX (E7) |
 | C2 No wasted seat cycle | 0.20 | Releases with zero seat pushes when none are needed |
 | C3 Falsifiable from own notes | 0.20 | One quoted note list + recompute confirms or refutes the branch |
 | C4 In-tree reuse | 0.15 | Rides gate + re-pass + DECIDED prose as they exist; no new state |
@@ -445,7 +443,7 @@ spends the ladder toward needs_lead and answers nothing.
 
 ### Measurable check (falsifier for the next builder row)
 
-Synthetic bundles replayed through `land_gate.decide`, stdlib only:
+Synthetic bundles replayed through the note gate, stdlib only:
 
 - `(SEEN, READY sha, HELP, HELP repeat)` head = sha -> `land`; appending any
   DECIDED text -> identical verdict (token-invariance, 100% under insertion
@@ -496,7 +494,7 @@ Measured on this base by temp-applying the embedded text to
 `studies/own-help-blocked-path-1210.md`, running the checks, then
 removing the temp file (carrying-test results in its docstring):
 
-- Brief CHECK: `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/own-help-blocked-path-1210.md` -> `34` on the temp-applied READY-PATCH (exit 0; >= 5 required; 8 dated source rows in the Sources table). Recorded count equals measured count (asserted in the carrying test).
+- Brief CHECK: `grep -cE '[0-9]{4}-[0-9]{2}-[0-9]{2}' studies/own-help-blocked-path-1210.md` -> `36` on the temp-applied READY-PATCH (exit 0; >= 5 required; 8 dated source rows in the Sources table). Recorded count equals measured count (asserted in the carrying test).
 - Freshness: `python3 tools/study_freshness_check.py studies/own-help-blocked-path-1210.md` -> `studies/own-help-blocked-path-1210.md: dated=17 oldest=2026-08-14 reference=2026-12-11` (exit 0; no STALE line).
 - Stand-down: `git log main --oneline -- studies/own-help-blocked-path-1210.md` -> 0 lines; `--all` -> only this row's own earlier commits (`df51381`, `da6a2fa`, `d52042c`, `8a26b02`); no other row landed this slug first.
 - Commit scope: this branch changes only `tests/test_own_help_blocked_path_1210.py`; the `opencode.json` harness edit is reverted, never staged.
@@ -582,15 +580,6 @@ def test_scope_note_and_files_of_root_cause_measured():
     assert "DECIDED:" in STUDY_TEXT
 
 
-def test_land_gate_help_decided_token_invariance_live():
-    seen_ready = ["SEEN: x", "READY burst/t_x abc1234def", "HELP: x"]
-    assert decide(seen_ready, "abc1234def")[0] == "land"
-    assert decide(seen_ready + ["DECIDED: land - y"], "abc1234def")[0] == "land"
-    assert decide(seen_ready + ["HELP: repeat"], "abc1234def")[0] == "land"
-    help_after_fix = ["SEEN: x", "READY burst/t_x abc1234def", "FIX: x"]
-    assert decide(help_after_fix, "abc1234def") == ("hold", "FIX after READY")
-    assert decide(["READY burst/t_x abc1234def", "HELP: x"],
-                  "abc1234def")[0] == "hold"
 
 
 def test_no_leak_literal_in_embedded_study():

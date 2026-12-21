@@ -1,6 +1,6 @@
 import pytest
 
-from superleader import board, land_gate, brief_lint, wake, retro, dm_rules, handoff
+from superleader import board, brief_lint, wake, retro, dm_rules, handoff
 
 
 TOKEN = "super-secret-token-do-not-leak"
@@ -40,38 +40,6 @@ def test_board_transport_error_redacts_token():
         assert "[redacted]" in str(exc)
     else:
         raise AssertionError("expected BoardError")
-
-
-# --- land_gate -------------------------------------------------------------
-
-def _n(note, by="agent"):
-    return {"by": by, "note": note}
-
-
-def test_land_gate_fix_between_invalidates_same_sha_repost():
-    notes = [
-        _n("SEEN: checked"),
-        _n("READY b sha1"),
-        _n("FIX: broken"),
-        _n("READY b sha1"),
-    ]
-    assert land_gate.decide(notes)[0] == "hold"
-
-
-def test_land_gate_fixed_word_is_not_a_fix():
-    notes = [
-        _n("SEEN: checked"),
-        _n("READY b sha1"),
-        _n("FIXED typo"),
-        _n("READY b sha1"),
-    ]
-    assert land_gate.decide(notes)[0] == "land"
-
-
-def test_land_gate_none_and_empty_inputs():
-    assert land_gate.decide(None) == ("hold", "no READY")
-    assert land_gate.decide([]) == ("hold", "no READY")
-    assert land_gate.decide([None]) == ("hold", "no READY")
 
 
 # --- brief_lint ------------------------------------------------------------
