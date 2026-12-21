@@ -13,9 +13,8 @@ The primary entry point is :func:`run_tests`::
     result.failing_test  # first failing test nodeid, e.g. "test_x.py::test_y"
     result.timed_out     # True when the timeout was hit and the run killed
 
-``worktree`` may be a path, or a branch record as stored by
-``superleader.landing_queue`` (a dict / object with a ``worktree`` field),
-so a queued row can be handed straight to the runner.
+``worktree`` may be a path, or a branch record (a dict / object with a
+``worktree`` field), so a row can be handed straight to the runner.
 """
 
 import math
@@ -27,16 +26,6 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-
-# Optional dependency: branch records come from the landing queue, but the
-# runner must still import and work on a plain path when it is absent.
-try:
-    from . import landing_queue  # noqa: F401
-except Exception:  # pragma: no cover - exercised only without the package
-    try:
-        import landing_queue  # noqa: F401
-    except Exception:
-        landing_queue = None
 
 
 _DEFAULT_TIMEOUT = 300.0
@@ -285,11 +274,10 @@ def _as_path(value):
 
 
 def _path_from(value, _depth=0):
-    """Return a ``Path`` for a path / queue record / object, else ``None``.
+    """Return a ``Path`` for a path / record / object, else ``None``.
 
-    Accepts a path itself, a mapping with a worktree-ish key (the shape
-    ``landing_queue`` stores), or an object with such an attribute (the
-    shape ``landing_branch`` returns). A record whose first worktree-ish
+    Accepts a path itself, a mapping with a worktree-ish key, or an object
+    with such an attribute. A record whose first worktree-ish
     key holds an unusable value (``123``, ``False``, ``""`` ...) falls
     through to its later keys instead of giving up, and self-referential
     records stop at a bounded depth instead of recursing forever.
@@ -589,7 +577,7 @@ def run_tests(worktree=None, *args, timeout=None, command=None, cwd=None,
               env=None, **kwargs):
     """Run the test suite in *worktree* and return a :class:`TestResult`.
 
-    ``worktree`` is a path or a landing-queue branch record (see the module
+    ``worktree`` is a path or a branch record (see the module
     docstring); ``timeout`` is in seconds (default 300); ``command`` is an
     argv list or command string (default ``python -m pytest -q``). The
     result names the first failing test and reports ``timed_out`` instead
@@ -707,7 +695,7 @@ def rerun_alone(result, worktree=None, timeout=None, command=None, limit=5):
 
 
 def run_record(record, *args, **kwargs):
-    """Run the suite for a landing-queue branch *record* (dict or object)."""
+    """Run the suite for a branch *record* (dict or object)."""
     return run_tests(record, *args, **kwargs)
 
 
@@ -755,5 +743,5 @@ __all__ = [
     "run_record_tests", "check", "execute", "test",
     "extract_failing_test", "first_failing_test", "parse_failing_test",
     "rerun_alone", "counters", "reset_counters",
-    "TestResult", "Result", "RunResult", "LandingResult", "landing_queue",
+    "TestResult", "Result", "RunResult", "LandingResult",
 ]
