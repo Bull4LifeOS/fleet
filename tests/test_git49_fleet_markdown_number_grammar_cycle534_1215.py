@@ -142,6 +142,15 @@ Reference date 2026-12-15.
   text today and must stay text; ``90%``, ``NaN``, ``inf`` behaviour is
   unchanged by the guard and is not part of this class.
 
+UPDATE 2026-12-20 (row t_261220200608baff10): ``superleader/fleet_html.py``
+was retired, so the sibling anchor ``fleet_html._to_number`` (:310) and the
+twin carrier ``tests/test_git41_fleet_html_number_grammar_cycle534_1215.
+py`` were removed with it; the sibling defect class died with the module,
+so the follow-up git41 named for it is closed by that removal (Sources
+rows 5-6 above describe the 2026-12-15 tree). The markdown anchors and
+the xfail defect pins are unchanged (the counts in the dated paragraphs
+above describe that 2026-12-15 run).
+
 ## Ranked recipe
 
 Criteria (stated before scoring): **C1** removes the whole defect class

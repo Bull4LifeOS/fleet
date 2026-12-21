@@ -74,23 +74,19 @@ python3 -m examples.howto_fleet
 ```
 
 The example needs no board and no files: it builds a small set of rows and
-events, then prints the markdown report followed by the HTML version. It
-shows the same three calls a script can use:
+events, then prints the markdown report. It shows the same two calls a
+script can use:
 
 ```python
-from superleader import fleet_data, fleet_html, fleet_markdown
+from superleader import fleet_data, fleet_markdown
 
 report = fleet_data.collect(rows, events, now=1_700_000_000)
 markdown = fleet_markdown.render(report)
-page = fleet_html.render(report)
 ```
 
 `fleet_data.collect` accepts plain lists or paths to JSON files and returns
-one normalized report dict. `fleet_markdown.render` and `fleet_html.render`
-are pure functions of that dict, so the same input always gives the same
-text. To write both files in one call, pass the report to
-`superleader.fleet_files.write(report, directory)`; it returns the paths of
-`fleet.md` and `fleet.html`.
+one normalized report dict. `fleet_markdown.render` is a pure function of
+that dict, so the same input always gives the same text.
 
 ## Read the report
 
@@ -112,5 +108,5 @@ browser or attach it to a report without breaking when the machine moves.
 python3 -m pytest -q tests/test_howto_fleet.py
 ```
 
-A passing run confirms the example still prints both reports, names the
-sample agent and row in each, and exits without a traceback.
+A passing run confirms the example still prints the markdown report, names
+the sample agent and row in it, and exits without a traceback.
