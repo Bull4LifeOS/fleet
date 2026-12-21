@@ -12,7 +12,6 @@ failures are injected with fakes.
 
 import importlib
 import os
-import sqlite3
 import subprocess
 import sys
 import types
@@ -20,7 +19,7 @@ import urllib.request
 
 import pytest
 
-from superleader import board, board_factory, config, sqlite_board
+from superleader import board, board_factory, config
 
 UNICODE = "\u00fcn\u00efc\u00f8d\u00e9-\u65e5\u672c\u8a9e-\U0001f680"
 LONG = "x" * 5000
@@ -126,49 +125,6 @@ def test_backend_name_of_unicode_and_very_long_values_does_not_crash():
     )
     assert isinstance(built, board.Board)
     assert built.base_url == "http://board.example/" + UNICODE
-
-
-# -- sqlite path ----------------------------------------------------------
-
-
-def test_sqlite_path_defaults_when_nothing_is_set():
-    assert board_factory._sqlite_path(None) == DEFAULT_DB
-    assert board_factory._sqlite_path(Settings()) == DEFAULT_DB
-    assert board_factory._sqlite_path(Settings(db_path="", path=None)) == DEFAULT_DB
-
-
-def test_sqlite_path_skips_a_board_url_whatever_case_its_scheme_is_written_in():
-    """Found a bug: only a lowercase "http" was treated as a URL.
-
-    A settings file whose ``board_url`` read "HTTP://board.example/api" made
-    the factory try to open a database file with that name instead of using
-    the default path.
-    """
-    assert board_factory._sqlite_path(Settings(board_url="http://board.example/api")) == DEFAULT_DB
-    assert board_factory._sqlite_path(Settings(board_url="HTTP://board.example/api")) == DEFAULT_DB
-    assert board_factory._sqlite_path(Settings(board_url="Https://board.example/api")) == DEFAULT_DB
-    # A plain path is still a path.
-    assert board_factory._sqlite_path(Settings(board_url="/srv/board.db")) == "/srv/board.db"
-
-
-def test_sqlite_path_keeps_windows_paths_intact():
-    windows = r"C:\work\me\.superleader\board.db"
-    assert board_factory._sqlite_path(Settings(db_path=windows)) == windows
-    assert board_factory._sqlite_path(Settings(db_path="C:/work/me/.superleader/board.db")) == (
-        "C:/work/me/.superleader/board.db"
-    )
-    # A windows board_url is a path, not a URL, so it stays usable.
-    assert board_factory._sqlite_path(Settings(board_url=r"C:\srv\board.db")) == r"C:\srv\board.db"
-
-
-def test_sqlite_path_hands_non_text_values_to_the_backend_untouched():
-    # A pathlib path or bytes is a legal path for the sqlite backend; the
-    # factory must not flatten it into a repr.
-    from pathlib import Path
-
-    path = Path("/tmp/board.db")
-    assert board_factory._sqlite_path(Settings(db_path=path)) == path
-    assert board_factory._sqlite_path(Settings(db_path=b"/tmp/board.db")) == b"/tmp/board.db"
 
 
 # -- github owner/repo parsing --------------------------------------------
@@ -289,106 +245,6 @@ def test_build_tolerates_an_environment_of_the_wrong_shape():
     assert isinstance(board_factory.build(settings), board.Board)
 
 
-# -- sqlite build ---------------------------------------------------------
-
-
-def test_sqlite_build_uses_the_configured_path(tmp_path):
-    db_path = str(tmp_path / "nested" / "board.db")
-    built = board_factory.build(Settings(backend="sqlite", db_path=db_path, agent="a"), environ={})
-    assert isinstance(built, sqlite_board.SqliteBoard)
-    assert built.db_path == db_path
-    assert built.rows() == []
-
-
-def test_sqlite_build_passes_the_path_to_a_args_only_backend(tmp_path, monkeypatch):
-    """Found a bug: an ``*args``/``**kwargs`` sqlite class got no path at all.
-
-    Such a class exposes no named parameters for the factory to match, so the
-    empty keyword call succeeded first and the backend quietly used some other
-    file; the path now goes over positionally.
-    """
-    monkeypatch.setitem(
-        sys.modules,
-        "superleader.sqlite_board",
-        fake_module("superleader.sqlite_board", SqliteBoard=RecordingBoard),
-    )
-    db_path = str(tmp_path / "board.db")
-    built = board_factory.build(Settings(backend="sqlite", db_path=db_path, agent="a"), environ={})
-    assert isinstance(built, RecordingBoard)
-    assert built.args[0] == db_path
-
-
-def test_sqlite_build_accepts_the_memory_boundary(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    built = board_factory.build(Settings(backend="sqlite", db_path=":memory:", agent="a"), environ={})
-    assert built.db_path == ":memory:"
-    assert built.rows() == []
-    assert not (tmp_path / DEFAULT_DB).exists()
-
-
-def test_sqlite_build_default_path_sits_under_the_working_directory(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    built = board_factory.build(Settings(backend="sqlite", agent="a"), environ={})
-    assert built.db_path == DEFAULT_DB
-    assert (tmp_path / DEFAULT_DB).exists()
-
-
-@pytest.mark.parametrize("bad_path", [5, ["/tmp/a.db"], {"db": 1}, True, 0.5])
-def test_sqlite_build_with_an_unusable_path_falls_back_to_the_default(tmp_path, monkeypatch, bad_path):
-    # A path of the wrong type cannot be opened; the factory falls back to the
-    # default database instead of raising, so a wake keeps running.
-    monkeypatch.chdir(tmp_path)
-    built = board_factory.build(Settings(backend="sqlite", db_path=bad_path, agent="a"), environ={})
-    assert built.db_path == DEFAULT_DB
-
-
-def test_sqlite_build_with_a_unicode_path(tmp_path):
-    db_path = str(tmp_path / ("board-%s.db" % UNICODE))
-    built = board_factory.build(Settings(backend="sqlite", db_path=db_path, agent=UNICODE), environ={})
-    assert built.db_path == db_path
-    assert built.rows() == []
-
-
-def test_sqlite_build_with_a_windows_style_path(tmp_path, monkeypatch):
-    # A windows path is handed over exactly as it was written: the factory
-    # neither rewrites the separators nor refuses the path.
-    monkeypatch.chdir(tmp_path)
-    windows = r".superleader\board.db"
-    built = board_factory.build(Settings(backend="sqlite", db_path=windows, agent="a"), environ={})
-    assert built.db_path == windows
-    assert built.rows() == []
-
-
-def test_injected_sqlite_failure_is_not_swallowed_into_an_empty_board(tmp_path, monkeypatch):
-    # An injected database failure surfaces to the caller: the factory does
-    # not quietly hand back a hosted board that would read the wrong data.
-    def broken_connect(*args, **kwargs):
-        raise sqlite3.OperationalError("unable to open database file")
-
-    db_path = str(tmp_path / "board.db")
-    monkeypatch.setattr(sqlite3, "connect", broken_connect)
-    with pytest.raises(sqlite3.OperationalError):
-        board_factory.build(Settings(backend="sqlite", db_path=db_path), environ={})
-    monkeypatch.undo()
-    built = board_factory.build(Settings(backend="sqlite", db_path=db_path), environ={})
-    assert built.db_path == db_path
-
-
-def test_injected_import_failure_falls_back_to_the_hosted_board(monkeypatch):
-    # A backend module that cannot be imported (a missing file, a broken
-    # install) leaves the kit on the hosted board, as the module docstring
-    # promises.
-    def no_import(name, *args, **kwargs):
-        raise OSError("cannot read module %s" % name)
-
-    monkeypatch.setattr(importlib, "import_module", no_import)
-    built = board_factory.build(
-        Settings(backend="sqlite", board_url="http://board.example/api", agent="a"), environ={}
-    )
-    assert isinstance(built, board.Board)
-    assert built.base_url == "http://board.example/api"
-
-
 # -- github build ---------------------------------------------------------
 
 
@@ -397,6 +253,21 @@ def test_every_github_alias_builds_the_hosted_board(alias):
     """The GitHub board was retired (row t_26122004400040480d): the aliases fall back to the hosted board."""
     built = board_factory.build(
         Settings(backend=alias, board_url="http://board.example/api", agent="a", owner="own", repo="rep"), environ={}
+    )
+    assert isinstance(built, board.Board)
+    assert built.base_url == "http://board.example/api"
+
+
+@pytest.mark.parametrize("alias", ["sqlite", "sqlite3", "local", "file", "db", "database", "SQLite"])
+def test_every_sqlite_alias_builds_the_hosted_board(alias):
+    """The sqlite board was retired (row t_261221110618d35259): the aliases fall back to the hosted board.
+
+    superleader.sqlite_board is deleted (tests/retired_modules.txt), so every
+    sqlite alias builds the hosted board from the same settings -- red if a
+    sqlite branch that does not fall back is ever re-added.
+    """
+    built = board_factory.build(
+        Settings(backend=alias, db_path="board.db", agent="a", board_url="http://board.example/api"), environ={}
     )
     assert isinstance(built, board.Board)
     assert built.base_url == "http://board.example/api"
@@ -435,7 +306,7 @@ def test_unknown_backend_falls_back_to_hosted_when_its_class_cannot_be_built(mon
 
 
 def test_unknown_backend_name_falls_back_to_hosted():
-    for name in ("nope", "my backend!", LONG, "os", "superleader.sqlite_board"):
+    for name in ("nope", "my backend!", LONG, "os", "superleader.retired_board"):
         built = board_factory.build(
             Settings(backend=name, board_url="http://board.example/api", agent="a"), environ={}
         )

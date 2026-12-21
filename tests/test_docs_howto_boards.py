@@ -7,7 +7,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "howto" / "boards.md"
 
 REQUIRED_MODULES = (
-    "superleader/sqlite_board.py",
     "superleader/board_factory.py",
     "superleader/board_backend.py",
     "superleader/config.py",

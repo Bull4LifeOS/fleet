@@ -1,11 +1,11 @@
 """superleader.board_factory - build the right board backend from settings.
 
 A settings object (see :mod:`superleader.config`) carries a ``backend`` name:
-``hosted`` (the original REST client), ``sqlite`` (a local file) or ``github``
-(GitHub Issues). This module turns that choice into an instance of the matching
-backend class, importing the optional backend modules lazily so the kit still
-works when a backend row has not landed yet (in that case it falls back to the
-hosted :class:`superleader.board.Board`).
+``hosted`` (the original REST client) or ``sqlite`` (a local file, retired).
+This module turns that choice into an instance of the matching backend class,
+importing the optional backend modules lazily so the kit still works when a
+backend row has not landed yet (in that case it falls back to the hosted
+:class:`superleader.board.Board`).
 """
 
 import inspect
@@ -96,19 +96,6 @@ _SQLITE_ALIASES = {"sqlite", "sqlite3", "local", "file", "db", "database"}
 _GITHUB_ALIASES = {"github", "gh", "issues", "github_issues", "github-issues"}
 
 
-def _sqlite_path(settings):
-    for attr in ("db_path", "sqlite_path", "database", "db", "path", "board_path", "board_url"):
-        val = getattr(settings, attr, None)
-        if not val:
-            continue
-        # A URL is never a database file, whatever case its scheme is written
-        # in; the offline check in board_config_check spells it the same way.
-        if attr == "board_url" and str(val).lower().startswith("http"):
-            continue
-        return val
-    return ".superleader/board.db"
-
-
 def _parse_github(settings):
     """Return (owner, repo) best-effort from settings."""
     owner = None
@@ -153,20 +140,6 @@ def _parse_github(settings):
     return owner, repo
 
 
-def _token(settings, environ):
-    cfg = _config_mod()
-    if cfg is not None and hasattr(cfg, "token"):
-        try:
-            return cfg.token(settings, environ=environ)
-        except Exception:  # noqa: BLE001
-            pass
-    name = getattr(settings, "token_env", None) or "SUPERLEADER_TOKEN"
-    try:
-        return environ.get(name) if hasattr(environ, "get") else None
-    except Exception:  # noqa: BLE001
-        return None
-
-
 def _construct(cls, kwargs, positional_attempts):
     """Try kwargs first, then positional attempts, then no-arg.
 
@@ -193,77 +166,14 @@ def _construct(cls, kwargs, positional_attempts):
 
 
 def _build_sqlite(settings, environ, transport):
-    mod = _try_import("superleader.sqlite_board")
-    if mod is None:
-        mod = _try_import("sqlite_board")
-    if mod is None:
-        return _hosted(settings, environ, transport)
-    cls = None
-    for name in ("SqliteBoard", "SQLiteBoard", "SqliteBackend", "SQLiteBackend"):
-        cls = getattr(mod, name, None)
-        if cls is not None:
-            break
-    if cls is None:
-        # first class defined in module
-        for value in vars(mod).values():
-            if isinstance(value, type):
-                cls = value
-                break
-    if cls is None:
-        return _hosted(settings, environ, transport)
+    """The sqlite backend is retired (row t_261221110618d35259).
 
-    path = _sqlite_path(settings)
-    agent = getattr(settings, "agent", None)
-    token = _token(settings, environ)
-    kwargs = {}
-    try:
-        import inspect as _ins
-
-        sig = _ins.signature(cls.__init__)
-        params = [p for p in sig.parameters if p != "self"]
-    except (TypeError, ValueError):
-        params = []
-    for p in params:
-        low = p.lower()
-        if low in ("path", "db_path", "sqlite_path", "database", "db", "board_path", "file", "filename", "location", "db_file", "dbpath"):
-            kwargs[p] = path
-        elif low in ("agent", "agent_name", "name", "claimed_by"):
-            kwargs[p] = agent
-        elif low in ("token", "auth_token", "api_token", "github_token"):
-            kwargs[p] = token
-        elif low in ("transport",):
-            kwargs[p] = transport
-        elif low in ("base_url", "url", "board_url"):
-            kwargs[p] = getattr(settings, "board_url", None)
-        elif low in ("settings", "config"):
-            kwargs[p] = settings
-        elif low in ("environ",):
-            kwargs[p] = environ
-        else:
-            param = sig.parameters[p]
-            if param.default is inspect.Parameter.empty and param.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY):
-                kwargs[p] = None
-    # Remove None for params with defaults already handled; but keep required.
-    # Drop kwargs keys whose value is None and param has default.
-    try:
-        sig = inspect.signature(cls.__init__)
-        filtered = {}
-        for k, v in kwargs.items():
-            param = sig.parameters.get(k)
-            if v is None and param is not None and param.default is not inspect.Parameter.empty:
-                continue
-            filtered[k] = v
-        kwargs = filtered
-    except (TypeError, ValueError):
-        pass
-
-    positional_attempts = [
-        (path,),
-        (path, agent),
-        (path, agent, token),
-        (path, agent, token, transport),
-    ]
-    return _construct(cls, kwargs, positional_attempts)
+    superleader.sqlite_board has been deleted, so building with
+    ``backend="sqlite"`` no longer loads a local SQLite board. Instead this
+    falls back to the hosted board, so existing settings that name sqlite keep
+    working against the hosted backend.
+    """
+    return _hosted(settings, environ, transport)
 
 
 def _build_github(settings, environ, transport):

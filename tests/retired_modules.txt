@@ -72,3 +72,4 @@ superleader/fleet_markdown.py
 superleader/fleet_html.py
 superleader/board_config_check.py
 superleader/land_gate.py
+superleader/sqlite_board.py
