@@ -57,3 +57,4 @@ superleader/goal_contract.py
 superleader/fleet_aging.py
 superleader/fleet_waiting.py
 superleader/fleet_html.py
+superleader/clean.py
