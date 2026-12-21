@@ -1,6 +1,6 @@
-"""Edge-case review tests for SL-KIT-8 to 14 modules (routing, ledger, ready_note; clean and the review module are retired)."""
+"""Edge-case review tests for SL-KIT-8 to 14 modules (routing, ready_note; ledger, clean and the review module are retired)."""
 
-from superleader import routing, ledger, ready_note
+from superleader import routing, ready_note
 
 
 # --- routing ---
@@ -26,31 +26,6 @@ def test_routing_unicode_seat_names_tie_break():
         {"name": "a", "rating": 1, "cost": 1.0, "busy": False},
     ]
     assert routing.route(row, seats) == "a"
-
-
-# --- ledger ---
-
-def test_ledger_missing_and_empty_file(tmp_path):
-    path = tmp_path / "missing.jsonl"
-    L = ledger.Ledger(path)
-    assert L.entries() == []
-    path.write_text("")
-    assert L.entries() == []
-
-
-def test_ledger_unicode_words_counted(tmp_path):
-    path = tmp_path / "l.jsonl"
-    L = ledger.Ledger(path)
-    L.add("s", "café résumé", "refuted", "why")
-    res = L.do_not_repeat("café")
-    assert len(res) == 1
-
-
-def test_ledger_bad_utf8_file_does_not_crash(tmp_path):
-    path = tmp_path / "bad.jsonl"
-    path.write_bytes(b"\xff\xfe\x00not json\n")
-    L = ledger.Ledger(path)
-    assert L.entries() == []
 
 
 # --- ready_note ---
