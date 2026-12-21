@@ -40,6 +40,7 @@ superleader/state_admission.py
 superleader/worktree.py
 superleader/fleet_rate.py
 superleader/fleet_data.py
+superleader/board_transfer.py
 superleader/finding_ledger.py
 superleader/fleet_diff.py
 superleader/agent_preflight.py
