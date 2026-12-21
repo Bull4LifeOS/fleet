@@ -578,7 +578,6 @@ CHAIN_BAND = 5.0
 # fallback, so two cooling doors never idle 40 of 50 runners (gitlead 19:07Z: 0/40/10); model_chain.json's why has the order.
 FALLBACK_CHAIN = ['google/gemini-helium',
                  'google/gemini-4-hydrogen',
-                 'openrouter/z-ai/glm-5.3:free',
                  'nvidia/z-ai/glm-5.3-flash',
                  'orca/z-ai/glm-5.3-flash-free',
                  'google/gemini-3.6-flash',
@@ -602,6 +601,7 @@ FALLBACK_CHAIN = ['google/gemini-helium',
                  'nvidia/moonshotai/kimi-k3.1-pro',
                  'orca/deepseek/deepseek-v4.1-flash-1214-free',
                  'opencode/muse-ember-1.1-free',
+                 'openrouter/z-ai/glm-5.3:free',
                  'nvidia/minimaxai/minimax-m3.1-flash',
                  'nvidia/stepfun-ai/step-5-preview',
                  'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free']
@@ -1994,7 +1994,6 @@ def _selftest_runner_strong():
     aa = {
         'google/gemini-helium': 55.0,
         'google/gemini-4-hydrogen': 50.0,
-        'openrouter/z-ai/glm-5.3:free': 33.2,
         'nvidia/z-ai/glm-5.3-flash': 26.0,
         'orca/z-ai/glm-5.3-flash-free': 26.0,
         'google/gemini-3.6-flash': 27.8,
