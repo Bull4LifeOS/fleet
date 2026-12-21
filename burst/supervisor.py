@@ -566,6 +566,10 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
 # CHAIN-FALLBACK (D5, t_26121523324026e8eb): when model_chain.json is missing or empty the walk must still start at the
 # strongest model - never at a single --model default (beam-contributor, AA 18, held 23 of 50 seats on 2026-12-15 while
 # stronger free models answered). Same order as the file; chain_for still applies the money guard.
+# RUNNER-BAND-CHECK (engine 12-21, row t_261221083251227d81): the chooser (seat_model_sync --chains, which writes this value) orders
+# the chain by public-rating bands of CHAIN_BAND points, measured-unlimited first inside a band; a few Artificial Analysis index
+# points are inside its noise (1 to 5 repeats per eval, no interval published). The selftest checks that rule, not a stricter one.
+CHAIN_BAND = 5.0
 # RUNNER-BURN-MODELS (D4, t_2612160415091d4c95): the chain holds ONLY models measured >=0.5 child/session since
 # CHECK-PASS (engine read 2026-12-16 04:14Z: muse-ember 0.78/0.74, step-5-preview 0.78/0.73/0.83), strongest public
 # rating first. Under-0.5 models get no new seat until their check pass spawns at >=0.5 (see model_chain.json why).
@@ -1947,6 +1951,13 @@ def _selftest_board():
         _ON['t'] = 0.0
 
 
+def band_late(chain, aa, band=None):
+    """RUNNER-BAND-CHECK: the (earlier, later) pairs where the later model outranks the earlier one by CHAIN_BAND points or more"""
+    band = CHAIN_BAND if band is None else band
+    return [(chain[i], chain[j]) for i in range(len(chain)) for j in range(i + 1, len(chain))
+            if chain[i] in aa and chain[j] in aa and aa[chain[j]] - aa[chain[i]] >= band]
+
+
 def _selftest_runner_strong():
     """RUNNER-STRONG + NO-ONE-HIT: one failure blocks no key, no model, no provider; a busy strong door is asked again; only
     the provider's own per-day words or 3 failures in a row skip ONE key; starts are staggered; the chain is strongest first"""
@@ -1995,7 +2006,12 @@ def _selftest_runner_strong():
     }
     chain = load_chain()
     rated = [aa[c] for c in chain if c in aa]
-    assert rated == sorted(rated, reverse=True) and len(rated) == len(aa), 'RUNNER-STRONG: the chain is strongest first: %s' % chain
+    # RUNNER-BAND-CHECK: a later model may outrank an earlier one only inside one band (probe 50756128673 failed the strict order on
+    # beam-contributor 15 before inkling-2-mini 19, one band, measured first); a model a band or more stronger after a weaker one fails
+    assert band_late(['x/weak', 'x/strong'], {'x/weak': 10.0, 'x/strong': 16.0}) == [('x/weak', 'x/strong')]   # a band up: red
+    assert band_late(['x/a', 'x/b'], {'x/a': 15.0, 'x/b': 19.0}) == []                                         # inside one band: ok
+    late = band_late(chain, aa)
+    assert not late and len(rated) == len(aa), 'RUNNER-STRONG: the chain is strongest first, band by band (%s points): %s' % (CHAIN_BAND, late or chain)
     allowed = free_models()
     assert all(c in allowed for c in chain), [c for c in chain if c not in allowed]
     assert effective_chain([])[:len(rated)] == [c for c in chain if c in aa], 'FALLBACK_CHAIN follows the file'
