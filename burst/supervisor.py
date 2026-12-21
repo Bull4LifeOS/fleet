@@ -1289,6 +1289,17 @@ def refusal_words(out):
     return ','.join(w for w in REFUSED if w in low) or 'none'
 
 
+def preflight_end_note(name, full, rc, took, words, minutes):
+    """RECORD-EVERY-TRY (engine_helper2 12-21, row t_261221122628f4f331): the board note of a door that ended at the 1-token
+    preflight - no response headers within PREFLIGHT_S (rc 125, words 'no_headers') or a refusal (rc 1, the door's own words).
+    It has the form of the note a failed agent turn writes, 'BURST gitN: door X ended (rc R in S s, no change: <codes>; ..)',
+    the one the hub's runner_doors counts as an end with its codes (command_center/runner_doors.py DOOR_RX). Before this the two
+    preflight branches of run_row only logged to the job and appended to the row's tried list: 12-21 05:53-11:21Z one runner's
+    nvidia/z-ai/glm-5.3-flash gave 47 silent and 94 refused asks and runner_doors read ended 2, no code for the rest."""
+    return ('BURST %s: door %s ended (rc %s in %d s, no change: %s; 0 lines, 0 refusal lines, no turn started: the 1-token preflight '
+            'ended it); the next door of the chain takes the row now, up to %d min' % (name, full, rc, took, words, minutes))
+
+
 def skills_loaded(out):
     """The skills a run really loaded, read from opencode's JSON events: the log's proof that the kit reached it."""
     names = []
@@ -1390,6 +1401,7 @@ def run_row(name, hub, row, entries, offset, until):
                 cool(full, i, 1, nkeys, busy=transient(1, pf, 1), out=pf)     # NO-ONE-HIT: one failure, as a refused turn
             log(name, rid, 'door refused:', full, 'key', i + 1, 'rc', 1, 'in', pf_took, 's: the next door (%d bytes out, %d lines, '
                 '%d retry lines, why: %s)' % ((len(pf),) + out_shape(pf) + (refusal_words(pf),)))
+            pulse(hub, rid, preflight_end_note(name, full, 1, pf_took, refusal_words(pf), AGENT_S // 60))   # RECORD-EVERY-TRY
             continue
         if pf is False:
             # DOOR-PREFLIGHT: a silent door costs PREFLIGHT_S here, not an agent turn of four header waits
@@ -1398,6 +1410,7 @@ def run_row(name, hub, row, entries, offset, until):
                 cool(full, i, 125)
             log(name, rid, 'door silent:', full, 'key', i + 1, 'gave no response headers to a 1-token request in',
                 PREFLIGHT_S[prov], 's: the next door')
+            pulse(hub, rid, preflight_end_note(name, full, 125, PREFLIGHT_S[prov], 'no_headers', AGENT_S // 60))   # RECORD-EVERY-TRY
             continue
         resume_sid = carry
         cfg, model = oc_config(prov, mname)
