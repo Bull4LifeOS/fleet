@@ -11,9 +11,19 @@ GONE = ('opencode-go/muse-ember-1.1-free', 'orca/deepseek/deepseek-v4.1-flash-fr
 def _in_order(chain, seq):
     """CHAIN-TESTS-PROPERTY (engine 12-20): seq appears in chain in this order (a subsequence). The one chooser
     (seat_model_sync --chains, its own tests order by public rating) may put a newer, stronger free model ahead of these:
-    12-20 03:21Z gemini-helium (AA 55) led hydrogen (54) and five literal-head pins here kept the runners on the weaker chain."""
+    12-20 03:21Z gemini-helium (AA 55) led hydrogen (54) and five literal-head pins here kept the runners on the weaker chain.
+    RUNNER-CHAIN-MEASURED (engine 12-21): an id burst/model_chain.json lists under walk_last (0 answers in 20+ tries at the runners'
+    door) walks after every other model, so it leaves this order check; the money-guard checks still cover it."""
+    import json as _json
+    import os as _os
+    try:
+        with open(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'burst', 'model_chain.json'),
+                  encoding='utf-8') as fh:
+            last = set(_json.load(fh).get('walk_last') or [])
+    except (OSError, ValueError, AttributeError):
+        last = set()
     it = iter(chain)
-    return all(m in it for m in seq)
+    return all(m in it for m in seq if m not in last)
 
 
 def supervisor():
@@ -34,6 +44,6 @@ def test_every_chain_model_is_on_the_money_guard_and_gets_an_orca_key():
     allowed = s.free_models()
     assert not [m for m in s.FALLBACK_CHAIN if m not in allowed]
     first = s.chain_for(s.FALLBACK_CHAIN, {'ORCA_1': 'k', 'NVIDIA_1': 'k'}, allowed)[0]
-    assert 'kimi-k3.1-pro' in str(first), first                     # no Gemini key here: NVIDIA's kimi (AA 47) leads
+    assert first[0] == [m for m in s.FALLBACK_CHAIN if m.partition('/')[0] in ('orca', 'nvidia')][0], first   # no Gemini key: the chain's first Orca or NVIDIA model leads (RUNNER-CHAIN-MEASURED 12-21)
     orca_only = s.chain_for(s.FALLBACK_CHAIN, {'ORCA_1': 'k'}, allowed)[0]
-    assert 'deepseek-v4.1-flash-1214-free' in str(orca_only), orca_only
+    assert orca_only[0] == [m for m in s.FALLBACK_CHAIN if m.startswith('orca/')][0], orca_only   # only an Orca key: the chain's first Orca model leads (RUNNER-CHAIN-MEASURED 12-21)

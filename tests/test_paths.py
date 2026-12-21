@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from superleader import clean, config, events, handoff, ledger
+from superleader import config, events, handoff, ledger
 
 
 def _dir(tmp_path):
@@ -68,11 +68,6 @@ def test_ledger_crlf_same_as_lf(tmp_path):
     lf.write_text(line, encoding="utf-8", newline="\n")
     crlf.write_text(line.replace("\n", "\r\n"), encoding="utf-8", newline="")
     assert ledger.Ledger(lf).entries() == ledger.Ledger(crlf).entries()
-
-
-def test_clean_untracked_crlf_and_spaces(tmp_path):
-    text = '?? "dir with space/üñí.txt"\r\n?? plain.txt\r\n'
-    assert clean.untracked(text) == ["dir with space/üñí.txt", "plain.txt"]
 
 
 def test_handoff_round_trip_with_crlf(tmp_path):

@@ -58,3 +58,4 @@ superleader/fleet_aging.py
 superleader/fleet_waiting.py
 superleader/loop.py
 superleader/meter.py
+superleader/clean.py

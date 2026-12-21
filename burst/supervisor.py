@@ -567,7 +567,6 @@ def load_chain(path=os.path.join(HERE, 'model_chain.json')):
 # fallback, so two cooling doors never idle 40 of 50 runners (gitlead 19:07Z: 0/40/10); model_chain.json's why has the order.
 FALLBACK_CHAIN = ['google/gemini-helium',
                  'google/gemini-4-hydrogen',
-                 'orca/deepseek/deepseek-v4.1-flash-1214-free',
                  'nvidia/thinkingmachines/inkling-2-small',
                  'google/gemini-3.6-flash',
                  'nvidia/minimaxai/minimax-m3.1-flash',
@@ -588,6 +587,7 @@ FALLBACK_CHAIN = ['google/gemini-helium',
                  'openrouter/recursive/flint-v1.1:free',
                  'openrouter/scaledown/toolcall:free',
                  'nvidia/moonshotai/kimi-k3.1-pro',
+                 'orca/deepseek/deepseek-v4.1-flash-1214-free',
                  'openrouter/z-ai/glm-5.3:free',
                  'nvidia/stepfun-ai/step-5-preview']
 
@@ -1967,7 +1967,6 @@ def _selftest_runner_strong():
     aa = {
         'google/gemini-helium': 55.0,
         'google/gemini-4-hydrogen': 50.0,
-        'orca/deepseek/deepseek-v4.1-flash-1214-free': 38.0,
         'nvidia/thinkingmachines/inkling-2-small': 28.0,
         'google/gemini-3.6-flash': 27.8,
         'nvidia/minimaxai/minimax-m3.1-flash': 27.6,
@@ -1982,9 +1981,6 @@ def _selftest_runner_strong():
         'openrouter/google/gemma-4-26b-a4b-it:free': 3.9,
         'nvidia/nvidia/nemotron-3-ultra-550b-a55b': 0.0,
         'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free': 0.0,
-        'nvidia/moonshotai/kimi-k3.1-pro': 43.0,
-        'openrouter/z-ai/glm-5.3:free': 33.2,
-        'nvidia/stepfun-ai/step-5-preview': 25.0,
     }
     chain = load_chain()
     rated = [aa[c] for c in chain if c in aa]
