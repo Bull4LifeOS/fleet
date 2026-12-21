@@ -5,6 +5,12 @@ parts.  This module renders the four (plus) parts of a brief from their fields
 in the order the linter and the receiver expect, and reads that text back into
 the same fields, so every brief written through it is well-formed by
 construction.
+
+This module is live and is not a retire candidate (SL-X I-brief-retire):
+:mod:`superleader.files_disjoint` reads every brief's FILES through
+:func:`parse` on the landing path, and the brief test suites import
+:func:`build` and :func:`parse` directly.  The retire row therefore kept the
+module intact and recorded the decision here instead of deleting it.
 """
 
 import re
