@@ -94,7 +94,7 @@ fleet_rate.per_agent(events_path, now, hours=2)          # the same, per agent
 ```
 
 `fleet_data.collect` derives all of these once for the fleet renderers
-(`fleet_markdown`, `fleet_html`, `fleet_files`, `fleet_command`), so one event
+(`fleet_markdown`, `fleet_files`, `fleet_command`), so one event
 log feeds every report. From the shell, `python3 -m superleader meter --events
 events.jsonl` prints the per-agent summary and the busy-no-gain line.
 
