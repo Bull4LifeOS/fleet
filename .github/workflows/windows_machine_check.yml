@@ -1,0 +1,571 @@
+# A hosted Windows machine, read once by hand: its size, whether a window opens there and can be photographed, a second account with a task
+# of its own, and Ubuntu in WSL 2 with systemd and an ssh server. It answers one question: can a desktop app be installed and tried on this
+# machine from start to end? One printed line a reading ("CHECK name = value [seconds]"). The pictures stay on the machine and go with it.
+name: Windows machine check
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: windows-machine-check
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    continue-on-error: true          # a reading that fails is an answer, never a broken build: the run ends green and its lines say what failed
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: lay the files of this check
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          New-Item -ItemType Directory -Force C:\check, C:\check\window | Out-Null
+          function Lay([string]$name, [string]$text) { [IO.File]::WriteAllText("C:\check\$name", ($text -replace [char]13, '') + [char]10, (New-Object Text.UTF8Encoding $false)) }
+          Set-Content C:\check\began.txt (Get-Date).ToString('o')
+          Lay 'lib.ps1' @'
+          # what every step of this check uses: one printed line a reading, with its seconds; a reading that fails prints why and stops nothing
+          $ErrorActionPreference = 'Continue'
+          $ProgressPreference = 'SilentlyContinue'
+          $env:WSL_UTF8 = '1'
+          try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding } catch { }
+          [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+          function One($value) {
+              $t = (($value | Out-String).Trim() -replace '\s*[\r\n]+\s*', ' | ')
+              if ($t.Length -gt 1200) { $t.Substring(0, 1200) + ' ...' } else { $t }
+          }
+          function Say([string]$key, $value) { 'CHECK {0} = {1}' -f $key, (One $value) }
+          function Timed([string]$key, [scriptblock]$read) {
+              $t = [Diagnostics.Stopwatch]::StartNew()
+              try { $v = & $read } catch { $v = 'ERROR ' + $_.Exception.GetType().Name + ': ' + $_.Exception.Message }
+              'CHECK {0} = {1} [{2:0.0} s]' -f $key, (One $v), $t.Elapsed.TotalSeconds
+          }
+          function Cmd([string]$line) { & cmd.exe /d /c "$line 2>&1"; if ($LASTEXITCODE -ne 0) { "(exit $LASTEXITCODE)" } }
+          '@
+          Lay 'window.cs' @'
+          using System;
+          using System.Collections.Generic;
+          using System.Diagnostics;
+          using System.Drawing;
+          using System.Drawing.Imaging;
+          using System.Globalization;
+          using System.IO;
+          using System.Net;
+          using System.Runtime.InteropServices;
+          using System.Threading;
+          using System.Threading.Tasks;
+          using System.Windows.Forms;
+          using Microsoft.Web.WebView2.Core;
+          using Microsoft.Web.WebView2.WinForms;
+
+          // Opens a plain window, then a WebView2 window, each with 64 known colours, and photographs both. The pictures stay in the output
+          // folder on this machine; only their size and how many colours they hold are written down.
+          static class WindowCheck
+          {
+              [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+              static string Out;
+              static Stopwatch Part = Stopwatch.StartNew();
+              static int Code = 0;
+
+              static void Say(string key, object value)
+              {
+                  File.AppendAllText(Path.Combine(Out, "window.txt"), string.Format(CultureInfo.InvariantCulture, "{0} = {1} [{2:0.0} s]\r\n",
+                      key, value.ToString().Replace("\r", " ").Replace("\n", " "), Part.Elapsed.TotalSeconds));
+                  Part = Stopwatch.StartNew();
+              }
+
+              static Color Tile(int i) { return Color.FromArgb(255, (i >> 4 & 3) * 85, (i >> 2 & 3) * 85, (i & 3) * 85); }
+
+              static string Read(Bitmap b, string name)
+              {
+                  string file = Path.Combine(Out, name + ".png");
+                  b.Save(file, ImageFormat.Png);
+                  BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                  int[] px = new int[b.Width * b.Height];
+                  Marshal.Copy(d.Scan0, px, 0, px.Length);
+                  b.UnlockBits(d);
+                  HashSet<int> seen = new HashSet<int>();
+                  foreach (int p in px) seen.Add(p & 0xFFFFFF);
+                  int hit = 0;
+                  for (int i = 0; i < 64; i++) if (seen.Contains(Tile(i).ToArgb() & 0xFFFFFF)) hit++;
+                  return string.Format("{0}x{1}, {2} bytes, {3} colours, {4} of the 64 drawn", b.Width, b.Height, new FileInfo(file).Length, seen.Count, hit);
+              }
+
+              static string FromScreen(Form f, string name)
+              {
+                  Rectangle r = f.RectangleToScreen(f.ClientRectangle);
+                  using (Bitmap b = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb))
+                  {
+                      using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                      return Read(b, name);
+                  }
+              }
+
+              static void Try(string key, Func<string> act)
+              {
+                  try { Say(key, act()); }
+                  catch (Exception x) { Say(key, "ERROR " + x.GetType().Name + ": " + x.Message); }
+              }
+
+              static void Pump(int ms)
+              {
+                  Stopwatch t = Stopwatch.StartNew();
+                  while (t.ElapsedMilliseconds < ms) { Application.DoEvents(); Thread.Sleep(10); }
+              }
+
+              static Form Window(string title)
+              {
+                  Form f = new Form();
+                  f.Text = title; f.FormBorderStyle = FormBorderStyle.None; f.StartPosition = FormStartPosition.Manual;
+                  f.Location = new Point(40, 40); f.ClientSize = new Size(800, 600); f.TopMost = true; f.ShowInTaskbar = false;
+                  return f;
+              }
+
+              static void Plain()
+              {
+                  using (Form f = Window("plain"))
+                  {
+                      f.Paint += delegate(object s, PaintEventArgs e)
+                      {
+                          for (int i = 0; i < 64; i++)
+                              using (SolidBrush b = new SolidBrush(Tile(i))) e.Graphics.FillRectangle(b, i % 8 * 100, i / 8 * 75, 100, 75);
+                      };
+                      f.Show();
+                      Pump(1500);
+                      Say("plain.shown", f.Visible + ", at " + f.Bounds);
+                      Try("plain.screen picture", delegate { return FromScreen(f, "plain-screen"); });
+                      Try("plain.drawn picture", delegate
+                      {
+                          using (Bitmap b = new Bitmap(f.Width, f.Height, PixelFormat.Format32bppArgb))
+                          {
+                              f.DrawToBitmap(b, new Rectangle(0, 0, f.Width, f.Height));
+                              return Read(b, "plain-drawn");
+                          }
+                      });
+                  }
+              }
+
+              const string Page = "<!doctype html><meta charset=utf-8><style>body{margin:0;overflow:hidden}i{position:absolute;width:12.5vw;height:12.5vh}</style>"
+                  + "<script>for(let i=0;i<64;i++){const e=document.createElement('i');e.style.cssText='left:'+i%8*12.5+'vw;top:'+(i>>3)*12.5+'vh;background:rgb('"
+                  + "+(i>>4&3)*85+','+(i>>2&3)*85+','+(i&3)*85+')';document.documentElement.append(e)}"
+                  + "const g=document.createElement('canvas').getContext('webgl2');const d=g&&g.getExtension('WEBGL_debug_renderer_info');"
+                  + "document.title=g?String(g.getParameter(d?d.UNMASKED_RENDERER_WEBGL:g.RENDERER)):'no WebGL2'</script>";
+
+              static async Task Web(Form f, WebView2 w)
+              {
+                  // the door a test drives an installed WebView2 app by: a debugging port of its own
+                  CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions("--remote-debugging-port=9555");
+                  CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Out, "webview"), o);
+                  await w.EnsureCoreWebView2Async(env);
+                  TaskCompletionSource<bool> loaded = new TaskCompletionSource<bool>();
+                  w.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs e) { loaded.TrySetResult(e.IsSuccess); };
+                  w.CoreWebView2.NavigateToString(Page);
+                  bool ok = await loaded.Task;
+                  Say("webview2.first page", (ok ? "loaded" : "not loaded") + ", runtime " + env.BrowserVersionString);
+                  await Task.Delay(1500);
+                  Say("webview2.webgl", await w.CoreWebView2.ExecuteScriptAsync("document.title"));
+                  try { Say("webview2.screen picture", FromScreen(f, "webview-screen")); }
+                  catch (Exception x) { Say("webview2.screen picture", "ERROR " + x.GetType().Name + ": " + x.Message); }
+                  string json = await w.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", "{}");
+                  int at = json.IndexOf("\"data\":\"") + 8;
+                  using (MemoryStream m = new MemoryStream(Convert.FromBase64String(json.Substring(at, json.IndexOf('"', at) - at))))
+                  using (Bitmap b = new Bitmap(m)) Say("webview2.devtools picture", Read(b, "webview-devtools"));
+                  string list = await Task.Run(delegate { return new WebClient().DownloadString("http://127.0.0.1:9555/json/list"); });
+                  Say("webview2.debugging port", "answers, " + (list.Split(new string[] { "webSocketDebuggerUrl" }, StringSplitOptions.None).Length - 1) + " page");
+              }
+
+              static void WebWindow()
+              {
+                  using (Form f = Window("webview"))
+                  {
+                      WebView2 w = new WebView2();
+                      w.Dock = DockStyle.Fill;
+                      f.Controls.Add(w);
+                      System.Windows.Forms.Timer limit = new System.Windows.Forms.Timer();
+                      limit.Interval = 90000;
+                      limit.Tick += delegate { Say("webview2.error", "no picture in 90 s"); Code = 3; Environment.Exit(3); };
+                      limit.Start();
+                      f.Shown += async delegate
+                      {
+                          try { await Web(f, w); }
+                          catch (Exception x) { Code = 2; Say("webview2.error", x.GetType().Name + ": " + x.Message); }
+                          f.Close();
+                      };
+                      Application.Run(f);
+                  }
+              }
+
+              [STAThread]
+              static int Main(string[] a)
+              {
+                  Out = a[0];
+                  SetProcessDPIAware();
+                  Try("window.session", delegate { return Process.GetCurrentProcess().SessionId + ", interactive " + Environment.UserInteractive
+                      + ", screen " + Screen.PrimaryScreen.Bounds.Width + "x" + Screen.PrimaryScreen.Bounds.Height; });
+                  try { Plain(); } catch (Exception x) { Code = 1; Say("plain.error", x.GetType().Name + ": " + x.Message); }
+                  try { WebWindow(); } catch (Exception x) { Code = 2; Say("webview2.error", x.GetType().Name + ": " + x.Message); }
+                  return Code;
+              }
+          }
+          '@
+          Lay 'batch_right.cs' @'
+          using System;
+          using System.Runtime.InteropServices;
+          using System.Security.Principal;
+          public static class BatchRight {
+              // the "log on as a batch job" right of one account, given or taken: a task that runs as an account needs it
+              [StructLayout(LayoutKind.Sequential)] struct LsaString { public ushort Length; public ushort MaximumLength; public IntPtr Buffer; }
+              [StructLayout(LayoutKind.Sequential)] struct LsaAttributes { public int Length; public IntPtr RootDirectory; public IntPtr ObjectName; public int Attributes; public IntPtr SecurityDescriptor; public IntPtr SecurityQualityOfService; }
+              [DllImport("advapi32.dll")] static extern uint LsaOpenPolicy(IntPtr system, ref LsaAttributes attributes, int access, out IntPtr policy);
+              [DllImport("advapi32.dll")] static extern uint LsaAddAccountRights(IntPtr policy, byte[] sid, LsaString[] rights, int count);
+              [DllImport("advapi32.dll")] static extern uint LsaRemoveAccountRights(IntPtr policy, byte[] sid, bool all, LsaString[] rights, int count);
+              [DllImport("advapi32.dll")] static extern int LsaNtStatusToWinError(uint status);
+              [DllImport("advapi32.dll")] static extern uint LsaClose(IntPtr policy);
+              public static int Set(string sid, bool on) {
+                  var oa = new LsaAttributes(); oa.Length = Marshal.SizeOf(oa);
+                  IntPtr policy;
+                  uint st = LsaOpenPolicy(IntPtr.Zero, ref oa, 0x800 | 0x10, out policy);
+                  if (st != 0) { return LsaNtStatusToWinError(st); }
+                  var id = new SecurityIdentifier(sid);
+                  var bin = new byte[id.BinaryLength];
+                  id.GetBinaryForm(bin, 0);
+                  const string right = "SeBatchLogonRight";
+                  var name = new LsaString();
+                  name.Buffer = Marshal.StringToHGlobalUni(right);
+                  name.Length = (ushort)(right.Length * 2);
+                  name.MaximumLength = (ushort)(name.Length + 2);
+                  try {
+                      st = on ? LsaAddAccountRights(policy, bin, new[] { name }, 1) : LsaRemoveAccountRights(policy, bin, false, new[] { name }, 1);
+                      return LsaNtStatusToWinError(st);
+                  }
+                  finally { Marshal.FreeHGlobal(name.Buffer); LsaClose(policy); }
+              }
+          }
+          '@
+          Lay 'as_account.ps1' @'
+          # runs as the new account, inside its one task
+          . C:\check\lib.ps1
+          Timed 'account.session' { 'number {0}, interactive {1}' -f [Diagnostics.Process]::GetCurrentProcess().SessionId, [Environment]::UserInteractive }
+          Timed 'account.rights' { 'administrator: {0}' -f ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
+          Timed 'account.profile' { "$env:USERPROFILE, made: " + (Test-Path $env:LOCALAPPDATA) }
+          Timed 'account.python' { (Get-Command python.exe -ErrorAction Stop).Source; Cmd 'python --version' }
+          Timed 'account.node' { (Get-Command node.exe -ErrorAction Stop).Source; Cmd 'node --version' }
+          Timed 'account.npm' { (Get-Command npm.cmd -ErrorAction Stop).Source; Cmd 'npm --version' }
+          Timed 'account.https from python' { Cmd 'python C:\check\https.py' }
+          Timed 'account.certificate roots' { '{0} of the machine, {1} seen by the account' -f @(Get-ChildItem Cert:\LocalMachine\Root).Count, @(Get-ChildItem Cert:\CurrentUser\Root).Count }
+          Timed 'account.processor load' { "$((Get-CimInstance Win32_Processor -ErrorAction Stop | Measure-Object -Property LoadPercentage -Average).Average) %" }
+          Timed 'account.server on 2222' { $c = New-Object Net.Sockets.TcpClient; $c.Connect('127.0.0.1', 2222); $s = $c.GetStream(); $s.ReadTimeout = 10000; $b = New-Object byte[] 64; $n = $s.Read($b, 0, 64); $c.Close(); [Text.Encoding]::ASCII.GetString($b, 0, $n) }
+          Timed 'account.window program' { $p = Start-Process C:\check\window\window.exe -ArgumentList 'C:\check\out-account' -PassThru; $null = $p.Handle; if ($p.WaitForExit(150000)) { "exit $($p.ExitCode)" } else { $p.Kill(); 'stopped after 150 s' } }
+          exit 0
+          '@
+          Lay 'ubuntu.sh' @'
+          #!/usr/bin/env bash
+          # the OpenSSH server put into the fresh Ubuntu, and systemd on
+          export DEBIAN_FRONTEND=noninteractive
+          a=$(date +%s); apt-get -q update > /tmp/apt.log 2>&1; u=$?
+          b=$(date +%s); apt-get -qy install openssh-server >> /tmp/apt.log 2>&1; i=$?
+          echo "apt update exit $u in $((b - a)) s, openssh-server install exit $i in $(($(date +%s) - b)) s"
+          systemctl disable --now ssh.socket ssh.service > /dev/null 2>&1
+          if grep -q '^systemd=true' /etc/wsl.conf 2>/dev/null; then echo 'systemd was on already'; else printf '\n[boot]\nsystemd=true\n' >> /etc/wsl.conf; echo 'systemd turned on'; fi
+          '@
+          Lay 'needs.sh' @'
+          #!/usr/bin/env bash
+          # what a server test needs of this Ubuntu, one word each
+          [ -x /usr/sbin/sshd ] && echo 'sshd yes' || echo 'sshd NO'
+          for c in ss runuser loginctl ssh-keygen python3 curl; do command -v "$c" > /dev/null && echo "$c yes" || echo "$c NO"; done
+          if [ -d /run/systemd/system ]; then echo "systemd yes: $(timeout 90 systemctl is-system-running --wait)"; else echo 'systemd NO'; fi
+          systemctl --failed --no-legend --plain | awk '{print "failed unit: " $1}'
+          echo "sqlite $(python3 -m sqlite3 --version 2>&1)"
+          grep PRETTY_NAME /etc/os-release
+          echo "kernel $(uname -r), $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MB"
+          '@
+          Lay 'server.sh' @'
+          #!/usr/bin/env bash
+          # an ssh server of its own on 127.0.0.1:2222, for one ordinary user who comes in by key
+          set -eu
+          U=checker; D=/srv/check-sshd
+          id $U > /dev/null 2>&1 || useradd -m -s /bin/bash $U
+          H=$(getent passwd $U | cut -d: -f6)
+          usermod -p '*' $U
+          install -d -m 700 -o $U -g $U $H/.ssh
+          install -d -m 755 $D
+          [ -f $D/hostkey ] || ssh-keygen -q -t ed25519 -N '' -f $D/hostkey
+          printf '%s\n' 'Port 2222' 'ListenAddress 127.0.0.1' "HostKey $D/hostkey" 'AuthorizedKeysFile .ssh/authorized_keys' 'PasswordAuthentication no' \
+            'PubkeyAuthentication yes' 'UsePAM yes' 'Subsystem sftp internal-sftp' "PidFile $D/pid" > $D/config
+          [ -f /mnt/c/check/key ] || ssh-keygen -q -t ed25519 -N '' -f /mnt/c/check/key
+          install -m 600 -o $U -g $U /mnt/c/check/key.pub $H/.ssh/authorized_keys
+          mkdir -p /run/sshd
+          /usr/sbin/sshd -f $D/config -E $D/log
+          for _ in $(seq 20); do ss -ltn | grep -q '127.0.0.1:2222 ' && { echo 'listens on 127.0.0.1:2222'; exit 0; }; sleep 0.5; done
+          echo 'does NOT listen'; tail -n 5 $D/log; exit 1
+          '@
+          Lay 'login.sh' @'
+          echo "in as $(id -un), run folder $XDG_RUNTIME_DIR, the user's own systemd: $(systemctl --user is-system-running)"
+          loginctl enable-linger && loginctl show-user "$(id -un)" -p Linger
+          '@
+          Lay 'https.py' @'
+          import ssl, urllib.request
+          print('answered %d; python sees %d certificate roots' % (urllib.request.urlopen('https://www.python.org/', timeout=20).status, ssl.create_default_context().cert_store_stats()['x509_ca']))
+          '@
+          Lay 'bench.py' @'
+          # how fast this machine is: a plain Python loop alone, on every processor, and on two; a hash; and both drives
+          import ctypes, hashlib, os, subprocess, sys, time
+
+          N = 20_000_000
+
+
+          def spin(n):
+              t, s = time.perf_counter(), 0
+              for i in range(n):
+                  s = (s * 31 + i) & 0xffffffff
+              return time.perf_counter() - t
+
+
+          def at_once(k):
+              t = time.perf_counter()
+              ps = [subprocess.Popen([sys.executable, '-B', __file__, 'spin'], stdout=subprocess.DEVNULL) for _ in range(k)]
+              for p in ps:
+                  p.wait()
+              return time.perf_counter() - t
+
+
+          def drive(folder):
+              path, block = os.path.join(folder, 'check-drive.bin'), os.urandom(1 << 20)
+              t = time.perf_counter()
+              with open(path, 'wb', buffering=0) as f:
+                  for _ in range(1024):
+                      f.write(block)
+                  os.fsync(f.fileno())
+              w = time.perf_counter() - t
+              os.remove(path)
+              small = os.path.join(folder, 'check-small')
+              os.makedirs(small, exist_ok=True)
+              t = time.perf_counter()
+              for i in range(2000):
+                  with open(os.path.join(small, '%d.txt' % i), 'wb') as f:
+                      f.write(block[:4096])
+              s = time.perf_counter() - t
+              for i in range(2000):
+                  os.remove(os.path.join(small, '%d.txt' % i))
+              os.rmdir(small)
+              return '1 GiB written at %.0f MB/s, 2000 small files in %.1f s' % (1073.7 / w, s)
+
+
+          if __name__ == '__main__':
+              if sys.argv[1:] == ['spin']:
+                  spin(N)
+                  sys.exit()
+              n = os.cpu_count() or 1
+              one = spin(N)
+              print('CHECK speed.loop = alone %.2f s, %d at once %.2f s' % (one, n, at_once(n)))
+              if os.name == 'nt':
+                  k = ctypes.WinDLL('kernel32')
+                  k.GetCurrentProcess.restype = ctypes.c_void_p
+                  k.SetProcessAffinityMask.argtypes = (ctypes.c_void_p, ctypes.c_size_t)
+                  k.SetProcessAffinityMask(k.GetCurrentProcess(), 3)
+                  print('CHECK speed.loop on 2 processors = 2 at once %.2f s, 4 at once %.2f s' % (at_once(2), at_once(4)))
+                  k.SetProcessAffinityMask(k.GetCurrentProcess(), (1 << n) - 1)
+              block = os.urandom(1 << 24)
+              t = time.perf_counter()
+              h = hashlib.sha256()
+              for _ in range(64):
+                  h.update(block)
+              print('CHECK speed.sha256 = %.0f MB/s' % (1073.7 / (time.perf_counter() - t)))
+              for folder in sys.argv[1:]:
+                  try:
+                      print('CHECK speed.drive %s = %s' % (folder[:2], drive(folder)))
+                  except OSError as e:
+                      print('CHECK speed.drive %s = ERROR %s' % (folder[:2], e))
+          '@
+          Get-ChildItem C:\check -File | ForEach-Object { $_.Name + ' ' + $_.Length }
+      - name: the machine, the session of this job, its tools
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          . C:\check\lib.ps1
+          Timed 'machine.windows' { $o = Get-CimInstance Win32_OperatingSystem; $c = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'; '{0}, {1}, build {2}.{3}' -f $o.Caption, $c.DisplayVersion, $c.CurrentBuildNumber, $c.UBR }
+          Timed 'machine.image' { "$env:ImageOS $env:ImageVersion" }
+          Timed 'machine.cpu' { Get-CimInstance Win32_Processor | ForEach-Object { '{0}: {1} cores, {2} threads, {3} MHz' -f $_.Name.Trim(), $_.NumberOfCores, $_.NumberOfLogicalProcessors, $_.MaxClockSpeed } }
+          Timed 'machine.memory' { $o = Get-CimInstance Win32_OperatingSystem; '{0:0.0} GB, {1:0.0} GB free' -f ($o.TotalVisibleMemorySize / 1MB), ($o.FreePhysicalMemory / 1MB) }
+          Timed 'machine.disks' { Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object { '{0} {1} {2:0.0} GB, {3:0.0} GB free' -f $_.DeviceID, $_.FileSystem, ($_.Size / 1GB), ($_.FreeSpace / 1GB) } }
+          Timed 'machine.model' { $s = Get-CimInstance Win32_ComputerSystem; '{0} {1}, a hypervisor is present: {2}' -f $s.Manufacturer, $s.Model, $s.HypervisorPresent }
+          Timed 'machine.name' { $env:COMPUTERNAME }
+          Timed 'machine.card' { Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name } }
+          Timed 'machine.up' { 'since {0:HH:mm:ss}, now {1:HH:mm:ss}' -f (Get-CimInstance Win32_OperatingSystem).LastBootUpTime, (Get-Date) }
+          Timed 'machine.licence' { Get-CimInstance SoftwareLicensingProduct -Filter 'PartialProductKey IS NOT NULL' | Where-Object { $_.Name -like 'Windows*' } | ForEach-Object { '{0}: status {1}, {2} minutes of grace left' -f $_.Name, $_.LicenseStatus, $_.GracePeriodRemaining } }
+          Timed 'machine.managed by' { $o = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Provisioning\Diagnostics\AutoPilot' -ErrorAction SilentlyContinue).CloudAssignedTenantDomain; if ($o) { $o } else { 'nobody' } }
+          Timed 'machine.webview2' { foreach ($k in 'HKLM:\SOFTWARE\WOW6432Node', 'HKLM:\SOFTWARE', 'HKCU:\Software') { $v = (Get-ItemProperty "$k\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue).pv; if ($v) { "$k $v" } } }
+          Timed 'machine.c runtime' { foreach ($f in 'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll') { $p = "$env:SystemRoot\System32\$f"; if (Test-Path $p) { $f + ' ' + (Get-Item $p).VersionInfo.FileVersion } else { "$f absent" } } }
+          Timed 'machine.certificate roots' { '{0} in Root, {1} in AuthRoot' -f @(Get-ChildItem Cert:\LocalMachine\Root).Count, @(Get-ChildItem Cert:\LocalMachine\AuthRoot).Count }
+          Timed 'machine.defender' { $d = Get-MpComputerStatus -ErrorAction SilentlyContinue; if ($d) { 'watches files: {0}' -f $d.RealTimeProtectionEnabled } else { 'gives no status' }; 'its process runs: {0}' -f [bool](Get-Process MsMpEng -ErrorAction SilentlyContinue) }
+          Timed 'machine.ssh server' { $s = Get-Service sshd -ErrorAction SilentlyContinue; if ($s) { "sshd is $($s.Status), starts $($s.StartType)" } else { 'no sshd service' }; 'login shell: ' + (Get-ItemProperty 'HKLM:\SOFTWARE\OpenSSH' -ErrorAction SilentlyContinue).DefaultShell }
+          Timed 'job.user' { [Security.Principal.WindowsIdentity]::GetCurrent().Name }
+          Timed 'job.session' { 'number {0}, interactive {1}' -f [Diagnostics.Process]::GetCurrentProcess().SessionId, [Environment]::UserInteractive }
+          Timed 'job.sessions here' { Cmd 'query session' }
+          Timed 'job.desktop' { 'explorer runs: {0}' -f [bool](Get-Process explorer -ErrorAction SilentlyContinue) }
+          Timed 'job.rights' { 'administrator with a whole token: {0}' -f ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
+          Timed 'job.places' { "home $HOME, work $env:GITHUB_WORKSPACE, temp $env:RUNNER_TEMP" }
+          foreach ($e in 'python.exe', 'node.exe', 'npm.cmd', 'git.exe', 'ssh.exe', 'ssh-keygen.exe', 'tar.exe', 'robocopy.exe', 'icacls.exe', 'typeperf.exe', 'wsl.exe') { Timed "tool.$e" { (Get-Command $e -ErrorAction Stop).Source } }
+          Timed 'tool.versions' { Cmd 'python --version'; Cmd 'node --version'; Cmd 'npm --version' }
+          Timed 'tool.load counters' { $l = & typeperf.exe '\Processor(_Total)\% Processor Time' '\LogicalDisk(C:)\Avg. Disk sec/Transfer' '\LogicalDisk(C:)\Current Disk Queue Length' '\Memory\Available MBytes' '\Memory\Pages Input/sec' '\Process(MsMpEng)\% Processor Time' -si 1 -sc 2 2>&1; $l | Select-Object -Last 4 }
+          Timed 'tool.edge' { (Get-Item "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" -ErrorAction Stop).VersionInfo.ProductVersion }
+          exit 0
+      - name: build the window program from the public WebView2 package
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          . C:\check\lib.ps1
+          Timed 'window.package' {
+              $base = 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2'
+              $v = @((Invoke-RestMethod "$base/index.json").versions | Where-Object { $_ -notmatch '-' })[-1]
+              Invoke-WebRequest -UseBasicParsing "$base/$v/microsoft.web.webview2.$v.nupkg" -OutFile C:\check\sdk.zip
+              Expand-Archive C:\check\sdk.zip C:\check\sdk -Force
+              "Microsoft.Web.WebView2 $v"
+          }
+          Timed 'window.built' {
+              $lib = @(Get-ChildItem C:\check\sdk\lib -Directory | Where-Object { $_.Name -like 'net4*' })[-1].FullName
+              Copy-Item "$lib\Microsoft.Web.WebView2.Core.dll", "$lib\Microsoft.Web.WebView2.WinForms.dll", 'C:\check\sdk\runtimes\win-x64\native\WebView2Loader.dll' C:\check\window
+              Set-Location C:\check\window
+              Cmd "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:x64 /out:window.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll C:\check\window.cs"
+              'window.exe is there: ' + (Test-Path C:\check\window\window.exe)
+          }
+          exit 0
+      - name: a window in the session of this job, then on two processors
+        continue-on-error: true
+        timeout-minutes: 7
+        run: |
+          . C:\check\lib.ps1
+          foreach ($way in 'job', 'job on 2 processors') {
+              $out = 'C:\check\out-' + ($way -replace '\W+', '-')
+              New-Item -ItemType Directory -Force $out | Out-Null
+              Timed "$way.window program" {
+                  $p = Start-Process C:\check\window\window.exe -ArgumentList $out -PassThru
+                  $null = $p.Handle
+                  if ($way -ne 'job') { $p.ProcessorAffinity = 3 }
+                  if ($p.WaitForExit(150000)) { "exit $($p.ExitCode)" } else { $p.Kill(); 'stopped after 150 s' }
+              }
+              Get-Content "$out\window.txt" -ErrorAction SilentlyContinue | ForEach-Object { "CHECK $way.$_" }
+          }
+          exit 0
+      - name: Ubuntu 24.04 in WSL 2
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          . C:\check\lib.ps1
+          Timed 'wsl.version' { Cmd 'wsl.exe --version' }
+          Timed 'wsl.status' { Cmd 'wsl.exe --status' }
+          Timed 'wsl.systems before' { Cmd 'wsl.exe --list --verbose' }
+          Timed 'wsl.install Ubuntu-24.04' { Cmd 'wsl.exe --install Ubuntu-24.04 --no-launch' | Where-Object { $_ -notmatch '%' } | Select-Object -Last 4 }
+          Timed 'wsl.systems after' { Cmd 'wsl.exe --list --verbose' }
+          Timed 'wsl.first command' { Cmd 'wsl.exe -d Ubuntu-24.04 -u root -- echo up' }
+          Timed 'wsl.server put in' { Cmd 'wsl.exe -d Ubuntu-24.04 -u root -- bash /mnt/c/check/ubuntu.sh' }
+          Timed 'wsl.stopped' { Cmd 'wsl.exe --shutdown' }
+          Timed 'wsl.started again' { Cmd 'wsl.exe -d Ubuntu-24.04 -u root -- echo up' }
+          $held = Start-Process wsl.exe -ArgumentList '-d Ubuntu-24.04 -u root -e sleep infinity' -WindowStyle Hidden -PassThru
+          $boot = One (Cmd 'wsl.exe -d Ubuntu-24.04 -u root -- cat /proc/sys/kernel/random/boot_id')
+          Set-Content C:\check\held.txt $held.Id, (Get-Date).ToString('o'), $boot
+          Timed 'wsl.needs' { Cmd 'wsl.exe -d Ubuntu-24.04 -u root -- bash /mnt/c/check/needs.sh' }
+          Timed 'wsl.another command' { Cmd 'wsl.exe -d Ubuntu-24.04 -u root -- true'; 'answered' }
+          exit 0
+      - name: a server inside Ubuntu, and a login to it
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          . C:\check\lib.ps1
+          Timed 'server.started' { Cmd 'wsl.exe -d Ubuntu-24.04 -u root -- bash /mnt/c/check/server.sh' }
+          Move-Item C:\check\key "$HOME\check_key" -Force -ErrorAction SilentlyContinue
+          icacls.exe "$HOME\check_key" /inheritance:r /grant:r "$($env:USERNAME):F" | Out-Null
+          $tools = "$env:SystemRoot\System32\OpenSSH"
+          $options = "-i $HOME\check_key -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL -o LogLevel=ERROR -o ConnectTimeout=15"
+          Say 'server.ssh programs of Windows' (Test-Path "$tools\ssh.exe")
+          if (-not (Test-Path "$tools\ssh.exe")) { $tools = Split-Path (Get-Command ssh.exe).Source }
+          Timed 'server.login' { Cmd "$tools\ssh.exe -p 2222 $options checker@127.0.0.1 bash /mnt/c/check/login.sh" }
+          fsutil.exe file createnew C:\check\big.bin 67108864 | Out-Null
+          Timed 'server.copy of 64 MB' { Cmd "$tools\scp.exe -q -P 2222 $options C:\check\big.bin checker@127.0.0.1:big.bin"; 'sent' }
+          Timed 'net.release file' { curl.exe -sL -o NUL -w '%{size_download} bytes at %{speed_download} a second' https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.x64.msi }
+          exit 0
+      - name: a standard account, its one task, and their removal
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          . C:\check\lib.ps1
+          $name, $task, $out = 'checkuser', 'check task', 'C:\check\out-account'
+          Add-Type -TypeDefinition (Get-Content C:\check\batch_right.cs -Raw)
+          $bytes = New-Object byte[] 24
+          [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+          $secret = [Convert]::ToBase64String($bytes) + 'Aa1!'          # drawn new, printed nowhere, gone with this machine
+          Timed 'account.made' { New-LocalUser -Name $name -Password (ConvertTo-SecureString $secret -AsPlainText -Force) -PasswordNeverExpires -AccountNeverExpires -ErrorAction Stop | Out-Null; Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $name -ErrorAction SilentlyContinue; 'a standard account' }
+          $sid = (Get-LocalUser -Name $name).SID.Value
+          Timed 'account.batch right' { $e = [BatchRight]::Set($sid, $true); if ($e -eq 0) { 'given' } else { "refused, error $e" } }
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Timed 'account.folder rights' { Cmd "icacls.exe C:\check /grant $($name):(OI)(CI)RX /T /Q"; Cmd "icacls.exe $out /grant $($name):(OI)(CI)M /T /Q" }
+          $do = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\check\as_account.ps1 > $out\account.txt 2>&1" -WorkingDirectory $out
+          $how = New-ScheduledTaskSettingsSet -Priority 4 -ExecutionTimeLimit (New-TimeSpan -Minutes 6) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+          Timed 'account.task made' { Register-ScheduledTask -TaskName $task -Action $do -User $name -Password $secret -RunLevel Limited -Settings $how -Force -ErrorAction Stop | Out-Null; 'yes' }
+          $secret = $null
+          Timed 'account.task ran' {
+              $began = Get-Date
+              Start-ScheduledTask -TaskName $task -ErrorAction Stop
+              do {
+                  Start-Sleep -Seconds 1
+                  $i = Get-ScheduledTaskInfo -TaskName $task
+                  $s = (Get-ScheduledTask -TaskName $task).State
+                  $waited = ((Get-Date) - $began).TotalSeconds
+                  $ran = $i.LastRunTime -ge $began.AddSeconds(-2)
+              } while (($s -eq 'Running' -or -not $ran) -and $waited -lt 400)
+              'result {0}, state {1}' -f (Get-ScheduledTaskInfo -TaskName $task).LastTaskResult, $s
+          }
+          Get-Content "$out\account.txt" -ErrorAction SilentlyContinue
+          Get-Content "$out\window.txt" -ErrorAction SilentlyContinue | ForEach-Object { "CHECK account.$_" }
+          Timed 'account.removed' {
+              Unregister-ScheduledTask -TaskName $task -Confirm:$false
+              $e = [BatchRight]::Set($sid, $false)
+              $p = Get-CimInstance Win32_UserProfile | Where-Object { $_.SID -eq $sid }
+              "right taken back: error $e; its profile is still loaded: $($p.Loaded)"
+              try { $p | Remove-CimInstance -ErrorAction Stop; 'profile gone' } catch { 'profile stays: ' + $_.Exception.Message }
+              Remove-LocalUser -Name $name
+              'account there: ' + [bool](Get-LocalUser -Name $name -ErrorAction SilentlyContinue)
+          }
+          Timed 'system.task' {
+              Register-ScheduledTask -TaskName 'check system' -Action (New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0') -User 'SYSTEM' | Out-Null
+              Start-ScheduledTask -TaskName 'check system'
+              for ($n = 0; $n -lt 50 -and (Get-ScheduledTaskInfo -TaskName 'check system').LastTaskResult -ne 0; $n++) { Start-Sleep -Milliseconds 200 }
+              'result ' + (Get-ScheduledTaskInfo -TaskName 'check system').LastTaskResult
+              Unregister-ScheduledTask -TaskName 'check system' -Confirm:$false
+          }
+          exit 0
+      - name: speed
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          . C:\check\lib.ps1
+          $drives = @('C:\check') + @(if (Test-Path D:\) { New-Item -ItemType Directory -Force D:\check | Out-Null; 'D:\check' })
+          python C:\check\bench.py $drives
+          Timed 'speed.npm install' { Cmd 'npm.cmd install --prefix C:\check\npm --no-save --no-audit --no-fund --ignore-scripts playwright-core vite' | Select-Object -Last 2 }
+          exit 0
+      - name: WSL ten minutes later
+        continue-on-error: true
+        timeout-minutes: 14
+        run: |
+          . C:\check\lib.ps1
+          $id, $since, $boot = Get-Content C:\check\held.txt
+          $since = [datetime]::Parse($since, $null, 'RoundtripKind')
+          $asked, $answered = 0, 0
+          do {
+              $asked++
+              $c = New-Object Net.Sockets.TcpClient
+              try { $c.Connect('127.0.0.1', 2222); $answered++ } catch { } finally { $c.Close() }
+              if (((Get-Date) - $since).TotalSeconds -lt 600) { Start-Sleep -Seconds 20 }
+          } while (((Get-Date) - $since).TotalSeconds -lt 600)
+          Say 'later.server on 2222' "$answered of $asked looks answered"
+          Say 'later.minutes' ('{0:0.0} since the first command began' -f ((Get-Date) - $since).TotalMinutes)
+          Timed 'later.second command' { $b = One (Cmd 'wsl.exe -d Ubuntu-24.04 -u root -- cat /proc/sys/kernel/random/boot_id'); 'answered, the same start of Ubuntu: ' + ($b -eq $boot) }
+          Say 'later.first command' ('still runs: ' + [bool](Get-Process -Id $id -ErrorAction SilentlyContinue))
+          $ssh = @("$env:SystemRoot\System32\OpenSSH\ssh.exe", 'ssh.exe') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
+          Timed 'later.login' { Cmd "$ssh -p 2222 -i $HOME\check_key -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL -o LogLevel=ERROR -o ConnectTimeout=15 checker@127.0.0.1 bash /mnt/c/check/login.sh" }
+          Timed 'later.needs' { Cmd 'wsl.exe -d Ubuntu-24.04 -u root -- bash /mnt/c/check/needs.sh' }
+          Timed 'end.disks' { Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object { '{0} {1:0.0} GB free' -f $_.DeviceID, ($_.FreeSpace / 1GB) } }
+          Timed 'end.memory' { $o = Get-CimInstance Win32_OperatingSystem; '{0:0.0} GB free' -f ($o.FreePhysicalMemory / 1MB) }
+          Say 'end.whole check' ('{0:0} s' -f ((Get-Date) - [datetime]::Parse((Get-Content C:\check\began.txt), $null, 'RoundtripKind')).TotalSeconds)
+          exit 0
