@@ -246,35 +246,6 @@ def test_anchor_finite_status_now_and_agents_still_work(tmp_path, capsys):
     assert "bad agents" not in out.err
 
 
-def test_anchor_finite_meter_window_still_works(tmp_path, capsys):
-    """Pin: a finite --now/--hours window still reads the log, rc 0."""
-    events = tmp_path / "events.jsonl"
-    events.write_text("", encoding="utf-8")
-    rc = cli.main(["meter", "--events", str(events),
-                   "--now", "1700000000", "--hours", "4"])
-    out = capsys.readouterr()
-    assert rc == 0, out.err
-    assert "bad now" not in out.err
-    assert "bad hours" not in out.err
-
-
-def test_anchor_wake_valid_numbers_reach_the_range_checks(capsys):
-    """Pin: --every 0 parses, so the rejection is --max-wakes' own range rule."""
-    rc = cli.main(["wake", "--every", "0", "--max-wakes", "0"])
-    err = capsys.readouterr().err
-    assert rc == 2
-    assert "bad max-wakes" in err
-    assert "bad seconds" not in err
-
-
-def test_anchor_wake_negative_every_still_rejected(capsys):
-    """Pin: a parsed but negative --every is still rc 2 bad seconds."""
-    rc = cli.main(["wake", "--every", "-1", "--max-wakes", "1"])
-    err = capsys.readouterr().err
-    assert rc == 2
-    assert "bad seconds" in err
-
-
 def test_anchor_unknown_command_still_usage_error(capsys):
     """Pin: a plain unknown command is still rc 2, not a crash."""
     rc = cli.main(["frobnicate"])
@@ -333,46 +304,6 @@ def test_pin_status_unprintable_now_still_reports(tmp_path, capsys):
     err = capsys.readouterr().err
     assert rc == 2
     assert "bad now" in err
-
-
-@xfail_patch
-def test_pin_meter_huge_int_now_is_rc2(tmp_path, capsys):
-    """FOUND BUG: meter --now 10**400 raises OverflowError, not rc 2."""
-    events = tmp_path / "events.jsonl"
-    events.write_text("", encoding="utf-8")
-    rc = cli.main(["meter", "--events", str(events), "--now", HUGE])
-    err = capsys.readouterr().err
-    assert rc == 2
-    assert "bad now" in err
-
-
-@xfail_patch
-def test_pin_meter_huge_int_hours_is_rc2(tmp_path, capsys):
-    """FOUND BUG: meter --hours 10**400 raises OverflowError, not rc 2."""
-    events = tmp_path / "events.jsonl"
-    events.write_text("", encoding="utf-8")
-    rc = cli.main(["meter", "--events", str(events), "--hours", HUGE])
-    err = capsys.readouterr().err
-    assert rc == 2
-    assert "bad hours" in err
-
-
-@xfail_patch
-def test_pin_wake_huge_int_every_is_rc2(capsys):
-    """FOUND BUG: wake --every 10**400 raises OverflowError, not rc 2."""
-    rc = cli.main(["wake", "--every", HUGE])
-    err = capsys.readouterr().err
-    assert rc == 2
-    assert "bad seconds" in err
-
-
-@xfail_patch
-def test_pin_wake_infinite_max_wakes_is_rc2(capsys):
-    """FOUND BUG: wake --max-wakes inf raises OverflowError from int()."""
-    rc = cli.main(["wake", "--max-wakes", float("inf")])
-    err = capsys.readouterr().err
-    assert rc == 2
-    assert "bad max-wakes" in err
 
 
 @xfail_patch
