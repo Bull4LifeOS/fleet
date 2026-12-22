@@ -11,6 +11,7 @@ C12: The free fleet calls only a model verified $0 for that exact key and route;
 C13: One goal, one source: every surface reads the goal's title and rules from the board by id when it reads; never a copy in code, config or a cache.
 C14: A breakthrough = a ship that beat the live control on weeks no test saw, read at a lag set before shipping, out of all ships incl. those killed early.
 C6: The end point of every finish line is passing (the exam, the checks) and gain on unseen weeks; never users, never a release for its own sake.
+C7-LEFT-OUT: Never curl or wget a file, never leave a tool out over a download: python ~/Desktop/bull4life_engine_v9/tools/dl_lane.py get <url> --for <row> | check: tools/test_kit_stop_checks.py
 C7-SELF-BLOCK: Who does a step I can take myself (a restart, an account move, an install)? I do, myself, now, and verify it; never ask, offer, defer or say 'can't'.
 C9: Pick a model by its public rating; the census says only which provider answers now and at what cost; never by habit or one provider.
 FABLE-LEVEL: Fable sub-agents only for a hard problem Opus tried and failed (cite the try); a FABLE-LEVEL label alone proves nothing; never a review or small fix.
