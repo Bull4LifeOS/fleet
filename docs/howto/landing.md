@@ -7,7 +7,6 @@ this repository:
 
 - `superleader/landing_queue.py` - JSON queue of waiting rows (branch, worktree, sha, status).
 - `superleader/landing_runner.py` - runs the tests in the worktree; names the first failing test.
-- `superleader/ready_note.py` - writes `SEEN:` and `READY` notes from the builder's fresh evidence.
 
 ## 1. Queue the row
 
@@ -55,20 +54,11 @@ test goes on the row so the gate can see it.
 ## 3. Refresh the evidence, then let the gate judge the notes
 
 After any change to the head, append fresh evidence (oldest first) for the
-current head from `git -C <worktree> rev-parse HEAD`:
+current head from `git -C <worktree> rev-parse HEAD`.
 
-```python
-from superleader import ready_note
-
-notes = [
-    {"note": ready_note.seen("tests pass on the current head")},
-    {"note": ready_note.ready(branch, head)},
-]
-```
-
-`superleader/ready_note.py` writes `SEEN: <evidence>` and
-`READY <branch> <sha>`; the sha is cut to its first twelve hex characters.
-The harness landing path (burst/supervisor.py) reads the same READY and FIX
+The harness posts plain `SEEN: ...` and `READY <branch> <sha12>` notes with
+`hub.note()` and the hub reads them back. The harness landing path
+(burst/supervisor.py) reads the same READY and FIX
 notes to decide whether the row is ready to land: a `SEEN:` note must sit
 between the previous `READY` and this one (or an earlier `READY` of the same
 sha must already have had one), no `FIX` note may follow that `READY`, and

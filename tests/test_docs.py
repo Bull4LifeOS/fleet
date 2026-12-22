@@ -22,7 +22,7 @@ def _doc_text():
 # mentions of those retired modules wait for a doc row. Every other module
 # the page names must exist, or this check stays red.
 RETIRED_BUT_STILL_NAMED = {"pace", "review", "clean", "ledger", "land_gate",
-                           "handoff"}
+                           "handoff", "ready_note"}
 
 
 def test_named_modules_exist():

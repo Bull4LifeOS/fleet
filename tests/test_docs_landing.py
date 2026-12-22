@@ -15,7 +15,6 @@ DOC = ROOT / "docs" / "howto" / "landing.md"
 # together with the page, when a new landing module lands.
 LANDING_MODULES = (
     "landing_runner",
-    "ready_note",
 )
 
 
@@ -90,8 +89,6 @@ def test_flow_steps_are_named():
     assert "landing_runner.run_tests" in text
     assert "failing_test" in text
     # notes are written, then the gate decides
-    assert "ready_note.seen" in text
-    assert "ready_note.ready" in text
     assert "SEEN:" in text
     assert "READY" in text
     assert "FIX" in text

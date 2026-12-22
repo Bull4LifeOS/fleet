@@ -1,6 +1,6 @@
-"""Edge-case review tests for SL-KIT-8 to 14 modules (routing, ready_note; ledger, clean and the review module are retired)."""
+"""Edge-case review tests for SL-KIT-8 to 14 modules (routing; ledger, clean and the review module are retired)."""
 
-from superleader import routing, ready_note
+from superleader import routing
 
 
 # --- routing ---
@@ -27,24 +27,3 @@ def test_routing_unicode_seat_names_tie_break():
     ]
     assert routing.route(row, seats) == "a"
 
-
-# --- ready_note ---
-
-def test_ready_note_latest_ready_none_variants():
-    assert ready_note.latest_ready([]) is None
-    assert ready_note.latest_ready(None) is None
-
-
-def test_ready_note_seen_unicode_truncation():
-    ev = "é" * 301
-    out = ready_note.seen(ev)
-    assert out.endswith("...")
-    assert len(out) == len("SEEN: ") + 297 + 3
-
-
-def test_ready_note_parse_none():
-    r = ready_note.parse(None)
-    assert r["kind"] is None
-    assert r["branch"] is None
-    assert r["sha"] is None
-    assert r["text"] == ""

@@ -37,10 +37,10 @@ ROWS = [
 ]
 
 GOOD_BRIEF = (
-    "INTENT: add a READY note parser so every tool agrees on spelling\n"
-    "OPEN: SL-KIT-99 is in progress; ready_note.py already reads READY lines\n"
-    "DONE WHEN: tests/test_ready_note.py passes and review finds nothing\n"
-    "FILES: superleader/ready_note.py, tests/test_ready_note.py\n"
+    "INTENT: add a rank() tie-break test so seats order waiting rows alike when gain per cost ties exactly on the board\n"
+    "OPEN: queue.py already ranks rows by gain per cost with age and id tie-breaks in place\n"
+    "DONE WHEN: tests/test_queue.py covers the tie-break and `python3 -m pytest -q tests/test_queue.py` passes green\n"
+    "FILES: superleader/queue.py, tests/test_queue.py\n"
 )
 
 BAD_BRIEF = (
