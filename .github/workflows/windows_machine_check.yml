@@ -11,7 +11,7 @@ concurrency:
 jobs:
   check:
     runs-on: windows-2025
-    timeout-minutes: 75
+    timeout-minutes: 95
     continue-on-error: true          # a reading that fails is an answer, never a broken build: the run ends green and its lines say what failed
     defaults:
       run:
@@ -304,9 +304,41 @@ jobs:
           echo "in as $(id -un), run folder $XDG_RUNTIME_DIR, the user's own systemd: $(systemctl --user is-system-running)"
           loginctl enable-linger && loginctl show-user "$(id -un)" -p Linger
           '@
+          Lay 'display.cs' @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Display {
+              // the size of the screen of this session, and the sizes its card offers
+              [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] public struct Mode {
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name;
+                  public short SpecVersion, DriverVersion, Size, DriverExtra; public int Fields, X, Y, Turned, Fixed;
+                  public short Color, Duplex, YResolution, TrueType, Collate;
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form;
+                  public short LogPixels; public int Bits, Width, Height, Flags, Frequency, A, B, C, D, E, F, G, H;
+              }
+              [DllImport("user32.dll", CharSet = CharSet.Ansi)] static extern bool EnumDisplaySettings(string device, int mode, ref Mode m);
+              [DllImport("user32.dll", CharSet = CharSet.Ansi)] static extern int ChangeDisplaySettings(ref Mode m, int flags);
+              static Mode New() { Mode m = new Mode(); m.Size = (short)Marshal.SizeOf(typeof(Mode)); return m; }
+              public static string Offers() {
+                  Mode m = New(); string all = " ";
+                  for (int i = 0; EnumDisplaySettings(null, i, ref m); i++) { string s = m.Width + "x" + m.Height; if (!all.Contains(" " + s + " ")) all += s + " "; }
+                  return all.Trim();
+              }
+              public static string Now() { Mode m = New(); return EnumDisplaySettings(null, -1, ref m) ? m.Width + "x" + m.Height : "none"; }
+              public static int Set(int w, int h) {
+                  Mode m = New(); EnumDisplaySettings(null, -1, ref m);
+                  m.Width = w; m.Height = h; m.Fields = 0x80000 | 0x100000;
+                  return ChangeDisplaySettings(ref m, 0);
+              }
+          }
+          '@
           Lay 'https.py' @'
           import ssl, urllib.request
-          print('answered %d; python sees %d certificate roots' % (urllib.request.urlopen('https://www.python.org/', timeout=20).status, ssl.create_default_context().cert_store_stats()['x509_ca']))
+          n = ssl.create_default_context().cert_store_stats()['x509_ca']
+          try:
+              print('answered %d; python sees %d certificate roots' % (urllib.request.urlopen('https://www.python.org/', timeout=20).status, n))
+          except OSError as e:
+              print('no answer: %s; python sees %d certificate roots' % (e, n))
           '@
           Lay 'bench.py' @'
           # how fast this machine is: a plain Python loop alone, on every processor, and on two; a hash; and both drives
@@ -355,6 +387,9 @@ jobs:
           if __name__ == '__main__':
               if sys.argv[1:] == ['spin']:
                   spin(N)
+                  sys.exit()
+              if sys.argv[1:2] == ['drive']:
+                  print(drive(sys.argv[2]))
                   sys.exit()
               n = os.cpu_count() or 1
               one = spin(N)
@@ -410,6 +445,14 @@ jobs:
           Timed 'tool.versions' { Cmd 'python --version'; Cmd 'node --version'; Cmd 'npm --version' }
           Timed 'tool.load counters' { $l = & typeperf.exe '\Processor(_Total)\% Processor Time' '\LogicalDisk(C:)\Avg. Disk sec/Transfer' '\LogicalDisk(C:)\Current Disk Queue Length' '\Memory\Available MBytes' '\Memory\Pages Input/sec' '\Process(MsMpEng)\% Processor Time' -si 1 -sc 2 2>&1; $l | Select-Object -Last 4 }
           Timed 'tool.edge' { (Get-Item "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" -ErrorAction Stop).VersionInfo.ProductVersion }
+          # some public price addresses refuse whole countries: does one answer where this machine stands (the set-up lines name its region)?
+          foreach ($h in 'api.bybit.com', 'api.bytick.com', 'api-testnet.bybit.com') {
+              Timed "net.$h" {
+                  $c = curl.exe -s -m 20 -o C:\check\answer.txt -w '%{http_code}' "https://$h/v5/market/time"
+                  $t = [string](Get-Content C:\check\answer.txt -Raw -ErrorAction SilentlyContinue) -replace '(?s)<style.*?</style>|<[^>]+>', ' ' -replace '\s+', ' '
+                  "http $c" + ': ' + $t.Trim().Substring(0, [Math]::Min(220, $t.Trim().Length))
+              }
+          }
           exit 0
       - name: build the window program from the public WebView2 package
         continue-on-error: true
@@ -543,6 +586,84 @@ jobs:
           $drives = @('C:\check') + @(if (Test-Path D:\) { New-Item -ItemType Directory -Force D:\check | Out-Null; 'D:\check' })
           python C:\check\bench.py $drives
           Timed 'speed.npm install' { Cmd 'npm.cmd install --prefix C:\check\npm --no-save --no-audit --no-fund --ignore-scripts playwright-core vite' | Select-Object -Last 2 }
+          exit 0
+      - name: the signed-in desktop, a task of its user, its browser
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          . C:\check\lib.ps1
+          Add-Type -TypeDefinition (Get-Content C:\check\display.cs -Raw)
+          Timed 'desktop.size' { 'was {0}, asked for 1920x1080: answer {1}, is {2}; the card offers {3}' -f [Display]::Now(), [Display]::Set(1920, 1080), [Display]::Now(), [Display]::Offers() }
+          $task, $out = 'check desktop', 'C:\check\out-desktop'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Timed 'desktop.task of the signed-in user' {
+              $do = New-ScheduledTaskAction -Execute 'C:\check\window\window.exe' -Argument $out -WorkingDirectory $out
+              $who = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive
+              $how = New-ScheduledTaskSettingsSet -Priority 4 -ExecutionTimeLimit (New-TimeSpan -Minutes 3) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+              Register-ScheduledTask -TaskName $task -Action $do -Principal $who -Settings $how -Force -ErrorAction Stop | Out-Null
+              Start-ScheduledTask -TaskName $task -ErrorAction Stop
+              for ($n = 0; $n -lt 120 -and -not ((Get-Content "$out\window.txt" -ErrorAction SilentlyContinue) -match 'debugging port|webview2.error'); $n++) { Start-Sleep -Seconds 1 }
+              Start-Sleep -Seconds 3
+              'result {0}' -f (Get-ScheduledTaskInfo -TaskName $task).LastTaskResult
+              Unregister-ScheduledTask -TaskName $task -Confirm:$false
+          }
+          Get-Content "$out\window.txt" -ErrorAction SilentlyContinue | ForEach-Object { "CHECK desktop.$_" }
+          Timed 'desktop.edge' {
+              $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+              Start-Process $edge -ArgumentList '--remote-debugging-port=9666', '--user-data-dir=C:\check\edge', '--no-first-run', 'about:blank'
+              $v = $null
+              for ($n = 0; $n -lt 30 -and -not $v; $n++) { Start-Sleep -Seconds 1; try { $v = Invoke-RestMethod http://127.0.0.1:9666/json/version -TimeoutSec 5 } catch { } }
+              if ($v) { "its debugging port answers: $($v.Browser)" } else { 'no answer on its debugging port in 30 s' }
+              Stop-Process -Name msedge -Force -ErrorAction SilentlyContinue
+          }
+          exit 0
+      - name: certificate roots as few as on a new Windows
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          # A new Windows holds about twenty certificate roots and fetches another when it needs one; this machine was given hundreds. A program that
+          # reads the list itself, as Python does, can fail on a new Windows and never here. Is the fault seen once the list is short? Then all go back.
+          . C:\check\lib.ps1
+          $keep, $stores = 'Microsoft|Thawte Timestamping|Symantec Enterprise Mobile', @('ROOT', 'AuthRoot')
+          Timed 'roots.python before' { Cmd 'python C:\check\https.py' }
+          foreach ($s in $stores) { Cmd "reg.exe export HKLM\SOFTWARE\Microsoft\SystemCertificates\$s\Certificates C:\check\$s.reg /y" | Out-Null }
+          if ((Test-Path C:\check\ROOT.reg) -and (Test-Path C:\check\AuthRoot.reg)) {
+              try {
+                  Timed 'roots.taken out' {
+                      $all = @(Get-ChildItem Cert:\LocalMachine\Root, Cert:\LocalMachine\AuthRoot | Where-Object { $_.Subject -notmatch $keep } | ForEach-Object { $_.Thumbprint } | Select-Object -Unique)
+                      foreach ($n in $all) { foreach ($s in $stores) { Remove-Item "HKLM:\SOFTWARE\Microsoft\SystemCertificates\$s\Certificates\$n" -Recurse -ErrorAction SilentlyContinue } }
+                      '{0} of them, {1} left' -f $all.Count, @(Get-ChildItem Cert:\LocalMachine\Root).Count
+                  }
+                  Timed 'roots.python without them' { Cmd 'python C:\check\https.py' }
+                  Timed 'roots.Windows without them' { 'answered {0}; {1} roots now' -f (Invoke-WebRequest -UseBasicParsing https://www.python.org/ -TimeoutSec 60).StatusCode, @(Get-ChildItem Cert:\LocalMachine\Root).Count }
+              } finally {
+                  Timed 'roots.put back' { foreach ($s in $stores) { Cmd "reg.exe import C:\check\$s.reg" }; '{0} roots' -f @(Get-ChildItem Cert:\LocalMachine\Root).Count }
+              }
+          }
+          Timed 'roots.python after' { Cmd 'python C:\check\https.py' }
+          exit 0
+      - name: the virus scanner turned on
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          . C:\check\lib.ps1
+          Timed 'scanner.turned on' {
+              $skipped = (Get-MpPreference).ExclusionPath
+              Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -DisableScriptScanning $false -ErrorAction Stop
+              if ($skipped) { Remove-MpPreference -ExclusionPath $skipped }
+              for ($n = 0; $n -lt 30 -and -not (Get-MpComputerStatus).RealTimeProtectionEnabled; $n++) { Start-Sleep -Seconds 1 }
+              $d = Get-MpComputerStatus
+              'watches files: {0}; it skipped {1} before; definitions of {2:yyyy-MM-dd}' -f $d.RealTimeProtectionEnabled, ($skipped -join ' '), $d.AntivirusSignatureLastUpdated
+          }
+          Timed 'scanner.drive C:' { Cmd 'python C:\check\bench.py drive C:\check' }
+          $out = 'C:\check\out-scanner'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Timed 'scanner.window program' {
+              $p = Start-Process C:\check\window\window.exe -ArgumentList $out -PassThru
+              $null = $p.Handle
+              if ($p.WaitForExit(150000)) { "exit $($p.ExitCode)" } else { $p.Kill(); 'stopped after 150 s' }
+          }
+          Get-Content "$out\window.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'first page|devtools picture' } | ForEach-Object { "CHECK scanner.$_" }
           exit 0
       - name: WSL ten minutes later
         continue-on-error: true
