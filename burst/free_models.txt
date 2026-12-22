@@ -10,8 +10,8 @@ nvidia/thinkingmachines/inkling-2-small
 nvidia/minimaxai/minimax-m3.1-flash
 nvidia/z-ai/glm-5.3-flash
 orca/z-ai/glm-5.3-flash-free
-nvidia/stepfun-ai/step-5-preview
 nvidia/qwen/qwen4-35b-a3b
+nvidia/stepfun-ai/step-5-preview
 nvidia/thinkingmachines/inkling-2-mini
 opencode-go/beam-contributor
 openrouter/nvidia/nemotron-3.5-super-vl:free
