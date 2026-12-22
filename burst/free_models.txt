@@ -3,7 +3,6 @@
 google/gemini-helium
 google/gemini-4-hydrogen
 google/gemini-3.6-flash
-opencode-go/subq-savant-1.4-free
 orca/deepseek/deepseek-v4.1-flash-1214-free
 nvidia/thinkingmachines/inkling-2-small
 nvidia/minimaxai/minimax-m3.1-flash
@@ -24,6 +23,7 @@ google/gemini-3.1-flash-lite
 openrouter/recursive/flint-v1.1:free
 openrouter/scaledown/toolcall:free
 nvidia/moonshotai/kimi-k3.1-pro
+opencode-go/subq-savant-1.4-free
 opencode/muse-ember-1.1-free
 openrouter/z-ai/glm-5.3:free
 nvidia/z-ai/glm-5.3-flash
