@@ -1,8 +1,8 @@
 {
-  "why": "MODEL-TRIALS-REVIVE (engine 12-20, row t_26122019521485ab10): written by seat_model_sync --chains at 2026-12-22T05:13:17Z - each seat named walks its untried model (unrated, under 20 cards of ours) first, then the shared chain (burst/supervisor.py trial_first)",
+  "why": "MODEL-TRIALS-REVIVE (engine 12-20, row t_26122019521485ab10): written by seat_model_sync --chains at 2026-12-23T22:52:47Z - each seat named walks its untried model (unrated, under 20 cards of ours) first, then the shared chain (burst/supervisor.py trial_first)",
   "seats": {
-    "git1": "nvidia/stepfun-ai/step-5-preview",
+    "git1": "google/gemini-3-flash-preview",
     "git11": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
-    "git21": "google/gemini-2.5-flash-lite"
+    "git21": "nvidia/nvidia/nemotron-3-ultra-550b-a55b"
   }
 }
