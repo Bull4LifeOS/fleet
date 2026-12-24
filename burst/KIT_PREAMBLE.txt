@@ -28,7 +28,7 @@ H09: After a compaction read the handoff, plan, ledger and decisions on disk bef
 H10: A claim about a machine, seat or account (a crash, a dead session, a limit) is read live on THAT target (uptime, boot time, logs), never relayed.
 K02: A DM is only for someone who must act: first word HELP, ANSWER, FIX, MERGE, ALARM or STOP, then the row id and the ask. DONE, READY, FYI: on the row.
 K05: A branch lands only on a READY for its current tip, posted after every open FIX and answering each; a later FIX or a new tip voids that READY.
-K12: Before a new tool, search by function and synonyms (map_card --find, b4l_catalog, git ls-files, search_artifacts), cite the hits, extend what exists.
+K12: Never grep first: python ~/Desktop/bull4life_engine_v9/tools/find_code.py '<what it does>' (callers: --who <fn>). New tool? Extend; search_artifacts.
 L02: When a worker or free seat returns output the next step needs: rerun its check yourself first, start only on a pass; the check is work, not a wait.
 L03: A check that fails on one part gets a recovery row for that part only; passed parts keep their evidence unless the fix changes their inputs.
 L04: A hunt whose best score stopped moving: rule out a broken score; on a true plateau change its form, not seeds alone; never just stop it; recheck wins.
