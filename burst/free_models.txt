@@ -2,8 +2,8 @@
 # free-model-census (free classes with tool-use on the providers supervisor KEY_PREFIX reaches). A paid model never goes here.
 google/gemini-helium
 google/gemini-3.6-flash
-nvidia/moonshotai/kimi-k3.1-pro
 opencode-go/subq-savant-1.4-free
+nvidia/moonshotai/kimi-k3.1-pro
 orca/deepseek/deepseek-v4.1-flash-1214-free
 opencode/muse-ember-1.1-free
 openrouter/z-ai/glm-5.3:free
