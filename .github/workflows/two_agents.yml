@@ -1,0 +1,69 @@
+# Two Agents: AI agents build and test this repository's own small programs (phone_agent/). Each agent is a user without rights on this
+# runner, in a service of its own; duo/README.md says how. Started by hand only, one run at a time, at most 5.5 hours. The task texts
+# are the JSON files of this repository: nothing typed anywhere else ever becomes a prompt. No provider's key and no key of ours is
+# stored here: the run shows the service GitHub's own signature and gets a pass that ends with it. What the agents make comes out as
+# patches with their test logs; nothing is pushed from here.
+name: Two Agents
+run-name: Two Agents, ${{ inputs.agents }} x ${{ inputs.only || 'all tasks' }}
+on:
+  workflow_dispatch:
+    inputs:
+      agents:
+        description: agents on the runner (1-10)
+        default: '2'
+        required: true
+      only:
+        description: task ids with commas; empty = every task
+        default: ''
+      hours:
+        description: hours at most (up to 5)
+        default: '0.5'
+        required: true
+      calls:
+        description: calls to a model at most, all agents together
+        default: '60'
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: two-agents
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AGENTS: ${{ inputs.agents }}
+      ONLY: ${{ inputs.only }}
+      HOURS: ${{ inputs.hours }}
+      CALLS: ${{ inputs.calls }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The agent program, one version, checked by its fingerprint
+        run: |
+          curl -fsSL --retry 3 -o /tmp/agent.tgz https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.6.7.tgz
+          echo "e297e99b4aa662eac53d625edf47affe1c3a053b9bd2681d2e4060aae913b10c703a1fc3205d1eac9b01d2649b4fa5523094bc8bf6721e530e41502f49f6ef44  /tmp/agent.tgz" | sha512sum -c -
+          mkdir -p "$RUNNER_TEMP/agent" && tar -xzf /tmp/agent.tgz -C "$RUNNER_TEMP/agent"
+      - name: The pass of this run
+        env:
+          DUO_SERVICE: ${{ secrets.DUO_SERVICE }}
+        run: python3 duo/run_pass.py get "$RUNNER_TEMP/pass.json"
+      - name: The agents work, and a step without them runs every test again
+        run: |
+          [[ "$AGENTS" =~ ^[0-9]+$ && "$HOURS" =~ ^[0-9.]+$ && "$CALLS" =~ ^[1-9][0-9]*$ && "$ONLY" =~ ^[a-z0-9_,-]*$ ]]
+          sudo python3 duo/run.py --agents "$AGENTS" --hours "$HOURS" --only "$ONLY" --calls "$CALLS" --probe --program "$RUNNER_TEMP/agent/package/bin/opencode" --pass-file "$RUNNER_TEMP/pass.json" --out "$GITHUB_WORKSPACE/out"
+      - name: The pass goes back
+        if: always()
+        run: python3 duo/run_pass.py end "$RUNNER_TEMP/pass.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: patches-and-logs
+          path: out/
+          retention-days: 14

@@ -1,0 +1,21 @@
+{
+ "id": "task-form",
+ "title": "The form of a task: read it, write it, name every mistake",
+ "goal": "Write phone_agent/task_form.py. A task is a short text a person can type on a phone, one field a line, the field's name in capitals first: TASK (its id), GOAL (may go on over the next lines until the next field), FILES (paths with commas), TEST (the command), MINUTES (a whole number, may be left out: 60). Write read(text) -> Task, write(task) -> text, a dataclass Task(id, goal, files, test, minutes=60) with files as a tuple, and an exception TaskError(ValueError) whose attribute problems is a list with every mistake of the text, each naming its line number where there is one. read(write(task)) gives back the same task. A path may not leave the repository. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/task_form.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_task_form.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_task_form"
+ ],
+ "tests": 10,
+ "minutes": 30,
+ "tries": 5
+}

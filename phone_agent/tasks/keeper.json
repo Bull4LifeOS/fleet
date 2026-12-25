@@ -1,0 +1,21 @@
+{
+ "id": "keeper",
+ "title": "The keeper: work, rest, start or restart, decided once a minute",
+ "goal": "Write phone_agent/keeper.py with one function: decide(state, reading, now) -> (action, why, new_state). It looks at one reading of the phone and says what to do with the agent on it. action is one of \"run\", \"rest\", \"start\", \"restart\", \"wait\"; why is a short sentence for a person, never empty. reading is a dict: battery_pct (whole number), temp_c (number, or None when the sensor cannot be read), alive (is the agent's process there), last_output_at (seconds, when it last wrote something). state is a dict the caller keeps from one minute to the next; an empty dict is a fresh start; never change the one you were given. now is in seconds. The rules: at 40 C or more, or under 20 percent battery, or with an unreadable sensor, the agent rests; once it rests it comes back only under 39 C with 21 percent or more. When it may work and its process is gone, start it; when it is there but has written nothing for more than 20 minutes, restart it. After three starts or restarts within 10 minutes, wait instead of a fourth, until one of them is older than 10 minutes. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/keeper.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_keeper.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_keeper"
+ ],
+ "tests": 11,
+ "minutes": 30,
+ "tries": 5
+}
