@@ -16,6 +16,7 @@ Nothing here trades, holds an exchange key, mines, or serves traffic, and none o
 
 ## What is built here
 
+- `phone/`: a coding agent that lives on a small phone, as it runs today: the keeper around it, and an exam of twenty tasks done on the phone itself.
 - `phone_agent/`: what an open coding agent needs to work on an old phone for days by itself. Its README names the parts and their state.
 - `duo/`: the kit that runs agents side by side on one machine, each behind its own walls. Its README says how each wall is made and tested.
 
