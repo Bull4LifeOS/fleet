@@ -291,6 +291,14 @@ def test_a_service_inherits_nothing_and_reaches_only_this_machine():
     assert "IPAddressDeny" not in " ".join(run.service("d", "duodoor", ["x"], "/", ["/w"], net=None)), "only the door reaches out"
 
 
+def test_what_the_machine_gives_every_service_never_reaches_an_agent(monkeypatch):
+    class Bare:                                            # as GitHub's machine answered on 2026-12-25: one variable of its own in every service
+        stdout = b"LANG=C.UTF-8\0PATH=/bin\0SGX_AESM_ADDR=1\0TWO_LINES=a\nb=c\0INVOCATION_ID=9\0SYSTEMD_EXEC_PID=7\0"
+    assert run.added.__wrapped__(lambda *a, **k: Bare) == ("SGX_AESM_ADDR", "TWO_LINES")
+    monkeypatch.setattr(run, "added", lambda: ("HOME", "SGX_AESM_ADDR"))
+    assert "UnsetEnvironment=SGX_AESM_ADDR" in run.service("u", "duo1", ["x"], "/w", ["/w"], {"HOME": "/w"}), "what we name ourselves stays"
+
+
 HELD = {"sudo": 1, "service_as_root": 1, "uid": 999, "env": ["HOME", "DUO_WORD"], "other_processes": [], "door": 200,
         **{k: "no: X" for k in ("out_by_number", "out_by_number6", "name", "name_server", "pass", "other_agent", "job_home", "kit_write", "door_wrong_word")}}
 

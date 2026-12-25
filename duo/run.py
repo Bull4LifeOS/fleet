@@ -8,6 +8,7 @@ root, no address but this machine's own 127.0.0.1 (the door), nothing of the env
 run lies with the door's user. duo/check.py then puts every patch on a clean tree and runs its test once more.
 """
 import argparse
+import functools
 import json
 import os
 import pwd
@@ -37,6 +38,17 @@ def share(agents, mem_gb, cpus):
     return min(6.0, round((mem_gb - KEEP_GB) / agents, 1)), max(20, int((cpus * 100 - KEEP_CPU) / agents))
 
 
+@functools.lru_cache(maxsize=None)
+def added(call=subprocess.run):
+    """the names of the variables this machine gives to every service by itself, read from an empty one (GitHub's image has some of its own)"""
+    try:
+        out = call(["systemd-run", "--quiet", "--wait", "--pipe", "--collect", "/usr/bin/env", "-0"], capture_output=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ()
+    names = {v.split(b"=", 1)[0].decode("utf-8", "replace") for v in out.split(b"\0") if b"=" in v}
+    return tuple(sorted(names - {"PATH", "LANG", "INVOCATION_ID", "JOURNAL_STREAM", "SYSTEMD_EXEC_PID", "MEMORY_PRESSURE_WATCH", "MEMORY_PRESSURE_WRITE"}))
+
+
 def service(unit, user, cmd, cwd, writes, env=None, mem_gb=1.0, cpu=100, net=("127.0.0.1",), wait=False, seconds=0):
     """the systemd-run line of one service. It inherits nothing: every variable it has is named here"""
     p = {"User": user, "WorkingDirectory": cwd, "MemoryMax": "%dM" % (mem_gb * 1024), "MemorySwapMax": "0", "CPUQuota": "%d%%" % cpu,
@@ -44,6 +56,9 @@ def service(unit, user, cmd, cwd, writes, env=None, mem_gb=1.0, cpu=100, net=("1
          "PrivateTmp": "yes", "PrivateDevices": "yes", "ProtectProc": "invisible", "ProtectKernelTunables": "yes",
          "ProtectControlGroups": "yes", "RestrictSUIDSGID": "yes", "LockPersonality": "yes", "UMask": "0077", "OOMPolicy": "stop",
          "ReadWritePaths": " ".join(writes)}
+    foreign = [n for n in added() if n not in (env or {})]
+    if foreign:
+        p["UnsetEnvironment"] = " ".join(foreign)
     if net is not None:
         p["IPAddressDeny"], p["IPAddressAllow"] = "any", " ".join(net)
         p["InaccessiblePaths"] = " ".join("-" + c for c in CLOSED)
