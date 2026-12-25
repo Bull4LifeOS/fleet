@@ -83,7 +83,7 @@ def one_door(tmp_path):
         seen.append(req)
         if b"too much" in req.data:
             raise urllib.error.HTTPError(req.full_url, 429, "x", {"Retry-After": "30"}, io.BytesIO(b'{"error": "limit"}'))
-        return Answer(b'{"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 3}}')
+        return Answer(b'{"model": "some/model-1", "choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 3}}')
     d = door.Door({"duo1": "w1", "duo2": "w2"}, [TASK, dict(TASK, id="t2")], "https://service.example/x/", "PASS", "run_1", str(tmp_path / "counts.json"), opener)
     s = ThreadingHTTPServer(("127.0.0.1", 0), door.handler(d))
     threading.Thread(target=s.serve_forever, daemon=True).start()
@@ -110,6 +110,19 @@ def test_the_door_adds_the_pass_and_the_agent_never_sees_it(one_door):
     assert json.loads(r.data)["model"] == "free" and json.loads(r.data)["tools"] == [1]
     c = json.loads((tmp / "counts.json").read_text())["duo1"]
     assert (c["calls"], c["answered"], c["tokens_in"], c["tokens_out"]) == (1, 1, 7, 3)
+    assert c["by"] == {"some/model-1": 1}
+
+
+def test_the_report_says_which_model_answered_and_what_was_refused(one_door):
+    ask, _, d, _ = one_door
+    for text in ("hi", "too much", "hi"):
+        ask("/v1/chat/completions", body={"messages": [text]})
+    assert d.counts["duo1"]["by"] == {"some/model-1": 2, "refused 429": 1}
+    stream = b'data: {"model": "m-2", "choices": []}\n\ndata: {"model": "m-2", "usage": {"prompt_tokens": 5, "completion_tokens": 1}}\n\ndata: [DONE]\n'
+    assert door.usage(stream) == (5, 1, "m-2") and door.usage(b"no json") == (0, 0, "")
+    assert door.usage(json.dumps({"model": "x\n" * 90}).encode())[2] == "", "a name that is none is not written down"
+    said = check.words({"tasks": [], "agents": 1, "minutes": 1, "calls": d.counts})
+    assert "answered by some/model-1 (2); refused 429 (1)" in said
 
 
 def test_the_door_knows_only_its_agents_and_three_pages(one_door):

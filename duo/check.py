@@ -118,4 +118,7 @@ def words(report):
         out.append("  %-12s %-8s %s  %d tries, %d s%s" % (r["id"], r["agent"] or "-", "accepted" if r["accepted"] else "REFUSED", r["tries"], r["seconds"], ": " + r["why"] if r["why"] else ""))
     for a, c in report["calls"].items():
         out.append("  %s asked a model %d times, %d answered, %d tokens in, %d out" % (a, c["calls"], c["answered"], c["tokens_in"], c["tokens_out"]))
+        by = sorted((c.get("by") or {}).items(), key=lambda b: (b[0].startswith("refused"), -b[1]))
+        if by:
+            out.append("    answered by " + "; ".join("%s (%d)" % b for b in by))
     return "\n".join(out)
