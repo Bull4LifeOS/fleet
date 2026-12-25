@@ -195,7 +195,9 @@ class Keeper:
                                  stdout=subprocess.PIPE, stderr=err, start_new_session=not helper)
         reader = Reader(p.stdout, os.path.join(home, "events.jsonl"))
         reader.start()
-        last, resting, asleep_at = time.monotonic(), False, 0.0
+        if not helper:
+            self.state("working", "\"%s\" begins" % title, run=run_id, power=res["before"])
+        last, resting = time.monotonic(), False
         while p.poll() is None:
             time.sleep(self.step_s)
             now = time.monotonic()

@@ -21,6 +21,7 @@ HOT = dict(COOL, temp_c=40.0)
 AGENT = r'''
 import json, os, signal, subprocess, sys, time
 task = sys.argv[-1]
+CALL = dict(os.environ, PYTHONPATH=ROOT)          # as the start text tells the real agent to do it
 def ev(**k): print(json.dumps(k), flush=True)
 def answer(text, **k): ev(type="message_end", message=dict({"role": "assistant", "model": "m", "content": [{"type": "text", "text": text}], "usage": {"totalTokens": 7}}, **k))
 def tick(n, path="ticks"):
@@ -40,10 +41,10 @@ elif word == "stubborn":
     tick(int(rest or 2000)); answer("left a child")
 elif word == "eat": hold = b"x" * (int(rest) << 20); time.sleep(60)
 elif word == "ask":
-    r = subprocess.run([sys.executable, "-m", "phone_agent", "sub", rest], capture_output=True, text=True, start_new_session=True)
+    r = subprocess.run([sys.executable, "-m", "phone_agent", "sub", rest], capture_output=True, text=True, start_new_session=True, env=CALL)
     answer("helper said %s (%d) %s" % (r.stdout.strip(), r.returncode, r.stderr.strip()[-80:]))
 elif word == "twice":
-    ps = [subprocess.Popen([sys.executable, "-m", "phone_agent", "sub", "span"]) for _ in range(2)]
+    ps = [subprocess.Popen([sys.executable, "-m", "phone_agent", "sub", "span"], env=CALL) for _ in range(2)]
     answer(str([p.wait() for p in ps]))
 elif word == "span":
     open("spans", "a").write("in\n"); time.sleep(0.4); open("spans", "a").write("out\n"); answer("ok")
@@ -54,13 +55,11 @@ elif word == "span":
 def conf(tmp_path, monkeypatch):
     base = tmp_path / "base"
     base.mkdir()
-    (tmp_path / "agent.py").write_text(AGENT)
+    (tmp_path / "agent.py").write_text("ROOT = %r\n" % ROOT + AGENT)
     (tmp_path / "pass").write_text("very-private-pass-4711\n")
     (tmp_path / "power.json").write_text(json.dumps(dict(COOL, at=time.time() + 3)))
     (base / "config.json").write_text(json.dumps({"agent_cmd": [sys.executable, str(tmp_path / "agent.py")], "pass_file": str(tmp_path / "pass"), "door_url": "https://door.example/v1",
                                                   "model": "m", "power_file": str(tmp_path / "power.json"), "grace_s": 1, "floor_mb": 1, "limit_s": 30}))
-    monkeypatch.setenv("PYTHONPATH", ROOT)
-    monkeypatch.setattr(K, "OWN_ENV", K.OWN_ENV + ("PYTHONPATH",))
     monkeypatch.setattr(power, "thermal_c", lambda root="": None)
     return load(str(base))
 
@@ -223,8 +222,7 @@ def cli(conf, *a, **k):
 
 def test_one_keeper_and_the_next_one_ends_what_a_killed_one_left(conf, tmp_path):
     w = str(tmp_path / "w")
-    code = "import sys, os\nsys.path.insert(0, %r)\nfrom phone_agent import keeper as K, __main__ as M\nK.OWN_ENV += ('PYTHONPATH',)\nM.main(sys.argv[1:])\n" % ROOT
-    p = subprocess.Popen([sys.executable, "-c", code, "--base", conf["base"], "run", "ticks 2000", "--cwd", w])
+    p = subprocess.Popen([sys.executable, "-m", "phone_agent", "--base", conf["base"], "run", "ticks 2000", "--cwd", w], cwd=ROOT)
     assert until(lambda: size(os.path.join(w, "ticks")) > 3)
     r = cli(conf, "run", "say x")
     assert r.returncode == 3 and "already runs" in r.stderr
