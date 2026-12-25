@@ -137,13 +137,14 @@ def table(got, need=2):
     for r in got:
         by.setdefault((r["task"], r["arm"]), {})[r["round"]] = r
     arms = [a for a in ARMS if any(k[1] == a for k in by)]
+    rounds = max((r["round"] for r in got), default=0)
     out, passed = ["| task | " + " | ".join(arms) + " |", "|---|" + "---|" * len(arms)], {a: {} for a in arms}
     for t in TASKS:
         cells = []
         for a in arms:
             rs = by.get((t["name"], a), {})
             n = sum(r["ok"] for r in rs.values())
-            if rs:
+            if len(rs) == rounds:
                 passed[a][t["name"]] = n >= need
             cells.append("%d of %d, %d s" % (n, len(rs), sum(r["work_s"] for r in rs.values()) / len(rs)) if rs else "-")
         out.append("| %s | %s |" % (t["name"], " | ".join(cells)))

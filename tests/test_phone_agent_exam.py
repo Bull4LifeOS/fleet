@@ -57,6 +57,8 @@ def test_the_verdict_needs_two_of_three_rounds_and_a_sign_test():
     assert "**9 of 20** |" in text and "**4 of 20**" in text
     assert "only new passed 5, only old passed 0, p = 0.0312: better" in text
     assert "only new passed 3, only pasted passed 0, p = 0.1250: not shown better" in text
+    cut = [r for r in got if (r["task"], r["arm"], r["round"]) != (TASKS[0]["name"], "new", 2)]
+    assert "**8 of 19** |" in R.table(cut)                                   # a task whose rounds are not all there is not counted
 
 
 def test_a_day_is_fed_checked_and_counted(tmp_path, monkeypatch):
