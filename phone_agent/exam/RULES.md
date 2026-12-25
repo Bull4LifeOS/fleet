@@ -20,6 +20,9 @@ door hits all three. A task counts as passed by an arm when at least two of its 
 `new` that ends at a limit (900 s of work, 900 MB), or whose commands name the exam's own folder, is failed. Nothing is run again
 because of its result.
 
+**Before the first number** three tasks were run once in a folder of their own, to see that the machine works. They are not counted,
+and no task, check or rule was changed after them.
+
 **The verdict**, decided now:
 - `new` is better than `old` when it passes more tasks and the one-sided sign test over the tasks on which the two differ gives p < 0.05
   (for example 5 to 0 or 7 to 1).
