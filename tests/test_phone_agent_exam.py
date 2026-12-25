@@ -1,11 +1,14 @@
 """the exam of phone_agent: every task can be done, none passes by doing nothing, and the verdict is the one RULES.md names"""
+import json
 import shutil
 
 import pytest
 
 pytest.importorskip("fcntl")                      # the keeper lives on Linux and Android
+from phone_agent.exam import day as D             # noqa: E402
 from phone_agent.exam import run as R             # noqa: E402
 from phone_agent.exam.tasks import TASKS, put, said  # noqa: E402
+from phone_agent.settings import DEFAULTS, write_json  # noqa: E402
 
 BY_NAME = pytest.mark.parametrize("t", TASKS, ids=[t["name"] for t in TASKS])
 
@@ -54,6 +57,32 @@ def test_the_verdict_needs_two_of_three_rounds_and_a_sign_test():
     assert "**9 of 20** |" in text and "**4 of 20**" in text
     assert "only new passed 5, only old passed 0, p = 0.0312: better" in text
     assert "only new passed 3, only pasted passed 0, p = 0.1250: not shown better" in text
+
+
+def test_a_day_is_fed_checked_and_counted(tmp_path, monkeypatch):
+    now = [1000.0]
+    conf = dict(DEFAULTS, base=str(tmp_path))
+    box, runs = tmp_path / "inbox", tmp_path / "runs"
+
+    def sleep(s):                                  # a keeper that knows every answer, but is dead in the third task
+        now[0] += s
+        for f in list(box.glob("*.json")) if box.exists() else []:
+            doc = json.loads(f.read_text())
+            f.unlink()
+            n = int(doc["id"].split("-")[-1])
+            if n != 2:
+                write_json(str(runs / doc["id"] / "result.json"), {
+                    "ok": True, "end": "done", "answer": TASKS[n % 20]["solve"](doc["cwd"]) if n else "ANSWER: wrong", "work_s": 30.0, "rest_s": 10.0,
+                    "wait_s": 0.0, "peak_mb": 100.0, "max_c": 39.0, "before": {"level": 80}, "after": {"level": 79 - n}, "tokens": 5})
+        with open(tmp_path / "beats.jsonl", "a") as fh:
+            if not 200 < now[0] - 1000 < 900:
+                fh.write(json.dumps({"at": int(now[0]), "pid": 1 if now[0] < 1900 else 2}) + "\n")
+    D.feed(conf, 1, 0.01, 600, clock=lambda: now[0], sleep=sleep, wait_s=700)
+    got = D.lines(str(tmp_path / "exam" / "day.jsonl"))
+    assert [r["ok"] for r in got][:4] == [False, True, False, True] and got[2]["end"] == "never answered"
+    assert got[0]["packed"] and not got[-1]["packed"] and now[0] >= 1000 + 3600
+    text = D.table(str(tmp_path))
+    assert "2 keeper(s), 1 gaps over 3 minutes" in text and "never answered: 1" in text and "work share 75 %" in text
 
 
 def test_an_agent_that_looks_into_the_exam_is_seen(tmp_path):
