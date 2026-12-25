@@ -33,4 +33,38 @@ minutes: a program in Termux may not ask Android for the battery. Without a fres
 - **Helpers.** The agent may give a part to one helper at a time (`sub`), a process of its own. A helper cannot start another.
 - **The agent runs shell commands that a model wrote.** It can read whatever Termux's user can read. Put nothing on this phone that it must not see.
 
+## What the exam said
+On 2026-12-25 the exam ran on the phone itself, a small one with eight cores and 8 GB (180 rounds, three hours and forty minutes), all three ways on the
+same free model, GLM-5.3-Flash. `old` is one question and one answer, `pasted` the same question with every file of the task in it, `new` is this program.
+
+| task | old | pasted | new |
+|---|---|---|---|
+| log-count | 0 of 3, 8 s | 3 of 3, 76 s | 3 of 3, 38 s |
+| order-sum | 0 of 3, 29 s | 3 of 3, 57 s | 3 of 3, 33 s |
+| find-definition | 0 of 3, 12 s | 3 of 3, 7 s | 3 of 3, 31 s |
+| triples | 0 of 3, 13 s | 3 of 3, 99 s | 3 of 3, 40 s |
+| follow-the-trail | 0 of 3, 110 s | 3 of 3, 12 s | 3 of 3, 82 s |
+| longest-gap | 0 of 3, 40 s | 3 of 3, 219 s | 1 of 3, 51 s |
+| fix-median | 0 of 3, 22 s | 3 of 3, 16 s | 3 of 3, 63 s |
+| fix-duration | 0 of 3, 12 s | 3 of 3, 39 s | 3 of 3, 52 s |
+| fix-slug-js | 0 of 3, 33 s | 2 of 3, 23 s | 2 of 3, 63 s |
+| fix-two-files | 0 of 3, 232 s | 3 of 3, 29 s | 3 of 3, 80 s |
+| make-it-fast | 0 of 3, 87 s | 3 of 3, 825 s | 3 of 3, 111 s |
+| write-roman | 0 of 3, 340 s | 3 of 3, 229 s | 3 of 3, 101 s |
+| rename-files | 0 of 3, 56 s | 3 of 3, 11 s | 3 of 3, 42 s |
+| rename-function | 0 of 3, 60 s | 2 of 3, 15 s | 3 of 3, 45 s |
+| merge-json | 0 of 3, 64 s | 3 of 3, 13 s | 3 of 3, 39 s |
+| late-patch | 0 of 3, 44 s | 3 of 3, 35 s | 3 of 3, 43 s |
+| page-too-wide | 0 of 3, 70 s | 0 of 3, 98 s | 0 of 3, 119 s |
+| page-silent-buttons | 0 of 3, 22 s | 3 of 3, 12 s | 3 of 3, 26 s |
+| page-dead-link | 0 of 3, 37 s | 3 of 3, 15 s | 3 of 3, 32 s |
+| report-from-memory | 0 of 3, 18 s | 3 of 3, 14 s | 3 of 3, 31 s |
+| **passed** | **0 of 20** | **19 of 20** | **18 of 20** |
+
+- New against old: better (18 tasks to 0, p < 0.0001). New against pasted: **not shown better**. When somebody knows which files a task needs, and they are
+  small, pasting them is as good. The agent is for the other tasks: it finds and reads what it needs, runs the test and tries again.
+- It needed 57 minutes for its sixty rounds, pasting 93; at most 109 MB of memory; the phone never got warmer than 38.5 C, so it never had to rest.
+- **A fault of ours:** the check of `page-too-wide` refused the usual right repair (`width: 720px; max-width: 100%`), which both ways had found in all three
+  rounds. They stand as failed, as RULES.md demands; the check is repaired since, with a test.
+
 The tests (Linux or Android, no phone needed): `python -m pytest tests/test_phone_keeper.py tests/test_phone_keeper_exam.py`.
