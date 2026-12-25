@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from duo import run_pass, tasks  # noqa: E402
 
 BODY_MOST = 4 * 1024 * 1024
-UPSTREAM_S = 1800
+CALL_S = 420                      # a good answer took 80 s in the middle and 400 s at most; one that hung took 25 minutes and a whole task
 MODEL = "free"
 
 
@@ -36,7 +36,7 @@ class Door:
         self.pass_word, self.name, self.counts_path = pass_word, name, counts_path
         self.open = opener or urllib.request.urlopen
         self.now, self.lock = now, threading.Lock()
-        self.counts = {a: {"calls": 0, "answered": 0, "refused": 0, "tokens_in": 0, "tokens_out": 0, "wait_s": 0.0, "by": {}, "tasks": []} for a in words}
+        self.counts = {a: {"calls": 0, "answered": 0, "refused": 0, "tokens_in": 0, "tokens_out": 0, "wait_s": 0.0, "longest_s": 0.0, "by": {}, "tasks": []} for a in words}
 
     def who(self, header):
         """the agent whose word this is, or None"""
@@ -81,36 +81,50 @@ class Door:
         req = urllib.request.Request(self.upstream + "/api/v2/openai/chat/completions", data=json.dumps(body).encode(), method="POST", headers={
             "Content-Type": "application/json", "Authorization": "Bearer " + self.pass_word, "X-CC-Agent": self.name,
             "x-b4l-public": "yes", "User-Agent": "duo-door/1"})      # all text here is this public repository's
-        with self.lock:
-            if self.most and self.asked >= self.most:
-                return 403, "application/json", json.dumps({"error": {"message": "the %d calls of this run are used" % self.most}}).encode(), None
-            self.asked += 1
-        t0, after = self.now(), None
-        try:
-            with self.open(req, timeout=UPSTREAM_S) as r:
-                code, kind, out = r.status, r.headers.get("Content-Type") or "application/json", r.read()
-        except urllib.error.HTTPError as e:
-            code, kind, out, after = e.code, "application/json", e.read(), e.headers.get("Retry-After")
-        except OSError as e:
-            code, kind, out = 502, "application/json", json.dumps({"error": {"message": "the service did not answer (%s)" % type(e).__name__}}).encode()
-        used = usage(out) if code == 200 else (0, 0, "")
-        with self.lock:
-            c = self.counts[agent]
-            c["calls"] += 1
-            c["answered" if code == 200 else "refused"] += 1
-            c["tokens_in"] += used[0]
-            c["tokens_out"] += used[1]
-            by = (used[2] or "no name") if code == 200 else "refused %d" % code
-            c["by"][by] = c["by"].get(by, 0) + 1
-            c["wait_s"] = round(c["wait_s"] + self.now() - t0, 1)
-            self.save()
+        for _ in range(2):                                 # an answer that takes too long is asked for once more
+            with self.lock:
+                if self.most and self.asked >= self.most:
+                    return 403, "application/json", json.dumps({"error": {"message": "the %d calls of this run are used" % self.most}}).encode(), None
+                self.asked += 1
+            t0 = self.now()
+            code, kind, out, after = self.call(req, t0 + CALL_S)
+            used = usage(out) if code == 200 else (0, 0, "")
+            with self.lock:
+                c, took = self.counts[agent], self.now() - t0
+                c["calls"] += 1
+                c["answered" if code == 200 else "refused"] += 1
+                c["tokens_in"] += used[0]
+                c["tokens_out"] += used[1]
+                by = (used[2] or "no name") if code == 200 else "too long" if code == 504 else "refused %d" % code
+                c["by"][by] = c["by"].get(by, 0) + 1
+                c["wait_s"], c["longest_s"] = round(c["wait_s"] + took, 1), round(max(c["longest_s"], took), 1)
+                self.save()
+            if code != 504:
+                break
         return code, kind, out, after
+
+    def call(self, req, end):
+        """(status, content type, body, retry-after); 504 when the answer is not whole at the moment end"""
+        try:
+            with self.open(req, timeout=CALL_S) as r:
+                parts = []
+                while part := r.read1(65536):              # piece by piece: a model that thinks in circles keeps the line busy for ever
+                    parts.append(part)
+                    if self.now() > end:
+                        raise TimeoutError
+                return r.status, r.headers.get("Content-Type") or "application/json", b"".join(parts), None
+        except urllib.error.HTTPError as e:
+            return e.code, "application/json", e.read(), e.headers.get("Retry-After")
+        except OSError as e:
+            if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+                return 504, "application/json", json.dumps({"error": {"message": "the answer took too long (%d s)" % CALL_S}}).encode(), None
+            return 502, "application/json", json.dumps({"error": {"message": "the service did not answer (%s)" % type(e).__name__}}).encode(), None
 
 
 def usage(raw):
     """(tokens in, tokens out, the model's name) of an answer, plain or as an event stream; 0 and "" where it names none"""
     text = raw.decode("utf-8", "replace")
-    parts = [ln[5:].strip() for ln in text.splitlines() if ln.startswith("data:")] or [text]
+    parts = [ln[5:].strip() for ln in text.split("\n") if ln.startswith("data:")] or [text]
     best, name = (0, 0), ""
     for p in parts:
         try:

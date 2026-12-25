@@ -141,6 +141,48 @@ def test_a_limit_is_passed_on_with_its_waiting_time(one_door):
     assert code == 429 and headers["Retry-After"] == "30" and d.counts["duo1"]["refused"] == 1
 
 
+class Slow(io.BytesIO):
+    """an answer that comes in small pieces for ever, as a model that thinks in circles; each piece takes ten seconds of the door's clock"""
+    status, headers = 200, {}
+
+    def __init__(self, clock):
+        super().__init__()
+        self.clock = clock
+
+    def read1(self, n=-1):
+        self.clock[0] += 10
+        return b" "
+
+    def read(self, n=-1):
+        raise AssertionError("waited for the end of an answer that has none")
+
+
+def test_a_call_that_takes_too_long_is_asked_once_more(tmp_path):
+    clock, asked = [1000.0], []
+    plan = [lambda: Slow(clock), lambda: Answer(b'{"model": "m-1", "choices": []}')]
+
+    def opener(req, timeout):
+        asked.append(timeout)
+        return plan[len(asked) - 1]()
+    d = door.Door({"duo1": "w1"}, [TASK], "https://service.example", "PASS", "run_1", str(tmp_path / "c.json"), opener, now=lambda: clock[0])
+    code, _, out, _ = d.ask("duo1", b'{"messages": ["hi"]}')
+    assert code == 200 and b"m-1" in out and asked == [door.CALL_S, door.CALL_S]
+    c = d.counts["duo1"]
+    assert c["by"] == {"too long": 1, "m-1": 1} and (c["calls"], c["answered"], c["refused"]) == (2, 1, 1)
+    assert door.CALL_S <= c["wait_s"] <= door.CALL_S + 10 and c["longest_s"] == c["wait_s"]
+
+
+def test_twice_too_long_is_told_to_the_agent(tmp_path):
+    asked = []
+
+    def opener(req, timeout):
+        asked.append(1)
+        raise urllib.error.URLError(TimeoutError("timed out"))
+    d = door.Door({"duo1": "w1"}, [TASK], "https://service.example", "PASS", "run_1", str(tmp_path / "c.json"), opener, most=9)
+    code, _, out, _ = d.ask("duo1", b'{"messages": ["hi"]}')
+    assert code == 504 and b"too long" in out and len(asked) == 2 and d.asked == 2
+
+
 def test_the_calls_of_a_run_have_an_end_for_all_agents_together(one_door):
     ask, seen, d, _ = one_door
     d.most = 2
