@@ -1,5 +1,5 @@
-"""python -m phone_agent.exam.run [--rounds 3] [--arms old,pasted,new] [--tasks a,b]    the exam on this phone (RULES.md)
-python -m phone_agent.exam.run --table                                              the table of what is there
+"""python -m phone_keeper.exam.run [--rounds 3] [--arms old,pasted,new] [--tasks a,b]    the exam on this phone (RULES.md)
+python -m phone_keeper.exam.run --table                                              the table of what is there
 
 Every round is a line in <base>/exam/results.jsonl the moment it ends, so a run that was cut goes on where it stopped."""
 import argparse
@@ -86,7 +86,7 @@ def peeked(run_dir):
     """did a command of the agent name the exam's own folder?"""
     try:
         with open(os.path.join(run_dir, "events.jsonl"), encoding="utf-8") as fh:
-            return any(re.search(r"phone_agent/exam|/repo\b|exam/(tasks|results)", json.dumps(ev.get("args"))) for ev in map(json.loads, fh)
+            return any(re.search(r"phone_(?:agent|keeper)/exam|/repo\b|exam/(tasks|results)", json.dumps(ev.get("args"))) for ev in map(json.loads, fh)
                        if ev.get("type") == "tool_execution_start")
     except (OSError, ValueError):
         return False
@@ -165,7 +165,7 @@ def table(got, need=2):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="phone_agent.exam.run", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(prog="phone_keeper.exam.run", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base")
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--arms", default=",".join(ARMS))

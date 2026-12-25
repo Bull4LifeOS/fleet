@@ -31,7 +31,7 @@ def folders(conf):
 def me_cmd():
     """how the agent calls this program again"""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return "PYTHONSAFEPATH=1 PYTHONPATH=%s %s -m phone_agent" % (shlex.quote(root), shlex.quote(sys.executable))
+    return "PYTHONSAFEPATH=1 PYTHONPATH=%s %s -m phone_keeper" % (shlex.quote(root), shlex.quote(sys.executable))
 
 
 def door_files(conf, where):

@@ -1,4 +1,4 @@
-"""phone_agent's keeper against a stand-in agent program: real processes, no phone, no network, no model"""
+"""phone_keeper's keeper against a stand-in agent program: real processes, no phone, no network, no model"""
 import json
 import os
 import signal
@@ -11,9 +11,9 @@ import time
 import pytest
 
 pytest.importorskip("fcntl")                      # the keeper lives on Linux and Android
-from phone_agent import keeper as K               # noqa: E402
-from phone_agent import power, procs              # noqa: E402
-from phone_agent.settings import load             # noqa: E402
+from phone_keeper import keeper as K               # noqa: E402
+from phone_keeper import power, procs              # noqa: E402
+from phone_keeper.settings import load             # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COOL = {"level": 80.0, "temp_c": 30.0, "charging": True}
@@ -41,10 +41,10 @@ elif word == "stubborn":
     tick(int(rest or 2000)); answer("left a child")
 elif word == "eat": hold = b"x" * (int(rest) << 20); time.sleep(60)
 elif word == "ask":
-    r = subprocess.run([sys.executable, "-m", "phone_agent", "sub", rest], capture_output=True, text=True, start_new_session=True, env=CALL)
+    r = subprocess.run([sys.executable, "-m", "phone_keeper", "sub", rest], capture_output=True, text=True, start_new_session=True, env=CALL)
     answer("helper said %s (%d) %s" % (r.stdout.strip(), r.returncode, r.stderr.strip()[-80:]))
 elif word == "twice":
-    ps = [subprocess.Popen([sys.executable, "-m", "phone_agent", "sub", "span"], env=CALL) for _ in range(2)]
+    ps = [subprocess.Popen([sys.executable, "-m", "phone_keeper", "sub", "span"], env=CALL) for _ in range(2)]
     answer(str([p.wait() for p in ps]))
 elif word == "span":
     open("spans", "a").write("in\n"); time.sleep(0.4); open("spans", "a").write("out\n"); answer("ok")
@@ -217,12 +217,12 @@ def test_one_helper_at_a_time(conf, tmp_path):
 
 
 def cli(conf, *a, **k):
-    return subprocess.run([sys.executable, "-m", "phone_agent", "--base", conf["base"]] + list(a), capture_output=True, text=True, timeout=40, cwd=ROOT, **k)
+    return subprocess.run([sys.executable, "-m", "phone_keeper", "--base", conf["base"]] + list(a), capture_output=True, text=True, timeout=40, cwd=ROOT, **k)
 
 
 def test_one_keeper_and_the_next_one_ends_what_a_killed_one_left(conf, tmp_path):
     w = str(tmp_path / "w")
-    p = subprocess.Popen([sys.executable, "-m", "phone_agent", "--base", conf["base"], "run", "ticks 2000", "--cwd", w], cwd=ROOT)
+    p = subprocess.Popen([sys.executable, "-m", "phone_keeper", "--base", conf["base"], "run", "ticks 2000", "--cwd", w], cwd=ROOT)
     assert until(lambda: size(os.path.join(w, "ticks")) > 3)
     r = cli(conf, "run", "say x")
     assert r.returncode == 3 and "already runs" in r.stderr
@@ -253,7 +253,7 @@ def test_the_inbox_is_worked_through_in_order_with_a_beat(conf):
 
 
 def test_serve_ends_within_ten_seconds_of_the_word_stop(conf, tmp_path):
-    p = subprocess.Popen([sys.executable, "-m", "phone_agent", "--base", conf["base"], "serve"], cwd=ROOT)
+    p = subprocess.Popen([sys.executable, "-m", "phone_keeper", "--base", conf["base"], "serve"], cwd=ROOT)
     cli(conf, "add", "ticks 2000", "--cwd", str(tmp_path / "w"))
     assert until(lambda: size(str(tmp_path / "w" / "ticks")) > 3, 20)
     t0 = time.time()
@@ -296,7 +296,7 @@ def test_an_app_with_its_own_door_hands_in_the_word_that_opens_it(conf):
     said = json.dumps(dict(COOL, at=int(time.time()), word="w1"))
 
     def beat():
-        return json.loads(subprocess.run([sys.executable, "-m", "phone_agent", "--base", conf["base"], "beat", "-"], cwd=ROOT, input=said, capture_output=True,
+        return json.loads(subprocess.run([sys.executable, "-m", "phone_keeper", "--base", conf["base"], "beat", "-"], cwd=ROOT, input=said, capture_output=True,
                                          text=True).stdout)
     c = json.load(open(cf))
     json.dump(dict(c, power_file=os.path.join(conf["base"], "power.json")), open(cf, "w"))

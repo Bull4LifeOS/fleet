@@ -1,5 +1,5 @@
-"""python -m phone_agent.exam.day [--hours 24] [--packed 4] [--every 600]      a day of life for "serve"
-python -m phone_agent.exam.day --table
+"""python -m phone_keeper.exam.day [--hours 24] [--packed 4] [--every 600]      a day of life for "serve"
+python -m phone_keeper.exam.day --table
 
 Puts the exam's tasks into the inbox of a running keeper, as our app would: for the first hours one after the other without a break
 (that tells how much this phone can work for ever), then one every ten minutes. Each result is checked and written to
@@ -81,7 +81,7 @@ def table(base):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="phone_agent.exam.day", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(prog="phone_keeper.exam.day", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base")
     ap.add_argument("--hours", type=float, default=24)
     ap.add_argument("--packed", type=float, default=4)

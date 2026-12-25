@@ -1,4 +1,4 @@
-"""python -m phone_agent run|sub|serve|add|status|beat|stop"""
+"""python -m phone_keeper run|sub|serve|add|status|beat|stop"""
 import argparse
 import json
 import os
@@ -11,7 +11,7 @@ from .settings import load, read_json, write_json
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="phone_agent", description=__doc__)
+    ap = argparse.ArgumentParser(prog="phone_keeper", description=__doc__)
     ap.add_argument("--base", help="the phone's folder (default ~/phone_agent)")
     sub = ap.add_subparsers(dest="verb", required=True)
     for name, text in (("run", "run one task now and print its answer"), ("sub", "a helper for a part (called by the agent itself)"),

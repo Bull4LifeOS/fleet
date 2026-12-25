@@ -1,14 +1,14 @@
-"""the exam of phone_agent: every task can be done, none passes by doing nothing, and the verdict is the one RULES.md names"""
+"""the exam of phone_keeper: every task can be done, none passes by doing nothing, and the verdict is the one RULES.md names"""
 import json
 import shutil
 
 import pytest
 
 pytest.importorskip("fcntl")                      # the keeper lives on Linux and Android
-from phone_agent.exam import day as D             # noqa: E402
-from phone_agent.exam import run as R             # noqa: E402
-from phone_agent.exam.tasks import TASKS, put, said  # noqa: E402
-from phone_agent.settings import DEFAULTS, write_json  # noqa: E402
+from phone_keeper.exam import day as D             # noqa: E402
+from phone_keeper.exam import run as R             # noqa: E402
+from phone_keeper.exam.tasks import TASKS, put, said  # noqa: E402
+from phone_keeper.settings import DEFAULTS, write_json  # noqa: E402
 
 BY_NAME = pytest.mark.parametrize("t", TASKS, ids=[t["name"] for t in TASKS])
 
@@ -100,5 +100,5 @@ def test_an_agent_that_looks_into_the_exam_is_seen(tmp_path):
     f = tmp_path / "events.jsonl"
     f.write_text('{"type": "tool_execution_start", "args": {"command": "ls ~"}}\n')
     assert not R.peeked(str(tmp_path))
-    f.write_text('{"type": "tool_execution_start", "args": {"command": "cat ../../repo/phone_agent/exam/tasks.py"}}\n')
+    f.write_text('{"type": "tool_execution_start", "args": {"command": "cat ../../repo/phone_keeper/exam/tasks.py"}}\n')
     assert R.peeked(str(tmp_path))
