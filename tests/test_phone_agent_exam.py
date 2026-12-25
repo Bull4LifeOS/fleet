@@ -75,8 +75,9 @@ def test_a_day_is_fed_checked_and_counted(tmp_path, monkeypatch):
                     "ok": True, "end": "done", "answer": TASKS[n % 20]["solve"](doc["cwd"]) if n else "ANSWER: wrong", "work_s": 30.0, "rest_s": 10.0,
                     "wait_s": 0.0, "peak_mb": 100.0, "max_c": 39.0, "before": {"level": 80}, "after": {"level": 79 - n}, "tokens": 5})
         with open(tmp_path / "beats.jsonl", "a") as fh:
-            if not 200 < now[0] - 1000 < 900:
-                fh.write(json.dumps({"at": int(now[0]), "pid": 1 if now[0] < 1900 else 2}) + "\n")
+            for at in range(int(now[0] - s), int(now[0]), 60):
+                if not 1200 < at < 1900:
+                    fh.write(json.dumps({"at": at, "pid": 1 if at < 1900 else 2}) + "\n")
     D.feed(conf, 1, 0.01, 600, clock=lambda: now[0], sleep=sleep, wait_s=700)
     got = D.lines(str(tmp_path / "exam" / "day.jsonl"))
     assert [r["ok"] for r in got][:4] == [False, True, False, True] and got[2]["end"] == "never answered"
