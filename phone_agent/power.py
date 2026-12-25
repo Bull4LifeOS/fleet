@@ -8,7 +8,7 @@ import json
 import os
 import time
 
-from .settings import read_json, write_json
+from .settings import read_json, write_json, write_text
 
 
 def thermal_c(root="/sys/class/thermal"):
@@ -48,15 +48,21 @@ def read(conf, now=None, root="/sys/class/thermal"):
 
 def take(conf, text):
     """the reading an app hands in with its beat -> "" when it is written, else why not. Only a file in the phone's own folder is
-    written, only its four values, and nothing that is not a number becomes one"""
+    written, only its four values. With a "word" the app opens its own door to the model: the word becomes this phone's pass file"""
     try:
         doc = json.loads(text)
         at = float(doc["at"])
     except (ValueError, TypeError, KeyError):
         return "the reading does not read"
-    path = os.path.realpath(conf["power_file"]) if conf["power_file"] else ""
-    if not path.startswith(os.path.realpath(conf["base"]) + os.sep):
+    own = os.path.realpath(conf["base"]) + os.sep
+    path, words = (os.path.realpath(conf[k]) if conf[k] else "" for k in ("power_file", "pass_file"))
+    if not path.startswith(own):
         return "the reading's file is not in this agent's folder"
+    word = doc.get("word")
+    if word:
+        if not isinstance(word, str) or not words.startswith(own):
+            return "the word's file is not in this agent's folder"
+        write_text(words, word + "\n")
     write_json(path, {"level": doc.get("level"), "temp_c": doc.get("temp_c"), "charging": doc.get("charging"), "at": at})
     return ""
 

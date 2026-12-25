@@ -45,14 +45,17 @@ def load(base=None):
     return conf
 
 
-def write_json(path, doc):
+def write_text(path, text):
     """whole or not at all: a reader never sees half a file"""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = "%s.%d.tmp" % (path, os.getpid())
     with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(doc, fh, indent=1, sort_keys=True)
-        fh.write("\n")
+        fh.write(text)
     os.replace(tmp, path)
+
+
+def write_json(path, doc):
+    write_text(path, json.dumps(doc, indent=1, sort_keys=True) + "\n")
 
 
 def read_json(path, default=None):

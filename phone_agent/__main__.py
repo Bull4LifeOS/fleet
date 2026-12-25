@@ -24,7 +24,7 @@ def main(argv=None):
     p = sub.add_parser("status", help="one line: what the agent does now")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("beat", help="once a minute from the phone's app: takes the battery reading, answers with the state")
-    p.add_argument("reading", help='{"level": 80, "temp_c": 31.5, "charging": true, "at": 1700000000}; null = the phone has no answer')
+    p.add_argument("reading", help='{"level": 80, "temp_c": 31.5, "charging": true, "at": 1700000000}; null = the phone has no answer; - = read it from the input')
     p = sub.add_parser("stop", help="end the running task and the keeper cleanly")
     p.add_argument("--wait", type=float, default=30)
     a = ap.parse_args(argv)
@@ -36,7 +36,7 @@ def main(argv=None):
     if a.verb in ("status", "beat"):
         st = K.status(conf)
         if a.verb == "beat":
-            fault = power.take(conf, a.reading)
+            fault = power.take(conf, sys.stdin.read() if a.reading == "-" else a.reading)
             print(json.dumps(dict({k: st.get(k) for k in ("state", "line", "at", "alive")}, fault=fault), sort_keys=True))
         else:
             print(json.dumps(st, sort_keys=True) if a.json else (st.get("line") or "never started"))

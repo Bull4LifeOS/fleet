@@ -20,6 +20,8 @@ standard library only; nothing here holds a key, an address or a name.
 4. `python -m phone_agent run "a task"`, or `serve` and `add "a task"`; `status` prints one line; `stop` ends everything cleanly.
 5. An app starts it through Termux's RUN_COMMAND: `serve` once, then `beat '{"level": …}'` every minute, which hands in the battery's reading
    and answers with one line of JSON: `state`, `line`, `at`, `alive`, `fault`.
+   `beat -` reads it from the input. A `"word"` in it is written into `pass_file`, when that lies in this folder: so an app can keep the real pass
+   to itself, open a small door on 127.0.0.1 (`door_url`), and let the agent in with a word that is good there alone.
 
 `power_file` is `{"level": 80, "temp_c": 31.5, "charging": true, "at": <epoch seconds>}`, written by an app or a shell loop at least every three
 minutes: a program in Termux may not ask Android for the battery. Without a fresh reading the keeper rests; it never works blind.

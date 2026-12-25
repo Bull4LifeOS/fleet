@@ -289,3 +289,19 @@ def test_a_task_whose_keeper_was_killed_is_kept_not_tried_again(conf):
     open(os.path.join(box, "1.json.taken"), "w").write('{"task": "say x"}')
     assert K.serve(conf, make(conf), idle_s=0.01, until=lambda n: True) == 0
     assert os.listdir(box) == ["1.json.cut"]
+
+
+def test_an_app_with_its_own_door_hands_in_the_word_that_opens_it(conf):
+    cf = os.path.join(conf["base"], "config.json")
+    said = json.dumps(dict(COOL, at=int(time.time()), word="w1"))
+
+    def beat():
+        return json.loads(subprocess.run([sys.executable, "-m", "phone_agent", "--base", conf["base"], "beat", "-"], cwd=ROOT, input=said, capture_output=True,
+                                         text=True).stdout)
+    c = json.load(open(cf))
+    json.dump(dict(c, power_file=os.path.join(conf["base"], "power.json")), open(cf, "w"))
+    assert "word" in beat()["fault"] and open(conf["pass_file"]).read() == "very-private-pass-4711\n"      # a file of somebody else is left alone
+    own = os.path.join(conf["base"], "door.word")
+    json.dump(dict(c, power_file=os.path.join(conf["base"], "power.json"), pass_file=own), open(cf, "w"))
+    assert beat()["fault"] == "" and open(own).read() == "w1\n" and os.stat(own).st_mode & 0o77 == 0
+    assert "w1" not in open(os.path.join(conf["base"], "power.json")).read()
