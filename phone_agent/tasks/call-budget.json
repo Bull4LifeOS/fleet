@@ -1,0 +1,21 @@
+{
+ "id": "call-budget",
+ "title": "How long to wait before the next call is allowed",
+ "goal": "Write phone_agent/call_budget.py. Two functions about limits such as 10 calls a minute and 200 a day. limits is a list of (calls, seconds), times are the moments of the calls made so far, in any order. A call counts against a limit while less than its seconds have gone by. wait(times, now, limits) gives the smallest number of seconds after which one more call breaks no limit: 0 when it may go now, None when a limit allows no call at all. trim(times, now, limits) gives, sorted, only those moments that still count against at least one limit. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/call_budget.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_call_budget.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_call_budget"
+ ],
+ "tests": 8,
+ "minutes": 30,
+ "tries": 5
+}

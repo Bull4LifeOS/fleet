@@ -1,0 +1,21 @@
+{
+ "id": "mask",
+ "title": "No key ever stands in a log",
+ "goal": "Write phone_agent/mask.py. One function. mask(text, known=()) gives the text with every secret replaced by [hidden]: each value of known that has at least 6 characters, wherever it stands; the value after a name like key, token, secret, password or authorization (any case, also as the end of a longer name such as GROQ_API_KEY) and a = or a :, with or without quotes; the word after Bearer; and words that begin with sk-, ghp_, gho_, github_pat_, AIza or xox followed by at least 10 characters. The names stay, so a person still sees what was there. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/mask.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_mask.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_mask"
+ ],
+ "tests": 8,
+ "minutes": 30,
+ "tries": 5
+}

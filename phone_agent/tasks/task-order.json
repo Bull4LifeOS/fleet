@@ -1,0 +1,21 @@
+{
+ "id": "task-order",
+ "title": "Which task comes first when some need others",
+ "goal": "Write phone_agent/task_order.py. Two functions about tasks, each a dict with id, needs (a list of ids, may be missing) and rank (a number, smaller goes first, 0 when missing). order(tasks) gives all ids so that each comes after everything it needs; among those that could come next the smallest rank goes first, then the one that stands first in the list. A need that is no task, an id that is there twice, or tasks that need each other in a ring raise ValueError, and the message names the ids concerned. ready(tasks, done, running) gives the ids that may begin now, by rank and then by their place in the list. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/task_order.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_task_order.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_task_order"
+ ],
+ "tests": 8,
+ "minutes": 30,
+ "tries": 5
+}

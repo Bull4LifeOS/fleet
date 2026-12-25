@@ -1,0 +1,21 @@
+{
+ "id": "notices",
+ "title": "Which events are worth a sound on the phone",
+ "goal": "Write phone_agent/notices.py. One function. pick(events, sent, now) decides which messages a person gets. events is a list of dicts with kind, task, text and at (seconds), in any order; sent is a list of dicts with kind, task and at, what was told before. It gives a list of dicts with kind, task, text and count, the most urgent first. Kinds from the most urgent: \"stopped\", \"failed\", \"question\", \"done\"; any other kind is no message. Several events of the same kind and task become one, with the text of the newest and their count. An event of a kind and task that was told less than an hour before now is left out, except a question, which is always told. An event older than a day is left out. Of the same kind the newest event goes first. More than three messages in all: the first two stay and a third one says how many more there are, with the kind \"more\", the task \"\", the text \"5 more\" and the count of what it stands for. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/notices.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_notices.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_notices"
+ ],
+ "tests": 9,
+ "minutes": 30,
+ "tries": 5
+}

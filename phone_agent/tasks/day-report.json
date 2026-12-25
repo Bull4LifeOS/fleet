@@ -1,0 +1,21 @@
+{
+ "id": "day-report",
+ "title": "What the agent did today, told in a few lines",
+ "goal": "Write phone_agent/day_report.py. One function. report(tasks, day) gives a text for a person. tasks is a list of dicts with id, end (\"done\", \"failed\" or None while it runs), began and ended (seconds since 1970, ended is None while it runs) and why (may be missing). day is (start, stop) in seconds: a task belongs to the day when it ended in it (start counts, stop does not), or when it runs and began before stop. The first line is like \"3 done, 1 failed, 1 running\", only what is not 0, or \"Nothing happened.\" and then nothing else. Then one line a task: first the failed, then the running, then the done, each in the order they began: \"failed: keeper after 12 min - the test hangs\", \"running: lease for 5 min\", counted up to stop, \"done: wrap in 8 min\". Minutes are rounded up, at least 1; from 60 on they are written like \"1 h 5 min\" or \"2 h\". A why is cut to its first line and to 60 characters, the last of them \"\\u2026\" then; without a why the \" - \" is left out. At most 8 lines of tasks; when there are more, 7 of them and a last line like \"and 5 more done\". The tests say the rest exactly.",
+ "files": [
+  "phone_agent/day_report.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_day_report.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_day_report"
+ ],
+ "tests": 8,
+ "minutes": 30,
+ "tries": 5
+}

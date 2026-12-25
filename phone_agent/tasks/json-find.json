@@ -1,0 +1,21 @@
+{
+ "id": "json-find",
+ "title": "The answer hidden in a model's talk",
+ "goal": "Write phone_agent/json_find.py. Two functions for a text in which a model wrote JSON among other words, perhaps in a fenced block. find_all(text) gives every JSON object (a dict) in it, from left to right, only the outermost ones; braces that are no JSON are passed over, and the search goes on right behind such a brace. find(text, needs=()) gives the first of them that has all the names in needs, or None. A dict inside a JSON list counts, too, for only dicts are looked for. Nothing in the text makes these functions raise an error, however deep its brackets go. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/json_find.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_json_find.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_json_find"
+ ],
+ "tests": 9,
+ "minutes": 30,
+ "tries": 5
+}

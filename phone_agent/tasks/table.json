@@ -1,0 +1,21 @@
+{
+ "id": "table",
+ "title": "A table that fits a phone's narrow screen",
+ "goal": "Write phone_agent/table.py. One function. show(headers, rows, width) gives a table as text: the headers, then one line a row, two spaces between columns, no spaces at a line's end. None is shown as \"-\". A column whose values are all numbers or None, with at least one number, stands to the right, its header too; every other column to the left. While a line is wider than width, the widest column (the first of equals) gives up one character, but no column goes under 3 by that; when that is not enough it raises ValueError. A text too long for its column ends with the one character \"\\u2026\"; a number is never cut: ValueError. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/table.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_table.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_table"
+ ],
+ "tests": 9,
+ "minutes": 30,
+ "tries": 5
+}

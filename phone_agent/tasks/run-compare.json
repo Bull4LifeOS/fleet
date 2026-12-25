@@ -1,0 +1,21 @@
+{
+ "id": "run-compare",
+ "title": "Did the change break a test that was fine",
+ "goal": "Write phone_agent/run_compare.py. Three functions about two runs of the tests, each a dict from a test's name to \"pass\", \"fail\" or \"skip\". compare(before, after) gives a dict of sorted lists: broken (passed, fails now), fixed (did not pass before though it was there, passes now), silenced (passed or failed before, is skipped or missing now) and new_red (was not there or was skipped, fails now). worse(change) is True when anything is broken, silenced or new_red. line(change) says it in that order for a person, only what is not empty, with at most three names each: \"1 broken: a; 5 fixed: b, c, d and 2 more\", or \"no change\". The tests say the rest exactly.",
+ "files": [
+  "phone_agent/run_compare.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_run_compare.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_run_compare"
+ ],
+ "tests": 7,
+ "minutes": 30,
+ "tries": 5
+}

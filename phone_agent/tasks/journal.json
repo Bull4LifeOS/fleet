@@ -1,0 +1,21 @@
+{
+ "id": "journal",
+ "title": "A diary of the agent that survives a sudden end",
+ "goal": "Write phone_agent/journal.py. Three functions about a text with one JSON object a line. line(record) gives a dict as one compact line with sorted keys, letters of every language as they are, and its line end; what is no dict, or holds a number that JSON does not know (not a number, infinity), raises ValueError. read(text) gives (records, damaged): a last piece without a line end was cut off while writing and is left out without counting, even when it can be read; any other line that is not a JSON object counts as damaged; empty lines count as nothing. repair(text) gives the text with only its good lines, each unchanged. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/journal.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_journal.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_journal"
+ ],
+ "tests": 8,
+ "minutes": 30,
+ "tries": 5
+}

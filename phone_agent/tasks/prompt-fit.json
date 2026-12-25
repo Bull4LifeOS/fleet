@@ -1,0 +1,21 @@
+{
+ "id": "prompt-fit",
+ "title": "A long talk, shortened until the model can take it",
+ "goal": "Write phone_agent/prompt_fit.py. Two functions. size(text) guesses the tokens of a text: a quarter of its characters, rounded up. fit(messages, most) takes messages (dicts with role and text) and gives (kept, left_out): a first message with the role system always stays, the last message always stays, and between them the newest ones stay as long as all together are at most most tokens; the first that does not fit ends it, so that the talk has no holes. A kept talk does not begin with an answer: after the system message, messages with the role assistant are left out until one of another role comes, but never the last message. When what must stay is too big, it raises ValueError. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/prompt_fit.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_prompt_fit.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_prompt_fit"
+ ],
+ "tests": 9,
+ "minutes": 30,
+ "tries": 5
+}

@@ -1,0 +1,21 @@
+{
+ "id": "command-check",
+ "title": "Which commands an agent may run by itself",
+ "goal": "Write phone_agent/command_check.py. One function. check(command, allowed) gives (True, \"\") when a shell command may run without asking a person, else (False, why). Commands joined by &&, ||, ; or | are each looked at: the program is the first word after settings such as NAME=value, and it has to stand in allowed exactly as it is written. Refused, too: a command put into another by $( or a backtick, a redirection with < or >, a & that sends it to the background, a line end, quotes that do not close, brackets that open a group, and a command without a program. Signs inside single quotes are only text; inside double quotes only $( and the backtick still work. A backslash makes the next letter plain text, outside quotes and in double quotes. For a program that is not allowed, why names it. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/command_check.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_command_check.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_command_check"
+ ],
+ "tests": 10,
+ "minutes": 30,
+ "tries": 5
+}

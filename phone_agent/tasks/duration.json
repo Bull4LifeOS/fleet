@@ -1,0 +1,21 @@
+{
+ "id": "duration",
+ "title": "Times a person can type and read: 1h 20m",
+ "goal": "Write phone_agent/duration.py. Two functions. parse(text) gives whole seconds from a text like \"90\", \"45s\", \"1h 20m\", \"2d\" (a bare number is seconds; the units d, h, m, s, each at most once, biggest first, spaces free) and raises ValueError with the text in it for everything else. show(seconds) gives the short form back with its two biggest units that are not zero. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/duration.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_duration.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_duration"
+ ],
+ "tests": 6,
+ "minutes": 30,
+ "tries": 5
+}

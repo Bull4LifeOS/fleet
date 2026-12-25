@@ -1,0 +1,21 @@
+{
+ "id": "log-cut",
+ "title": "A long output, cut so that its end stays",
+ "goal": "Write phone_agent/log_cut.py. One function. cut(text, most) gives a text of at most most characters: the text itself when it fits, else its first lines, a line that says how many lines were left out, and its last lines. Whole lines only; the end of an output tells more than its beginning, so the end gets about three quarters of the room. A single line that is too long is cut in its middle with \" ... \". The tests say the rest exactly.",
+ "files": [
+  "phone_agent/log_cut.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_log_cut.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_log_cut"
+ ],
+ "tests": 8,
+ "minutes": 30,
+ "tries": 5
+}

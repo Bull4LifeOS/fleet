@@ -1,0 +1,21 @@
+{
+ "id": "checklist",
+ "title": "The plan an agent ticks off",
+ "goal": "Write phone_agent/checklist.py. Three functions. read(text) finds the lines of a plan such as \"- [ ] build it\", \"* [x] test it\" or \"2. [X] ship it\" and gives a list of dicts with text, done and depth: two spaces or one tab in front are one step deeper. Other lines are passed over. progress(items) gives (done, all): an item with deeper items right below it is only a heading, so just the lowest items count. next_open(items) gives the text of the first lowest item that is not done, or None. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/checklist.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_checklist.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_checklist"
+ ],
+ "tests": 6,
+ "minutes": 30,
+ "tries": 5
+}

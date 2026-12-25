@@ -1,0 +1,21 @@
+{
+ "id": "lease",
+ "title": "Two agents never work on the same task",
+ "goal": "Write phone_agent/lease.py. Three functions about a book of leases, a dict from a task's id to {\"who\": .., \"until\": ..} (seconds). take(book, task, who, now, seconds) gives (ok, new book): it works when nobody holds the task, when the lease has run out (until is now or earlier), or when the same agent holds it, whose time then never gets shorter. give_back(book, task, who) gives (ok, new book): only the one who holds it can give it back, even when it has run out. holders(book, now) gives a dict from task to agent for the leases that still run. The book handed in is never changed. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/lease.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_lease.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_lease"
+ ],
+ "tests": 8,
+ "minutes": 30,
+ "tries": 5
+}

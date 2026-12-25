@@ -1,0 +1,21 @@
+{
+ "id": "processes",
+ "title": "The family tree of the phone's processes",
+ "goal": "Write phone_agent/processes.py. Three functions. read(text) takes what \"ps -A -o PID,PPID,RSS,ARGS\" prints and gives a list of dicts with pid, ppid, rss_kb and args; a line that is no process is left out. family(procs, pid) gives the pids of a process and everything below it, children before their parents, so that ending them in this order leaves no orphan; an unknown pid gives an empty list. count_children(procs, pid) counts everything below it: Android ends the processes of an app that has more than 32. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/processes.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_processes.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_processes"
+ ],
+ "tests": 6,
+ "minutes": 30,
+ "tries": 5
+}

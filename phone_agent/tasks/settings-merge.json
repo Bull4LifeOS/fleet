@@ -1,0 +1,21 @@
+{
+ "id": "settings-merge",
+ "title": "A person's settings over the program's own",
+ "goal": "Write phone_agent/settings_merge.py. Two functions about nested dicts. merge(own, over) gives a new dict: what stands in over goes over own, dicts are merged into each other at every depth, any other value (a list, too) is replaced whole, and None in over takes the name out. Where only one side has a dict, the value of over counts as it is, but without the names in it that are None, at any depth. Neither dict handed in is ever changed, nor shares a dict or a list with the answer. changed(own, over) gives the sorted places whose value is another after the merge, as names joined by points: the deepest place that differs, a dict that came or went as one place. A name with a point in it is written in quotes: a.\"b.c\". The tests say the rest exactly.",
+ "files": [
+  "phone_agent/settings_merge.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_settings_merge.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_settings_merge"
+ ],
+ "tests": 9,
+ "minutes": 30,
+ "tries": 5
+}

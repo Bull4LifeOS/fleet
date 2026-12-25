@@ -1,0 +1,21 @@
+{
+ "id": "diff-read",
+ "title": "What a patch changes, read from its text",
+ "goal": "Write phone_agent/diff_read.py. Two functions. read(diff) takes a unified diff as git writes it and gives a list with one dict a file: path, change (\"new\", \"gone\", \"moved\" or \"changed\"), old (the path before a move, else None), added and removed (numbers of lines), binary (True or False). Lines inside a hunk that begin with +++ or --- are content, not headers. outside(diff, allowed) gives the paths, sorted and once each, that the patch touches though they are not in allowed; both paths of a move count. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/diff_read.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_diff_read.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_diff_read"
+ ],
+ "tests": 7,
+ "minutes": 30,
+ "tries": 5
+}

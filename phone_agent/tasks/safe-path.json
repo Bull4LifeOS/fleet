@@ -1,0 +1,21 @@
+{
+ "id": "safe-path",
+ "title": "A path an agent names stays inside its folder",
+ "goal": "Write phone_agent/safe_path.py. One function. inside(root, path) gives the path from root to the file, with \"/\" between the parts, or raises ValueError with the path in it. path may be relative to root or absolute. It is refused when it leads outside root or to root itself, when it is empty, when it begins with \"~\", when one of its parts is .git (in any case of letters), or when it holds a NUL letter, a line end or a backslash. The parts \".\" and \"..\" are worked out as text; no disk is read. root is an absolute path, with or without a \"/\" at its end. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/safe_path.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_safe_path.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_safe_path"
+ ],
+ "tests": 8,
+ "minutes": 30,
+ "tries": 5
+}

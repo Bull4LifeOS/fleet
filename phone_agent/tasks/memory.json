@@ -1,0 +1,21 @@
+{
+ "id": "memory",
+ "title": "Is there memory left for one more agent",
+ "goal": "Write phone_agent/memory.py. Two functions. read(text) takes the text of /proc/meminfo and gives a dict with total_mb, available_mb and swap_free_mb (whole megabytes, rounded down; None when a line is missing). room(reading, need_mb, keep_mb) says how many more agents of need_mb each may start while keep_mb stays available; swap never counts; unknown memory is no room. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/memory.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_memory.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_memory"
+ ],
+ "tests": 7,
+ "minutes": 30,
+ "tries": 5
+}
