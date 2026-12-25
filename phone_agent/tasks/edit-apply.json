@@ -1,0 +1,21 @@
+{
+ "id": "edit-apply",
+ "title": "An agent's change of a text, all of it or nothing",
+ "goal": "Write phone_agent/edit_apply.py. One function. apply(text, edits) makes the edits, a list of (old, new), one after the other, each in the text the ones before it have made, and gives the new text. old has to stand there exactly once. When it does not stand there at all, whole lines are compared once more without the spaces and tabs at their ends: if old's lines then stand there exactly once, those lines are replaced by new, and a line end behind them stays when old did not end with one. Anything else raises ValueError that says which edit (the first is 1) and how often old was found; also when old is empty or the same as new. Then nothing is changed at all, for the text handed in is never touched. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/edit_apply.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_edit_apply.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_edit_apply"
+ ],
+ "tests": 9,
+ "minutes": 30,
+ "tries": 5
+}

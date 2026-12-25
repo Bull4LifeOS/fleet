@@ -2,7 +2,8 @@
 
     POST /v1/chat/completions   a model's answer, fetched from the service with the pass; the agent never sees the pass
     GET  /v1/models             the one name a client asks for
-    POST /next                  the next task nobody has, or 204 when there is none
+    POST /next                  the next task nobody has, or 204 when there is none. With --from-list the service's list of work says which:
+                                it hears the ids of this repository's tasks and names one of them; the text of a task comes from here alone
 
 An agent shows its own word (Authorization: Bearer ...), made for this run, good on this machine alone. What is asked and
 answered is not written down; only the counts are, one line an agent, for the comparison.
@@ -19,7 +20,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from duo import tasks  # noqa: E402
+from duo import run_pass, tasks  # noqa: E402
 
 BODY_MOST = 4 * 1024 * 1024
 UPSTREAM_S = 1800
@@ -27,8 +28,9 @@ MODEL = "free"
 
 
 class Door:
-    def __init__(self, words, todo, upstream, pass_word, name, counts_path, opener=None, now=time.time, most=0):
+    def __init__(self, words, todo, upstream, pass_word, name, counts_path, opener=None, now=time.time, most=0, listed=False, rest=time.sleep):
         self.most, self.asked = most, 0
+        self.listed, self.rest, self.turn = listed, rest, threading.Lock()
         self.words, self.todo, self.upstream = words, list(todo), upstream.rstrip("/")
         self.pass_word, self.name, self.counts_path = pass_word, name, counts_path
         self.open = opener or urllib.request.urlopen
@@ -40,11 +42,25 @@ class Door:
         word = header[7:] if (header or "").startswith("Bearer ") else ""
         return next((a for a, w in self.words.items() if word and hmac.compare_digest(w.encode(), word.encode())), None)
 
+    def named(self):
+        """the task the service's list names now, or None"""
+        for i in range(3):
+            if i:
+                self.rest(5)
+            try:
+                i = run_pass.work({"service": self.upstream, "pass": self.pass_word, "name": self.name}, "next", {"has": [t["id"] for t in self.todo]}, self.open).get("id")
+                return next((t for t in self.todo if t["id"] == i), None)
+            except (OSError, ValueError, AttributeError) as e:
+                print("the list did not answer: %s" % e, flush=True)
+        return None
+
     def next(self, agent):
-        with self.lock:
-            if not self.todo:
+        with self.turn:                                    # one agent after the other: the list is asked over the net, and no model's answer waits for that
+            t = None if not self.todo else self.named() if self.listed else self.todo[0]
+            if t is None:
                 return None
-            t = self.todo.pop(0)
+            self.todo.remove(t)
+        with self.lock:
             self.counts[agent]["tasks"].append(t["id"])
             self.save()
             return t
@@ -165,6 +181,7 @@ def main():
     ap.add_argument("--tasks", required=True)
     ap.add_argument("--only", default="", help="task ids with commas; empty = all")
     ap.add_argument("--calls", type=int, default=0, help="calls to a model for the whole run; 0 = no limit")
+    ap.add_argument("--from-list", action="store_true", help="the service's list of work names the next task")
     a = ap.parse_args()
     with open(os.path.join(a.state, "words.json"), encoding="utf-8") as f:
         words = json.load(f)
@@ -172,7 +189,7 @@ def main():
         p = json.load(f)
     all_tasks = tasks.read(a.tasks)
     ids = [i for i in a.only.split(",") if i] or list(all_tasks)
-    door = Door(words, [all_tasks[i] for i in ids], p["service"], p["pass"], p["name"], os.path.join(a.state, "counts.json"), most=a.calls)
+    door = Door(words, [all_tasks[i] for i in ids], p["service"], p["pass"], p["name"], os.path.join(a.state, "counts.json"), most=a.calls, listed=a.from_list)
     door.save()
     ThreadingHTTPServer(("127.0.0.1", a.port), handler(door)).serve_forever()
 

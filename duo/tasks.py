@@ -12,7 +12,7 @@ import os
 import re
 
 KEYS = {"id": str, "title": str, "goal": str, "files": list, "reads": list, "test": list, "tests": int, "minutes": int, "tries": int}
-ID = re.compile(r"[a-z][a-z0-9_-]{1,39}")
+ID = re.compile(r"[a-z][a-z0-9-]{1,39}")
 
 
 def problems(t):
@@ -25,12 +25,14 @@ def problems(t):
     if out:
         return out
     if not ID.fullmatch(t["id"]):
-        out.append("the id has other letters than a-z, 0-9, _ and -")
+        out.append("the id has other letters than a-z, 0-9 and -")
     for f in t["files"]:
         if not isinstance(f, str) or not inside(f):
             out.append("%r is not a path inside the repository" % (f,))
         elif "/tests/" in "/" + f or f.startswith((".github/", "duo/")):
             out.append("%s: tests, workflows and this kit are not an agent's to change" % f)
+        elif not f.startswith("phone_agent/"):
+            out.append("%s lies outside phone_agent/, and an agent sees no other folder" % f)
     out += ["%r is not a path inside the repository" % (f,) for f in t["reads"] if not isinstance(f, str) or not inside(f)]
     if not all(isinstance(w, str) and w for w in t["test"]):
         out.append("test is a list of words")

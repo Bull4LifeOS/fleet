@@ -1,0 +1,21 @@
+{
+ "id": "quiet-hours",
+ "title": "The hours in which the phone makes no sound",
+ "goal": "Write phone_agent/quiet_hours.py. Three functions. parse(text) reads a span such as \"22:30-7:00\" and gives (start, end) in minutes of the day; what is no such span raises ValueError with the text in it. quiet(span, minute) says whether that minute of the day is quiet: the start belongs to the quiet time, the end does not, a span may go over midnight, and a span that begins where it ends is never quiet. until_loud(span, minute) gives the minutes until sound is allowed again, 0 when it is allowed now. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/quiet_hours.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_quiet_hours.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_quiet_hours"
+ ],
+ "tests": 6,
+ "minutes": 30,
+ "tries": 5
+}

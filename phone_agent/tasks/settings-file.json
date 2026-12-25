@@ -1,0 +1,21 @@
+{
+ "id": "settings-file",
+ "title": "The agent's settings, read from a file of NAME=value lines",
+ "goal": "Write phone_agent/settings_file.py. Two functions. read(text) gives (settings, problems): a dict of texts and a list of what is wrong, such as \"line 3: no = in it\". A line is NAME=value, spaces around both are left out, \"export \" may stand in front; empty lines and lines that begin with # count for nothing. A name has letters, digits and _ and does not begin with a digit. In single quotes the value is taken as it is; in double quotes \\n is a line end, \\t a tab and a backslash before \" or \\ gives that sign, any other backslash stays; without quotes the value ends before a # that has a space in front. After a quoted value only spaces or a remark may follow. A name that comes twice has its last value. A problem never holds a value, for a value can be a key. write(settings) gives a text that read turns back into the same dict, one line a name, sorted; a value that needs no quotes gets none; a wrong name raises ValueError. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/settings_file.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_settings_file.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_settings_file"
+ ],
+ "tests": 9,
+ "minutes": 30,
+ "tries": 5
+}

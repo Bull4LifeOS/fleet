@@ -85,7 +85,7 @@ def one(task, rec, base, tree, service, owner, call=subprocess.run):
 
 
 def all_of(todo, ids, names, base, out, tree, service, owner):
-    """a row for every task asked for; the accepted patches and every log lie in out"""
+    """a row for every task an agent took; the accepted patches and every log lie in out"""
     rows = []
     for n in names:                                        # what the agent did, for a person; no verdict reads it
         with open(os.path.join(out, n + ".agent.log"), "wb") as f:
@@ -112,7 +112,8 @@ def number(v):
 
 def words(report):
     """the report as a person reads it"""
-    out = ["%d of %d tasks accepted, %d agents, %s minutes" % (sum(r["accepted"] for r in report["tasks"]), len(report["tasks"]), report["agents"], report["minutes"])]
+    left = report.get("not_begun")
+    out = ["%d of %d tasks accepted, %d agents, %s minutes%s" % (sum(r["accepted"] for r in report["tasks"]), len(report["tasks"]), report["agents"], report["minutes"], ", %d not begun" % left if left else "")]
     for r in report["tasks"]:
         out.append("  %-12s %-8s %s  %d tries, %d s%s" % (r["id"], r["agent"] or "-", "accepted" if r["accepted"] else "REFUSED", r["tries"], r["seconds"], ": " + r["why"] if r["why"] else ""))
     for a, c in report["calls"].items():

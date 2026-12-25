@@ -1,0 +1,21 @@
+{
+ "id": "usage",
+ "title": "What the agent's calls to its models added up to",
+ "goal": "Write phone_agent/usage.py. Two functions. total(calls, prices) adds up a list of dicts with model, ok, tokens_in and tokens_out (the last two may be None or missing: 0). prices is a dict from model to (price in, price out) for a million tokens. It gives a dict from model to a dict with calls, failed, tokens_in, tokens_out and cost, rounded to 6 decimals; a model without a price has the cost None, never 0. line(report) gives one line for a person: the models by all their tokens, most first, then by name, each as \"name 1.2M tokens, 5 calls (1 failed), $0.42\", joined by \"; \". Tokens under 1000 are shown as they are, under a million as k, else as M, with one decimal that is left out when it is 0; the failed part is left out when there is none, an unknown cost is \"price unknown\"; \"no calls\" for an empty report. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/usage.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_usage.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_usage"
+ ],
+ "tests": 8,
+ "minutes": 30,
+ "tries": 5
+}

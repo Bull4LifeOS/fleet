@@ -30,11 +30,27 @@ def get(path, env, opener=urllib.request.urlopen, say=print):
     say("%s holds a pass until %d" % (p["name"], p["until"]))
 
 
+def work(p, what, body, opener=urllib.request.urlopen):
+    """one word to the service's list of work, with the pass p of this run: next, done or end"""
+    return ask(p["service"].rstrip("/") + "/api/runner/" + what, {"Authorization": "Bearer " + p["pass"], "X-CC-Agent": p["name"]}, body, opener)
+
+
+def tell(p, rows, opener=urllib.request.urlopen, say=print):
+    """what became of each task the list gave this run. A word that does not arrive stops nothing: the list takes the task back at the run's end"""
+    for r in rows:
+        untried = r["agent"] is None or (r["why"] == "no change" and not r["tries"])
+        how = "accepted" if r["accepted"] else "untried" if untried else "refused"
+        try:
+            say("%s: the list has it as %s" % (r["id"], work(p, "done", {"id": r["id"], "how": how, "secs": r["seconds"], "tries": r["tries"]}, opener).get("state")))
+        except (OSError, ValueError, AttributeError) as e:
+            say("%s: the list did not hear that it is %s (%s)" % (r["id"], how, e))
+
+
 def end(path, opener=urllib.request.urlopen):
     with open(path, encoding="utf-8") as f:
         p = json.load(f)
     os.remove(path)
-    ask(p["service"] + "/api/runner/end", {"Authorization": "Bearer " + p["pass"], "X-CC-Agent": p["name"]}, {}, opener)
+    work(p, "end", {}, opener)
 
 
 def main(argv):

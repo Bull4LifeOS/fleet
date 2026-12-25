@@ -1,0 +1,21 @@
+{
+ "id": "ignore-rules",
+ "title": "Which files an agent does not have to read",
+ "goal": "Write phone_agent/ignore_rules.py. One function. ignored(path, rules) says whether a file is left out, by lines written as in a .gitignore. Empty lines and lines that begin with # count for nothing. * stands for any letters but \"/\", ? for one letter but \"/\", and **/ at the beginning or in the middle for any number of folders. A rule with a \"/\" at its beginning or in its middle counts from the top; every other rule counts at any depth. A rule with a \"/\" at its end means folders only. A rule with ! in front takes a file in again. The last rule that fits decides, but nothing inside a folder that is left out can be taken in again. path is a file's path from the top. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/ignore_rules.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_ignore_rules.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_ignore_rules"
+ ],
+ "tests": 10,
+ "minutes": 30,
+ "tries": 5
+}

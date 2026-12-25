@@ -1,0 +1,21 @@
+{
+ "id": "battery",
+ "title": "What the phone says about its battery",
+ "goal": "Write phone_agent/battery.py. Two functions. read(text) takes what \"dumpsys battery\" prints or the JSON of \"termux-battery-status\" and gives one dict: percent (0 to 100, worked out from level and scale), temp_c (a number with one decimal; dumpsys gives tenths of a degree), plugged (\"ac\", \"usb\", \"wireless\" or None), charging (True or False). A value that is missing or makes no sense is None, and charging is None only when the text says nothing about it. Status 2 and 5 of dumpsys (charging, full) and CHARGING and FULL of Termux are charging. line(reading) gives a short line for a person. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/battery.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_battery.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_battery"
+ ],
+ "tests": 7,
+ "minutes": 30,
+ "tries": 5
+}

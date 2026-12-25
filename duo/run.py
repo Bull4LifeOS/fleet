@@ -21,11 +21,13 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from duo import check, tasks  # noqa: E402
+from duo import check, run_pass, tasks  # noqa: E402
 
 BASE = "/var/lib/duo"
 KIT = "/opt/duo"
 PORT = 8417
+#: the one folder an agent sees and a task may change
+PART = "phone_agent"
 DOOR, CHECKER = "duodoor", "duocheck"
 #: what is closed to an agent beside the read-only system: the sockets a user could ask another process through
 CLOSED = ("/run/dbus", "/run/systemd/resolve", "/run/docker.sock", "/run/containerd", "/run/snapd.socket", "/run/user")
@@ -99,10 +101,13 @@ def put(path, owner, data):
 
 
 def clean_tree(src, path, owner):
-    """a copy of the repository at its present commit, with no way back to where it came from"""
+    """the program's own folder (PART) at the repository's present commit, as a repository of one commit that knows nothing of where it came from"""
     shutil.rmtree(path, ignore_errors=True)
-    run(["git", "-c", "safe.directory=*", "-c", "advice.detachedHead=false", "clone", "-q", "--no-hardlinks", "--depth", "1", "file://" + src, path])
-    run(["git", "-C", path, "remote", "remove", "origin"])
+    os.makedirs(path)
+    got = run(["git", "-c", "safe.directory=*", "-C", src, "archive", "--format=tar", "--prefix=%s/" % PART, "HEAD:" + PART], stdout=subprocess.PIPE).stdout
+    run(["tar", "-x", "-C", path], input=got)
+    for cmd in (["init", "-q"], ["add", "-A"], ["-c", "user.name=duo", "-c", "user.email=duo@localhost.invalid", "commit", "-q", "--no-verify", "-m", "the start"]):
+        run(["git", "-C", path, *cmd])
     run(["chown", "-R", "%s:%s" % (owner, owner), path])
 
 
@@ -174,6 +179,7 @@ def main():
     ap.add_argument("--tasks", default=os.path.join(ROOT, "phone_agent", "tasks"))
     ap.add_argument("--only", default="")
     ap.add_argument("--calls", type=int, default=0, help="calls to a model for the whole run; 0 = no limit")
+    ap.add_argument("--from-list", action="store_true", help="the service's list of work says which of these tasks come next, and hears what became of them")
     ap.add_argument("--out", required=True)
     ap.add_argument("--probe", action="store_true", help="prove the walls first (duo/probe.py); a wall that does not hold ends the run")
     a = ap.parse_args()
@@ -192,7 +198,7 @@ def main():
     door = "duo-%s-door" % stamp
     t0 = time.time()
     try:
-        run(service(door, DOOR, ["/usr/bin/python3", KIT + "/duo/door.py", "--port", str(PORT), "--state", BASE + "/door", "--tasks", KIT + "/tasks", "--only", ",".join(ids), "--calls", str(a.calls)],
+        run(service(door, DOOR, ["/usr/bin/python3", KIT + "/duo/door.py", "--port", str(PORT), "--state", BASE + "/door", "--tasks", KIT + "/tasks", "--only", ",".join(ids), "--calls", str(a.calls), *(["--from-list"] if a.from_list else [])],
                     "/", [BASE + "/door"], net=None))
         if not door_up(words[names[0]]):
             raise SystemExit("the door did not open: " + subprocess.run(["journalctl", "-u", door, "-n", "15", "-o", "cat", "--no-pager"], capture_output=True, text=True).stdout)
@@ -208,16 +214,20 @@ def main():
         while time.time() - t0 < seconds + 660 and any(state_of(u).get("ActiveState") in ("active", "activating") for u in units.values()):
             time.sleep(5)
         ends = {n: state_of(u) for n, u in units.items()}
-        rows = check.all_of(todo, ids, names, BASE, a.out, lambda path: clean_tree(ROOT, path, CHECKER), service, CHECKER)
         with open(BASE + "/door/counts.json", encoding="utf-8") as f:
             counts = json.load(f)
+        begun = [i for n in names for i in counts[n]["tasks"]]      # from the door's own book, not from an agent's
+        rows = check.all_of(todo, begun, names, BASE, a.out, lambda path: clean_tree(ROOT, path, CHECKER), service, CHECKER)
+        if a.from_list:
+            with open(a.pass_file, encoding="utf-8") as f:
+                run_pass.tell(json.load(f), rows)
         used = {}
         for n in names:
             try:
                 used[n] = json.loads(check.read_plain("%s/%s/out/used.json" % (BASE, n), 1000) or b"{}")
             except ValueError:
                 used[n] = {}
-        report = {"agents": a.agents, "used": used, "share": {"gb": mem, "cpu_pct": cpu}, "minutes": round((time.time() - t0) / 60, 1), "tasks": rows, "calls": counts, "services": ends}
+        report = {"agents": a.agents, "used": used, "share": {"gb": mem, "cpu_pct": cpu}, "minutes": round((time.time() - t0) / 60, 1), "not_begun": 0 if a.from_list else len(ids) - len(begun), "tasks": rows, "calls": counts, "services": ends}
         with open(os.path.join(a.out, "report.json"), "w", encoding="utf-8") as f:
             json.dump(report, f, indent=1)
         print(check.words(report))
@@ -225,7 +235,7 @@ def main():
         subprocess.run(["systemctl", "stop", door, *units.values()], capture_output=True)
         subprocess.run(["systemctl", "reset-failed", door, *units.values()], capture_output=True)
         shutil.rmtree(BASE + "/door", ignore_errors=True)            # the pass and the words end with the run
-    return 0 if all(r["accepted"] for r in rows) else 1
+    return 0 if all(r["accepted"] for r in rows) and (rows or a.from_list) else 1
 
 
 if __name__ == "__main__":

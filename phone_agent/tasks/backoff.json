@@ -1,0 +1,21 @@
+{
+ "id": "backoff",
+ "title": "How long to wait before asking a model again",
+ "goal": "Write phone_agent/backoff.py. Two functions. retry_after(value, now) reads a Retry-After header: whole seconds, or an HTTP date (then the seconds from now, never below 0); None for a missing or unreadable value. now is seconds since 1970. wait(fails, asked, share) gives the seconds to wait after so many failures in a row: 5 doubled with each failure after the first, at most 900; asked (the server's own wish, or None) wins when it is longer, at most 3600; share between 0 and 1 is a random number the caller draws, which adds up to a quarter so that many phones do not come back at once. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/backoff.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_backoff.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_backoff"
+ ],
+ "tests": 7,
+ "minutes": 30,
+ "tries": 5
+}

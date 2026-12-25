@@ -1,0 +1,21 @@
+{
+ "id": "versions",
+ "title": "Which version is newer",
+ "goal": "Write phone_agent/versions.py. Two functions. newer(a, b) says whether version a is newer than b. A version is numbers with points, with or without a v in front, and may end in a trial mark such as -beta.2: missing numbers are 0, numbers compare as numbers, a trial is older than the same version without one, trials compare part by part (numbers as numbers, words as words, a number before a word, a shorter one before a longer one). best(versions, trials=False) gives the newest of a list as it was written, without trials unless they are asked for, and None when nothing fits. What is no version raises ValueError in newer and is passed over in best. The tests say the rest exactly.",
+ "files": [
+  "phone_agent/versions.py"
+ ],
+ "reads": [
+  "phone_agent/tests/test_versions.py"
+ ],
+ "test": [
+  "python3",
+  "-m",
+  "unittest",
+  "-v",
+  "phone_agent.tests.test_versions"
+ ],
+ "tests": 6,
+ "minutes": 30,
+ "tries": 5
+}

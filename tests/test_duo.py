@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -21,7 +22,37 @@ OK2 = "Ran 2 tests in 0.1s\n\nOK\n"
 
 def test_the_repositorys_own_tasks_are_tasks():
     got = tasks.read(os.path.join(ROOT, "phone_agent", "tasks"))
-    assert set(got) == {"keeper", "task-form", "result"}
+    assert len(got) == 32 and {"keeper", "task-form", "result"} <= set(got)
+    for t in got.values():                                 # each test file is there, has as many tests as its task says, and the part is not built yet or passes
+        with open(os.path.join(ROOT, t["reads"][0]), encoding="utf-8") as f:
+            text = f.read()
+        assert t["test"][-1] == t["reads"][0][:-3].replace("/", "."), t["id"]
+        assert len(re.findall(r"^    def test_", text, re.M)) == t["tests"], t["id"]
+        assert t["files"] == ["phone_agent/%s.py" % t["id"].replace("-", "_")] and t["files"][0][12:-3] in text, t["id"]
+
+
+def test_an_agent_sees_the_programs_folder_and_nothing_else(tmp_path, monkeypatch):
+    src, there = tmp_path / "src", tmp_path / "there"
+    for p in ("phone_agent/tests/test_x.py", "duo/run.py", "README.md"):
+        (src / p).parent.mkdir(parents=True, exist_ok=True)
+        (src / p).write_text(p)
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-C", str(src)]
+    for cmd in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "a secret word"]):
+        subprocess.run(git + cmd, check=True)
+    (src / "phone_agent" / "not_committed.py").write_text("x")
+    blob = subprocess.run(git + ["rev-parse", "HEAD:README.md"], capture_output=True, text=True, check=True).stdout.strip()
+    os.remove(src / ".git" / "objects" / blob[:2] / blob[2:])         # a small checkout does not have the files of the other folders, and git would fetch them
+    for k, v in (("core.repositoryformatversion", "1"), ("extensions.partialClone", "origin"), ("remote.origin.url", "file://" + str(src)), ("remote.origin.promisor", "true"),
+                 ("remote.origin.uploadpack", "touch '%s'; false" % (tmp_path / "asked"))):
+        subprocess.run(git + ["config", k, v], check=True)
+    monkeypatch.setattr(run, "run", lambda cmd, **kw: None if cmd[0] == "chown" else subprocess.run(cmd, check=True, **kw))
+    run.clean_tree(str(src), str(there), "x")
+    run.clean_tree(str(src), str(there), "x")              # over an older one
+    assert sorted(os.listdir(there)) == [".git", "phone_agent"] and os.listdir(there / "phone_agent") == ["tests"]
+    out = subprocess.run(["git", "-C", str(there), "log", "--format=%s"], capture_output=True, text=True).stdout
+    assert not (tmp_path / "asked").exists(), "it fetched files of other folders, one by one"
+    assert out == "the start\n" and not subprocess.run(["git", "-C", str(there), "remote"], capture_output=True).stdout
+    assert not subprocess.run(["git", "-C", str(there), "status", "--porcelain"], capture_output=True).stdout
 
 
 @pytest.mark.parametrize("change,word", [
@@ -315,3 +346,52 @@ def test_one_open_wall_is_named(change):
 
 def test_a_reading_that_failed_holds_nothing():
     assert len(probe.judge({"error": "x"})) > 5
+
+
+def listed_door(tmp_path, says):
+    """a door that asks the list; says = its answers, one a call: an id, None or an error"""
+    seen = []
+
+    def opener(req, timeout=None):
+        seen.append((req.full_url, json.loads(req.data), req.headers["Authorization"]))
+        a = says.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return Answer(json.dumps({"id": a} if a else {"none": "nothing waits"}).encode())
+    d = door.Door({"duo1": "w1", "duo2": "w2"}, [TASK, dict(TASK, id="t2")], "https://service.example/x/", "PASS", "run_1", str(tmp_path / "counts.json"), opener, listed=True, rest=lambda s: None)
+    return d, seen
+
+
+def test_the_list_names_the_next_task_and_the_text_is_the_repositorys(tmp_path):
+    d, seen = listed_door(tmp_path, ["t2", None])
+    assert d.next("duo1") == dict(TASK, id="t2") and d.next("duo2") is None
+    assert seen == [("https://service.example/x/api/runner/next", {"has": ["t1", "t2"]}, "Bearer PASS"), ("https://service.example/x/api/runner/next", {"has": ["t1"]}, "Bearer PASS")]
+    assert d.counts["duo1"]["tasks"] == ["t2"] and d.counts["duo2"]["tasks"] == []
+
+
+def test_a_task_that_is_not_here_is_not_begun(tmp_path):
+    d, _ = listed_door(tmp_path, ["../../etc/passwd"])
+    assert d.next("duo1") is None and len(d.todo) == 2
+
+
+def test_the_list_is_asked_again_when_it_does_not_answer(tmp_path):
+    d, seen = listed_door(tmp_path, [OSError("away"), "t1", OSError("a"), OSError("b"), OSError("c")])
+    assert d.next("duo1")["id"] == "t1" and d.next("duo1") is None and len(seen) == 5
+
+
+def test_the_list_hears_what_became_of_each_task():
+    row = {"agent": "duo1", "accepted": False, "why": "", "tries": 1, "seconds": 9}
+    rows = [dict(row, id="a", accepted=True), dict(row, id="b", why="the test command ended with 1"), dict(row, id="c", why="no change", tries=0),
+            dict(row, id="d", why="no change", tries=5), dict(row, id="e", why="no agent handed it in", agent=None), dict(row, id="f", accepted=True)]
+    seen, said = [], []
+
+    def opener(req, timeout=None):
+        b = json.loads(req.data)
+        seen.append((req.full_url, b["id"], b["how"], sorted(b)))
+        if b["id"] == "a":
+            raise OSError("away")
+        return Answer(b'{"ok": true, "state": "done"}')
+    run_pass.tell({"service": "https://s/x", "pass": "P", "name": "r"}, rows, opener, said.append)
+    assert [s[1:3] for s in seen] == [("a", "accepted"), ("b", "refused"), ("c", "untried"), ("d", "refused"), ("e", "untried"), ("f", "accepted")]
+    assert all(s[0] == "https://s/x/api/runner/done" and s[3] == ["how", "id", "secs", "tries"] for s in seen)
+    assert "did not hear" in said[0] and len(said) == 6

@@ -24,6 +24,10 @@ the other goes on. A wall that does not hold ends the run. The readings are `wal
 **The local door** (`duo/door.py`) runs under a third user. It passes on an agent's question to a model and the answer back, and hands out
 the next task. It alone holds the pass of the run, and only it reaches the internet.
 
+**Where the tasks come from.** Every text a model reads is a file of this repository. With `--from-list` the service's list of work decides the
+order: the door tells it the ids of the tasks that are here, the list names one, and at the end it hears accepted, refused or untried and a few
+numbers. No text comes from the list and none goes to it.
+
 **No key.** This repository holds no provider's key. The run shows the service the token GitHub signs for it; the service checks that it is
 this repository, this workflow on the main branch, started by hand, and gives a pass that ends with the run. A fork gets none.
 

@@ -23,6 +23,10 @@ on:
         description: calls to a model at most, all agents together
         default: '60'
         required: true
+      from_list:
+        description: the service's list of work says which tasks come next
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -41,10 +45,14 @@ jobs:
       ONLY: ${{ inputs.only }}
       HOURS: ${{ inputs.hours }}
       CALLS: ${{ inputs.calls }}
+      LIST: ${{ inputs.from_list && '--from-list' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout: |
+            duo
+            phone_agent
       - name: The agent program, one version, checked by its fingerprint
         run: |
           curl -fsSL --retry 3 -o /tmp/agent.tgz https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.6.7.tgz
@@ -57,7 +65,7 @@ jobs:
       - name: The agents work, and a step without them runs every test again
         run: |
           [[ "$AGENTS" =~ ^[0-9]+$ && "$HOURS" =~ ^[0-9.]+$ && "$CALLS" =~ ^[1-9][0-9]*$ && "$ONLY" =~ ^[a-z0-9_,-]*$ ]]
-          sudo python3 duo/run.py --agents "$AGENTS" --hours "$HOURS" --only "$ONLY" --calls "$CALLS" --probe --program "$RUNNER_TEMP/agent/package/bin/opencode" --pass-file "$RUNNER_TEMP/pass.json" --out "$GITHUB_WORKSPACE/out"
+          sudo python3 duo/run.py --agents "$AGENTS" --hours "$HOURS" --only "$ONLY" --calls "$CALLS" $LIST --probe --program "$RUNNER_TEMP/agent/package/bin/opencode" --pass-file "$RUNNER_TEMP/pass.json" --out "$GITHUB_WORKSPACE/out"
       - name: The pass goes back
         if: always()
         run: python3 duo/run_pass.py end "$RUNNER_TEMP/pass.json"
