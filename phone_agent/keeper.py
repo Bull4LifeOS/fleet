@@ -45,7 +45,9 @@ def door_files(conf, where):
 
 
 def child_env(conf, run_id, depth):
-    """a short list, so that nothing of the shell that started us reaches the agent by accident"""
+    """a short list, so that nothing of the shell that started us reaches the agent by accident. A helper's agent carries its asker's
+    mark, so heat, memory and the word stop reach it with the rest of the task"""
+    run_id = os.environ.get(procs.MARK) or run_id if depth > 1 else run_id
     env = {k: os.environ[k] for k in OWN_ENV if k in os.environ}
     env.update({"HOME": os.path.join(conf["base"], "home"), "PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "NO_COLOR": "1",
                 "PHONE_AGENT_BASE": conf["base"], procs.MARK: run_id, DEPTH: str(depth)})

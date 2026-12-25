@@ -25,6 +25,7 @@ def main(argv=None):
     p = sub.add_parser("stop", help="end the running task and the keeper cleanly")
     p.add_argument("--wait", type=float, default=30)
     a = ap.parse_args(argv)
+    os.umask(0o077)                        # what the agent writes is this app's alone
     conf = load(a.base)
     kp = K.Keeper(conf)
     lock = os.path.join(conf["base"], "keeper.lock")
