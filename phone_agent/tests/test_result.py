@@ -24,6 +24,22 @@ class Result(unittest.TestCase):
         self.assertEqual(ending("RESULT: donefinally")[0], "none")
         self.assertEqual(ending(""), ("none", ""))
 
+    def test_a_last_line_that_says_neither_takes_back_the_one_before(self):
+        self.assertEqual(ending("RESULT: done x\nRESULT: perhaps later")[0], "none")
+
+    def test_one_test_is_a_summary_too(self):
+        self.assertEqual(counts("Ran 1 test in 0.1s\n\nOK\n"), {"ran": 1, "failed": 0, "skipped": 0})
+        self.assertIs(verdict("RESULT: done", "Ran 1 test in 0.1s\n\nOK\n")["ok"], True)
+
+    def test_only_the_runners_own_line_is_a_summary(self):
+        self.assertIsNone(counts("Ran 3 tests in 0.1s\n\nthe TOKEN is gone\n"), "it never said how they ended")
+        self.assertIsNone(counts("the kit says: Ran 3 tests in all, OK"))
+
+    def test_errors_alone_and_a_success_nobody_expected_are_failures(self):
+        self.assertEqual(counts("==== 1 error in 0.12s ===="), {"ran": 1, "failed": 1, "skipped": 0})
+        self.assertEqual(counts("==== 2 errors in 0.12s ===="), {"ran": 2, "failed": 2, "skipped": 0})
+        self.assertEqual(counts("Ran 4 tests in 0.1s\n\nFAILED (unexpected successes=1)\n"), {"ran": 4, "failed": 1, "skipped": 0})
+
     def test_unittest_counts(self):
         self.assertEqual(counts(UNIT), {"ran": 11, "failed": 0, "skipped": 0})
         self.assertEqual(counts(UNIT_RED), {"ran": 11, "failed": 3, "skipped": 1})

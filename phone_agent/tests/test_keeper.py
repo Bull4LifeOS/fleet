@@ -72,6 +72,19 @@ class Keeper(unittest.TestCase):
         self.assertEqual(self.act(state, now=T + 10 * MIN + 1, alive=False)[0], "start")
         self.assertEqual(self.act(state, now=T + 4 * MIN, last_output_at=T - 60 * MIN)[0], "wait", "a restart counts like a start")
 
+    def test_a_battery_that_cannot_be_read_is_a_rest_too(self):
+        action, why, new = self.act(battery_pct=None)
+        self.assertEqual(action, "rest")
+        self.assertIn("battery", why.lower())
+        self.assertEqual(self.act(new, battery_pct=20)[0], "rest")
+
+    def test_the_state_does_not_grow_with_the_days(self):
+        state, longest = {}, 0
+        for i in range(3000):
+            _, _, state = self.act(state, now=T + i * 4 * MIN, last_output_at=T - 60 * MIN)
+            longest = max(longest, len(repr(state)))
+        self.assertLess(longest, 300)
+
     def test_the_state_it_was_given_stays_as_it_was(self):
         state = self.act(alive=False)[2]
         before = copy.deepcopy(state)

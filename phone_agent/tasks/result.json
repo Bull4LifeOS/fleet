@@ -1,7 +1,7 @@
 {
  "id": "result",
  "title": "The reader of a result: the agent's last word against the test's own output",
- "goal": "Write phone_agent/result.py. An agent ends its work with a line 'RESULT: done <what>' or 'RESULT: blocked <why>'; that is a claim, and the output of the test command decides. Write three functions. ending(text) -> (word, rest): word is \"done\", \"blocked\" or \"none\", from the last line that begins with RESULT:, in any case of letters. counts(log) -> a dict with ran, failed and skipped (whole numbers) read from the output of Python's unittest or of pytest, or None when the log holds no summary of either. verdict(text, log) -> a dict with ok (True or False) and why (a sentence for a person, never empty): ok only when the agent said done, at least one test ran, none failed and none was skipped. A claim of done against a red log is named as that. The tests say the rest exactly.",
+ "goal": "Write phone_agent/result.py. An agent ends its work with a line 'RESULT: done <what>' or 'RESULT: blocked <why>'; that is a claim, and the output of the test command decides. Write three functions. ending(text) -> (word, rest): word is \"done\", \"blocked\" or \"none\", from the last line that begins with RESULT:, in any case of letters. counts(log) -> a dict with ran, failed and skipped (whole numbers) read from the output of Python's unittest or of pytest, or None when the log holds no summary of either; errors and unexpected successes count as failed. verdict(text, log) -> a dict with ok (True or False) and why (a sentence for a person, never empty): ok only when the agent said done, at least one test ran, none failed and none was skipped. A claim of done against a red log is named as that. The tests say the rest exactly.",
  "files": [
   "phone_agent/result.py"
  ],
@@ -15,7 +15,7 @@
   "-v",
   "phone_agent.tests.test_result"
  ],
- "tests": 11,
+ "tests": 15,
  "minutes": 30,
  "tries": 5
 }
