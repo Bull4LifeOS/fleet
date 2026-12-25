@@ -28,6 +28,14 @@ def test_doing_nothing_fails_and_the_known_answer_passes(t, tmp_path):
     assert ok, why
 
 
+def test_a_page_that_fits_is_seen_however_it_was_repaired(tmp_path):
+    t = next(t for t in TASKS if t["name"] == "page-too-wide")
+    page = t["files"]["page.html"].replace("min-width: 48rem; ", "")
+    for css, fits in (("width: 720px; max-width: 100%;", True), ("max-width: 720px;", True), ("max-width: 100%; min-width: 720px;", False), ("width: 720px;", False)):
+        put(str(tmp_path), {"page.html": page.replace("width: 720px;", css)})
+        assert t["check"](str(tmp_path), "")[0] is fits, css
+
+
 def test_an_answer_is_read_through_the_ornaments_of_a_chat():
     assert said("so:\nANSWER: 12\nno,\n**ANSWER:** `src/a.py`") == "src/a.py"
     assert said("twelve") is None

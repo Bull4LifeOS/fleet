@@ -242,8 +242,11 @@ def _fits(d, _a):
         return False, "no page.html"
     keep = all(k in css for k in ('class="chart"', 'class="foot"', "Made in the garden", "Water by day", "repeat(4, 1fr)"))
     style = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", "".join(re.findall(r"<style>(.*?)</style>", css, re.S)))
-    wide = [m.group(0) for m in re.finditer(r"(?<![-\w])(?:min-)?width\s*:\s*([\d.]+)(px|rem|em|vw)", style)
-            if float(m.group(1)) * {"px": 1, "rem": 16, "em": 16, "vw": 3.6}[m.group(2)] > 360]
+    wide = []
+    for block in re.findall(r"\{([^{}]*)\}", style):
+        capped = re.search(r"(?<![-\w])max-width\s*:\s*(?:100%|100vw|min\()", block)          # it wins over a width, never over a min-width
+        wide += [m.group(0) for m in re.finditer(r"(?<![-\w])(min-)?width\s*:\s*([\d.]+)(px|rem|em|vw)", block)
+                 if float(m.group(2)) * {"px": 1, "rem": 16, "em": 16, "vw": 3.6}[m.group(3)] > 360 and (m.group(1) or not capped)]
     return keep and not wide, "too wide: %s, content kept: %s" % (wide, keep)
 
 
