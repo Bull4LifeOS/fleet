@@ -271,6 +271,20 @@ def hold(path):
     return fh
 
 
+def status(conf):
+    """what the state file says, and whether a keeper is alive: a killed one cannot write its own end"""
+    st = read_json(os.path.join(conf["base"], "state.json"), {}) or {}
+    try:
+        hold(os.path.join(conf["base"], "keeper.lock")).close()
+    except Busy:
+        return dict(st, alive=True)
+    if st.get("state") in ("working", "resting"):
+        st = {"state": "off", "line": "the keeper was ended from outside at work", "at": st.get("at")}
+    elif st:
+        st = dict(st, state="off")
+    return dict(st, alive=False)
+
+
 def sweep(conf):
     """a keeper that was killed leaves its agent behind: the next one ends it. Call it only while holding the keeper's lock"""
     runs = set(os.listdir(folders(conf)["runs"]))
@@ -311,6 +325,10 @@ def next_task(conf):
 def serve(conf, keeper, beat_s=60, idle_s=2.0, until=None):
     """takes the inbox's tasks one after the other until somebody says stop; a line in beats.jsonl each minute, awake or at work"""
     end, done = threading.Event(), 0
+    box = folders(conf)["inbox"]
+    for n in os.listdir(box):
+        if n.endswith(".taken"):                  # a keeper was killed in this task: kept to be read, not tried again, or it could kill for ever
+            os.replace(os.path.join(box, n), os.path.join(box, n[:-6] + ".cut"))
 
     def beats():
         while not end.is_set():

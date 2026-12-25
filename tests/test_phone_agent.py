@@ -267,3 +267,25 @@ def test_a_name_nobody_reads_in_the_config_is_refused(conf):
         json.dump({"limit": 5}, fh)
     with pytest.raises(ValueError, match="limit"):
         load(conf["base"])
+
+
+def test_the_app_hands_in_the_battery_and_hears_the_state(conf):
+    own = os.path.join(conf["base"], "power.json")
+    now = int(time.time())
+    said = json.loads(cli(conf, "beat", json.dumps(dict(COOL, at=now))).stdout)
+    assert said["fault"] and not said["alive"]                       # this phone's file lies outside of its folder: nothing is written there
+    c = json.load(open(os.path.join(conf["base"], "config.json")))
+    json.dump(dict(c, power_file=own), open(os.path.join(conf["base"], "config.json"), "w"))
+    make(conf).run("say hi", title="greet")
+    said = json.loads(cli(conf, "beat", json.dumps({"level": 55, "temp_c": None, "charging": False, "at": now, "more": "x"})).stdout)
+    assert said["fault"] == "" and said["state"] == "off" and said["alive"] is False and "greet" in said["line"]
+    assert json.load(open(own)) == {"level": 55, "temp_c": None, "charging": False, "at": now}
+    assert power.rests(conf, power.read(load(conf["base"])), False) == (True, "no fresh reading of the heat")
+    assert json.loads(cli(conf, "beat", "not json").stdout)["fault"] and json.load(open(own))["level"] == 55
+
+
+def test_a_task_whose_keeper_was_killed_is_kept_not_tried_again(conf):
+    box = K.folders(conf)["inbox"]
+    open(os.path.join(box, "1.json.taken"), "w").write('{"task": "say x"}')
+    assert K.serve(conf, make(conf), idle_s=0.01, until=lambda n: True) == 0
+    assert os.listdir(box) == ["1.json.cut"]

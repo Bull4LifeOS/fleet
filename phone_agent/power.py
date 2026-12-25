@@ -4,10 +4,11 @@ An app's shell may not ask Android for the battery, so two sources are read: a s
 loop) keeps fresh, and the kernel's own battery thermometer where it is open. A reading that is missing or old means REST:
 the phone never works blind."""
 import glob
+import json
 import os
 import time
 
-from .settings import read_json
+from .settings import read_json, write_json
 
 
 def thermal_c(root="/sys/class/thermal"):
@@ -43,6 +44,21 @@ def read(conf, now=None, root="/sys/class/thermal"):
         return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
     temps = [t for t in (num("temp_c"), thermal_c(root)) if t is not None]
     return {"level": num("level"), "temp_c": max(temps) if temps else None, "charging": doc.get("charging")}
+
+
+def take(conf, text):
+    """the reading an app hands in with its beat -> "" when it is written, else why not. Only a file in the phone's own folder is
+    written, only its four values, and nothing that is not a number becomes one"""
+    try:
+        doc = json.loads(text)
+        at = float(doc["at"])
+    except (ValueError, TypeError, KeyError):
+        return "the reading does not read"
+    path = os.path.realpath(conf["power_file"]) if conf["power_file"] else ""
+    if not path.startswith(os.path.realpath(conf["base"]) + os.sep):
+        return "the reading's file is not in this agent's folder"
+    write_json(path, {"level": doc.get("level"), "temp_c": doc.get("temp_c"), "charging": doc.get("charging"), "at": at})
+    return ""
 
 
 def rests(conf, p, resting):

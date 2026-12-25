@@ -1,4 +1,4 @@
-"""python -m phone_agent run|sub|serve|add|status|stop"""
+"""python -m phone_agent run|sub|serve|add|status|beat|stop"""
 import argparse
 import json
 import os
@@ -6,6 +6,7 @@ import sys
 import time
 
 from . import keeper as K
+from . import power
 from .settings import load, read_json, write_json
 
 
@@ -22,6 +23,8 @@ def main(argv=None):
     sub.add_parser("serve", help="work through the inbox until 'stop'")
     p = sub.add_parser("status", help="one line: what the agent does now")
     p.add_argument("--json", action="store_true")
+    p = sub.add_parser("beat", help="once a minute from the phone's app: takes the battery reading, answers with the state")
+    p.add_argument("reading", help='{"level": 80, "temp_c": 31.5, "charging": true, "at": 1700000000}; null = the phone has no answer')
     p = sub.add_parser("stop", help="end the running task and the keeper cleanly")
     p.add_argument("--wait", type=float, default=30)
     a = ap.parse_args(argv)
@@ -30,16 +33,13 @@ def main(argv=None):
     kp = K.Keeper(conf)
     lock = os.path.join(conf["base"], "keeper.lock")
 
-    if a.verb == "status":
-        st = read_json(kp.state_path, {}) or {}
-        try:
-            K.hold(lock).close()
-            alive = False
-        except K.Busy:
-            alive = True
-        if not alive and st.get("state") in ("working", "resting"):
-            st = {"state": "off", "line": "the keeper was ended from outside at work", "at": st.get("at")}
-        print(json.dumps(dict(st, alive=alive), sort_keys=True) if a.json else (st.get("line") or "never started"))
+    if a.verb in ("status", "beat"):
+        st = K.status(conf)
+        if a.verb == "beat":
+            fault = power.take(conf, a.reading)
+            print(json.dumps(dict({k: st.get(k) for k in ("state", "line", "at", "alive")}, fault=fault), sort_keys=True))
+        else:
+            print(json.dumps(st, sort_keys=True) if a.json else (st.get("line") or "never started"))
         return 0
     if a.verb == "stop":
         try:
