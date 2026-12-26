@@ -8,7 +8,6 @@ ASK-HANG: Never wait on a person by any channel (a question, a chat, 'one click 
 C10: A free provider has one limit: its own rule for that exact model id. Read it first; borrow none from an alias or family, add none (delay, batch size).
 C12: The free fleet calls only a model verified $0 for that exact key and route; a working key, a free sibling or a free listing proves nothing on price.
 C13: One goal, one source: every surface reads the goal's title and rules from the board by id when it reads; never a copy in code, config or a cache.
-C6: The end point of every finish line is passing (the exam, the checks) and gain on unseen weeks; never users, never a release for its own sake.
 C7-LEFT-OUT: Never curl or wget a file, never leave a tool out over a download: python ~/Desktop/bull4life_engine_v9/tools/dl_lane.py get <url> --for <row> | check: tools/test_kit_stop_checks.py
 C7-SELF-BLOCK: Who does a step I can take myself (a restart, an account move, an install)? I do, myself, now, and verify it; never ask, offer, defer or say 'can't'.
 C9: Pick a model by its public rating; the census says only which provider answers now and at what cost; never by habit or one provider.
