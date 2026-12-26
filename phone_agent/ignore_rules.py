@@ -1,25 +1,45 @@
 """Which files an agent does not have to read, by lines written as in a .gitignore."""
-import re
+
+STAR, ONE, FOLDERS = "*", "?", "**/"      # any letters but /, one but /, any number of whole folders
 
 
-def _regex(pattern):
-    """A regex for one pattern: * any letters but /, ? one but /, **/ any number of folders."""
-    out = []
-    i = 0
+def _pieces(pattern):
+    """The pattern as a list: STAR, ONE, FOLDERS, and every other letter as (letter,)."""
+    out, i = [], 0
     while i < len(pattern):
-        if pattern.startswith("**/", i) and (i == 0 or pattern[i - 1] == "/"):
-            out.append("(?:[^/]+/)*")      # zero or more whole folders
+        if pattern.startswith(FOLDERS, i) and (i == 0 or pattern[i - 1] == "/"):
+            out.append(FOLDERS)
             i += 3
-        elif pattern[i] == "*":
-            out.append("[^/]*")            # any letters but /
-            i += 1
-        elif pattern[i] == "?":
-            out.append("[^/]")             # one letter but /
-            i += 1
         else:
-            out.append(re.escape(pattern[i]))
+            out.append(pattern[i] if pattern[i] in (STAR, ONE) else (pattern[i],))
             i += 1
-    return "".join(out)
+    return out
+
+
+def _fits(pieces, name):
+    """Whether the whole name fits. All places it can stand at go on together, letter by letter, so many stars cost no more
+    than their number; a regex would try every way to share the letters among them."""
+    def settle(places):
+        """a place before a star or before folders can also stand behind it"""
+        for i, inside in list(places):
+            while not inside and i < len(pieces) and pieces[i] in (STAR, FOLDERS):
+                i += 1
+                places.add((i, False))
+        return places
+
+    places = settle({(0, False)})
+    for letter in name:
+        after = set()
+        for i, inside in places:            # inside: in the middle of a folder that ** stands for
+            if inside or (i < len(pieces) and pieces[i] == FOLDERS):
+                after.add((i, letter != "/"))
+            elif i < len(pieces) and pieces[i] == STAR:
+                if letter != "/":
+                    after.add((i, False))
+            elif i < len(pieces) and (letter != "/" if pieces[i] == ONE else pieces[i] == (letter,)):
+                after.add((i + 1, False))
+        places = settle(after)
+    return (len(pieces), False) in places
 
 
 def ignored(path, rules):
@@ -43,7 +63,7 @@ def ignored(path, rules):
         folders_only = line.endswith("/")
         pattern = line.rstrip("/")
         from_top = "/" in pattern
-        parsed.append((negated, folders_only, from_top, _regex(pattern.lstrip("/"))))
+        parsed.append((negated, folders_only, from_top, _pieces(pattern.lstrip("/"))))
 
     out = False
     pieces = path.split("/")
@@ -53,11 +73,11 @@ def ignored(path, rules):
         piece = "/".join(pieces[:i])
         folder = i < len(pieces)
         hit = None
-        for negated, folders_only, from_top, regex in parsed:
+        for negated, folders_only, from_top, pattern in parsed:
             if folders_only and not folder:
                 continue
             name = piece if from_top else piece.rsplit("/", 1)[-1]
-            if re.fullmatch(regex, name):
+            if _fits(pattern, name):
                 hit = negated
         if hit is not None:
             out = not hit  # the last rule that fits decides

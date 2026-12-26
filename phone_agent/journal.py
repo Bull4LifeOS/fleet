@@ -19,11 +19,16 @@ def line(record):
                       ensure_ascii=False, allow_nan=False) + "\n"
 
 
+def _no_number(word):
+    """json reads NaN and Infinity, though JSON does not know them."""
+    raise ValueError(word)
+
+
 def _object(piece):
     """The dict one finished line holds, or None when it is no JSON object."""
     try:
-        record = json.loads(piece)
-    except ValueError:
+        record = json.loads(piece, parse_constant=_no_number)
+    except (ValueError, RecursionError):
         return None
     return record if isinstance(record, dict) else None
 

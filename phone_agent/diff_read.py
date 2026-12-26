@@ -2,15 +2,27 @@
 import re
 
 HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
-QUOTED = re.compile(r'^"a/(.*)" "b/(.*)"\s*$')
+QUOTED = r'"%s/(?:[^"\\]|\\.)*"'                       # a name with other letters, as git writes it: "a/\303\244"
+SIDES = re.compile("(%s|a/.*) (%s|b/.*)" % (QUOTED % "a", QUOTED % "b"))
+ESCAPE = re.compile(rb'\\([0-7]{3}|.)')
+LETTERS = {b"a": b"\a", b"b": b"\b", b"t": b"\t", b"n": b"\n", b"v": b"\v", b"f": b"\f", b"r": b"\r"}
+
+
+def _plain(name):
+    """The name itself: git puts one with quotes, controls or other letters in quotes, each byte as \\ and three digits."""
+    if len(name) < 2 or not (name.startswith('"') and name.endswith('"')):
+        return name
+    raw = ESCAPE.sub(lambda m: bytes([int(m.group(1), 8) & 255]) if len(m.group(1)) == 3 else LETTERS.get(m.group(1), m.group(1)),
+                     name[1:-1].encode("utf-8", "surrogateescape"))
+    return raw.decode("utf-8", "surrogateescape")
 
 
 def _git_paths(line):
     """(old, new) paths of a "diff --git a/X b/Y" line, else (None, None)."""
     rest = line[len("diff --git "):]
-    if rest.startswith('"'):                                  # quoted paths: "a/X" "b/Y"
-        m = QUOTED.match(rest)
-        return (m.group(1), m.group(2)) if m else (None, None)
+    if rest.startswith('"') or rest.endswith('"'):            # one side or both in quotes: "a/X" "b/Y"
+        m = SIDES.fullmatch(rest)
+        return (_plain(m.group(1))[2:], _plain(m.group(2))[2:]) if m else (None, None)
     if not rest.startswith("a/"):
         return None, None
     body = rest[2:]
@@ -25,9 +37,7 @@ def _git_paths(line):
 
 def _header_path(line):
     """The path a "--- a/X" or "+++ b/X" line names, or None for /dev/null."""
-    rest = line[4:].split("\t")[0]
-    if len(rest) > 1 and rest.startswith('"') and rest.endswith('"'):
-        rest = rest[1:-1]
+    rest = _plain(line[4:].split("\t")[0])
     if rest == "/dev/null":
         return None
     return rest[2:] if rest[:2] in ("a/", "b/") else rest
@@ -57,7 +67,7 @@ def read(diff):
                       "removed": f["removed"], "binary": f["binary"]})
         f = None
 
-    for raw in diff.splitlines():
+    for raw in re.split(r"\r?\n", diff):       # a form feed or another sign inside a line ends no line for git
         if (old_left > 0 or new_left > 0) and not raw.startswith("diff --git "):
             sign = raw[:1]                    # inside a hunk every line is content,
             if sign == "+":                   # even one that looks like a header
@@ -93,9 +103,9 @@ def read(diff):
         elif raw.startswith("deleted file mode"):
             f["gone_mode"] = True
         elif raw.startswith("rename from "):
-            f["rename_from"] = raw[len("rename from "):]
+            f["rename_from"] = _plain(raw[len("rename from "):])
         elif raw.startswith("rename to "):
-            f["rename_to"] = raw[len("rename to "):]
+            f["rename_to"] = _plain(raw[len("rename to "):])
         elif raw.startswith("Binary files ") or raw.startswith("GIT binary patch"):
             f["binary"] = True
     close()

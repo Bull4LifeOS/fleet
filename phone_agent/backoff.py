@@ -19,15 +19,13 @@ def retry_after(value, now):
     text = value.strip()
     if not text:
         return None
+    if text.isascii() and text.isdigit():
+        return int(text) if len(text) < 20 else SERVER_MOST     # no server means that many digits
     try:
-        seconds = int(text)
-    except ValueError:
-        try:
-            when = parsedate_to_datetime(text).timestamp()
-        except (ValueError, TypeError, OverflowError):
-            return None
-        return max(0.0, when - now)
-    return seconds if seconds >= 0 else None
+        when = parsedate_to_datetime(text).timestamp()
+    except (ValueError, TypeError, OverflowError):
+        return None
+    return max(0.0, when - now)
 
 
 def wait(fails, asked, share):

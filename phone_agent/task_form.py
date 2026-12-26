@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 FIELDS = ("TASK", "GOAL", "FILES", "TEST", "MINUTES")
 ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")    # small letters, digits and hyphens
-WHOLE_NUMBER = re.compile(r"\d+")
+WHOLE_NUMBER = re.compile(r"[0-9]+")
 
 
 @dataclass

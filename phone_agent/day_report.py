@@ -31,7 +31,7 @@ def _span(seconds):
 
 def _why(why):
     """The why cut to its first line and to WHY_MAX characters, the last of them "\u2026" then."""
-    text = (why or "").split("\n")[0]
+    text = (why or "").split("\n")[0].split("\r")[0]
     if len(text) > WHY_MAX:
         text = text[:WHY_MAX - 1] + "\u2026"
     return text

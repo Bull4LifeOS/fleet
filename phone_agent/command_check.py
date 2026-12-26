@@ -4,6 +4,7 @@ import re
 # A word in front that only sets a variable for the command that follows it, such as LANG=C.
 SETTING = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 SUBSTITUTION = "command substitution with $( or ` is not allowed"
+DOLLAR_QUOTE = "a quote with $ in front is not allowed: a backslash works in it, so it can end later than it seems"
 UNFINISHED = "a lone backslash at the end leaves the command unfinished"
 
 
@@ -14,7 +15,7 @@ def check(command, allowed):
     word after settings such as NAME=value, and it has to stand in allowed exactly as it
     is written. Refused, too: a command put into another by $( or a backtick, a
     redirection with < or >, a single &, a line end, a group with ( or {, a quote that
-    does not close, and a part without a program. Signs inside single quotes are only
+    does not close or has $ in front, and a part without a program. Signs inside single quotes are only
     text; inside double quotes only $( and ` still work; a backslash makes the next
     letter plain text, outside quotes and in double quotes.
     """
@@ -89,6 +90,8 @@ def check(command, allowed):
             i += 1
         elif c == "$" and command[i + 1 : i + 2] == "(":
             return (False, SUBSTITUTION)
+        elif c == "$" and command[i + 1 : i + 2] in ("'", '"'):
+            return (False, DOLLAR_QUOTE)
         elif c == "`":
             return (False, SUBSTITUTION)
         elif c in "<>":

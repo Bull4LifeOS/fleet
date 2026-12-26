@@ -10,7 +10,7 @@ def read(text):
     kb = {}
     for line in text.splitlines():
         key, _, rest = line.partition(":")
-        if not rest:
+        if not rest.strip():
             continue
         value = rest.split()[0]
         try:

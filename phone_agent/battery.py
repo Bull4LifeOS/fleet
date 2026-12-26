@@ -78,7 +78,7 @@ def _number(value):
     """The value as a finite number, or None when it is not one."""
     try:
         n = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return n if math.isfinite(n) else None
 

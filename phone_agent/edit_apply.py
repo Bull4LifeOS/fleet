@@ -19,7 +19,9 @@ def apply(text, edits):
         if old == new:
             raise ValueError(f"edit {number}: old is the same as new")
 
-        times = text.count(old)
+        times, at = 0, text.find(old)
+        while at > -1:                  # "aa" stands in "aaa" twice, though count() says once
+            times, at = times + 1, text.find(old, at + 1)
         if times > 1:
             raise ValueError(f"edit {number}: old was found {times} times")
         if times == 1:

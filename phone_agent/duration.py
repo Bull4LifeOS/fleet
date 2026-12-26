@@ -5,7 +5,7 @@ import re
 UNIT = {"d": 86400, "h": 3600, "m": 60, "s": 1}
 
 # One piece of a time: a number and, unless it stands alone, one unit.
-_PIECE = re.compile(r"\s*(\d+)\s*([dhms])?", re.I)
+_PIECE = re.compile(r"\s*([0-9]+)\s*([dhms])?", re.I)
 
 
 def parse(text):

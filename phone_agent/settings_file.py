@@ -25,7 +25,7 @@ def read(text):
         if not _NAME.fullmatch(name):
             problems.append(f"line {number}: not a name")
             continue
-        value, after, problem = _value(rest.strip())
+        value, after, problem = _value(rest)
         if problem:
             problems.append(f"line {number}: {problem}")
             continue
@@ -48,7 +48,9 @@ def write(settings):
 
 
 def _value(rest):
-    """(value, what follows, problem) of the text of a value with its spaces gone."""
+    """(value, what follows, problem) of the text behind the sign."""
+    bare = rest.rstrip()                            # its spaces in front still tell a remark from a value: X= #a
+    rest = bare.lstrip()
     if rest.startswith("'"):                        # single quotes: the value as it is
         end = rest.find("'", 1)
         if end < 0:
@@ -68,10 +70,10 @@ def _value(rest):
                 out.append(sign)
                 i += 1
         return "", "", 'the " does not close'
-    cut = rest.find(" #")                           # a # with a space in front ends the value
+    cut = bare.find(" #")                           # a # with a space in front ends the value
     if cut >= 0:
-        rest = rest[:cut]
-    return rest.rstrip(), "", None
+        bare = bare[:cut]
+    return bare.strip(), "", None
 
 
 def _written(value):

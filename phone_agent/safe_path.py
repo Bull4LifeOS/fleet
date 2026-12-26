@@ -15,26 +15,17 @@ def inside(root, path):
         raise ValueError(repr(path))
     if path.startswith("~"):
         raise ValueError(repr(path))
-    root = os.path.abspath(root)
-    if os.path.isabs(path):
-        base = os.path.commonpath([root, os.path.abspath(path)])
-        if base != root:
-            raise ValueError(repr(path))
-        rel = os.path.relpath(os.path.abspath(path), root)
-    else:
-        rel = path
-    parts = []
-    for part in rel.replace("\\", "/").split("/"):
+    top = [part for part in os.path.normpath(root).split("/") if part]
+    at = [] if path.startswith("/") else list(top)
+    for part in path.split("/"):
         if part in ("", "."):
             continue
         if part == "..":
-            if not parts:
-                raise ValueError(repr(path))
-            parts.pop()
-        elif part.lower() == ".git":
+            del at[-1:]
+            continue
+        at.append(part)
+        if part.lower() == ".git" and at != top[:len(at)]:      # also one that is left again; only root itself may lie in one
             raise ValueError(repr(path))
-        else:
-            parts.append(part)
-    if not parts:
+    if at[:len(top)] != top or len(at) == len(top):
         raise ValueError(repr(path))
-    return "/".join(parts)
+    return "/".join(at[len(top):])
