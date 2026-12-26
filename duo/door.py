@@ -25,6 +25,7 @@ from duo import run_pass, tasks  # noqa: E402
 
 BODY_MOST = 4 * 1024 * 1024
 CALL_S = 420                      # a good answer took 80 s in the middle and 400 s at most; one that hung took 25 minutes and a whole task
+REST_S = 600                      # so long an agent waits when every good model rests; a longer rest is told to it
 MODEL = "free"
 
 
@@ -36,7 +37,7 @@ class Door:
         self.pass_word, self.name, self.counts_path = pass_word, name, counts_path
         self.open = opener or urllib.request.urlopen
         self.now, self.lock = now, threading.Lock()
-        self.counts = {a: {"calls": 0, "answered": 0, "refused": 0, "tokens_in": 0, "tokens_out": 0, "wait_s": 0.0, "longest_s": 0.0, "by": {}, "tasks": []} for a in words}
+        self.counts = {a: {"calls": 0, "answered": 0, "refused": 0, "tokens_in": 0, "tokens_out": 0, "wait_s": 0.0, "longest_s": 0.0, "rested_s": 0, "by": {}, "tasks": []} for a in words}
 
     def who(self, header):
         """the agent whose word this is, or None"""
@@ -81,7 +82,8 @@ class Door:
         req = urllib.request.Request(self.upstream + "/api/v2/openai/chat/completions", data=json.dumps(body).encode(), method="POST", headers={
             "Content-Type": "application/json", "Authorization": "Bearer " + self.pass_word, "X-CC-Agent": self.name,
             "x-b4l-public": "yes", "User-Agent": "duo-door/1"})      # all text here is this public repository's
-        for _ in range(2):                                 # an answer that takes too long is asked for once more
+        late = 0
+        for left in (2, 1, 0):
             with self.lock:
                 if self.most and self.asked >= self.most:
                     return 403, "application/json", json.dumps({"error": {"message": "the %d calls of this run are used" % self.most}}).encode(), None
@@ -99,8 +101,14 @@ class Door:
                 c["by"][by] = c["by"].get(by, 0) + 1
                 c["wait_s"], c["longest_s"] = round(c["wait_s"] + took, 1), round(max(c["longest_s"], took), 1)
                 self.save()
+            late += code == 504
+            wait = resting(code, out, after)
+            if code == 200 or left == 0 or late == 2 or (code != 504 and wait is None):
+                break                                      # an answer that takes too long is asked for once more, a rest is waited for
             if code != 504:
-                break
+                self.rest(wait)
+                with self.lock:
+                    c["rested_s"] += wait
         return code, kind, out, after
 
     def call(self, req, end):
@@ -119,6 +127,17 @@ class Door:
             if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
                 return 504, "application/json", json.dumps({"error": {"message": "the answer took too long (%d s)" % CALL_S}}).encode(), None
             return 502, "application/json", json.dumps({"error": {"message": "the service did not answer (%s)" % type(e).__name__}}).encode(), None
+
+
+def resting(code, out, after):
+    """the seconds until a model may be asked again, as the service says it; None when it does not, or when that is longer than REST_S"""
+    if code not in (429, 502, 503):
+        return None
+    try:
+        s = int(after) if after else int(json.loads(out)["b4l"]["retry_after_s"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    return s if 0 <= s <= REST_S else None
 
 
 def usage(raw):

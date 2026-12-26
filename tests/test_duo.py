@@ -84,7 +84,7 @@ def one_door(tmp_path):
         if b"too much" in req.data:
             raise urllib.error.HTTPError(req.full_url, 429, "x", {"Retry-After": "30"}, io.BytesIO(b'{"error": "limit"}'))
         return Answer(b'{"model": "some/model-1", "choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 3}}')
-    d = door.Door({"duo1": "w1", "duo2": "w2"}, [TASK, dict(TASK, id="t2")], "https://service.example/x/", "PASS", "run_1", str(tmp_path / "counts.json"), opener)
+    d = door.Door({"duo1": "w1", "duo2": "w2"}, [TASK, dict(TASK, id="t2")], "https://service.example/x/", "PASS", "run_1", str(tmp_path / "counts.json"), opener, rest=lambda s: None)
     s = ThreadingHTTPServer(("127.0.0.1", 0), door.handler(d))
     threading.Thread(target=s.serve_forever, daemon=True).start()
     base = "http://127.0.0.1:%d" % s.server_address[1]
@@ -117,12 +117,12 @@ def test_the_report_says_which_model_answered_and_what_was_refused(one_door):
     ask, _, d, _ = one_door
     for text in ("hi", "too much", "hi"):
         ask("/v1/chat/completions", body={"messages": [text]})
-    assert d.counts["duo1"]["by"] == {"some/model-1": 2, "refused 429": 1}
+    assert d.counts["duo1"]["by"] == {"some/model-1": 2, "refused 429": 3}
     stream = b'data: {"model": "m-2", "choices": []}\n\ndata: {"model": "m-2", "usage": {"prompt_tokens": 5, "completion_tokens": 1}}\n\ndata: [DONE]\n'
     assert door.usage(stream) == (5, 1, "m-2") and door.usage(b"no json") == (0, 0, "")
     assert door.usage(json.dumps({"model": "x\n" * 90}).encode())[2] == "", "a name that is none is not written down"
     said = check.words({"tasks": [], "agents": 1, "minutes": 1, "calls": d.counts})
-    assert "answered by some/model-1 (2); refused 429 (1)" in said
+    assert "answered by some/model-1 (2); refused 429 (3)" in said
 
 
 def test_the_door_knows_only_its_agents_and_three_pages(one_door):
@@ -138,7 +138,7 @@ def test_the_door_knows_only_its_agents_and_three_pages(one_door):
 def test_a_limit_is_passed_on_with_its_waiting_time(one_door):
     ask, _, d, _ = one_door
     code, _, headers = ask("/v1/chat/completions", body={"messages": ["too much"]})
-    assert code == 429 and headers["Retry-After"] == "30" and d.counts["duo1"]["refused"] == 1
+    assert code == 429 and headers["Retry-After"] == "30" and d.counts["duo1"]["refused"] == 3, "asked three times, then the agent hears it"
 
 
 class Slow(io.BytesIO):
@@ -181,6 +181,29 @@ def test_twice_too_long_is_told_to_the_agent(tmp_path):
     d = door.Door({"duo1": "w1"}, [TASK], "https://service.example", "PASS", "run_1", str(tmp_path / "c.json"), opener, most=9)
     code, _, out, _ = d.ask("duo1", b'{"messages": ["hi"]}')
     assert code == 504 and b"too long" in out and len(asked) == 2 and d.asked == 2
+
+
+def test_the_door_waits_while_the_good_models_rest(tmp_path):
+    slept, plan = [], [(502, {}, b'{"error": {"message": "rate-limited"}, "b4l": {"retry_after_s": 200}}'), (429, {"Retry-After": "30"}, b"{}"), None]
+
+    def opener(req, timeout):
+        now = plan.pop(0)
+        if now is None:
+            return Answer(b'{"model": "m-1", "choices": []}')
+        raise urllib.error.HTTPError(req.full_url, now[0], "x", now[1], io.BytesIO(now[2]))
+    d = door.Door({"duo1": "w1"}, [TASK], "https://service.example", "PASS", "run_1", str(tmp_path / "c.json"), opener, rest=slept.append)
+    assert d.ask("duo1", b'{"messages": ["hi"]}')[0] == 200
+    assert slept == [200, 30] and d.counts["duo1"]["by"] == {"refused 502": 1, "refused 429": 1, "m-1": 1} and d.counts["duo1"]["rested_s"] == 230
+
+
+@pytest.mark.parametrize("body", [b'{"b4l": {"retry_after_s": 7000}}', b"no json", b'{"b4l": {"retry_after_s": "soon"}}', b"[]"])
+def test_a_rest_that_is_too_long_or_unknown_is_told_at_once(tmp_path, body):
+    slept = []
+
+    def opener(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 502, "x", {}, io.BytesIO(body))
+    d = door.Door({"duo1": "w1"}, [TASK], "https://service.example", "PASS", "run_1", str(tmp_path / "c.json"), opener, rest=slept.append)
+    assert d.ask("duo1", b'{"messages": ["hi"]}')[0] == 502 and slept == [] and d.asked == 1
 
 
 def test_the_calls_of_a_run_have_an_end_for_all_agents_together(one_door):

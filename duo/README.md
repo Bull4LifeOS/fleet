@@ -22,7 +22,8 @@ decides. A person or a lead agent reads the patch before it lands; nothing is pu
 the other goes on. A wall that does not hold ends the run. The readings are `walls.json` in the run's files.
 
 **The local door** (`duo/door.py`) runs under a third user. It passes on an agent's question to a model and the answer back, and hands out
-the next task. It alone holds the pass of the run, and only it reaches the internet.
+the next task. It alone holds the pass of the run, and only it reaches the internet. An answer has seven minutes, then it is asked for once
+more; when the service says that its good models rest for up to ten minutes, the door waits for them.
 
 **Where the tasks come from.** Every text a model reads is a file of this repository. With `--from-list` the service's list of work decides the
 order: the door tells it the ids of the tasks that are here, the list names one, and at the end it hears accepted, refused or untried and a few
