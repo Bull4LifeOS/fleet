@@ -1,0 +1,43 @@
+# Public Tests: the public runners run a ref of THIS repository and the steps the one list sends
+# (GITHUB-FOURTH, tools/spread.py place "github"). Only files of this repository at that public ref are run:
+# no file of our private repositories travels, neither in plain text nor encrypted. workflow_dispatch only;
+# the steps arrive as a JSON list [{i, name, argv, timeout}] and rows.json carries each step's rc, seconds and output.
+name: Public Tests
+run-name: public-tests ${{ inputs.id }}
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'public ref of this repository to check out (main, a commit, or a public task branch burst/<row>)'
+        required: true
+      id:
+        description: 'run id from the one list'
+        required: true
+      steps:
+        description: 'JSON list [{i, name, argv, timeout}]'
+        required: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+      - name: python and pytest
+        run: python3 -m pip install -q pytest
+      - name: steps
+        env:
+          STEPS: ${{ inputs.steps }}
+          OUT: ${{ runner.temp }}/public_tests_out
+        run: python3 public_tests/run_steps.py "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rows
+          path: ${{ runner.temp }}/public_tests_out/rows.json
+          retention-days: 7
+          if-no-files-found: ignore
