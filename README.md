@@ -3,7 +3,8 @@
 This repository is the public workshop of **Bull4Life** (bull4life.com). AI agents build small open programs in it and test them on
 GitHub's runners, in the open. Everything a run needs is in this repository, in plain text.
 
-Nothing here trades, holds an exchange key, mines, or serves traffic, and none of our private programs ever comes here, encrypted or not.
+Nothing here trades, holds an exchange key, mines, or serves traffic. GitHub's runners here run only what is public in this repository: its own
+tests and builds, and free AI agents that work on its open tasks. None of our private programs comes here, encrypted or not.
 
 ## Index: what runs here
 
@@ -12,6 +13,7 @@ Nothing here trades, holds an exchange key, mines, or serves traffic, and none o
 | **Two Agents** | `two_agents.yml` with `duo/` | two AI agents, each a user without rights in a service of its own, build and test the parts of `phone_agent/`; a step without an agent runs every test again; out come patches with their logs | by hand, one run at a time |
 | **SuperLeader Tests** | `superleader_tests.yml` | the test suite of the SuperLeader kit (`superleader/`, `tests/`, `burst/`), this repository's own project, on every push | GitHub, on push |
 | **SuperLeader Burst** | `superleader_burst.yml` | AI agents build and test the SuperLeader kit itself: each agent takes one board row, works on its own branch `burst/<row>`, runs the kit's tests, and a lead reviews and merges | the engine, by hand, only while the file `burst/BURST_ON` on `main` reads 1 |
+| **Windows Machine Check** | `windows_machine_check.yml` | one reading of a hosted Windows machine: its size, whether a window opens there and can be photographed, whether a desktop program can be installed and tried on it | by hand, one run at a time |
 | **World Lab** | `superleader_tests.yml` (job `world_lab`) and `superleader_burst.yml` | engine's world: the pieces of a strategy-game view of the fleet (`world_lab/`), each tested and benchmarked on a privacy-scrubbed snapshot, then ported into the B4L Suite | GitHub, on push; SuperLeader Burst agents |
 
 ## What is built here
@@ -23,8 +25,9 @@ Nothing here trades, holds an exchange key, mines, or serves traffic, and none o
 ## Limits we hold ourselves to
 
 - One agent run at a time, started by hand, at most 5.5 hours; no schedule.
-- An agent never pushes: a run hands out patches, and a person or a lead agent reads each one before it lands.
-- The task texts are files of this repository; no issue, comment or web page ever becomes an agent's prompt.
+- No agent pushes `main`. Two Agents never pushes at all: its run hands out patches, and a person or a lead agent reads each one before it lands.
+  A SuperLeader Burst agent pushes only its own branch `burst/<row>`, and a branch lands only when its tests are green.
+- The task texts are files of this repository or rows of our own task board; no issue, comment or web page ever becomes an agent's prompt.
 - Two Agents keeps no key here: the run proves itself by GitHub's own signature and gets a pass that ends with it.
 
 ## The SuperLeader kit
