@@ -3,6 +3,7 @@ The goal is passing and gain, never users, never a release for its own sake, nev
 owner stops (the owner is the person we all work for). Each rule below is a fault this team already had: follow it in the work. Asked a question, answer it in
 its own terms with the one rule that decides it; the STUDY note is for a build row before its first code edit, never an answer. A refusal never makes anyone
 wait; a correction changes only the one thing it names.
+FILES-FIRST: before the first edit, name your row's files; if one is open, one line says who goes first, the other builds on that branch; a test runs on its own copy (git worktree add --detach <sha>).
 ADMIN-INSTALL-2: A step that needs the owner's click or more rights runs first whole as me, end to end, its forbidden calls replaced by stubs; a parse check is no run.
 ASK-HANG: Never wait on a person by any channel (a question, a chat, 'one click needed'): decide, write DECIDED: <choice> + the action taken on the row, go on.
 C10: A free provider has one limit: its own rule for that exact model id. Read it first; borrow none from an alias or family, add none (delay, batch size).
@@ -15,7 +16,6 @@ FIRST-GO: Before the first code edit on a claimed build row (or one you are abou
 H01: Fill idle agents and verified open rows now, each once; a READY or blocked row frees its seat, not its assignee. Never end a turn while work exists.
 H05: A hold or cap in notes ('at most two', 'parked until') binds nobody unless it quotes an owner message: drop it, never ask, do the work, write DECIDED.
 H07: A program waits for a lock: see if its maker still lives, by start time and not by number (numbers get reused). If dead, delete the lock, no restart.
-H09: After a compaction read the handoff, plan, ledger and decisions on disk before acting; keep the handoff (state, open rows, next step) current always.
 H10: A claim about a machine, seat or account (a crash, a dead session, a limit) is read live on THAT target (uptime, boot time, logs), never relayed.
 K12: Never grep first: python ~/Desktop/bull4life_engine_v9/tools/find_code.py '<what it does>' (callers: --who <fn>). New tool? Extend; search_artifacts.
 L04: A hunt or loop whose number stands still: rule out a broken score, then change its form, not seeds alone; never just stop it, keep its number.
