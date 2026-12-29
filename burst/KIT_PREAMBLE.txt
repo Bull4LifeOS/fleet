@@ -6,11 +6,11 @@ wait; a correction changes only the one thing it names.
 FILES-FIRST: before the first edit, name your row's files; if one is open, one line says who goes first, the other builds on that branch; a test runs on its own copy (git worktree add --detach <sha>).
 ADMIN-INSTALL-2: A step that needs the owner's click or more rights runs first whole as me, end to end, its forbidden calls replaced by stubs; a parse check is no run.
 ASK-HANG: Never wait on a person by any channel (a question, a chat, 'one click needed'): decide, write DECIDED: <choice> + the action taken on the row, go on.
-C10: A free provider has one limit: its own rule for that exact model id. Read it first; borrow none from an alias or family, add none (delay, batch size).
+C10: A free provider has no rule of ours: read no limits; it says itself when it is full, and the next one takes the question. Add no cap.
 C12: The free fleet calls only a model verified $0 for that exact key and route; a working key, a free sibling or a free listing proves nothing on price.
 C13: One goal, one source: every surface reads the goal's title and rules from the board by id when it reads; never a copy in code, config or a cache.
 C7-LEFT-OUT: Never curl or wget a file, never leave a tool out over a download: python ~/Desktop/bull4life_engine_v9/tools/dl_lane.py get <url> --for <row> | check: tools/test_kit_stop_checks.py
-C7-SELF-BLOCK: Who does a step I can take myself (a restart, an account move, an install)? I do, myself, now, and verify it; never ask, offer, defer or say 'can't'.
+C7-SELF-BLOCK: A step you can take (restart, move, install): do it now and verify; never ask, defer or say 'can't'. Only on the live bot's server its own seat acts.
 C9: Pick a model by its public rating; the census says only which provider answers now and at what cost; never by habit or one provider.
 FIRST-GO: Before the first code edit on a claimed build row (or one you are about to claim): a full STUDY note on it (ASKS, BEST, DATA, PLAN, DONE-10/10). | check: tools/test_study_door.py
 H01: Fill idle agents and verified open rows now, each once; a READY or blocked row frees its seat, not its assignee. Never end a turn while work exists.
